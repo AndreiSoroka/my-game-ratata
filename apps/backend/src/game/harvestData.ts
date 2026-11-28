@@ -71,11 +71,12 @@ function readSource(
     const id = get('sourceId'),
         propId = get('propId'),
         capacity = get('capacity'),
-        visual = get('visual')
+        visual = get('visual'),
+        material = get('material')
     const treeSize = get('treeSize') ?? 'adult'
     validateSource(
         object,
-        { id, propId, capacity, visual, treeSize },
+        { id, propId, capacity, visual, treeSize, material },
         locationId
     )
     const bounds = {
@@ -89,7 +90,8 @@ function readSource(
         ...(typeof propId === 'string' ? { propId } : {}),
         locationId,
         source: object.type as NonNullable<AdventureResourceNode['source']>,
-        kind: sourceMaterial(object.type),
+        kind:
+            material === 'iron_ore' ? 'iron_ore' : sourceMaterial(object.type),
         ...(object.type === 'tree'
             ? { treeSize: treeSize as 'adult' | 'small' }
             : {}),
@@ -133,13 +135,15 @@ function validateSource(
     values: Record<string, unknown>,
     locationId: string
 ): void {
-    const { id, propId, capacity, visual, treeSize } = values
+    const { id, propId, capacity, visual, treeSize, material } = values
     if (
         !['tree', 'stone', 'bush', 'branches'].includes(object.type) ||
         typeof id !== 'string' ||
         id.length === 0 ||
         !validBounds(object) ||
         !validSourceDetails(object.type, propId, treeSize) ||
+        (material !== undefined &&
+            (object.type !== 'stone' || material !== 'iron_ore')) ||
         capacity !== capacityFor(object.type, treeSize) ||
         (visual !== 'forest' && visual !== 'pine')
     ) {

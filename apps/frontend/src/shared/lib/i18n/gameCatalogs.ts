@@ -121,7 +121,8 @@ export const itemMessages = withAuthoredRussian(
         grain: 'Grain',
         wheat_seed: 'Wheat seeds',
         fiber: 'Fiber',
-        scrap: 'Scrap metal',
+        scrap: 'Iron',
+        iron_ore: 'Iron ore',
         wood: 'Timber',
         slime_heart: 'Slime heart',
         boots: 'Old Boots',
@@ -142,7 +143,7 @@ export const itemDescriptions = withAuthoredRussian(
         bone: 'Take the bone from the body within a minute to keep the skeleton down. It can serve as proof for a worker’s request.',
         axe: 'Chops trees with little wear. Can be used in combat.',
         stone_axe: 'An inexpensive axe. Chops wood, but wears out sooner than an iron axe.',
-        pickaxe: 'A sturdy tool for mining stone.',
+        pickaxe: 'A sturdy tool for mining stone and iron ore.',
         stone: 'Mined stone. Occupies a separate inventory slot.',
         brushwood: 'Dry twigs for kindling and city heating. Stacks up to 9 per slot.',
         sapling:
@@ -152,7 +153,8 @@ export const itemDescriptions = withAuthoredRussian(
         wheat_seed:
             'Use one seed to sow a wheat plot. Found in chests and sometimes collected with the harvest. Stacks up to 15 per slot.',
         fiber: 'Tough plant fiber used in crafting.',
-        scrap: 'Metal used to make weapons.',
+        scrap: 'Smelted metal for making weapons and tools.',
+        iron_ore: 'Ore for smelting iron in a furnace.',
         wood: 'A crafting material. Occupies a separate inventory slot.',
         slime_heart: 'A heart from a hostile slime. Bring three to Mira for the Bell of Memory.',
         torch: 'Lights your path underground while equipped in the light slot.',

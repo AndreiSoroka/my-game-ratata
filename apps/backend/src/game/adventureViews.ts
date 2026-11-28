@@ -2,6 +2,7 @@ import {
     type AdventureClientMessage,
     type AdventureSnapshot,
     authoredMessage,
+    type FurnaceSnapshot,
     HERBALIST_MERCHANT_ID,
     type MarketSnapshot,
 } from '@my-game-ratata/contracts'
@@ -33,6 +34,7 @@ export function adventureSnapshot(context: {
     economy: CityEconomyService
     resources: AdventureResources
     worldObjects: WorldObjects
+    furnaceStatus: (id: string) => FurnaceSnapshot
     cities: CityWorldState
     now: number
 }): AdventureSnapshot {
@@ -44,6 +46,7 @@ export function adventureSnapshot(context: {
         economy,
         resources,
         worldObjects,
+        furnaceStatus,
         cities,
         now,
     } = context
@@ -70,7 +73,7 @@ export function adventureSnapshot(context: {
         ),
         ...(actor === undefined ? {} : { repairs: repairSnapshot(actor) }),
         dialogue: trophyDialogue(state.dialogue, progress),
-        worldObjects: worldObjects.snapshot(locationId),
+        worldObjects: worldObjects.snapshot(locationId, furnaceStatus),
         farmPlots: resources.snapshotFarms(locationId, now),
         gold: state.gold,
         ...(state.lastQuestRewardReceiptId === undefined

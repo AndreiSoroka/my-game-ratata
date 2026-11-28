@@ -15,6 +15,7 @@ export const itemIds = [
     'herbs',
     'fiber',
     'scrap',
+    'iron_ore',
     'wood',
     'grain',
     'wheat_seed',
@@ -122,7 +123,7 @@ export const ITEM_DEFINITIONS: Record<ItemId, ItemDefinition> = {
     pickaxe: {
         id: 'pickaxe',
         name: 'Кирка',
-        description: 'Прочный инструмент для добычи камня.',
+        description: 'Прочный инструмент для добычи камня и железной руды.',
         equipmentSlots: ['weapon'],
         price: 25,
         maxDurability: 1000,
@@ -180,9 +181,14 @@ export const ITEM_DEFINITIONS: Record<ItemId, ItemDefinition> = {
     },
     scrap: {
         id: 'scrap',
-        name: 'Металлический лом',
-        maxStack: 1,
-        description: 'Металл для изготовления оружия.',
+        name: 'Железо',
+        description:
+            'Выплавленный металл для изготовления оружия и инструментов.',
+    },
+    iron_ore: {
+        id: 'iron_ore',
+        name: 'Железная руда',
+        description: 'Руда для выплавки железа в печи.',
     },
     wood: {
         id: 'wood',

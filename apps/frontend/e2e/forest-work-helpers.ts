@@ -1,14 +1,14 @@
 import {
     type AdventureResourceNode,
-    quoteMarketTrade,
     type Vector2,
     type WorldSnapshot,
 } from '@my-game-ratata/contracts'
 import { expect, type Page } from '@playwright/test'
 
+import { buyStarterTool } from './starter-market'
+export { approachForestMarket, forestNavigationTimeoutMs } from './starter-market'
+
 const appleChestId = 'chest_forest_1'
-// A shared branch can leave the player on the far side of the city buildings.
-export const forestNavigationTimeoutMs = 40_000
 
 export async function collapseTestControls(page: Page): Promise<void> {
     const toggle = page
@@ -61,109 +61,9 @@ export async function findForestBranch(
     throw new Error(`No ready forest branch found after checking ${candidates.length} sources`)
 }
 
-export async function approachForestMarket(page: Page): Promise<void> {
-    const shop = await page.evaluate(() =>
-        window
-            .__ratataTest!.observe()
-            .targets.find((target) => target.kind === 'building' && target.name.includes('Лавка'))!
-    )
-    expect(shop).toBeDefined()
-    const approach = await page.evaluate(
-        ({ targetKey, timeoutMs }) => window.__ratataTest!.navigate({ targetKey }, { timeoutMs }),
-        { targetKey: shop.key, timeoutMs: forestNavigationTimeoutMs }
-    )
-    expect(approach.status, JSON.stringify(approach)).toBe('arrived')
-    const merchant = await page.evaluate(() =>
-        window
-            .__ratataTest!.getState()
-            .snapshot!.characters.find((actor) => actor.id === 'npc_merchant_1')!
-    )
-    expect(merchant).toBeDefined()
-    expect(
-        (
-            await page.evaluate(
-                (position) =>
-                    window.__ratataTest!.navigate(position, { timeoutMs: 10_000, tolerance: 20 }),
-                merchant.position
-            )
-        ).status
-    ).toBe('arrived')
-}
-
 export async function buyTestAxe(page: Page, initial: WorldSnapshot | undefined): Promise<void> {
-    const scrap = initial?.adventure?.resourceNodes.find(
-        ({ kind, remaining }) => kind === 'scrap' && remaining >= 7
-    )
-    expect(scrap, 'Seven available scrap units finance a stone axe').toBeDefined()
-    const gathered = await page.evaluate(async ({ id, position }) => {
-        const api = window.__ratataTest!
-        const reached = await api.navigate(position, { tolerance: 20, timeoutMs: 30_000 })
-        if (reached.status !== 'arrived')
-            throw new Error(
-                JSON.stringify({ reached, position, player: api.getState().player?.position })
-            )
-        const result = await api.act(
-            { type: 'auto_action', action: { kind: 'gather', nodeId: id } },
-            { until: { type: 'inventory', itemId: 'scrap', atLeast: 7 }, timeoutMs: 10_000 }
-        )
-        api.stop()
-        return result
-    }, scrap!)
-    expect(gathered.status, gathered.reason).toBe('condition_met')
-    await approachForestMarket(page)
-    const rows = await page.evaluate(
-        () => window.__ratataTest!.getState().snapshot!.adventure!.market!.rows
-    )
-    const sale = quoteMarketTrade(
-        rows.find(({ itemId }) => itemId === 'scrap')!,
-        'sell',
-        7
-    )
-    expect(sale).toBeGreaterThanOrEqual(10)
-    const bought = await page.evaluate(async (expectedTotal) => {
-        const api = window.__ratataTest!
-        const after = api.getState().snapshot!.adventure!.noticeId ?? -1
-        await api.act(
-            {
-                type: 'market_trade',
-                npcId: 'npc_merchant_1',
-                side: 'sell',
-                itemId: 'scrap',
-                quantity: 7,
-                expectedTotal,
-                requestId: 'forest-apple-scrap',
-            },
-            { until: { type: 'notice', after } }
-        )
-        const price = api
-            .getState()
-            .snapshot!.adventure!.market!.rows.find(
-                ({ itemId }) => itemId === 'stone_axe'
-            )!.buyPrice!
-        return api.act(
-            {
-                type: 'market_trade',
-                npcId: 'npc_merchant_1',
-                side: 'buy',
-                itemId: 'stone_axe',
-                quantity: 1,
-                expectedTotal: price,
-                requestId: 'forest-apple-axe',
-            },
-            { until: { type: 'inventory', itemId: 'stone_axe', atLeast: 1 } }
-        )
-    }, sale!)
-    expect(bought.status, bought.observation.notice).toBe('condition_met')
-    await page.evaluate(() => {
-        const api = window.__ratataTest!
-        const axe = api.getState().player!.inventory.find(({ itemId }) => itemId === 'stone_axe')!
-        api.send({ type: 'inventory_action', action: 'equip', itemInstanceId: axe.instanceId })
-    })
-    await expect
-        .poll(() =>
-            page.evaluate(() => window.__ratataTest!.getState().player?.equipment.weapon?.itemId)
-        )
-        .toBe('stone_axe')
+    expect(initial).toBeDefined()
+    await buyStarterTool(page, initial!, 'stone_axe')
 }
 
 async function openStarterChest(page: Page, position: Vector2): Promise<void> {

@@ -9,13 +9,15 @@ import {
     isResourceCommand,
 } from './adventureResources'
 import type { PlayerAdventure } from './adventureState'
-import type {
-    AdventureActionResult,
+import {
+    type AdventureActionResult,
     AdventureTrading,
 } from './adventureTrading'
 import type { GameCharacter } from './character'
+import type { CityEconomyService } from './cityEconomy'
 import type { CityFarmSupply } from './cityFarmSupply'
-import type { CraftOrderCommands } from './customerOrderCommands'
+import { CraftOrderCommands } from './customerOrderCommands'
+import { FurnaceService } from './furnaceService'
 import type { NavigationService } from './navigation'
 import type { WorldObjects } from './worldObjects'
 
@@ -23,6 +25,26 @@ export interface AdventureCommandServices {
     trading: AdventureTrading
     orderCommands: CraftOrderCommands
     farmSupply: CityFarmSupply
+    furnace: FurnaceService
+}
+
+export function createAdventureCommandServices(context: {
+    economy: CityEconomyService
+    farmSupply: CityFarmSupply
+    objects: () => WorldObjects
+    stateFor: (id: string) => PlayerAdventure
+    tradeRefusal: (actor: GameCharacter) => string | undefined
+}): AdventureCommandServices {
+    const { economy, farmSupply, objects, stateFor, tradeRefusal } = context
+    return {
+        farmSupply,
+        furnace: new FurnaceService(objects, economy, stateFor),
+        trading: new AdventureTrading(economy, tradeRefusal),
+        orderCommands: new CraftOrderCommands(
+            economy.customerOrders,
+            tradeRefusal
+        ),
+    }
 }
 
 export function resolveAdventureService(
@@ -35,6 +57,15 @@ export function resolveAdventureService(
     now: number
 ): AdventureActionResult | undefined {
     switch (message.type) {
+        case 'furnace_start':
+        case 'furnace_collect':
+            return services.furnace.handle(
+                actor,
+                state,
+                message,
+                navigation,
+                now
+            )
         case 'farm_supply':
             return services.farmSupply.handle(
                 actor,

@@ -1,6 +1,6 @@
 import type { GameEventPayload } from '@my-game-ratata/contracts'
 
-import { tLocalized } from '@/shared/lib/i18n'
+import { tGame, tLocalized } from '@/shared/lib/i18n'
 
 import type { RatataGameOptions } from './runtimeOptions'
 import { isFloatingNotice, isGatherStrikeEvent, isNoticeForPlayer } from './runtimeQueries'
@@ -25,6 +25,14 @@ export function shouldPresentWorldEvent(
             event.actorId === playerId &&
             event.locationId === locationId)
     )
+}
+
+export function gatherStrikeCaption(event: GameEventPayload): string {
+    if (event.stoneMine?.empty) return tGame('game.canvas.barrenRock')
+    if (event.amount === 1) return '+1'
+    return event.kind === 'tree_chop'
+        ? tGame('game.canvas.treeNotched')
+        : tGame('game.canvas.stoneChipped')
 }
 
 export function runtimeEventFeedback(

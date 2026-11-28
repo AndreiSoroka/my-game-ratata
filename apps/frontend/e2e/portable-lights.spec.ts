@@ -93,9 +93,8 @@ async function collectSupplies(page: Page, sources: readonly AdventureResourceNo
     const supplies: { name: string; quantity: number }[] = []
     let unearned = 13
     for (const [kind, name, limit] of [
-        ['scrap', 'Металлический лом', 6],
         ['herbs', 'Лечебные травы', 7],
-        ['fiber', 'Волокно', 4],
+        ['fiber', 'Волокно', 6],
     ] as const) {
         const source = sources.find((node) => node.kind === kind)
         const quantity = Math.min(unearned, limit, source?.remaining ?? 0)

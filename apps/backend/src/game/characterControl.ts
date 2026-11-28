@@ -25,6 +25,10 @@ import {
 } from './characterRoute'
 import type { ControlWorld } from './controlWorld'
 import { findActorPath } from './doorNavigation'
+import {
+    clearFurnaceActivity,
+    snapshotFurnaceActivity,
+} from './furnaceActivity'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
 
@@ -50,6 +54,7 @@ export function snapshotControl(
 ): CharacterControlSnapshot {
     const state = controls.get(actor)
     return (
+        snapshotFurnaceActivity(actor) ??
         snapshotCharacterRoute(actor) ??
         snapshotAutoAction(actor) ?? {
             mode: state?.mode ?? 'none',
@@ -57,10 +62,15 @@ export function snapshotControl(
         }
     )
 }
-export function cancelCharacterControl(actor: GameCharacter): void {
+export function cancelCharacterControl(
+    actor: GameCharacter,
+    options: { preserveFurnace?: boolean } = {}
+): void {
     const automatic = clearAutoAction(actor)
     const route = clearCharacterRoute(actor)
-    if (!controls.delete(actor) && !automatic && !route) {
+    const furnace =
+        options.preserveFurnace !== true && clearFurnaceActivity(actor)
+    if (!controls.delete(actor) && !automatic && !route && !furnace) {
         return
     }
     actor.clearPath()

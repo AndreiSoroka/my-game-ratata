@@ -1,8 +1,8 @@
 import {
     authoredMessage,
     authoredRussian,
+    type FurnaceSnapshot,
     type GameEventPayload,
-    interactionApproachPoints,
     type WorldObjectSnapshot,
 } from '@my-game-ratata/contracts'
 
@@ -11,13 +11,13 @@ import type { AdventureActionResult } from './adventureTrading'
 import type { GameCharacter } from './character'
 import type { CityWorldState } from './cityWorldState'
 import { resetMartyrStreak } from './martyr'
-import { distance } from './math'
 import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
 import { restoreEnergy } from './resourcePractice'
 import { nextSpeechId } from './speechReceipts'
 import { parkCart } from './worldCart'
 import { loadWorldObjects, type WorldObjectDefinition } from './worldObjectData'
+import { canInteractWithWorldObject as canInteract } from './worldObjectReach'
 import { withWorldSound } from './worldSound'
 
 export class WorldObjects {
@@ -61,7 +61,12 @@ export class WorldObjects {
         )
     }
 
-    public snapshot(locationId: string): WorldObjectSnapshot[] {
+    public snapshot(
+        locationId: string,
+        furnaceStatus: (id: string) => FurnaceSnapshot = () => ({
+            status: 'idle',
+        })
+    ): WorldObjectSnapshot[] {
         const navigation = this.navigationForLocation?.(locationId)
         return this.inLocation(locationId)
             .filter(
@@ -103,7 +108,21 @@ export class WorldObjects {
                           },
                       }),
                 ...this.bellSnapshot(object),
+                ...(object.kind === 'furnace'
+                    ? { furnace: furnaceStatus(object.id) }
+                    : {}),
             }))
+    }
+
+    public furnace(
+        locationId: string,
+        objectId?: string
+    ): WorldObjectDefinition | undefined {
+        return this.inLocation(locationId).find(
+            (object) =>
+                object.kind === 'furnace' &&
+                (objectId === undefined || object.id === objectId)
+        )
     }
 
     public canReadQuestBoard(
@@ -146,7 +165,7 @@ export class WorldObjects {
         if (object.kind === 'bell') {
             return this.ringBell(actor, state, object)
         }
-        return this.drink(actor, state, now)
+        return object.kind === 'water' ? this.drink(actor, state, now) : []
     }
 
     private bellSnapshot(
@@ -282,33 +301,4 @@ function readWorldObject(
             },
         ],
     }
-}
-
-function canInteract(
-    actor: GameCharacter,
-    object: WorldObjectDefinition | undefined,
-    navigation: NavigationService | undefined,
-    now: number
-): object is WorldObjectDefinition {
-    if (
-        object === undefined ||
-        navigation === undefined ||
-        !actor.alive ||
-        actor.tags.has('offline') ||
-        actor.tags.has('state.retired') ||
-        actor.stunUntil > now ||
-        actor.isActionLocked(now)
-    ) {
-        return false
-    }
-    // Reach an exterior edge of a solid barrel or trough.
-    const approaches = interactionApproachPoints(
-        actor.position,
-        object.interactionAreas ?? [object.bounds]
-    )
-    return approaches.some(
-        (point) =>
-            distance(actor.position, point) <= 48 &&
-            navigation.hasLineOfSight(actor.position, point)
-    )
 }

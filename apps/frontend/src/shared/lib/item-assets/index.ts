@@ -27,6 +27,7 @@ export const itemAssetCatalog: Record<ItemId, ItemAssetDefinition> = {
     old_sword: itemAsset('old_sword', 'Item__02.png'),
     simple_sword: itemAsset('simple_sword', 'Item__00.png'),
     scrap: nativeItemAsset('scrap'),
+    iron_ore: nativeItemAsset('iron_ore'),
     wood: nativeItemAsset('wood'),
     torch: nativeItemAsset('torch'),
     lantern: nativeItemAsset('lantern'),

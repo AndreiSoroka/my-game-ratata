@@ -1,5 +1,7 @@
 import {
     ARTISAN_BRANCH_STARS,
+    ARTISAN_MINING_FINAL_STARS,
+    ARTISAN_MINING_RULES,
     type ArtisanBranch,
     type ConstellationId,
     createMasteryLevels,
@@ -51,8 +53,11 @@ export function constellationBuildLevels(activeIds: ReadonlySet<string>, heroCla
 }
 
 export function artisanBuildRank(activeIds: ReadonlySet<string>, branch: ArtisanBranch): number {
+    if (branch === 'stone' && ARTISAN_MINING_FINAL_STARS.every((id) => activeIds.has(id))) {
+        return ARTISAN_MINING_RULES.finalChoiceLevel + 1
+    }
     return ARTISAN_BRANCH_STARS[branch].reduce(
-        (rank, id, index) => (activeIds.has(id) ? index + 1 : rank),
+        (rank, id) => (activeIds.has(id) ? Math.max(rank, minimumConstellationLevel(id)) : rank),
         0
     )
 }

@@ -19,7 +19,7 @@ import { resourceApproach, resourceReachable } from './resourcePlacement'
 import type { GameRoom } from './room'
 import { completedResourceWork, workerDecisionMs } from './workerCommands'
 import { approach } from './workerNavigation'
-import { WORKER_REQUEST_RADIUS } from './workerRequestData'
+import { nearbyWorkTargets } from './workerRequestData'
 
 export interface WorkerStepResult {
     done: boolean
@@ -47,27 +47,6 @@ export interface WorkerWorkAdapter {
     ): WorkerStepResult
 }
 
-function nearby<T extends { id: string; position: { x: number; y: number } }>(
-    candidates: T[],
-    target: WorkerWorkTarget
-): T[] {
-    return candidates
-        .filter(
-            (candidate) =>
-                distance(candidate.position, target.position) <=
-                WORKER_REQUEST_RADIUS
-        )
-        .sort((a, b) => {
-            const priority =
-                Number(b.id === target.sourceId) -
-                Number(a.id === target.sourceId)
-            return priority !== 0
-                ? priority
-                : distance(a.position, target.position) -
-                      distance(b.position, target.position)
-        })
-}
-
 function workTarget(
     kind: WorkerWorkTarget['kind'],
     source: {
@@ -84,17 +63,24 @@ function workTarget(
     }
 }
 
-function gatherAdapter(kinds: string[]): WorkerWorkAdapter {
-    const candidates = (room: GameRoom, locationId: string) =>
-        room
-            .adventureForWorkers()
-            .resourceSnapshot(locationId)
-            .filter(
-                (node) =>
-                    kinds.includes(node.kind) &&
-                    node.remaining > 0 &&
-                    (node.source === undefined || node.phase === 'ready')
-            )
+function gatherAdapter(
+    kinds: ReadonlyArray<AdventureResourceNode['kind']>
+): WorkerWorkAdapter {
+    const candidates = (
+        room: GameRoom,
+        locationId: string,
+        sourceId?: string | null
+    ) => {
+        const nodes = room.adventureForWorkers().resourceSnapshot(locationId)
+        const material = nodes.find((node) => node.id === sourceId)?.kind
+        return nodes.filter(
+            (node) =>
+                (material === undefined || node.kind === material) &&
+                kinds.includes(node.kind) &&
+                node.remaining > 0 &&
+                (node.source === undefined || node.phase === 'ready')
+        )
+    }
     return {
         kind: 'resource',
         findTarget(actor, room) {
@@ -106,7 +92,10 @@ function gatherAdapter(kinds: string[]): WorkerWorkAdapter {
             return node === undefined ? undefined : workTarget('resource', node)
         },
         advance(actor, room, target, now, perform) {
-            const node = nearby(candidates(room, target.locationId), target)[0]
+            const node = nearbyWorkTargets(
+                candidates(room, target.locationId, target.sourceId),
+                target
+            )[0]
             return node === undefined
                 ? {
                       done: false,
@@ -167,7 +156,7 @@ function gatherStep(
     stopFieldWorkEnergyWait(actor, 'trial', now)
     const result = perform({ type: 'gather', nodeId: node.id })
     return {
-        done: completedResourceWork(node.source, result),
+        done: completedResourceWork(node, result),
         reason: result.error,
     }
 }
@@ -233,7 +222,7 @@ const farmer: WorkerWorkAdapter = {
         return plot === undefined ? undefined : workTarget('farm', plot)
     },
     advance(actor, room, target, now, perform) {
-        const plots = nearby(
+        const plots = nearbyWorkTargets(
             farmCandidates(room, target.locationId, now),
             target
         )
@@ -305,5 +294,5 @@ export const WORKER_WORK_ADAPTERS: ReadonlyMap<string, WorkerWorkAdapter> =
     new Map([
         ['farmer', farmer],
         ['lumberjack', gatherAdapter(['wood'])],
-        ['miner', gatherAdapter(['stone'])],
+        ['miner', gatherAdapter(['stone', 'iron_ore'])],
     ])

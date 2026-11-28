@@ -179,7 +179,7 @@ function passage(id, link, x, y, arrivalY) {
     )
 }
 
-function walkDistances({ at, height, solid, width }, start, extraWalls) {
+export function walkDistances({ at, height, solid, width }, start, extraWalls) {
     const distance = new Int16Array(width * height).fill(-1)
     const queue = [...start]
     for (const cell of queue) distance[cell] = 0

@@ -279,6 +279,7 @@ describe('adventure gathering and crafting', () => {
             grain: 0,
             herbs: 0,
             scrap: 0,
+            iron_ore: 0,
             wood: 0,
             stone: 0,
             brushwood: 0,

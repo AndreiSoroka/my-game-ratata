@@ -18,6 +18,7 @@ import type { CraftOrderClientMessage } from './craftOrders'
 import type { MarketClientMessage, MarketItemId, MarketSide } from './economy'
 import type { FarmClientMessage, FarmPlotSnapshot } from './farming'
 import type { FarmSupplyClientMessage } from './farmSupply'
+import type { FurnaceClientMessage } from './furnace'
 import type { ItemId } from './index'
 import type { LocalizedMessage } from './locales'
 import type { LightSourceKind } from './portableLights'
@@ -43,6 +44,7 @@ export type AdventureMaterial =
     | 'herbs'
     | 'fiber'
     | 'scrap'
+    | 'iron_ore'
     | 'wood'
     | 'grain'
     | 'stone'
@@ -56,6 +58,7 @@ export type AdventureClientMessage =
     | FarmSupplyClientMessage
     | MarketClientMessage
     | CraftOrderClientMessage
+    | FurnaceClientMessage
     | { type: 'plant_tree'; position: { x: number; y: number } }
     | { type: 'interact'; targetId: string; service?: NpcInteractionService }
     | {

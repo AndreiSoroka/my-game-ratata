@@ -11,7 +11,6 @@ import {
 import { afterEach, expect, it, vi } from 'vitest'
 
 import type { GameCharacter } from '../src/game/character'
-import { takeQuantity } from '../src/game/cityEconomyStock'
 import { CONVERSATION_REACH } from '../src/game/conversationSessions'
 import {
     addInventoryItems,
@@ -236,13 +235,10 @@ it('only uses an affirmative reply in the current merchant conversation', () => 
 })
 
 it.each(CITY_HERB_COLLECTOR_IDS)(
-    'settles the voluntary exchange with %s before stocking the city and keeps the overflow',
+    'settles a voluntary exchange with %s and stores all herbs beyond the purchase limit',
     (id) => {
         const f = setup('silent', id)
         placeShopper(f, 16, CONVERSATION_REACH)
-        const cityBag = required(
-            f.adventure.economy.questInventory(CENTER_LOCATION_ID)
-        )
         const spare = f.stock().capacity - f.stock().stock - 1
         expect(
             addInventoryItems(
@@ -295,13 +291,12 @@ it.each(CITY_HERB_COLLECTOR_IDS)(
                     .slice(-5)
             )
         ).toMatchObject({ status: 'completed' })
-        expect(f.stock().stock).toBe(f.stock().capacity)
-        expect(herbs(f.merchant)).toBe(2)
+        expect(f.stock().stock).toBe(f.stock().capacity + 2)
+        expect(herbs(f.merchant)).toBe(0)
         expect(herbs(f.player.actor)).toBe(0)
         f.player.send(confirm)
-        takeQuantity(cityBag, 'herbs', 1)
-        waitForScenario(() => f.stock().stock === f.stock().capacity, 500)
-        expect(herbs(f.merchant)).toBe(1)
+        expect(f.stock().stock).toBe(f.stock().capacity + 2)
+        expect(herbs(f.merchant)).toBe(0)
         expect(f.wallet.gold).toBe(gold)
     }
 )

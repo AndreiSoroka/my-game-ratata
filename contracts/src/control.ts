@@ -4,6 +4,7 @@ import type {
     PrayerActionId,
     PrayerIntent,
 } from './abilities'
+import type { FurnaceActivitySnapshot } from './furnace'
 import type { Vector2 } from './index'
 
 export type CharacterRelationship = 'self' | 'friendly' | 'hostile'
@@ -58,6 +59,7 @@ export interface CharacterControlSnapshot {
     targetId: string | null
     action?: CharacterAutoAction
     waiting?: AutoActionWaiting
+    furnace?: FurnaceActivitySnapshot
     route?: CharacterRouteSnapshot
 }
 

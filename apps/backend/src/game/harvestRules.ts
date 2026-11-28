@@ -19,9 +19,13 @@ import {
     createItemInstance,
     type InventoryItemInstance,
 } from './inventory'
+import { oreDiscoveryChance } from './oreSight'
 import { reservedInventoryQuantity } from './rewardReservations'
 export const TREE_GROW_MS = 10 * 60_000
 export const STONE_REGROW_MS = 20 * 60_000
+export const MINE_ORE_CHANCE = 0.6
+export const MINE_STONE_CHANCE = 0.8
+export const STONE_ORE_CHANCE = 0.1
 // Twelve divides evenly by every supported strike count in both professions.
 const effortPerYield = 12
 const fieldEffort = new WeakMap<AdventureResourceNode, number>()
@@ -63,6 +67,9 @@ export function harvestOutputs(
     if (operation === 'cut_sapling') {
         return []
     }
+    if (isIronMine(node)) {
+        return [createItemInstance('iron_ore'), createItemInstance('stone')]
+    }
     const outputs = [
         createItemInstance(operation === 'clear_stump' ? 'wood' : node.kind),
     ]
@@ -73,6 +80,10 @@ export function harvestOutputs(
         outputs.push(createItemInstance('brushwood'))
     }
     return outputs
+}
+
+function isIronMine(node: AdventureResourceNode): boolean {
+    return node.source === 'stone' && node.kind === 'iron_ore'
 }
 
 function isStandingTreeHarvest(
@@ -95,20 +106,30 @@ export function isFieldStrikeHarvest(
 export function commitGatherYield(
     actor: GameCharacter,
     node: AdventureResourceNode,
-    operation: GatherOperation
-): InventoryItemInstance[] | undefined {
+    operation: GatherOperation,
+    random: () => number = Math.random
+): { complete: boolean; outputs: InventoryItemInstance[] } | undefined {
     if (
         isFieldStrikeHarvest(node, operation) &&
         !advanceFieldEffort(actor, node)
     ) {
-        return []
+        return { complete: false, outputs: [] }
     }
-    const outputs = harvestOutputs(node, operation)
+    const possible = harvestOutputs(node, operation)
+    const outputs = isIronMine(node)
+        ? possible.filter(
+              (item) =>
+                  random() <
+                  (item.itemId === 'iron_ore'
+                      ? oreDiscoveryChance(actor, MINE_ORE_CHANCE)
+                      : MINE_STONE_CHANCE)
+          )
+        : possible
     if (!addInventoryItems(actor.inventory, outputs)) {
         return undefined
     }
     fieldEffort.delete(node)
-    return outputs
+    return { complete: true, outputs }
 }
 
 function advanceFieldEffort(

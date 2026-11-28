@@ -9,7 +9,6 @@ import {
     depositStockSupplies,
     periodMs,
     recordStockDelivery,
-    recordWarehouseDelivery,
     replenishStock,
     takeQuantity,
     transferQuantity,
@@ -20,7 +19,6 @@ import {
     type AdventureRecipeId,
     getWorldLocationDefinition,
     ITEM_DEFINITIONS,
-    type ItemId,
     type MarketClientMessage,
     type MarketRow,
     type MarketSnapshot,
@@ -31,6 +29,7 @@ import {
 import type { PlayerAdventure } from './adventureState'
 import type { GameCharacter } from './character'
 import { marketCapacity, prepareTrade, rejected } from './cityMarketRules'
+import { cityWarehouseAccess } from './cityWarehouse'
 import {
     addInventoryItems,
     countInventoryItem,
@@ -45,9 +44,16 @@ export interface MarketResult {
     error: string | null
 }
 
-/** Session-owned finite warehouses; snapshots and quotes never mutate stock. */
+/** Session-owned warehouses of real items; snapshots and quotes never mutate stock. */
 export class CityEconomyService {
     private readonly cities = new Map<string, CityState>()
+    private readonly warehouse = cityWarehouseAccess((id) =>
+        this.cities.get(id)
+    )
+    public readonly depositWarehouseMaterials = this.warehouse.depositMaterials
+    public readonly warehouseHasMaterials = this.warehouse.hasMaterials
+    public readonly consumeWarehouseMaterials = this.warehouse.consumeMaterials
+    public readonly recordQuestDelivery = this.warehouse.recordDelivery
 
     public depositHerbs(actor: GameCharacter, now: number): void {
         this.depositSupplies(actor, 'herbalist', now)
@@ -69,17 +75,6 @@ export class CityEconomyService {
         return this.cities.get(cityId)?.inventory
     }
 
-    public recordQuestDelivery(
-        cityId: string,
-        itemId: ItemId,
-        quantity: number,
-        now: number
-    ): void {
-        const city = this.cities.get(cityId)
-        if (city !== undefined) {
-            recordWarehouseDelivery(city, itemId, quantity, now)
-        }
-    }
     public readonly customerOrders = new CustomerOrders(
         (id) => this.cities.get(id),
         (id, now) => this.snapshot(id, now)
@@ -100,16 +95,14 @@ export class CityEconomyService {
         for (const cityId of cityIds) {
             const inventory: InventoryItemInstance[] = []
             for (const row of CITY_COMMODITIES) {
-                addInventoryItems(
-                    inventory,
-                    [
-                        createItemInstance(
-                            row.itemId,
-                            Math.floor(row.target / 2)
-                        ),
-                    ],
-                    Infinity
-                )
+                const quantity = row.startingStock ?? Math.floor(row.target / 2)
+                if (quantity > 0) {
+                    addInventoryItems(
+                        inventory,
+                        [createItemInstance(row.itemId, quantity)],
+                        Infinity
+                    )
+                }
             }
             this.cities.set(cityId, {
                 inventory,

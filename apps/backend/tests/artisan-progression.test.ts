@@ -3,10 +3,12 @@ import {
     ARTISAN_MINING_STARS,
     ARTISAN_STARS,
     MASTERY_REWARDS,
+    masteryTotalExperience,
     parseMasteryExperience,
 } from '@my-game-ratata/contracts'
 import { describe, expect, it } from 'vitest'
 
+import { awardArtisanPractice } from '../src/game/artisanPractice'
 import {
     recordStoneHarvest,
     recordWoodHarvest,
@@ -16,6 +18,7 @@ import { constellationWireId } from '../src/game/constellationNodes'
 import { hasStar } from '../src/game/constellations'
 import { effectiveMaxEnergy } from '../src/game/effectiveResources'
 import { retainMasteryExperience } from '../src/game/masteryLoss'
+import { oreDiscoveryChance } from '../src/game/oreSight'
 import { prepareConstellationLayout } from '../src/game/personalConstellationSky'
 import { snapshotProgression } from '../src/game/progressionObservation'
 import { abilityHero } from './abilityTestHelpers'
@@ -182,7 +185,7 @@ describe('independent Artisan mining practice', () => {
             actor.progression.constellations.opened.add(id)
         }
         for (let index = 0; index < 28; index++) {
-            recordStoneHarvest(actor, false, index)
+            recordStoneHarvest(actor, false, index, () => 0)
             expect(hasStar(actor, miner.endurance)).toBe(index === 27)
         }
         const practice = parseMasteryExperience('700')
@@ -198,4 +201,36 @@ describe('independent Artisan mining practice', () => {
         expect(hasStar(actor, miner.endurance)).toBe(false)
         expect(effectiveMaxEnergy(actor)).toBe(energy)
     })
+
+    it.each([0, 0.85])(
+        'chooses one of the two final stars from the opening roll %s',
+        (roll) => {
+            const actor = abilityHero('vanguard')
+            const energy = effectiveMaxEnergy(actor)
+            actor.progression.constellations.opened.add(root)
+            actor.progression.masteries.artisan.level = 5
+            const rankFour = masteryTotalExperience(4)
+            const rankFive = masteryTotalExperience(5)
+            awardArtisanPractice(actor, 'stone', rankFour, () => roll)
+            expect(hasStar(actor, miner.endurance)).toBe(roll < 0.5)
+            expect(effectiveMaxEnergy(actor)).toBe(
+                energy + (roll < 0.5 ? 20 : 0)
+            )
+            expect(hasStar(actor, miner.oreSight)).toBe(roll >= 0.5)
+            expect(oreDiscoveryChance(actor, 0.1)).toBeCloseTo(
+                roll >= 0.5 ? 0.2 : 0.1
+            )
+            expect(oreDiscoveryChance(actor, 0.6)).toBeCloseTo(
+                roll >= 0.5 ? 0.7 : 0.6
+            )
+            awardArtisanPractice(
+                actor,
+                'stone',
+                rankFive - rankFour,
+                () => roll
+            )
+            expect(hasStar(actor, miner.endurance)).toBe(true)
+            expect(hasStar(actor, miner.oreSight)).toBe(true)
+        }
+    )
 })

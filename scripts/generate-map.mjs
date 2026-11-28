@@ -21,6 +21,7 @@ import { createWorldInteractions } from './generate-interactions.mjs'
 import { createHarvestMetadata } from './generate-resources.mjs'
 import { createEncounterMetadata } from './generate-encounters.mjs'
 import { addDungeonTower, towerTileset } from './generate-dungeons.mjs'
+import { addIronMine, ironMineTileset } from './generate-iron-mine.mjs'
 import { WORLD_GENERATION_SETTINGS } from './generate-world-settings.mjs'
 import {
     doorwayGid,
@@ -514,6 +515,7 @@ export function generateWorldMap(definition, options = {}) {
               anchors
           )
         : undefined
+    if (options.ironMine) addIronMine(settlementContext, definition.id)
     pruneOverwrittenProps(settlementContext)
     connectFences(settlementContext)
     const interactions = createWorldInteractions(
@@ -762,6 +764,7 @@ export function generateWorldMap(definition, options = {}) {
             { firstgid: soilGid, source: 'tilesets/Novogorod/soil.json' },
             { firstgid: doorwayGid, source: 'tilesets/Novogorod/doorway.json' },
             ...(dungeonPassages === undefined ? [] : [towerTileset]),
+            ...(options.ironMine ? [ironMineTileset] : []),
         ],
         tilewidth: 16,
         type: 'map',

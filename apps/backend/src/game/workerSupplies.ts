@@ -7,9 +7,10 @@ import type { NavigationService } from './navigation'
 export const supplyMerchantId = 'npc_merchant_1'
 export const fieldSupplyItems = {
     lumberjack: ['wood', 'brushwood'],
-    miner: ['stone'],
+    miner: ['stone', 'iron_ore'],
 } as const
 export type FieldSupplierJob = keyof typeof fieldSupplyItems
+export type FieldWorkMaterial = 'wood' | 'stone' | 'iron_ore'
 
 export function createWorkerDelivery(
     economy: () => CityEconomyService,
@@ -59,7 +60,7 @@ function deliverFieldSupplies(
     const accepted = economy.depositSupplies(actor, job, now)
     return {
         accepted,
-        error: accepted ? null : 'Нет припасов или места в городском запасе.',
+        error: accepted ? null : 'Нет припасов для городского склада.',
         events: [],
     }
 }

@@ -1,6 +1,7 @@
 import {
     type AdventureClientMessage,
     type AdventureTradeItemId,
+    type FurnaceInput,
     isQuestRewardMode,
 } from '@my-game-ratata/contracts'
 
@@ -31,6 +32,8 @@ export function isAdventureCommand(message: {
         'craft_order_place',
         'craft_order_claim',
         'craft_order_cancel',
+        'furnace_start',
+        'furnace_collect',
     ].includes(message.type)
 }
 
@@ -38,17 +41,9 @@ export function parseExtraCommand(
     record: Record<string, unknown>
 ): ParseResult {
     const type = record['type']
-    const service = parseNpcInteractionService(record)
+    const service = parseAdventureServiceCommand(record)
     if (service !== undefined) {
         return service
-    }
-    const order = parseCraftOrderCommand(record)
-    if (order !== undefined) {
-        return order
-    }
-    const economy = parseEconomyCommand(record)
-    if (economy !== undefined) {
-        return economy
     }
     if (type === 'dash') {
         return { message: { type } }
@@ -68,6 +63,50 @@ export function parseExtraCommand(
         return parseDialogueChoice(choiceId, record['rewardMode'])
     }
     return parseResourceCommand(record)
+}
+
+function parseAdventureServiceCommand(record: Record<string, unknown>) {
+    const type = record['type']
+    return type === 'furnace_start' || type === 'furnace_collect'
+        ? parseFurnaceCommand(type, record)
+        : (parseNpcInteractionService(record) ??
+              parseCraftOrderCommand(record) ??
+              parseEconomyCommand(record))
+}
+
+function parseFurnaceCommand(
+    type: 'furnace_start' | 'furnace_collect',
+    record: Record<string, unknown>
+): ParseResult {
+    const { furnaceId, requestId, fuel, input } = record
+    const invalid = { error: 'Invalid furnace command.' }
+    if (!validId(furnaceId) || !validId(requestId)) {
+        return invalid
+    }
+    if (type === 'furnace_collect') {
+        return { message: { type, furnaceId, requestId } }
+    }
+    if (fuel !== 'wood' && fuel !== 'brushwood') {
+        return invalid
+    }
+    const parsed = parseFurnaceInput(input)
+    return parsed === undefined
+        ? invalid
+        : { message: { type, furnaceId, requestId, fuel, input: parsed } }
+}
+
+function parseFurnaceInput(value: unknown): FurnaceInput | undefined {
+    if (value === null || typeof value !== 'object' || !('kind' in value)) {
+        return undefined
+    }
+    if (value.kind === 'ore') {
+        return { kind: 'ore' }
+    }
+    return value.kind === 'item' &&
+        'instanceId' in value &&
+        validId(value.instanceId)
+        ? { kind: 'item', instanceId: value.instanceId }
+        : undefined
 }
 
 function parseWorldInteraction(

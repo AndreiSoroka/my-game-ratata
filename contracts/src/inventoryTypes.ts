@@ -1,3 +1,4 @@
+import type { Vector2 } from './index'
 import type { EquipmentSlotId, ItemId } from './inventory'
 import type { LightSourceKind } from './portableLights'
 export interface ItemInstanceSnapshot {
@@ -5,6 +6,13 @@ export interface ItemInstanceSnapshot {
     durability?: number
     instanceId: string
     itemId: ItemId
+}
+
+export interface WorldItemSnapshot {
+    quantity?: number
+    id: string
+    itemId: ItemId
+    position: Vector2
 }
 
 export type EquipmentSnapshot = Partial<

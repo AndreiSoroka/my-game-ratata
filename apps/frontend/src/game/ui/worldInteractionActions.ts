@@ -61,6 +61,7 @@ export function worldInteractionActions(
         water: tGame('game.world.drink'),
         bell: tGame('game.world.awaken'),
         quest_board: tGame('game.quests.readBoard'),
+        furnace: tGame('game.world.furnaceOpen'),
     }
     return nearestByKind(objects, (target) => target.kind, distance).map((target) => {
         if (target.kind === 'door') {

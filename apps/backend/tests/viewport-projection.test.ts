@@ -75,6 +75,7 @@ function adventure(): AdventureSnapshot {
             herbs: 0,
             fiber: 0,
             scrap: 0,
+            iron_ore: 0,
             wood: 0,
             grain: 0,
             stone: 0,

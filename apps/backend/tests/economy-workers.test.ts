@@ -100,34 +100,46 @@ it('keeps supplies on the worker when dead, too far, blocked by a request, or wi
     expect(absent.service.snapshot(absent.worker.id).gold).toBe(20)
 })
 
-it('fells a whole tree near the stock target and delivers surplus before another trip', () => {
+it('delivers a whole tree above the market limit and starts the next trip only below the target', () => {
     const test = economyWorkerFixture([
         source('tree'),
         source('tree', { x: 248, y: 72 }, 'next-tree'),
+        source('tree', { x: 248, y: 136 }, 'last-tree'),
     ])
     test.stockTo('wood', 19)
     test.run(120_000)
-    expect(test.row('wood').stock).toBe(20)
+    expect(test.row('wood')).toMatchObject({ stock: 27, capacity: 24 })
     expect(test.remaining('tree')).toBe(0)
-    expect(countInventoryItem(test.worker.inventory, 'wood')).toBe(7)
+    expect(countInventoryItem(test.worker.inventory, 'wood')).toBe(0)
     expect(readWorkerActivity(test.worker)?.text).toContain('на площади')
     expect(
         Math.hypot(test.worker.position.x - 56, test.worker.position.y - 120)
     ).toBeLessThan(18)
-    test.advanceTo(300_000)
-    test.run(20_000)
+    test.advanceTo(2_100_000)
+    test.run(1_000)
     expect(test.row('wood').stock).toBe(20)
     expect(test.remaining('next-tree')).toBe(8)
-    expect(countInventoryItem(test.worker.inventory, 'wood')).toBe(6)
+
+    test.advanceTo(2_400_000)
+    test.run(120_000)
+    expect(test.row('wood').stock).toBe(27)
+    const secondTrip = [
+        test.remaining('next-tree'),
+        test.remaining('last-tree'),
+    ]
+    expect(secondTrip).toContain(0)
+    expect(secondTrip).toContain(8)
+    expect(countInventoryItem(test.worker.inventory, 'wood')).toBe(0)
     expect(readWorkerActivity(test.worker)?.text).toContain('у лавки')
     expect(
         Math.hypot(test.worker.position.x - 56, test.worker.position.y - 200)
     ).toBeLessThan(18)
-    test.advanceTo(600_000)
-    test.run(20_000)
-    expect(test.row('wood').stock).toBe(20)
-    expect(test.remaining('next-tree')).toBe(8)
-    expect(countInventoryItem(test.worker.inventory, 'wood')).toBe(5)
+    test.advanceTo(4_800_000)
+    test.run(120_000)
+    expect(test.row('wood').stock).toBe(27)
+    expect(test.remaining('next-tree')).toBe(0)
+    expect(test.remaining('last-tree')).toBe(0)
+    expect(countInventoryItem(test.worker.inventory, 'wood')).toBe(0)
     expect(readWorkerActivity(test.worker)?.text).toContain('у гильдии')
     expect(
         Math.hypot(test.worker.position.x - 56, test.worker.position.y - 280)
@@ -142,8 +154,8 @@ it('finishes the current tree when another supplier fills the timber reserve', (
     test.stockTo('wood', 20)
     test.run(100_000)
     expect(test.remaining('tree')).toBe(0)
-    expect(countInventoryItem(test.worker.inventory, 'wood')).toBe(8)
-    expect(test.row('wood').stock).toBe(20)
+    expect(countInventoryItem(test.worker.inventory, 'wood')).toBe(0)
+    expect(test.row('wood').stock).toBe(28)
     expect(test.row('brushwood').stock).toBe(7)
     expect(readWorkerActivity(test.worker)?.reason).toBe('stock_sufficient')
 })
@@ -209,13 +221,18 @@ it('covers three hours of twelve-log baseline consumption after filling the real
         { plantable: true }
     )
     test.run(280_000)
-    expect(test.row('wood').stock).toBe(20)
-    for (let interval = 1; interval <= 36; interval += 1) {
-        test.run(interval * 300_000 - test.now())
-        expect(test.row('wood').stock).toBe(19)
-        test.run(170_000)
-        expect(test.row('wood').stock).toBe(20)
+    const startingStock = test.row('wood').stock
+    let consumed = 0
+    let delivered = 0
+    for (let interval = 1; interval <= 18; interval += 1) {
+        test.run(600_000)
+        const stock = test.row('wood')
+        expect(stock.stock).toBeGreaterThanOrEqual(19)
+        consumed += stock.consumedLast10Minutes
+        delivered += stock.deliveredLast10Minutes
     }
+    expect(consumed).toBe(36)
+    expect(test.row('wood').stock).toBe(startingStock + delivered - consumed)
     expect(test.row('wood').consumptionPer10Minutes).toBe(2)
     expect(test.service.snapshot(test.worker.id).gold).toBe(20)
 })

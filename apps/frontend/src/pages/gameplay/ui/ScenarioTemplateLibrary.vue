@@ -26,9 +26,6 @@ const emit = defineEmits<{
 const selectedId = ref<ScenarioTemplateId>('lumberjack')
 const parameters = ref<ScenarioTemplateParameters>({})
 const selected = computed(() => scenarioTemplates.find((entry) => entry.id === selectedId.value)!)
-const stoneTemplate = computed(
-    () => selectedId.value === 'miner' && (parameters.value.resource ?? 'stone') === 'stone'
-)
 const coverAbilities = computed(() =>
     props.abilities.filter((id) => scenarioAbilityTargets(id).includes('self'))
 )
@@ -124,17 +121,6 @@ function copy(): void {
                 @change="setPlot"
             />
             <label v-if="selectedId === 'miner'">
-                {{ tGame('game.automation.resource') }}
-                <UiSelect
-                    :border-width="4"
-                    :model-value="parameters.resource ?? 'stone'"
-                    @update:model-value="parameters.resource = $event"
-                >
-                    <option value="stone">{{ tGame('game.character.stone') }}</option>
-                    <option value="scrap">{{ tGame('game.automation.scrapMetal') }}</option>
-                </UiSelect>
-            </label>
-            <label v-if="stoneTemplate">
                 {{ tGame('game.automation.howMuchGather') }}
                 <UiSelect
                     :border-width="4"
@@ -150,7 +136,7 @@ function copy(): void {
             <UiNumberInput
                 v-if="
                     selectedId === 'lumberjack' ||
-                    (selectedId === 'miner' && (!stoneTemplate || parameters.amount !== undefined))
+                    (selectedId === 'miner' && parameters.amount !== undefined)
                 "
                 :model-value="parameters.amount ?? 3"
                 :label="tGame('game.trade.quantity')"

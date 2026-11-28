@@ -47,7 +47,6 @@ import type {
     EquipmentActionKind,
     EquipmentSlotId,
     InventoryActionKind,
-    ItemId,
 } from './inventory'
 import type { CharacterTheftSnapshot, TheftClientMessage } from './theft'
 export * from './theft'
@@ -81,6 +80,7 @@ export * from './adventure'
 export * from './environment'
 export * from './farming'
 export * from './farms'
+export * from './furnace'
 export * from './graves'
 import type { HealthSnapshot } from './health'
 export * from './health'
@@ -227,13 +227,6 @@ export interface CharacterSnapshot extends CharacterInventorySnapshot {
     tags: string[]
     velocity: Vector2
     visualId: CharacterVisualId
-}
-
-export interface WorldItemSnapshot {
-    quantity?: number
-    id: string
-    itemId: ItemId
-    position: Vector2
 }
 
 export interface MapSummary {

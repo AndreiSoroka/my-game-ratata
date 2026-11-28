@@ -17,6 +17,9 @@ import {
 import { capacityFor } from '../game/harvestData'
 import {
     harvestOutputs,
+    MINE_ORE_CHANCE,
+    MINE_STONE_CHANCE,
+    STONE_ORE_CHANCE,
     STONE_REGROW_MS,
     TREE_GROW_MS,
 } from '../game/harvestRules'
@@ -50,6 +53,16 @@ export function knowledgeFactValues(): Readonly<Record<string, number>> {
         'forestry.growthMs': TREE_GROW_MS,
         'forestry.sapling.stackLimit': ITEM_DEFINITIONS.sapling.maxStack ?? 1,
         'mining.regrowthMs': STONE_REGROW_MS,
+        'mining.minePortions': capacityFor('stone', undefined),
+        'mining.mineOreChancePercent': Math.round(MINE_ORE_CHANCE * 100),
+        'mining.mineStoneChancePercent': Math.round(MINE_STONE_CHANCE * 100),
+        'mining.mineEmptyChancePercent': Math.round(
+            (1 - MINE_ORE_CHANCE) * (1 - MINE_STONE_CHANCE) * 100
+        ),
+        'mining.stoneOreChancePercent': Math.round(STONE_ORE_CHANCE * 100),
+        'mining.oreSightBonusPercent': Math.round(
+            ARTISAN_MINING_RULES.oreChanceBonus * 100
+        ),
         'mining.strikesPerStone': ARTISAN_MINING_RULES.baseStrikes,
         'mining.handStrikesPerStone': ARTISAN_MINING_RULES.handStrikes,
         'mining.masterStrikesPerStone': ARTISAN_MINING_RULES.masterStrikes,

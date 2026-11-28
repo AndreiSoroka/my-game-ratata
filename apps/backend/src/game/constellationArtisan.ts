@@ -89,6 +89,16 @@ const miner = [
         ],
     },
     {
+        id: ARTISAN_MINING_STARS.oreSight,
+        name: 'Зоркий глаз на руду',
+        description:
+            'Шанс найти железную руду при добыче камня или в руднике выше на 10 процентных пунктов.',
+        english: [
+            'Keen Eye for Ore',
+            'Finding iron ore in stone or at the mine is 10 percentage points more likely.',
+        ],
+    },
+    {
         id: ARTISAN_MINING_STARS.endurance,
         name: 'Выносливость каменщика',
         description: `Максимальный запас энергии увеличен на ${String(ARTISAN_MINING_RULES.energyBonus)} единиц.`,
@@ -116,7 +126,17 @@ function branchStars(
     }))
 }
 
-export const artisanStars = [...branchStars(lumberjack), ...branchStars(miner)]
+const miningChoiceLevel = ARTISAN_MINING_RULES.finalChoiceLevel
+const miningStars = branchStars(miner).map((node) =>
+    node.minimumLevel >= miningChoiceLevel
+        ? {
+              ...node,
+              minimumLevel: miningChoiceLevel,
+              parents: [ARTISAN_MINING_STARS.twoStrikes],
+          }
+        : node
+)
+export const artisanStars = [...branchStars(lumberjack), ...miningStars]
 
 export const artisanEnglishText: Readonly<Record<string, StarText>> = {
     [root]: [
@@ -138,4 +158,5 @@ export const artisanTemplatePositions: Readonly<Record<string, SkyPoint>> = {
     [ARTISAN_MINING_STARS.economy]: { x: -340, y: 425 },
     [ARTISAN_MINING_STARS.twoStrikes]: { x: -550, y: 575 },
     [ARTISAN_MINING_STARS.endurance]: { x: -545, y: 860 },
+    [ARTISAN_MINING_STARS.oreSight]: { x: -835, y: 655 },
 }

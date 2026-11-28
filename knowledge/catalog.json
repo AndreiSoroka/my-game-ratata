@@ -882,7 +882,7 @@
             "sources": [
                 "apps/backend/src/game/harvestRules.ts",
                 "apps/backend/src/game/harvestWork.ts",
-                "apps/backend/src/game/workerBrushwood.ts"
+                "apps/backend/src/game/workerForaging.ts"
             ],
             "checks": [
                 "apps/backend/tests/forest-resources.test.ts",
@@ -1258,7 +1258,14 @@
             "id": "mining.stone",
             "file": "mining/stone.md",
             "audiences": ["common"],
-            "aliases": ["кирка", "камень", "каменная залежь", "добывать"],
+            "aliases": [
+                "кирка",
+                "камень",
+                "каменная залежь",
+                "добывать",
+                "рудник",
+                "железная руда"
+            ],
             "sources": [
                 "apps/backend/src/game/harvestRules.ts",
                 "apps/backend/src/game/harvestWork.ts",
@@ -1267,7 +1274,8 @@
             ],
             "checks": [
                 "apps/backend/tests/harvesting.test.ts",
-                "apps/backend/tests/forest-resources.test.ts"
+                "apps/backend/tests/forest-resources.test.ts",
+                "apps/backend/tests/iron-mine.test.ts"
             ],
             "facts": {}
         },
@@ -1278,7 +1286,8 @@
             "aliases": [
                 "сколько сил на камень",
                 "восстановление залежи",
-                "темп кирки"
+                "темп кирки",
+                "шанс железной руды"
             ],
             "extends": "mining.stone",
             "sources": [
@@ -1288,7 +1297,8 @@
             ],
             "checks": [
                 "apps/backend/tests/harvesting.test.ts",
-                "apps/backend/tests/forest-resources.test.ts"
+                "apps/backend/tests/forest-resources.test.ts",
+                "apps/backend/tests/iron-mine.test.ts"
             ],
             "facts": {
                 "mining.strikesPerStone": 4,
@@ -1298,7 +1308,13 @@
                 "mining.pickaxe.economyEnergy": 10.5,
                 "mining.pickaxe.durationMs": 2000,
                 "mining.pickaxe.wear": 1,
-                "mining.regrowthMs": 1200000
+                "mining.regrowthMs": 1200000,
+                "mining.minePortions": 8,
+                "mining.mineOreChancePercent": 60,
+                "mining.mineStoneChancePercent": 80,
+                "mining.mineEmptyChancePercent": 8,
+                "mining.stoneOreChancePercent": 10,
+                "mining.oreSightBonusPercent": 10
             }
         },
         {

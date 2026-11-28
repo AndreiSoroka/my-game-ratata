@@ -9,7 +9,7 @@ import { workshopFor } from '@my-game-ratata/contracts'
 
 import { adventureRecipes } from './adventureResources'
 import type { GameCharacter } from './character'
-import { type CityState } from './cityEconomyStock'
+import { type CityState, recordStockDelivery } from './cityEconomyStock'
 import type { CustomerOrders } from './customerOrders'
 import {
     addInventoryItems,
@@ -150,26 +150,15 @@ export class ProductionWorkOrders {
             return true
         }
         const city = this.getCity(actor.locationId)
-        const row = this.snapshot(actor.locationId, now)?.rows.find(
-            (candidate) => candidate.itemId === order.itemId
-        )
         if (
             city === undefined ||
-            row === undefined ||
-            row.stock + itemQuantity(produced) > row.capacity ||
             !addInventoryItems(city.inventory, [produced], Infinity)
         ) {
             return false
         }
         resetMartyrStreak(actor)
         actor.inventory.splice(actor.inventory.indexOf(produced), 1)
-        city.history.push({
-            at: now,
-            itemId: order.itemId,
-            quantity: itemQuantity(produced),
-            kind: 'delivery',
-        })
-        city.revision += 1
+        recordStockDelivery(city, order.itemId, itemQuantity(produced), now)
         this.orders.delete(actor.id)
         return true
     }

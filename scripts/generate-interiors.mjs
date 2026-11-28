@@ -127,7 +127,14 @@ export function addInteriorBuilding(ctx, definition) {
         furniture(w - 2, 1, 1, 1, [kind === 'chapel' ? 6 : 2])
         furniture(w - 2, 2, 1, 1, [3])
     }
-    furniture(w - 2, h - 3, 1, 1, [kind === 'smithy' ? 4 : 42])
+    const furnace = kind === 'smithy' ? [x + w - 3, y + h - 3] : undefined
+    if (furnace) {
+        const [fx, fy] = furnace
+        solid[at(fx, fy)] = 1
+        solid[at(fx + 1, fy)] = 1
+    } else {
+        furniture(w - 2, h - 3, 1, 1, [42])
+    }
     return {
         object: {
             id,
@@ -158,5 +165,6 @@ export function addInteriorBuilding(ctx, definition) {
         threshold: [x + door, y + h - 1],
         front: [x + door, y + h],
         destinations: [[x + door, y + h - 1], ...protectedTiles],
+        furnace,
     }
 }

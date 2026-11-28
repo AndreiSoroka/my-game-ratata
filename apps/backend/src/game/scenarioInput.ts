@@ -54,7 +54,7 @@ export function releaseScenarioInput(
     receivedAt?: number
 ): null {
     if (!running) {
-        cancelCharacterControl(actor)
+        cancelCharacterControl(actor, { preserveFurnace: true })
     }
     actor.setMoveInput({ x: 0, y: 0 }, receivedAt)
     return null

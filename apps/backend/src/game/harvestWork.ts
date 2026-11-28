@@ -3,12 +3,10 @@ import {
     ARTISAN_STARS,
     type GameEventPayload,
     type GatherOperation,
-    TREE_PROFILES,
     type Vector2,
 } from '@my-game-ratata/contracts'
 
 import type { PlayerAdventure } from './adventureState'
-import { recordStoneHarvest, recordWoodHarvest } from './artisanProgression'
 import type { GameCharacter } from './character'
 import { hasStar } from './constellations'
 import { effectiveMaxEnergy } from './effectiveResources'
@@ -25,13 +23,11 @@ import {
     isFieldStrikeHarvest,
     operationMatches,
 } from './harvestRules'
-import {
-    canAddInventoryItems,
-    createItemInstance,
-    type InventoryItemInstance,
-} from './inventory'
+import { type HarvestDrops, recordFieldYield } from './harvestYield'
+import { canAddInventoryItems, type InventoryItemInstance } from './inventory'
 import { resetMartyrStreak } from './martyr'
 export { STONE_REGROW_MS, stumpBounds, TREE_GROW_MS } from './harvestRules'
+export type { HarvestDrops } from './harvestYield'
 
 import { recordFieldWorkSwing } from './fieldWorkRecovery'
 import { wearItem } from './itemDurability'
@@ -49,14 +45,6 @@ export interface GatherInspection {
     reason?: string
     reasonCode?: 'energy' | 'capacity' | 'tool'
     tool?: InventoryItemInstance | undefined
-}
-export interface HarvestDrops {
-    random: () => number
-    drop: (
-        actor: GameCharacter,
-        item: InventoryItemInstance,
-        node: AdventureResourceNode
-    ) => void
 }
 export function workReady(
     actor: GameCharacter,
@@ -190,11 +178,12 @@ export function resolveGather(
     if (work === undefined) {
         return []
     }
-    const outputs = commitGatherYield(actor, node, operation)
-    if (outputs === undefined) {
+    const portion = commitGatherYield(actor, node, operation, drops?.random)
+    if (portion === undefined) {
         return rejectWork(state, 'В рюкзаке нет места для всей добычи.')
     }
     parkCart(actor)
+    const { complete, outputs } = portion
     resetMartyrStreak(actor)
     recordLifeWorkSpend(actor, actor.drainEnergy(work.energy), now)
     workAnimation(actor, state, now, work.duration)
@@ -202,11 +191,10 @@ export function resolveGather(
     const broken =
         work.tool === undefined ? false : wearItem(work.tool, work.wear)
     const fieldStrike = isFieldStrikeHarvest(node, operation)
-    const complete = !fieldStrike || outputs.length > 0
     let strike: GameEventPayload | undefined
     if (fieldStrike) {
         recordFieldWorkSwing(actor, now, work.duration)
-        strike = fieldStrikeEvent(actor, node, complete)
+        strike = fieldStrikeEvent(actor, node, complete, outputs.length > 0)
     }
     if (complete) {
         completeGatherOperation(node, operation, now)
@@ -223,7 +211,7 @@ export function resolveGather(
         collisionBounds
     )
     if (strike !== undefined) {
-        if (complete) {
+        if (outputs.length > 0) {
             events.push(...recordFieldYield(actor, node, now, drops))
         }
         events.push(strike)
@@ -231,37 +219,6 @@ export function resolveGather(
     return events
 }
 
-function recordFieldYield(
-    actor: GameCharacter,
-    node: AdventureResourceNode,
-    now: number,
-    drops?: HarvestDrops
-): GameEventPayload[] {
-    if (node.source === 'stone') {
-        return recordStoneHarvest(actor, node.remaining === 0, now)
-    }
-    dropTreeLoot(actor, node, drops)
-    return recordWoodHarvest(actor, node.remaining === 0, now)
-}
-
-function dropTreeLoot(
-    actor: GameCharacter,
-    node: AdventureResourceNode,
-    drops?: HarvestDrops
-): void {
-    if (node.treeProfile === undefined || drops === undefined) {
-        return
-    }
-    for (const loot of TREE_PROFILES[node.treeProfile].sideDrops) {
-        if (drops.random() < loot.chance) {
-            drops.drop(
-                actor,
-                createItemInstance(loot.itemId, loot.quantity),
-                node
-            )
-        }
-    }
-}
 export function rejectWork(
     state: PlayerAdventure,
     text: string

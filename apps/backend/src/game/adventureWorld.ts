@@ -65,7 +65,7 @@ export function adventureWorldOptions(world: () => WorldLocations) {
             drop: (actor: GameCharacter, item: InventoryItemInstance) =>
                 world()
                     .get(actor.locationId)
-                    .inventory.dropItemNear(item, actor.position),
+                    .inventory.dropItemNear(item, actor.position, actor.id),
         },
     }
 }

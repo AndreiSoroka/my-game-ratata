@@ -27,11 +27,12 @@ import { overlaps } from './resourcePlacement'
 import { availableInventoryQuantity } from './rewardReservations'
 import { canPerformSkillAction } from './skillProgression'
 import { initialCartStorage } from './worldCart'
-import type { WorldChest } from './worldChest'
+import { isFixedLootContainer, type WorldChest } from './worldChest'
 import {
     dropPosition,
     generateChestContents,
     generateFarmSupplyContents,
+    isPointInZones,
 } from './worldInventoryHelpers'
 import { withWorldSound } from './worldSound'
 
@@ -102,6 +103,22 @@ export function chestRefusalNotice(
     text: string
 ): GameEventPayload[] {
     return [{ kind: 'notice', actorId, audienceIds: [actorId], text }]
+}
+
+export function fixedLootContainersHitBy(
+    chests: Iterable<WorldChest>,
+    actor: GameCharacter,
+    navigation: NavigationService
+): WorldChest[] {
+    return Array.from(chests).filter((chest) => {
+        const { position, bounds } = chest
+        const from = actor.position
+        return (
+            isFixedLootContainer(chest) &&
+            isPointInZones(position, actor.attackZones) &&
+            chestHasLineOfSight(from, position, navigation, undefined, bounds)
+        )
+    })
 }
 
 export function chestCapacity(chest: WorldChest): number | undefined {

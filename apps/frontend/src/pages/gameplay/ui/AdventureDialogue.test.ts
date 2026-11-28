@@ -39,6 +39,7 @@ const adventure: AdventureSnapshot = {
         wood: 0,
         fiber: 0,
         scrap: 0,
+        iron_ore: 0,
         stone: 0,
         brushwood: 0,
         sapling: 0,

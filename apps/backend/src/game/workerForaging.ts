@@ -1,27 +1,21 @@
-import type { MarketRow } from '@my-game-ratata/contracts'
-
 import type { GameCharacter } from './character'
-import { countInventoryItem } from './inventory'
 import { distance } from './math'
 import type { GameRoom } from './room'
 import { executeWorkerAdventure } from './workerCommands'
 import { pickupRadius } from './worldPickup'
 
-export function pickUpWorkerBrushwood(
+export function pickUpWorkerMaterial(
     actor: GameCharacter,
     room: GameRoom,
-    row: MarketRow | undefined,
+    material: 'brushwood' | 'iron_ore',
     now: number
 ): void {
-    if (!canCollectBrushwood(actor, row)) {
-        return
-    }
     const navigation = room.navigationFor(actor)
     const nearby = room
-        .scenarioEnvironment(actor)
+        .scenarioEnvironment(actor, material === 'iron_ore')
         .items.filter(
             (item) =>
-                item.itemId === 'brushwood' &&
+                item.itemId === material &&
                 distance(actor.position, item.position) <= pickupRadius &&
                 navigation.hasLineOfSight(actor.position, item.position)
         )
@@ -43,12 +37,8 @@ export function pickUpWorkerBrushwood(
 export function gatherWorkerBrushwood(
     actor: GameCharacter,
     room: GameRoom,
-    row: MarketRow | undefined,
     now: number
 ): boolean {
-    if (!canCollectBrushwood(actor, row)) {
-        return false
-    }
     const service = room.adventureForWorkers()
     const navigation = room.navigationFor(actor)
     const node = service
@@ -82,16 +72,5 @@ export function gatherWorkerBrushwood(
             { type: 'gather', nodeId: node.id },
             now
         ).accepted
-    )
-}
-
-function canCollectBrushwood(
-    actor: GameCharacter,
-    row: MarketRow | undefined
-): boolean {
-    return (
-        row !== undefined &&
-        row.stock + countInventoryItem(actor.inventory, 'brushwood') <
-            row.capacity
     )
 }

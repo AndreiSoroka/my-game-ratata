@@ -24,20 +24,28 @@ export interface LooseWorldItem {
     id: string
     item: InventoryItemInstance
     position: Vector2
+    harvestedBy?: string | undefined
 }
 
-export function snapshotWorldItem({
-    id,
-    item,
-    position,
-}: LooseWorldItem): WorldItemSnapshot {
-    const quantity = itemQuantity(item)
+export function snapshotLooseItem(item: LooseWorldItem): WorldItemSnapshot {
+    const quantity = itemQuantity(item.item)
     return {
-        id,
-        itemId: item.itemId,
+        id: item.id,
+        itemId: item.item.itemId,
         ...(quantity === 1 ? {} : { quantity }),
-        position,
+        position: item.position,
     }
+}
+
+export function looseItemLanding(
+    navigation: NavigationService,
+    position: Vector2,
+    origin: Vector2
+): Vector2 {
+    return !navigation.isSolidTile(navigation.worldToTile(position)) &&
+        navigation.hasLineOfSight(origin, position)
+        ? position
+        : origin
 }
 
 export type PickupRequest = (

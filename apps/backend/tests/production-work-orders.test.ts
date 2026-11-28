@@ -57,7 +57,7 @@ describe('canonical production work orders', () => {
         expect(f.actor.inventory).toHaveLength(49)
     })
 
-    it('retains a real crafted output while the warehouse is full, then deposits once', () => {
+    it('deposits a real crafted output above the market limit exactly once', () => {
         const f = fixture()
         expect(f.orders.start(f.actor, f.recipe, 0)).toBe(true)
         f.craft()
@@ -67,14 +67,11 @@ describe('canonical production work orders', () => {
             [createItemInstance('axe', 12)],
             Infinity
         )
-        expect(f.orders.complete(f.actor, 0)).toBe(false)
-        f.orders.reconcile(f.actor)
-        expect(f.orders.has(f.actor.id)).toBe(true)
-        expect(f.actor.inventory[0]).toBe(produced)
-        takeQuantity(f.city.inventory, 'axe', 1)
         expect(f.orders.complete(f.actor, 0)).toBe(true)
         expect(f.city.inventory).toContain(produced)
+        expect(countInventoryItem(f.city.inventory, 'axe')).toBe(13)
         expect(f.actor.inventory).toHaveLength(0)
+        expect(f.orders.complete(f.actor, 0)).toBe(false)
     })
 })
 

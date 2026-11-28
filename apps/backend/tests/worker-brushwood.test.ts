@@ -28,18 +28,23 @@ it('picks up loose brushwood along the timber route and adds nearby branches to 
     expect(test.deliveries.mock.results).toHaveLength(1)
 })
 
-it('brings the brushwood from the final cut and skips nearby sources when that row is full', () => {
+it('delivers the final cut and nearby brushwood together beyond the purchase limit', () => {
     const test = economyWorkerFixture([
         { ...source('tree'), remaining: 1 },
         source('bush', { x: 168, y: 88 }),
     ])
     test.stockTo('wood', 19)
     test.stockTo('brushwood', 24)
+    const before = test.row('brushwood').deliveredLast10Minutes
     test.run(20_000)
     expect(test.row('wood').stock).toBe(20)
-    expect(test.row('brushwood').stock).toBe(24)
-    expect(countInventoryItem(test.worker.inventory, 'brushwood')).toBe(1)
-    expect(test.remaining('bush')).toBe(2)
+    expect(test.row('brushwood')).toMatchObject({
+        stock: 26,
+        capacity: 24,
+        deliveredLast10Minutes: before + 2,
+    })
+    expect(countInventoryItem(test.worker.inventory, 'brushwood')).toBe(0)
+    expect(test.remaining('bush')).toBe(1)
 })
 
 it('leaves loose brushwood and branch sources alone while resting or when no timber route exists', () => {

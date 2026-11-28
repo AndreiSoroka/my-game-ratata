@@ -86,7 +86,11 @@ describe('one in-memory map source for the whole region', () => {
             const nodes = room
                 .adventureForWorkers()
                 .resourceSnapshot(CENTER_LOCATION_ID)
-            for (const kind of ['herbs', 'fiber', 'scrap']) {
+            expect(nodes.some((node) => node.kind === 'scrap')).toBe(false)
+            expect(
+                navigation.grid.cityAnchors?.['resource.scrap']
+            ).toBeUndefined()
+            for (const kind of ['herbs', 'fiber']) {
                 const node = nodes.find(
                     (entry) => entry.id === `${CENTER_LOCATION_ID}-${kind}`
                 )

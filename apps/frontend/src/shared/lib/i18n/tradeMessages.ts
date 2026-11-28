@@ -121,7 +121,7 @@ export const tradeMessages = {
     ],
     startTrading: ['Начать торговлю', 'Start trading'],
     stockAvailable: ['Есть запас', 'Stock available'],
-    stockTargetReserve: ['Запас / норма / резерв', 'Stock / target / reserve'],
+    stockTargetReserve: ['Запас / норма / лимит закупок', 'Stock / target / purchase limit'],
     termsConfirmed: ['Условия подтверждены', 'Terms confirmed'],
     termsUnconfirmed: ['Условия ещё не подтверждены', 'Terms still unconfirmed'],
     tradeInvitation: ['Приглашение к торговле', 'Trade invitation'],

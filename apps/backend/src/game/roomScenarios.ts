@@ -68,12 +68,14 @@ export function createRoomScenarioService(
     })
 }
 export function createScenarioEnvironment(world: () => WorldLocations) {
-    return (actor: GameCharacter) => {
+    return (actor: GameCharacter, ownHarvestOnly = false) => {
         const inventory = world().get(actor.locationId).inventory
-        return {
-            chests: inventory.snapshotChests(),
-            items: inventory.snapshotItems(),
-        }
+        return ownHarvestOnly
+            ? { chests: [], items: inventory.snapshotHarvestDrops(actor.id) }
+            : {
+                  chests: inventory.snapshotChests(),
+                  items: inventory.snapshotItems(),
+              }
     }
 }
 

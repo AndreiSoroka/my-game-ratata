@@ -64,7 +64,7 @@ test('Artisan shows independent logging and mining branches and their shared lev
 }) => {
     await openAtlas(page, 'artisan', 'vanguard')
     const graph = page.getByRole('group', { name: 'Созвездия развития' })
-    await expect(graph.locator('[data-node-id^="artisan."]')).toHaveCount(9)
+    await expect(graph.locator('[data-node-id^="artisan."]')).toHaveCount(10)
     await enableInspectedStar(page, ARTISAN_STARS.root)
     const card = page.getByTestId('selected-star-card')
     await expect(card.getByRole('heading')).toHaveText('Ремесленник')
@@ -104,6 +104,10 @@ test('Artisan shows independent logging and mining branches and their shared lev
         await expect(requirement).toHaveAttribute('data-current', String(level))
     }
     await expect(mastery.getByTestId('debug-mastery-level')).toHaveText('5')
+    await selectBuildStar(page, ARTISAN_MINING_STARS.oreSight)
+    await expect(card.getByRole('heading')).toHaveText('Зоркий глаз на руду')
+    await expect(card).toContainText('10 процентных пунктов')
+    await expect(requirement).toHaveAttribute('data-required', '4')
 })
 
 test('stealth and theft have separate constellations, practice and chance examples', async ({

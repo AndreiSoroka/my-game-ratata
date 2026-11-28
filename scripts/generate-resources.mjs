@@ -11,11 +11,14 @@ export function createHarvestMetadata(ctx, locationId, props, buildings) {
             (prop) =>
                 prop.name === 'plant' && prop.width === 32 && prop.height === 32
         ),
+        ...props.filter((prop) => prop.name === 'iron ore'),
     ]
     for (const prop of harvestProps) {
         const bush =
             prop.name === 'plant' && prop.width === 32 && prop.height === 32
-        if (prop.name !== 'tree' && prop.name !== 'stone' && !bush) continue
+        const ore = prop.name === 'iron ore'
+        if (prop.name !== 'tree' && prop.name !== 'stone' && !bush && !ore)
+            continue
         const tree = prop.name === 'tree'
         const small = tree && prop.width === 16
         const rows = tree ? (small ? 1 : 2) : bush ? 2 : 1
@@ -36,7 +39,13 @@ export function createHarvestMetadata(ctx, locationId, props, buildings) {
             throw new Error(`Missing tree profile: ${propId}`)
         sources.push({
             id: 20000 + sources.length,
-            name: tree ? 'Дерево' : bush ? 'Куст' : 'Камень',
+            name: tree
+                ? 'Дерево'
+                : bush
+                  ? 'Куст'
+                  : ore
+                    ? 'Железная жила'
+                    : 'Камень',
             type: tree ? 'tree' : bush ? 'bush' : 'stone',
             ...bounds,
             rotation: 0,
@@ -45,9 +54,14 @@ export function createHarvestMetadata(ctx, locationId, props, buildings) {
                 {
                     name: 'sourceId',
                     type: 'string',
-                    value: `${locationId}:harvest:${propId}`,
+                    value: ore
+                        ? `${locationId}:mine:iron`
+                        : `${locationId}:harvest:${propId}`,
                 },
                 { name: 'propId', type: 'string', value: propId },
+                ...(ore
+                    ? [{ name: 'material', type: 'string', value: 'iron_ore' }]
+                    : []),
                 ...(tree
                     ? [
                           {

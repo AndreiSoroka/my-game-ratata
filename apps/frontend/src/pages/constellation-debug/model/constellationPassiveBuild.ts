@@ -44,6 +44,7 @@ const contributions: Record<string, Builder> = {
     [ARTISAN_MINING_STARS.endurance]: () => [
         row('Максимальный запас энергии', `+${ARTISAN_MINING_RULES.energyBonus} EN`),
     ],
+    [ARTISAN_MINING_STARS.oreSight]: () => [row('Шанс найти железную руду', '+10 п. п.')],
     'blade.damage1': (b) => additive('Усиление урона мечом', b.swordDamageMultiplier - 1),
     'blade.damage2': (b) => additive('Усиление урона мечом', b.swordDamageMultiplier - 1),
     'blade.economy': (b) => reduction('Расход энергии удара мечом', 1 - b.swordEnergyMultiplier),

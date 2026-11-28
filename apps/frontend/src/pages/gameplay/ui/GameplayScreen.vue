@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import type { HeroClass } from '@my-game-ratata/contracts'
+import type { ClientMessage, HeroClass } from '@my-game-ratata/contracts'
 import { provide, ref } from 'vue'
 
 import { marketWindowContext } from '../model/marketWindowContext'
 import { useGameplaySession } from '../model/useGameplaySession'
 import AutomationPanels from './AutomationPanels.vue'
 import ChestContainer from './ChestContainer.vue'
+import FurnacePanel from './FurnacePanel.vue'
 import GameChat from './GameChat.vue'
 import GameNotice from './GameNotice.vue'
 import GameplayAdventurePanel from './GameplayAdventurePanel.vue'
@@ -77,6 +78,19 @@ const {
     leaveSession,
     joinGame,
 } = useGameplaySession(isStarted, () => props.canEnterWorld())
+
+function interact(command: ClientMessage): void {
+    if (
+        command.type === 'world_interact' &&
+        snapshot.value?.adventure?.worldObjects?.some(
+            ({ id, kind }) => id === command.objectId && kind === 'furnace'
+        )
+    ) {
+        windows.openFurnace(command.objectId)
+        return
+    }
+    gameWindows.value?.command(command)
+}
 </script>
 
 <template>
@@ -148,7 +162,7 @@ const {
                     :select-target="selectTarget"
                     :is-position-visible="isPositionVisible"
                     :blocked="worldInputBlocked"
-                    @command="gameWindows?.command($event)"
+                    @command="interact"
                     @target-change="nearbyTargetKey = $event?.key"
                 />
                 <GameplayAdventurePanel
@@ -177,6 +191,14 @@ const {
                     :chest="chest"
                     :player="localCharacter"
                     @close="closeChest"
+                    @command="game?.sendCommand($event)"
+                />
+                <FurnacePanel
+                    v-if="windows.furnace.value && localCharacter && snapshot"
+                    :object="windows.furnace.value"
+                    :inventory="localCharacter.inventory"
+                    :server-time="snapshot.serverTime"
+                    @close="windows.closeFurnace"
                     @command="game?.sendCommand($event)"
                 />
                 <GameChat

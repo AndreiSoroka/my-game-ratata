@@ -7,6 +7,7 @@ export const marketItemIds = [
     'herbs',
     'fiber',
     'scrap',
+    'iron_ore',
     'grain',
     'wheat_seed',
     'food',
@@ -46,6 +47,7 @@ export interface MarketRow {
     label: string
     stock: number
     target: number
+    /** City purchase limit for market trades. Internal deliveries can exceed it. */
     capacity: number
     basePrice: number
     fixedPrice?: boolean

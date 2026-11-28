@@ -58,8 +58,8 @@ export async function prepareForestAppleDrop(page: Page, other: Page) {
 
 function appleDropDestination(position: Vector2, axis: Vector2, offset: Vector2): Vector2 {
     return {
-        x: position.x + axis.x * 3 - offset.x,
-        y: position.y + axis.y * 3 - offset.y,
+        x: position.x + axis.x * 8 - offset.x,
+        y: position.y + axis.y * 8 - offset.y,
     }
 }
 
@@ -246,17 +246,21 @@ async function faceTestTree(
             for (const tree of trees.slice(0, 5)) {
                 const bounds = tree.bounds!
                 const point = {
-                    x: bounds.x + bounds.width / 2 - axis.x * (bounds.width / 2 + 40),
-                    y: bounds.y + bounds.height / 2 - axis.y * (bounds.height / 2 + 40),
+                    x: bounds.x + bounds.width / 2 - axis.x * (bounds.width / 2 + 18),
+                    y: bounds.y + bounds.height / 2 - axis.y * (bounds.height / 2 + 18),
                 }
-                const reached = await api.navigate(point, { timeoutMs: 22_000, tolerance: 6 })
+                // Approach from the same axis while keeping space for the apple outside the trunk.
+                const outside = { x: point.x - axis.x * 32, y: point.y - axis.y * 32 }
+                const staged = await api.navigate(outside, { timeoutMs: 22_000, tolerance: 6 })
+                if (staged.status !== 'arrived') {
+                    attempts.push({ tree: tree.id, outside, staged })
+                    continue
+                }
+                const reached = await api.navigate(point, { timeoutMs: 5_000, tolerance: 5 })
                 if (reached.status !== 'arrived') {
                     attempts.push({ tree: tree.id, point, reached })
                     continue
                 }
-                api.send({ type: 'move_input', axis })
-                await new Promise((resolve) => setTimeout(resolve, 125))
-                api.send({ type: 'release_input' })
                 await api.waitFor({ type: 'tick', after: api.getState().snapshot!.tick + 1 })
                 const key = `resource:${tree.id}`
                 const { facing, position } = api.getState().player!

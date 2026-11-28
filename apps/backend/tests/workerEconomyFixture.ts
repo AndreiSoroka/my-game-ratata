@@ -32,33 +32,23 @@ export function economyWorkerFixture(
         merchantPresent = true,
         plantable = false,
         job = 'lumberjack',
+        harvestRandom,
     }: {
         merchantPresent?: boolean
         plantable?: boolean
         job?: FieldSupplierJob
+        harvestRandom?: () => number
     } = {}
 ) {
     let now = 0
-    const navigation = new NavigationService({
-        id: CENTER_LOCATION_ID,
-        width: 24,
-        height: 24,
-        tileWidth: 16,
-        tileHeight: 16,
-        solidLayerNames: [],
-        solid: Array<boolean>(24 * 24).fill(false),
-        ...(plantable ? { plantable: Array<boolean>(24 * 24).fill(true) } : {}),
-        cityAnchors: {
-            'service.shop': { x: 56, y: 200 },
-            'service.guild': { x: 56, y: 280 },
-        },
-        cityAreas: { plaza: { x: 24, y: 104, width: 64, height: 32 } },
-    })
-    const service = new AdventureService({
-        now: () => now,
+    const navigation = workerEconomyNavigation(plantable)
+    const inventory = new WorldInventory(navigation)
+    const service = workerAdventure(
         resourceNodes,
-        worldObjects: [],
-    })
+        inventory,
+        () => now,
+        harvestRandom
+    )
     const worker = cityActor(`npc_${job}_1`, { x: 72, y: 72 })
     worker.tags.add(`worker.${job}`)
     worker.tags.add(`worker.city.${CENTER_LOCATION_ID}`)
@@ -71,7 +61,6 @@ export function economyWorkerFixture(
     const merchant = cityActor('npc_merchant_1', { x: 24, y: 72 })
     const smith = cityActor('npc_smith_1', { x: 72, y: 24 })
     const controller = new EconomyWorkerController(job)
-    const inventory = new WorldInventory(navigation)
     const deliveries = vi.spyOn(service, 'deliverWorkerSupplies')
     const characters = merchantPresent
         ? [worker, merchant, smith]
@@ -84,7 +73,11 @@ export function economyWorkerFixture(
         getCharacter: (id: string) =>
             characters.find((actor) => actor.id === id),
         findVisibleTarget: () => undefined,
-        scenarioEnvironment: () => ({ items: inventory.snapshotItems() }),
+        scenarioEnvironment: (actor: GameCharacter, ownDrops = false) => ({
+            items: ownDrops
+                ? inventory.snapshotHarvestDrops(actor.id)
+                : inventory.snapshotItems(),
+        }),
         requestPickup: inventory.pickupItem.bind(inventory),
         requestAdventure: (
             actor: GameCharacter,
@@ -140,6 +133,50 @@ export function economyWorkerFixture(
         stockTo: (itemId: MarketItemId, stock: number) =>
             stockItems(service, merchant, row(itemId), stock, now),
     }
+}
+
+function workerEconomyNavigation(plantable: boolean): NavigationService {
+    return new NavigationService({
+        id: CENTER_LOCATION_ID,
+        width: 24,
+        height: 24,
+        tileWidth: 16,
+        tileHeight: 16,
+        solidLayerNames: [],
+        solid: Array<boolean>(24 * 24).fill(false),
+        ...(plantable ? { plantable: Array<boolean>(24 * 24).fill(true) } : {}),
+        cityAnchors: {
+            'service.shop': { x: 56, y: 200 },
+            'service.guild': { x: 56, y: 280 },
+        },
+        cityAreas: { plaza: { x: 24, y: 104, width: 64, height: 32 } },
+    })
+}
+
+function workerAdventure(
+    resourceNodes: AdventureResourceNode[],
+    inventory: WorldInventory,
+    now: () => number,
+    harvestRandom: (() => number) | undefined
+): AdventureService {
+    return new AdventureService({
+        now,
+        resourceNodes,
+        worldObjects: [],
+        ...(harvestRandom === undefined
+            ? {}
+            : {
+                  harvestDrops: {
+                      random: harvestRandom,
+                      drop: (actor, item) =>
+                          inventory.dropItemNear(
+                              item,
+                              actor.position,
+                              actor.id
+                          ),
+                  },
+              }),
+    })
 }
 
 function stockItems(

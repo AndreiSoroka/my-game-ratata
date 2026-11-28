@@ -10,9 +10,9 @@ import {
 import type { GameCharacter } from './character'
 import { ChestContainers } from './chestContainers'
 import {
-    chestHasLineOfSight,
     createWorldChests,
     findNearestChest,
+    fixedLootContainersHitBy,
     revealChestContents,
 } from './chestInteraction'
 import { invalidateWeaponAction } from './combatState'
@@ -32,11 +32,12 @@ import { parkCart } from './worldCart'
 import { isFixedLootContainer, type WorldChest } from './worldChest'
 import { snapshotWorldContainers } from './worldContainerSnapshot'
 import { WorldDeathLoot } from './worldDeathLoot'
-import { dropPosition, healFood, isPointInZones } from './worldInventoryHelpers'
+import { dropPosition, healFood } from './worldInventoryHelpers'
 import {
+    looseItemLanding,
     type LooseWorldItem,
     pickupWorldItem,
-    snapshotWorldItem,
+    snapshotLooseItem,
 } from './worldPickup'
 import { withWorldSound } from './worldSound'
 
@@ -165,25 +166,23 @@ export class WorldInventory {
     }
 
     public openChestsHitBy(actor: GameCharacter): GameEventPayload[] {
-        return [...this.chests.values()]
-            .filter(
-                (chest) =>
-                    isFixedLootContainer(chest) &&
-                    isPointInZones(chest.position, actor.attackZones) &&
-                    chestHasLineOfSight(
-                        actor.position,
-                        chest.position,
-                        this.navigation,
-                        undefined,
-                        chest.bounds
-                    )
-            )
-            .flatMap((chest) => this.openChest(actor, chest))
+        return fixedLootContainersHitBy(
+            this.chests.values(),
+            actor,
+            this.navigation
+        ).flatMap((chest) => this.openChest(actor, chest))
     }
 
     public snapshotItems(): WorldItemSnapshot[] {
-        return [...this.looseItems.values()].map(snapshotWorldItem)
+        return Array.from(this.looseItems.values(), snapshotLooseItem)
     }
+
+    public readonly snapshotHarvestDrops = (
+        actorId: string
+    ): WorldItemSnapshot[] =>
+        [...this.looseItems.values()]
+            .filter((item) => item.harvestedBy === actorId)
+            .map(snapshotLooseItem)
 
     public snapshotChests(
         now = Date.now(),
@@ -306,24 +305,25 @@ export class WorldInventory {
         )
     }
 
-    public dropItemNear(item: InventoryItemInstance, origin: Vector2): Vector2 {
+    public dropItemNear(
+        item: InventoryItemInstance,
+        origin: Vector2,
+        harvestedBy?: string
+    ): Vector2 {
         const position = dropPosition(origin, this.nextLooseItemIndex)
-        return this.dropAtReachablePosition(item, position, origin)
+        return this.dropAtReachablePosition(item, position, origin, harvestedBy)
     }
 
     private dropAtReachablePosition(
         item: InventoryItemInstance,
         position: Vector2,
-        origin: Vector2
+        origin: Vector2,
+        harvestedBy?: string
     ): Vector2 {
-        const reachable =
-            !this.navigation.isSolidTile(
-                this.navigation.worldToTile(position)
-            ) && this.navigation.hasLineOfSight(origin, position)
-        const landed = reachable ? position : origin
+        const landed = looseItemLanding(this.navigation, position, origin)
         const id = `${this.locationId}:world_item_${String(this.nextLooseItemIndex)}`
         this.nextLooseItemIndex += 1
-        this.looseItems.set(id, { id, item, position: landed })
+        this.looseItems.set(id, { id, item, position: landed, harvestedBy })
         return landed
     }
 }

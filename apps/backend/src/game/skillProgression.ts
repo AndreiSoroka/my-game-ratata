@@ -163,7 +163,12 @@ function applyMasteryAwards(
     }
     const events = awards.flatMap(({ id, micros }) => {
         if (id === 'artisan' && options.artisanBranch !== undefined) {
-            awardArtisanPractice(actor, options.artisanBranch, micros)
+            awardArtisanPractice(
+                actor,
+                options.artisanBranch,
+                micros,
+                options.random
+            )
         }
         return applyMasteryAward(actor, id, micros)
     })

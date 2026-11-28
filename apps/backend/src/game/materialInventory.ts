@@ -13,6 +13,7 @@ export function materialSnapshot(actor?: GameCharacter): AdventureMaterials {
         herbs: countInventoryItem(inventory, 'herbs'),
         fiber: countInventoryItem(inventory, 'fiber'),
         scrap: countInventoryItem(inventory, 'scrap'),
+        iron_ore: countInventoryItem(inventory, 'iron_ore'),
         wood: countInventoryItem(inventory, 'wood'),
         grain: countInventoryItem(inventory, 'grain'),
     }

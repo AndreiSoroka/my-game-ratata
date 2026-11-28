@@ -77,7 +77,10 @@ export function readWorldObjects(
             return []
         }
         const id = propertyValue(object, 'interactionId')
-        const text = object.type === 'door' ? '' : propertyValue(object, 'text')
+        const text =
+            object.type === 'door' || object.type === 'furnace'
+                ? ''
+                : propertyValue(object, 'text')
         const doorState = readDoorState(object)
         if (
             typeof id !== 'string' ||
@@ -155,7 +158,8 @@ function isWorldObjectKind(type: string): type is WorldObjectKind {
         type === 'water' ||
         type === 'bell' ||
         type === 'quest_board' ||
-        type === 'door'
+        type === 'door' ||
+        type === 'furnace'
     )
 }
 
@@ -166,6 +170,7 @@ const objectNames: Readonly<Partial<Record<string, AuthoredTextKey>>> = {
     'Вода у берега': 'world.pond',
     'Колокол памяти': 'world.bell',
     'Дверь дома': 'world.door',
+    Печь: 'world.furnace',
 }
 
 function worldObjectPresentation(

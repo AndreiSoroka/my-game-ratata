@@ -2,6 +2,7 @@ import {
     type AdventureClientMessage,
     ARTISAN_MINING_RULES,
     CENTER_LOCATION_ID,
+    type MarketItemId,
 } from '@my-game-ratata/contracts'
 import { expect, it } from 'vitest'
 
@@ -9,7 +10,7 @@ import { AdventureService } from '../src/game/adventure'
 import { repairSnapshot } from '../src/game/adventureTrading'
 import type { GameCharacter } from '../src/game/character'
 import { CompanionService } from '../src/game/companions'
-import { countInventoryItem } from '../src/game/inventory'
+import { countInventoryItem, createItemInstance } from '../src/game/inventory'
 import { advanceCharacter } from '../src/game/movement'
 import { resolveMapRoot } from '../src/game/navigation'
 import type { GameRoom } from '../src/game/room'
@@ -26,7 +27,7 @@ import { WorldMaps } from '../src/game/worldMaps'
 import { required } from './containerTestHelpers'
 import { economyWorkerFixture, source } from './workerEconomyFixture'
 
-it('delivers a whole authored vein to the city reserve, retaining overflow for later', () => {
+it('delivers a whole authored vein above the market limit', () => {
     const rock = source('stone')
     const scrap = {
         ...source('branches', { x: 96, y: 72 }, 'scrap'),
@@ -41,8 +42,8 @@ it('delivers a whole authored vein to the city reserve, retaining overflow for l
     test.run(200_000)
     expect(test.remaining(rock.id)).toBe(0)
     expect(test.remaining(scrap.id)).toBe(scrap.remaining)
-    expect(test.row('stone')).toMatchObject({ capacity: 12, stock: 10 })
-    expect(countInventoryItem(test.worker.inventory, 'stone')).toBe(7)
+    expect(test.row('stone')).toMatchObject({ capacity: 12, stock: 17 })
+    expect(countInventoryItem(test.worker.inventory, 'stone')).toBe(0)
     expect(test.worker.equipment.weapon?.durability).toBe(
         1_000 - rock.remaining * ARTISAN_MINING_RULES.baseStrikes
     )
@@ -54,9 +55,9 @@ it('delivers a whole authored vein to the city reserve, retaining overflow for l
 
     test.advanceTo(600_000)
     test.run(20_000)
-    expect(test.row('stone').stock).toBe(10)
-    expect(countInventoryItem(test.worker.inventory, 'stone')).toBe(6)
-    expect(readWorkerActivity(test.worker)?.text).toContain('у лавки')
+    expect(test.row('stone').stock).toBe(16)
+    expect(countInventoryItem(test.worker.inventory, 'stone')).toBe(0)
+    expect(readWorkerActivity(test.worker)?.text).toContain('на площади')
 })
 
 it('restores the issued pickaxe and boots at the smith without spending gold', () => {
@@ -82,22 +83,65 @@ it('restores the issued pickaxe and boots at the smith without spending gold', (
     )
 })
 
+it('collects only its own loose ore and delivers it with the mined stone', () => {
+    const stone = { ...source('stone'), remaining: 1 }
+    const test = economyWorkerFixture([stone], {
+        job: 'miner',
+        harvestRandom: () => 0,
+    })
+    const unrelated = createItemInstance('iron_ore')
+    test.inventory.dropItemNear(unrelated, { x: 160, y: 72 }, 'someone-else')
+    test.run(20_000)
+
+    expect(test.row('stone').stock).toBe(4)
+    expect(test.row('iron_ore').stock).toBe(1)
+    expect(countInventoryItem(test.worker.inventory, 'iron_ore')).toBe(0)
+    expect(test.inventory.snapshotItems()).toEqual([
+        expect.objectContaining({ itemId: 'iron_ore' }),
+    ])
+})
+
+it('mines a vein for actual ore when there is none in the city reserve', () => {
+    const ore = {
+        ...source('stone', { x: 200, y: 72 }, 'iron-vein'),
+        kind: 'iron_ore' as const,
+    }
+    const test = economyWorkerFixture([ore], {
+        job: 'miner',
+        harvestRandom: () => 0,
+    })
+    test.stockTo('stone', 10)
+    test.run(200_000)
+
+    expect(test.commands.filter(({ type }) => type === 'gather')).toHaveLength(
+        ore.remaining * ARTISAN_MINING_RULES.baseStrikes
+    )
+    expect(test.remaining(ore.id)).toBe(0)
+    expect(test.row('iron_ore')).toMatchObject({
+        stock: 8,
+        deliveredLast10Minutes: 8,
+    })
+    expect(countInventoryItem(test.worker.inventory, 'iron_ore')).toBe(0)
+    expect(readWorkerActivity(test.worker)?.reason).toBe('stock_sufficient')
+})
+
 it('supplies three hours of city stone consumption with ordinary movement ticks', () => {
     const fixture = regionalMinerFixture()
     const tenMinutes = 10 * 60_000
     fixture.advanceTo(400_000)
     expect(fixture.stock()).toMatchObject({
-        stock: 10,
-        deliveredLast10Minutes: 7,
+        stock: 11,
+        deliveredLast10Minutes: 8,
     })
     let delivered = 0
     for (let interval = 1; interval <= 18; interval += 1) {
         fixture.advanceTo(interval * tenMinutes + 400_000)
         const stock = fixture.stock()
-        expect(stock).toMatchObject({ stock: 10, consumedLast10Minutes: 1 })
+        expect(stock.stock).toBeGreaterThanOrEqual(9)
+        expect(stock.consumedLast10Minutes).toBe(1)
         delivered += stock.deliveredLast10Minutes
     }
-    expect(delivered).toBe(18)
+    expect(fixture.stock().stock).toBe(11 + delivered - 18)
     expect(fixture.marketTrades).toBe(0)
     expect(fixture.service.snapshot(fixture.worker.id).gold).toBe(20)
 }, 60_000)
@@ -106,8 +150,8 @@ it('takes an ordinary regional round trip to an authored quarry when the city ve
     const fixture = regionalMinerFixture({ cityVeinsAvailable: false })
     fixture.advanceTo(400_000)
     expect(fixture.stock()).toMatchObject({
-        stock: 10,
-        deliveredLast10Minutes: 7,
+        stock: 11,
+        deliveredLast10Minutes: 8,
     })
     const [home, outbound, quarry, inbound, returned] = fixture.visited
     expect(home).toBe(CENTER_LOCATION_ID)
@@ -119,28 +163,36 @@ it('takes an ordinary regional round trip to an authored quarry when the city ve
     expect(returned).toBe(CENTER_LOCATION_ID)
 }, 15_000)
 
-function regionalMinerFixture({ cityVeinsAvailable = true } = {}) {
+it('walks across two region boundaries to the generated mine and delivers ore to town', () => {
+    const fixture = regionalMinerFixture({ oreTrip: true })
+    fixture.advanceTo(400_000)
+
+    expect(fixture.stock('iron_ore')).toMatchObject({
+        stock: 8,
+        deliveredLast10Minutes: 8,
+    })
+    const [home, outbound, mine, inbound, returned] = fixture.visited
+    expect(home).toBe(CENTER_LOCATION_ID)
+    expect(new Set([home, outbound, mine]).size).toBe(3)
+    expect(inbound).toBe(outbound)
+    expect(returned).toBe(home)
+    expect(
+        fixture.service
+            .resourceSnapshot(required(mine))
+            .find(({ kind }) => kind === 'iron_ore')?.phase
+    ).toBe('depleted')
+}, 15_000)
+
+function regionalMinerFixture({
+    cityVeinsAvailable = true,
+    oreTrip = false,
+} = {}) {
     let now = 0
-    const maps = new WorldMaps({
-        seed: 'artisan-economy-verification',
-        epoch: 'miner-economy-test',
-        mapRoot: resolveMapRoot(),
-    })
-    const city = maps.navigation(CENTER_LOCATION_ID)
-    const world = new WorldLocations(city, undefined, maps)
-    const { resourceNodes: rawNodes, worldObjects } = maps.adventureData()
-    const resourceNodes = required(rawNodes)
-    const service = new AdventureService({
-        now: () => now,
-        resourceNodes: cityVeinsAvailable
-            ? resourceNodes
-            : resourceNodes.filter(
-                  (node) =>
-                      node.locationId !== CENTER_LOCATION_ID ||
-                      node.source !== 'stone'
-              ),
-        worldObjects: required(worldObjects),
-    })
+    const { city, world, service } = regionalMinerWorld(
+        () => now,
+        cityVeinsAvailable,
+        oreTrip
+    )
     const { character: worker, controller } = required(
         createEconomyWorkers(city).find(
             ({ character }) => character.id === 'npc_miner_1'
@@ -167,6 +219,7 @@ function regionalMinerFixture({ cityVeinsAvailable = true } = {}) {
             ),
         getCharacter: (id: string) => characters.get(id),
         findVisibleTarget: () => undefined,
+        scenarioEnvironment: () => ({ items: [] }),
         requestAdventure: (
             actor: GameCharacter,
             message: AdventureClientMessage
@@ -192,11 +245,11 @@ function regionalMinerFixture({ cityVeinsAvailable = true } = {}) {
         get marketTrades() {
             return marketTrades
         },
-        stock: () =>
+        stock: (itemId: MarketItemId = 'stone') =>
             required(
                 service.economy
                     .snapshot(CENTER_LOCATION_ID, now)
-                    ?.rows.find((row) => row.itemId === 'stone')
+                    ?.rows.find((row) => row.itemId === itemId)
             ),
         advanceTo: (end: number) => {
             while (now < end) {
@@ -230,4 +283,48 @@ function regionalMinerFixture({ cityVeinsAvailable = true } = {}) {
             }
         },
     }
+}
+
+function regionalMinerWorld(
+    now: () => number,
+    cityVeinsAvailable: boolean,
+    oreTrip: boolean
+) {
+    const maps = new WorldMaps({
+        seed: 'artisan-economy-verification',
+        epoch: 'miner-economy-test',
+        ...(oreTrip ? {} : { mapRoot: resolveMapRoot() }),
+    })
+    const city = maps.navigation(CENTER_LOCATION_ID)
+    const world = new WorldLocations(city, undefined, maps)
+    const { resourceNodes: rawNodes, worldObjects } = maps.adventureData()
+    const resourceNodes = required(rawNodes)
+    const service = new AdventureService({
+        now,
+        resourceNodes: cityVeinsAvailable
+            ? resourceNodes
+            : resourceNodes.filter(
+                  (node) =>
+                      node.locationId !== CENTER_LOCATION_ID ||
+                      node.source !== 'stone'
+              ),
+        worldObjects: required(worldObjects),
+        ...(oreTrip
+            ? { harvestDrops: { random: () => 0, drop: () => undefined } }
+            : {}),
+    })
+    if (oreTrip) {
+        const reserve = Array.from({ length: 7 }, () =>
+            createItemInstance('stone')
+        )
+        expect(
+            service.economy.depositWarehouseMaterials(
+                CENTER_LOCATION_ID,
+                reserve,
+                'stone',
+                now()
+            )
+        ).toBe(true)
+    }
+    return { city, world, service }
 }

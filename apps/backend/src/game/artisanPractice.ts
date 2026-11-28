@@ -1,5 +1,8 @@
 import {
     ARTISAN_BRANCH_STARS,
+    ARTISAN_MINING_FINAL_STARS,
+    ARTISAN_MINING_RULES,
+    ARTISAN_STARS,
     type ArtisanBranch,
     artisanBranchForStar,
     masteryTotalExperience,
@@ -15,17 +18,49 @@ function legacyWoodExperience(actor: GameCharacter): bigint {
 export function awardArtisanPractice(
     actor: GameCharacter,
     branch: ArtisanBranch,
-    experience: bigint
+    experience: bigint,
+    random = Math.random
 ): void {
     const practice = (actor.progression.artisanPractice ??= {
         wood: legacyWoodExperience(actor),
         stone: 0n,
     })
     practice[branch] += experience
-    for (const [index, id] of ARTISAN_BRANCH_STARS[branch].entries()) {
+    const opened = actor.progression.constellations.opened
+    if (!opened.has(ARTISAN_STARS.root)) {
+        return
+    }
+    const choiceLevel = ARTISAN_MINING_RULES.finalChoiceLevel
+    const regularStars =
+        branch === 'stone'
+            ? ARTISAN_BRANCH_STARS.stone.slice(0, choiceLevel - 1)
+            : ARTISAN_BRANCH_STARS.wood
+    for (const [index, id] of regularStars.entries()) {
         if (practice[branch] >= masteryTotalExperience(index + 1)) {
-            actor.progression.constellations.opened.add(id)
+            opened.add(id)
         }
+    }
+    if (branch === 'stone') {
+        awardMiningFinalStars(opened, practice.stone, random)
+    }
+}
+
+function awardMiningFinalStars(
+    opened: Set<string>,
+    experience: bigint,
+    random: () => number
+): void {
+    const choiceLevel = ARTISAN_MINING_RULES.finalChoiceLevel
+    if (experience < masteryTotalExperience(choiceLevel)) {
+        return
+    }
+    const available = ARTISAN_MINING_FINAL_STARS.filter((id) => !opened.has(id))
+    if (experience >= masteryTotalExperience(choiceLevel + 1)) {
+        for (const id of available) {
+            opened.add(id)
+        }
+    } else if (available.length === ARTISAN_MINING_FINAL_STARS.length) {
+        opened.add(ARTISAN_MINING_FINAL_STARS[random() < 0.5 ? 0 : 1])
     }
 }
 

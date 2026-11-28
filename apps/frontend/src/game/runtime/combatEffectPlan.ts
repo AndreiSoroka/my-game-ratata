@@ -20,6 +20,7 @@ import { abilityName, gameLocale, tGame, tLocalized } from '@/shared/lib/i18n'
 import { combatHitLabel, hitColors, hitQuality } from './combatHitLabel'
 import { BARRIER_COLOR, type EffectShape, FIRE_COLOR, SPARK_COLOR } from './effectGraphics'
 import { deityColors } from './prayerGraphics'
+import { gatherStrikeCaption } from './runtimeEventFeedback'
 import { isFloatingNotice } from './runtimeQueries'
 
 export interface EffectCue {
@@ -79,11 +80,8 @@ export function channelEnded(
 }
 function attackShape(event: GameEventPayload, actor: CharacterSnapshot): EffectShape {
     if (isArrowAbility(event.abilityId)) return 'arrow'
-    const abilities: Record<string, EffectShape> = {
-        spark: 'spark',
-        skeleton_strike: 'bone',
-    }
-    if (event.abilityId && abilities[event.abilityId]) return abilities[event.abilityId]!
+    if (event.abilityId === 'spark') return 'spark'
+    if (event.abilityId === 'skeleton_strike') return 'bone'
     if (actor.basicAttackKind === 'arrow') return 'arrow'
     if (actor.basicAttackKind === 'spark') return 'spark'
     return 'slash'
@@ -217,8 +215,8 @@ function prayerHit(
 }
 export function eventCaption(event: GameEventPayload): string | undefined {
     const captions: Partial<Record<GameEventPayload['kind'], () => string | undefined>> = {
-        tree_chop: () => (event.amount === 1 ? '+1' : tGame('game.canvas.treeNotched')),
-        stone_mine: () => (event.amount === 1 ? '+1' : tGame('game.canvas.stoneChipped')),
+        tree_chop: () => gatherStrikeCaption(event),
+        stone_mine: () => gatherStrikeCaption(event),
         heal: () => healingCaption(event),
         absorb: () =>
             event.amount === undefined

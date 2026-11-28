@@ -26,6 +26,7 @@ function actionIcon(
 ): Icon | undefined {
     const control = player.control
     if (!control) return undefined
+    if (control.furnace) return { glyph: hotbarGlyphs.spark }
     const glyph = controlGlyphs[control.mode]
     if (glyph) return { glyph }
     const action = control.action
@@ -52,7 +53,7 @@ function gatheringIcon(
     const kind = nodes.find(({ id }) => id === action.nodeId)?.kind
     if (kind === 'wood' || (action.operation !== undefined && action.operation !== 'harvest'))
         return { itemId: 'axe' }
-    if (kind === 'stone') return { itemId: 'pickaxe' }
+    if (kind === 'stone' || kind === 'iron_ore') return { itemId: 'pickaxe' }
     if (kind === 'brushwood') return { itemId: 'brushwood' }
     return { glyph: gatherGlyph }
 }

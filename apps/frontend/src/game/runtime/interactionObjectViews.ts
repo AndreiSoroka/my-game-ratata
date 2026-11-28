@@ -8,6 +8,7 @@ import type { Engine } from 'excalibur'
 
 import { type BellImages, BellViews } from './bellViews'
 import { DoorViews } from './doorViews'
+import { FurnaceViews } from './furnaceViews'
 import type { MapVisibility } from './mapVisibility'
 import { SignReadingViews } from './signReadingViews'
 
@@ -15,17 +16,20 @@ import { SignReadingViews } from './signReadingViews'
 export class InteractionObjectViews {
     private readonly bells: BellViews
     private readonly doors: DoorViews
+    private readonly furnaces: FurnaceViews
     private readonly signs: SignReadingViews
 
     public constructor(engine: Engine, images: BellImages) {
         this.bells = new BellViews(engine, images)
         this.doors = new DoorViews(engine)
+        this.furnaces = new FurnaceViews(engine)
         this.signs = new SignReadingViews(engine)
     }
 
     public setMap(map: MapVisibility): void {
         this.bells.clear()
         this.doors.clear()
+        this.furnaces.clear()
         this.signs.setMap(map)
     }
 
@@ -38,6 +42,7 @@ export class InteractionObjectViews {
         const objects = snapshot.adventure?.worldObjects ?? []
         this.bells.updateSnapshot(snapshot, (bell) => visible(bell.position))
         this.doors.update(objects, approachVisible)
+        this.furnaces.update(objects)
         this.signs.update(objects, player, visible)
     }
 
@@ -48,6 +53,7 @@ export class InteractionObjectViews {
     public dispose(): void {
         this.bells.clear()
         this.doors.clear()
+        this.furnaces.clear()
         this.signs.dispose()
     }
 }

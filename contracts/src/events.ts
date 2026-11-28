@@ -87,7 +87,7 @@ export interface GameEventPayload {
     /** Standing-tree artwork at the moment the chop was accepted. */
     treeChop?: { profile: import('./trees').TreeProfile; propId?: string }
     /** Stone deposit artwork at the moment the strike was accepted. */
-    stoneMine?: { propId?: string }
+    stoneMine?: { propId?: string; empty?: true }
     eventId?: string
     position?: import('./index').Vector2
     /** Server-authored status earned by a successful private worker inspection. */

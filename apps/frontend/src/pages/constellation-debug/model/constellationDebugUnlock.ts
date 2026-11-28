@@ -1,6 +1,7 @@
 import {
     ABILITY_DEFINITIONS,
     ARTISAN_BRANCH_NAMES,
+    ARTISAN_MINING_FINAL_STARS,
     ARTISAN_STARS,
     artisanBranchForStar,
     formatMasteryExperience,
@@ -101,6 +102,11 @@ export function describeConstellationUnlock(
         conditions.push(`Изучена способность «${ABILITY_DEFINITIONS[node.ability].name}».`)
     if (branch === undefined)
         conditions.push(...acquisitionConditions(nodeId, node.acquisition, heroClass))
+    if (ARTISAN_MINING_FINAL_STARS.some((id) => id === nodeId)) {
+        conditions.push(
+            'На 4-м уровне Каменщика открывается одна из двух звёзд с равным шансом. Вторая открывается на 5-м уровне.'
+        )
+    }
     const chanceBoosts =
         costsConstellationOpening(node, heroClass) && node.evidence.length
             ? [

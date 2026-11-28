@@ -28,21 +28,43 @@ export function recordStoneHarvest(
     return recordArtisanHarvest(actor, 'stone', completedDeposit, now, random)
 }
 
+/** A productive mine portion is practice even before the vein opens the root. */
+export function recordMineHarvest(
+    actor: GameCharacter,
+    completedDeposit: boolean,
+    now: number,
+    random?: () => number
+): GameEventPayload[] {
+    return recordArtisanHarvest(
+        actor,
+        'stone',
+        completedDeposit,
+        now,
+        random,
+        true
+    )
+}
+
 function recordArtisanHarvest(
     actor: GameCharacter,
     branch: ArtisanBranch,
     completedSource: boolean,
     now: number,
-    random?: () => number
+    random?: () => number,
+    practiceBeforeRoot = false
 ): GameEventPayload[] {
     const { opened } = actor.progression.constellations
     if (
         !canReceiveMastery(actor, undefined) ||
-        (!completedSource && !opened.has(ARTISAN_STARS.root))
+        (!practiceBeforeRoot &&
+            !completedSource &&
+            !opened.has(ARTISAN_STARS.root))
     ) {
         return []
     }
-    opened.add(ARTISAN_STARS.root)
+    if (completedSource) {
+        opened.add(ARTISAN_STARS.root)
+    }
     return awardMasteries(
         actor,
         [

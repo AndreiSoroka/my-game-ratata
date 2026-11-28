@@ -23,5 +23,6 @@ export function generateWorldMap(
         style?: CityLayoutStyle
         forceCityFallback?: boolean
         dungeonEntrance?: DungeonDefinition
+        ironMine?: boolean
     }
 ): unknown

@@ -6,6 +6,10 @@ import type {
 import { CENTER_LOCATION_ID } from '@my-game-ratata/contracts'
 
 import { createAdventureChoice } from './adventureChoice'
+import {
+    type AdventureCommandServices,
+    createAdventureCommandServices,
+} from './adventureCommands'
 import { observeAdventureEvents } from './adventureDeaths'
 import { createAdventureForest } from './adventureForest'
 import { createAdventureInteractions } from './adventureInteractionServices'
@@ -13,7 +17,6 @@ import { createAdventureRequests } from './adventureRequestServices'
 import type { AdventureResources } from './adventureResources'
 import { createAdventureSessions } from './adventureSessions'
 import { type PlayerAdventure } from './adventureState'
-import { AdventureTrading } from './adventureTrading'
 import { adventureSnapshot } from './adventureViews'
 import {
     createAdventureWalletActions,
@@ -29,7 +32,6 @@ import { CityFarmSupply } from './cityFarmSupply'
 import { observeCityIntroductions } from './citySpeechObservation'
 import { CityStoryQuests } from './cityStoryQuests'
 import { CityWorldState } from './cityWorldState'
-import { CraftOrderCommands } from './customerOrderCommands'
 import type { NavigationService } from './navigation'
 import { QuestFunding } from './questFunding'
 import type { WorkerProductionCheck } from './workerRequestData'
@@ -54,8 +56,7 @@ export class AdventureService {
     private readonly now: () => number
     public readonly economy: CityEconomyService
     public readonly farmSupply: CityFarmSupply
-    private readonly trading: AdventureTrading
-    private readonly orderCommands: CraftOrderCommands
+    private readonly commandServices: AdventureCommandServices
     private workPermission: WorkerProductionCheck = () => true
     public readonly workIsAllowed: WorkerProductionCheck = (actor, message) =>
         this.workPermission(actor, message)
@@ -88,13 +89,17 @@ export class AdventureService {
         this.farmSupply = new CityFarmSupply(this.economy, (locationId, now) =>
             this.farmSnapshot(locationId, now)
         )
-        this.trading = new AdventureTrading(this.economy, (actor) =>
-            this.cities.tradeRefusal(actor.locationId)
-        )
-        this.orderCommands = new CraftOrderCommands(
-            this.economy.customerOrders,
-            (actor) => this.cities.tradeRefusal(actor.locationId)
-        )
+        this.commandServices = createAdventureCommandServices({
+            economy: this.economy,
+            farmSupply: this.farmSupply,
+            objects: () => this.worldObjects,
+            stateFor: (id) => this.stateFor(id),
+            tradeRefusal: (actor) => this.cities.tradeRefusal(actor.locationId),
+        })
+    }
+
+    public get furnace() {
+        return this.commandServices.furnace
     }
 
     public update(
@@ -107,6 +112,7 @@ export class AdventureService {
     ): void {
         this.resources.update(now, navigationForLocation, characters, occupants)
         this.economy.update(now)
+        this.furnace.update(now, navigationForLocation)
     }
 
     private readonly forest = createAdventureForest(
@@ -169,6 +175,7 @@ export class AdventureService {
             economy: this.economy,
             resources: this.resources,
             worldObjects: this.worldObjects,
+            furnaceStatus: (id) => this.furnace.snapshot(id),
             now,
             cities: this.cities,
         })
@@ -185,7 +192,7 @@ export class AdventureService {
 
     private readonly requests = createAdventureRequests({
         service: this,
-        services: () => this.commandServices(),
+        services: () => this.commandServices,
         resources: () => this.resources,
         objects: () => this.worldObjects,
         stateFor: (id) => this.stateFor(id),
@@ -195,18 +202,10 @@ export class AdventureService {
     public readonly handle = this.requests.handle
     public readonly handleResult = this.requests.handleResult
 
-    private commandServices() {
-        return {
-            farmSupply: this.farmSupply,
-            trading: this.trading,
-            orderCommands: this.orderCommands,
-        }
-    }
-
     private readonly interactions = createAdventureInteractions({
         service: this,
         stateFor: (id) => this.stateFor(id),
-        trading: () => this.trading,
+        trading: () => this.commandServices.trading,
         cities: this.cities,
         now: () => this.now(),
     })
@@ -244,7 +243,7 @@ export class AdventureService {
             (id) => {
                 this.economy.customerOrders.retire(id, this.now())
                 this.players.delete(id)
-                this.trading.forget(id)
+                this.commandServices.trading.forget(id)
                 this.farmSupply.forget(id)
                 this.economy.forgetActor(id)
                 this.worldObjects.forgetActor(id)

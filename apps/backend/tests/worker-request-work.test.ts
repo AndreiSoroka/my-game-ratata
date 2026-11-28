@@ -51,6 +51,61 @@ describe('real work steps verify a saved worksite', () => {
         ).toBe(7)
     })
 
+    it('rechecks a threatened iron mine with actual ore from the original source', () => {
+        const test = new WorkerSimulation('miner', { ironMine: true })
+        startTrial(test)
+        expect(countInventoryItem(test.worker.inventory, 'iron_ore')).toBe(0)
+        test.until(() => test.current().stage === 'ready')
+
+        const work = test.commands.filter(
+            ({ message }) => message.type === 'gather'
+        )
+        expect(work).toHaveLength(ARTISAN_MINING_RULES.baseStrikes)
+        expect(
+            work.every(
+                ({ message }) =>
+                    message.type === 'gather' && message.nodeId === test.node.id
+            )
+        ).toBe(true)
+        expect(work.at(-1)?.result.events).toContainEqual(
+            expect.objectContaining({
+                kind: 'resource_gather',
+                itemId: 'iron_ore',
+            })
+        )
+        expect(countInventoryItem(test.worker.inventory, 'iron_ore')).toBe(1)
+        expect(test.worker.locationId).toBe(CENTER_LOCATION_ID)
+    })
+
+    it('waits through an empty mine portion and accepts stone from the same source', () => {
+        const rolls = [0.99, 0.99, 0.99, 0]
+        const test = new WorkerSimulation('miner', {
+            ironMine: true,
+            mineRandom: () => rolls.shift() ?? 0.99,
+        })
+        startTrial(test)
+        const strikes = ARTISAN_MINING_RULES.baseStrikes
+        test.until(() => test.commands.length === strikes)
+        expect(test.current().stage).toBe('working')
+        expect(test.commands.at(-1)?.result.events).toContainEqual(
+            expect.objectContaining({
+                kind: 'stone_mine',
+                stoneMine: { empty: true },
+            })
+        )
+        test.until(() => test.current().stage === 'ready')
+
+        expect(test.commands).toHaveLength(strikes * 2)
+        expect(test.commands.at(-1)?.result.events).toContainEqual(
+            expect.objectContaining({
+                kind: 'resource_gather',
+                itemId: 'stone',
+            })
+        )
+        expect(countInventoryItem(test.worker.inventory, 'iron_ore')).toBe(0)
+        expect(countInventoryItem(test.worker.inventory, 'stone')).toBe(1)
+    })
+
     it('accepts real sowing without waiting for that crop to grow', () => {
         const test = new WorkerSimulation('farmer')
         test.prepareFarm('bare')

@@ -134,6 +134,25 @@ export function worldLocationId(column: number, row: number): string {
     return `map-${String(column)}-${String(row)}`
 }
 
+/** An exterior iron mine is placed two surface locations from the city. */
+export function ironMineLocation(seed: string): string {
+    let hash = 2166136261
+    for (const character of `iron-mine:${seed}`) {
+        hash = Math.imul(hash ^ character.charCodeAt(0), 16777619) >>> 0
+    }
+    const directions = Object.keys(WORLD_DIRECTIONS) as WorldDirection[]
+    const direction = directions[hash % directions.length] ?? 'north'
+    const neighbor = worldLocationNeighbor(CENTER_LOCATION_ID, direction)
+    const mine =
+        neighbor === undefined
+            ? undefined
+            : worldLocationNeighbor(neighbor.id, direction)
+    if (mine === undefined) {
+        throw new Error('Iron mine location lies outside the world region')
+    }
+    return mine.id
+}
+
 export function getWorldLocationDefinition(
     id: string
 ): WorldLocationDefinition | undefined {

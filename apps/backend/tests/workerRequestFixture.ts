@@ -53,6 +53,8 @@ export class WorkerSimulation {
         job: WorkerJob,
         options: {
             genericResource?: boolean
+            ironMine?: boolean
+            mineRandom?: () => number
             sourceRemaining?: number
             additionalSources?: AdventureResourceNode[]
             attackPosition?: { x: number; y: number }
@@ -83,6 +85,14 @@ export class WorkerSimulation {
         this.adventure = new AdventureService({
             now: () => this.now,
             farmRandom: () => 0,
+            ...(options.ironMine === true
+                ? {
+                      harvestDrops: {
+                          random: options.mineRandom ?? (() => 0),
+                          drop: () => undefined,
+                      },
+                  }
+                : {}),
             resourceNodes:
                 job === 'farmer'
                     ? []
@@ -376,11 +386,20 @@ function actor(
 function createResource(
     job: WorkerJob,
     plot: { locationId: string; position: { x: number; y: number } },
-    options: { genericResource?: boolean; sourceRemaining?: number }
+    options: {
+        genericResource?: boolean
+        ironMine?: boolean
+        sourceRemaining?: number
+    }
 ): AdventureResourceNode {
     const node: AdventureResourceNode = {
         id: 'work-resource',
-        kind: job === 'miner' ? 'stone' : 'wood',
+        kind:
+            options.ironMine === true
+                ? 'iron_ore'
+                : job === 'miner'
+                  ? 'stone'
+                  : 'wood',
         source: job === 'miner' ? 'stone' : 'tree',
         phase: 'ready',
         remaining: options.sourceRemaining ?? 8,

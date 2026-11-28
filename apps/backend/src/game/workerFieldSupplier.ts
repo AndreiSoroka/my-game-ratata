@@ -1,7 +1,6 @@
 import {
     type AdventureResourceNode,
     CENTER_LOCATION_ID,
-    type MarketRow,
     WORLD_LOCATION_DEFINITIONS,
 } from '@my-game-ratata/contracts'
 
@@ -10,21 +9,20 @@ import { fieldWorkerStockTarget } from './cityEconomyStock'
 import { availableItemQuantity } from './rewardReservations'
 import type { GameRoom } from './room'
 import { recordWorkerActivity, recordWorkerResult } from './workerActivityState'
-import { gatherWorkerBrushwood, pickUpWorkerBrushwood } from './workerBrushwood'
 import { WorkerFieldRest } from './workerFieldRest'
 import { WorkerFieldWorksite } from './workerFieldWorksite'
+import { gatherWorkerBrushwood, pickUpWorkerMaterial } from './workerForaging'
 import { approachCharacter, stop, WorkerFieldRoute } from './workerNavigation'
 import {
     type FieldSupplierJob,
     fieldSupplyItems,
+    type FieldWorkMaterial,
     supplyMerchantId,
 } from './workerSupplies'
 
 interface FieldSupplyDemand {
     cityId: string
-    needed: number
-    carried: number
-    brushwood: MarketRow | undefined
+    material: FieldWorkMaterial | undefined
 }
 
 export class WorkerFieldSupplier {
@@ -32,7 +30,6 @@ export class WorkerFieldSupplier {
     private readonly route = new WorkerFieldRoute()
     private readonly rest = new WorkerFieldRest()
     private returning = false
-    private workingTrip = false
     private gatheredBrushwood = false
 
     public constructor(private readonly job: FieldSupplierJob) {
@@ -69,9 +66,6 @@ export class WorkerFieldSupplier {
             )
             return
         }
-        if (demand.needed > 0) {
-            this.rest.resume()
-        }
         if (
             this.worksite.plant(actor, room, now) ||
             this.advanceDelivery(actor, room, now, demand) ||
@@ -79,7 +73,7 @@ export class WorkerFieldSupplier {
         ) {
             return
         }
-        if (demand.needed === 0 && this.selected === undefined) {
+        if (demand.material === undefined && this.selected === undefined) {
             this.restInTown(actor, room, demand.cityId, now)
             return
         }
@@ -92,14 +86,18 @@ export class WorkerFieldSupplier {
         now: number,
         demand: FieldSupplyDemand
     ): void {
-        const progress = this.worksite.gather(actor, room, now)
+        const progress = this.worksite.gather(actor, room, now, demand.material)
         if (progress === 'working') {
-            this.workingTrip = true
-        } else {
-            this.returning =
-                progress === 'depleted' ||
-                demand.carried > 0 ||
-                (this.workingTrip && hasBrushwood(actor, demand.brushwood))
+            this.rest.resume()
+            return
+        }
+        this.returning = progress === 'depleted' || this.hasCargo(actor)
+        if (
+            !this.returning &&
+            progress === 'no_source' &&
+            demand.material === 'iron_ore'
+        ) {
+            this.restInTown(actor, room, demand.cityId, now)
         }
     }
 
@@ -109,20 +107,17 @@ export class WorkerFieldSupplier {
         now: number,
         demand: FieldSupplyDemand
     ): boolean {
-        if (this.returning || this.selected !== undefined) {
-            pickUpWorkerBrushwood(actor, room, demand.brushwood, now)
-        }
-        const brushwood = hasBrushwood(actor, demand.brushwood)
-        this.returning ||=
-            this.selected === undefined && this.shouldDeliver(demand, brushwood)
+        this.pickUpCargo(actor, room, now)
+        const cargo = this.hasCargo(actor)
+        this.returning ||= this.selected === undefined && cargo
         if (!this.returning) {
             return false
         }
-        if (this.forageAtWorksite(actor, room, demand.brushwood, now)) {
+        if (this.forageAtWorksite(actor, room, now)) {
             return true
         }
         this.clearWorksite()
-        if (!brushwood && !(demand.needed > 0 && demand.carried > 0)) {
+        if (!cargo) {
             this.finishTrip()
             return false
         }
@@ -130,30 +125,45 @@ export class WorkerFieldSupplier {
         return true
     }
 
-    private shouldDeliver(
-        demand: FieldSupplyDemand,
-        brushwood: boolean
-    ): boolean {
-        return demand.needed > 0
-            ? demand.carried > 0
-            : this.workingTrip && brushwood
+    private pickUpCargo(
+        actor: GameCharacter,
+        room: GameRoom,
+        now: number
+    ): void {
+        if (this.job === 'lumberjack') {
+            if (this.returning || this.selected !== undefined) {
+                pickUpWorkerMaterial(actor, room, 'brushwood', now)
+            }
+            return
+        }
+        if (
+            this.selected?.kind === 'stone' &&
+            this.selected.locationId === actor.locationId
+        ) {
+            pickUpWorkerMaterial(actor, room, 'iron_ore', now)
+        }
+    }
+
+    private hasCargo(actor: GameCharacter): boolean {
+        return fieldSupplyItems[this.job].some(
+            (itemId) => availableItemQuantity(actor.inventory, itemId) > 0
+        )
     }
 
     private forageAtWorksite(
         actor: GameCharacter,
         room: GameRoom,
-        brushwood: MarketRow | undefined,
         now: number
     ): boolean {
         if (
-            brushwood === undefined ||
+            this.job !== 'lumberjack' ||
             this.gatheredBrushwood ||
             this.selected?.locationId !== actor.locationId
         ) {
             return false
         }
         this.gatheredBrushwood = true
-        return gatherWorkerBrushwood(actor, room, brushwood, now)
+        return gatherWorkerBrushwood(actor, room, now)
     }
 
     private deliver(
@@ -177,7 +187,7 @@ export class WorkerFieldSupplier {
             return
         }
         const materials =
-            this.job === 'miner' ? 'камень' : 'древесину и хворост'
+            this.job === 'miner' ? 'камень и руду' : 'древесину и хворост'
         recordWorkerActivity(
             actor,
             {
@@ -234,7 +244,6 @@ export class WorkerFieldSupplier {
 
     private finishTrip(): void {
         this.returning = false
-        this.workingTrip = false
         this.gatheredBrushwood = false
     }
 }
@@ -252,31 +261,17 @@ function fieldSupplyDemand(
     const rows = room.adventureForWorkers().economy.snapshot(cityId, now)?.rows
     const material = fieldSupplyItems[job][0]
     const stock = rows?.find((row) => row.itemId === material)
-    return stock === undefined
-        ? undefined
-        : {
-              cityId,
-              needed: Math.max(
-                  0,
-                  fieldWorkerStockTarget(stock.capacity) - stock.stock
-              ),
-              carried: availableItemQuantity(actor.inventory, material),
-              brushwood:
-                  job === 'lumberjack'
-                      ? rows?.find((row) => row.itemId === 'brushwood')
-                      : undefined,
-          }
-}
-
-function hasBrushwood(
-    actor: GameCharacter,
-    row: MarketRow | undefined
-): boolean {
-    return (
-        row !== undefined &&
-        row.stock < row.capacity &&
-        availableItemQuantity(actor.inventory, 'brushwood') > 0
-    )
+    if (stock === undefined) {
+        return undefined
+    }
+    if (stock.stock < fieldWorkerStockTarget(stock.capacity)) {
+        return { cityId, material }
+    }
+    const ore = rows?.find((row) => row.itemId === 'iron_ore')
+    return {
+        cityId,
+        material: job === 'miner' && ore?.stock === 0 ? 'iron_ore' : undefined,
+    }
 }
 
 function waitForSupply(

@@ -3,6 +3,7 @@ import { type AdventureResourceNode } from '@my-game-ratata/contracts'
 import { AdventureResources } from '../src/game/adventureResources'
 import { createAdventureState } from '../src/game/adventureState'
 import { GameCharacter } from '../src/game/character'
+import type { HarvestDrops } from '../src/game/harvestWork'
 import { createItemInstance } from '../src/game/inventory'
 import { NavigationService } from '../src/game/navigation'
 
@@ -14,7 +15,11 @@ export function weapon(actor: GameCharacter) {
     return item
 }
 
-export function fixture(source: 'tree' | 'stone' = 'tree', remaining = 8) {
+export function fixture(
+    source: 'tree' | 'stone' = 'tree',
+    remaining = 8,
+    options: { kind?: AdventureResourceNode['kind']; drops?: HarvestDrops } = {}
+) {
     const bounds = { x: 160, y: 160, width: 48, height: 32 }
     const node: AdventureResourceNode = {
         id: 'tree-one',
@@ -22,7 +27,7 @@ export function fixture(source: 'tree' | 'stone' = 'tree', remaining = 8) {
         phase: 'ready',
         remaining,
         readyAt: 0,
-        kind: source === 'tree' ? 'wood' : 'stone',
+        kind: options.kind ?? (source === 'tree' ? 'wood' : 'stone'),
         locationId: 'map-2-2',
         position: { x: 184, y: 184 },
         bounds,
@@ -50,7 +55,7 @@ export function fixture(source: 'tree' | 'stone' = 'tree', remaining = 8) {
     actor.equipment.weapon = createItemInstance(
         source === 'tree' ? 'axe' : 'pickaxe'
     )
-    const resources = new AdventureResources([node])
+    const resources = new AdventureResources([node], undefined, options.drops)
     const state = createAdventureState()
     const clock = { now: 0 }
     const update = () => resources.update(clock.now, () => navigation, [actor])

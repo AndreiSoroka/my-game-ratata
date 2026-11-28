@@ -91,6 +91,7 @@ export class WorldSceneActors {
             wood: '#825138',
             grain: '#e8c26c',
             scrap: '#9aadb9',
+            iron_ore: '#ad6d51',
             stone: '#9b9a92',
             sapling: '#6caa53',
             brushwood: '#9c774e',

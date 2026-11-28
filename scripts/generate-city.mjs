@@ -121,6 +121,26 @@ export function addNovogorod(ctx, location) {
                 ['baker', 'weaver'].includes(definition.key) ? 'closed' : 'open'
             )
         )
+        if (result.furnace) {
+            const [fx, fy] = result.furnace
+            doors.push({
+                id: 65001,
+                name: 'Печь',
+                type: 'furnace',
+                x: fx * 16,
+                y: fy * 16,
+                width: 32,
+                height: 16,
+                rotation: 0,
+                visible: true,
+                properties: [
+                    stringProperty(
+                        'interactionId',
+                        `${location.id}:furnace:smithy`
+                    ),
+                ],
+            })
+        }
         fronts.push(result.front)
         destinations.push(
             ...result.destinations.filter(
@@ -213,9 +233,9 @@ export function addNovogorod(ctx, location) {
         )
             continue
         resourceTiles.push([x, y])
-        if (resourceTiles.length === 3) break
+        if (resourceTiles.length === 2) break
     }
-    for (const [index, key] of ['herbs', 'fiber', 'scrap'].entries())
+    for (const [index, key] of ['herbs', 'fiber'].entries())
         anchors.push(
             cityAnchor(nextId(), `resource.${key}`, ...resourceTiles[index])
         )

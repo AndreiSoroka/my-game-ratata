@@ -84,7 +84,7 @@ export const characterMessages = {
     mana: ['Мана', 'Mana'],
     materials: ['Материалы', 'Materials'],
     materialsAndCrafting: ['Материалы и ремесло', 'Materials and crafting'],
-    metal: ['Металл', 'Metal'],
+    metal: ['Железо', 'Iron'],
     movementSpeed: ['Скорость движения', 'Movement speed'],
     noActiveQuests: ['Активных квестов нет.', 'No active quests.'],
     none: ['Нет', 'None'],

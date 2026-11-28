@@ -1,0 +1,53 @@
+import { interactionApproachPoints } from '@my-game-ratata/contracts'
+
+import type { GameCharacter } from './character'
+import { visibleBuildingPoint } from './mapBuildings'
+import { distance } from './math'
+import type { NavigationService } from './navigation'
+import type { WorldObjectDefinition } from './worldObjectData'
+
+export function canInteractWithWorldObject(
+    actor: GameCharacter,
+    object: WorldObjectDefinition | undefined,
+    navigation: NavigationService | undefined,
+    now: number
+): object is WorldObjectDefinition {
+    if (
+        object === undefined ||
+        navigation === undefined ||
+        !actor.alive ||
+        actor.tags.has('offline') ||
+        actor.tags.has('state.retired') ||
+        actor.stunUntil > now ||
+        actor.isActionLocked(now)
+    ) {
+        return false
+    }
+    const approaches = interactionApproachPoints(
+        actor.position,
+        object.interactionAreas ?? [object.bounds]
+    )
+    return approaches.some(
+        (point) =>
+            distance(actor.position, point) <= 48 &&
+            navigation.hasLineOfSight(actor.position, point)
+    )
+}
+
+export function furnaceReachable(
+    actor: GameCharacter,
+    furnace: WorldObjectDefinition,
+    navigation: NavigationService | undefined,
+    now: number
+): boolean {
+    const { x, y, width, height } = furnace.bounds
+    return (
+        actor.locationId === furnace.locationId &&
+        navigation !== undefined &&
+        visibleBuildingPoint(navigation.grid.buildings ?? [], actor.position, {
+            x: x + width / 2,
+            y: y + height / 2,
+        }) &&
+        canInteractWithWorldObject(actor, furnace, navigation, now)
+    )
+}

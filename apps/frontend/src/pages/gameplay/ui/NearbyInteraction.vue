@@ -121,6 +121,7 @@ function dismissMenu(): void {
     playUiSound?.('uiClose')
 }
 function stopMovement(player: CharacterSnapshot): void {
+    if (target.value?.key === `world:${player.control?.furnace?.id ?? ''}`) return
     if (player.control && player.control.mode !== 'none')
         emit('command', { type: 'cancel_control' })
     else if (player.path.length > 0)

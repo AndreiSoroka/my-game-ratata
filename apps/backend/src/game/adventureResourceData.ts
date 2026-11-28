@@ -60,7 +60,8 @@ export const adventureMaterialLabels: Record<AdventureMaterial, string> = {
     fiber: 'волокно',
     grain: 'зерно',
     herbs: 'травы',
-    scrap: 'металл',
+    scrap: 'железо',
+    iron_ore: 'железная руда',
     wood: 'дерево',
     stone: 'камень',
     sapling: 'саженцы',
@@ -72,7 +73,6 @@ export function createAdventureResourceNodes(): AdventureResourceNode[] {
     const points: Array<{ kind: AdventureMaterial; x: number; y: number }> = [
         { kind: 'herbs', x: 664, y: 712 },
         { kind: 'fiber', x: 648, y: 728 },
-        { kind: 'scrap', x: 680, y: 696 },
     ]
 
     for (const { id: locationId } of WORLD_LOCATION_DEFINITIONS) {

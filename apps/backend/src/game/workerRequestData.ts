@@ -10,6 +10,7 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
+import { distance } from './math'
 import type { WorkerFieldRoute } from './workerNavigation'
 import type { WorkerWorkAdapter } from './workerRequestWork'
 
@@ -18,6 +19,26 @@ export const WORKER_SETTLEMENT_PROFILES: readonly WorkerSettlementProfile[] = [
 ]
 export const WORKER_REQUEST_ORPHAN_MS = 300_000
 export const WORKER_REQUEST_RADIUS = 160
+
+export function nearbyWorkTargets<
+    T extends { id: string; position: { x: number; y: number } },
+>(candidates: T[], target: WorkerWorkTarget): T[] {
+    return candidates
+        .filter(
+            (candidate) =>
+                distance(candidate.position, target.position) <=
+                WORKER_REQUEST_RADIUS
+        )
+        .sort((a, b) => {
+            const priority =
+                Number(b.id === target.sourceId) -
+                Number(a.id === target.sourceId)
+            return priority !== 0
+                ? priority
+                : distance(a.position, target.position) -
+                      distance(b.position, target.position)
+        })
+}
 
 export type WorkerProductionCommand = AdventureClientMessage | 'worker_delivery'
 export type WorkerProductionCheck = (
@@ -96,6 +117,7 @@ export function isWorkerProduction(message: WorkerProductionCommand): boolean {
             'plant_tree',
             'market_trade',
             'repair_items',
+            'furnace_start',
         ].includes(message.type)
     )
 }

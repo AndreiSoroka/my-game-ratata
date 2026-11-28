@@ -5,6 +5,7 @@ import path from 'node:path'
 import {
     CENTER_LOCATION_ID,
     type DungeonSize,
+    ironMineLocation,
     type MapSummary,
     REGION_NAME,
     WESTERN_RUINS_LOCATION_ID,
@@ -94,6 +95,10 @@ export class WorldMaps {
             options.mapRoot === undefined
                 ? generateDungeonRegion(this.seed, WORLD_LOCATION_DEFINITIONS)
                 : []
+        const mine =
+            options.mapRoot === undefined
+                ? ironMineLocation(this.seed)
+                : undefined
         for (const definition of WORLD_LOCATION_DEFINITIONS) {
             const { id } = definition
             const dungeonEntrance = dungeons.find(
@@ -106,7 +111,8 @@ export class WorldMaps {
                     options,
                     this.seed,
                     mapRoot,
-                    dungeonEntrance
+                    dungeonEntrance,
+                    id === mine
                 )
             )
         }
@@ -242,13 +248,15 @@ function surfaceMap(
     options: WorldMapOptions,
     seed: string,
     mapRoot: string,
-    dungeonEntrance: DungeonDefinition | undefined
+    dungeonEntrance: DungeonDefinition | undefined,
+    ironMine: boolean
 ): unknown {
     const { id } = definition
     if (id === CENTER_LOCATION_ID) {
         return generateCity(seed, options.cityStyle, dungeonEntrance)
     }
     if (
+        ironMine ||
         dungeonEntrance !== undefined ||
         (id === WESTERN_RUINS_LOCATION_ID && options.mapRoot === undefined)
     ) {
@@ -257,6 +265,7 @@ function surfaceMap(
                 ? { ashRefugeSeed: seed }
                 : {}),
             ...(dungeonEntrance === undefined ? {} : { dungeonEntrance }),
+            ironMine,
         })
     }
     return JSON.parse(fs.readFileSync(path.join(mapRoot, `${id}.json`), 'utf8'))

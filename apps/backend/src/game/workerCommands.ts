@@ -11,18 +11,17 @@ import { recordWorkerResult } from './workerActivityState'
 export const workerDecisionMs = 500
 
 export function completedResourceWork(
-    source: AdventureResourceNode['source'],
+    node: Pick<AdventureResourceNode, 'source' | 'kind'>,
     result: AdventureActionResult
 ): boolean {
-    const material =
-        source === 'tree' ? 'wood' : source === 'stone' ? 'stone' : undefined
     return (
         result.accepted &&
-        (material === undefined ||
+        ((node.source !== 'tree' && node.source !== 'stone') ||
             result.events.some(
                 (event) =>
                     event.kind === 'resource_gather' &&
-                    event.itemId === material
+                    (event.itemId === node.kind ||
+                        (node.kind === 'iron_ore' && event.itemId === 'stone'))
             ))
     )
 }

@@ -36,7 +36,13 @@ export const ARTISAN_MINING_STARS = {
     economy: 'artisan.miner_economy',
     twoStrikes: 'artisan.miner_two_strikes',
     endurance: 'artisan.miner_endurance',
+    oreSight: 'artisan.miner_ore_sight',
 } as const
+
+export const ARTISAN_MINING_FINAL_STARS = [
+    ARTISAN_MINING_STARS.endurance,
+    ARTISAN_MINING_STARS.oreSight,
+] as const
 
 export const ARTISAN_MINING_RULES = {
     baseStrikes: 4,
@@ -44,6 +50,8 @@ export const ARTISAN_MINING_RULES = {
     masterStrikes: 2,
     energyMultiplier: 0.7,
     energyBonus: 20,
+    oreChanceBonus: 0.1,
+    finalChoiceLevel: 4,
 } as const
 
 export const ARTISAN_BRANCH_STARS = {
@@ -57,7 +65,7 @@ export const ARTISAN_BRANCH_STARS = {
         ARTISAN_MINING_STARS.hand,
         ARTISAN_MINING_STARS.economy,
         ARTISAN_MINING_STARS.twoStrikes,
-        ARTISAN_MINING_STARS.endurance,
+        ...ARTISAN_MINING_FINAL_STARS,
     ],
 } as const
 export type ArtisanBranch = keyof typeof ARTISAN_BRANCH_STARS

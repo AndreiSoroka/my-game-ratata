@@ -27,19 +27,22 @@ export function gatherResultText(
     const reward =
         operation === 'cut_sapling'
             ? 'Саженец удалён без добычи.'
-            : outputs
-                  .map(
-                      (item) =>
-                          `${ITEM_DEFINITIONS[item.itemId].name} +${String(item.quantity ?? 1)}`
-                  )
-                  .join('. ') + '.'
+            : outputs.length === 0
+              ? 'Пустая порода.'
+              : outputs
+                    .map(
+                        (item) =>
+                            `${ITEM_DEFINITIONS[item.itemId].name} +${String(item.quantity ?? 1)}`
+                    )
+                    .join('. ') + '.'
     return `${reward}${node.phase === 'stump' ? ' Остался пень.' : ''}${toolNotice}`
 }
 
 export function fieldStrikeEvent(
     actor: GameCharacter,
     node: AdventureResourceNode & { source: 'tree' | 'stone' },
-    yieldCompleted: boolean
+    portionCompleted: boolean,
+    yieldedItems: boolean
 ): GameEventPayload {
     const shared = {
         actorId: actor.id,
@@ -47,11 +50,18 @@ export function fieldStrikeEvent(
         objectId: node.id,
         locationId: node.locationId,
         position: { ...node.position },
-        amount: yieldCompleted ? 1 : 0,
+        amount: yieldedItems ? 1 : 0,
     }
     const artwork = node.propId === undefined ? {} : { propId: node.propId }
     return node.source === 'stone'
-        ? { ...shared, kind: 'stone_mine', stoneMine: artwork }
+        ? {
+              ...shared,
+              kind: 'stone_mine',
+              stoneMine: {
+                  ...artwork,
+                  ...(portionCompleted && !yieldedItems ? { empty: true } : {}),
+              },
+          }
         : {
               ...shared,
               kind: 'tree_chop',

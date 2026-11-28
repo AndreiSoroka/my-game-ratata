@@ -5,6 +5,33 @@ export const adventureNoticeLines = {
     'world.pond': ['Вода у берега', 'Water at the shore'],
     'world.bell': ['Колокол памяти', 'Bell of Memory'],
     'world.door': ['Дверь', 'Door'],
+    'world.furnace': ['Печь', 'Furnace'],
+    'furnace.unavailable': [
+        'Подойди к печи внутри кузницы.',
+        'Approach the furnace inside the smithy.',
+    ],
+    'furnace.busy': [
+        'Печь занята. Дождись окончания плавки и забери готовое железо.',
+        'The furnace is occupied. Wait for the smelt and collect the iron.',
+    ],
+    'furnace.noIron': [
+        'В печи пока нет готового железа.',
+        'There is no iron ready in the furnace yet.',
+    ],
+    'furnace.missingInput': [
+        'Нужна руда или выбранный предмет в рюкзаке и достаточно топлива.',
+        'You need ore or the selected item in your bag, plus enough fuel.',
+    ],
+    'furnace.ready': [
+        'Железо готово и осталось в печи.',
+        'The iron is ready and has been left in the furnace.',
+    ],
+    'furnace.started': ['Плавка началась.', 'Smelting started.'],
+    'furnace.collected': ['Получено железо ×1.', 'Received iron ×1.'],
+    'furnace.requestUsed': [
+        'Этот номер запроса уже использован.',
+        'That request ID has already been used.',
+    ],
     'world.doorUnavailable': [
         'С этой дверью сейчас нельзя взаимодействовать.',
         'This door cannot be used right now.',

@@ -54,6 +54,8 @@ export function forestResourceActions(
             },
             { id: `gather:${node.id}`, label: tGame('game.world.cutWithoutLoot'), command },
         ]
+    if (node.kind === 'iron_ore')
+        return [{ id: `gather:${node.id}`, label: tGame('game.world.mineIronOre'), command }]
     const labels = {
         herbs: tGame('game.world.gatherHerbs'),
         fiber: tGame('game.world.gatherFiber'),

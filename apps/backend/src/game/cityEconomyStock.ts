@@ -25,6 +25,7 @@ export interface CityCommodityDefinition {
     consumption: number
     fixedPrice?: boolean
     replenishment?: number
+    startingStock?: number
 }
 export const CITY_COMMODITIES: readonly CityCommodityDefinition[] = [
     {
@@ -38,6 +39,13 @@ export const CITY_COMMODITIES: readonly CityCommodityDefinition[] = [
     { itemId: 'brushwood', basePrice: 1, target: 12, consumption: 1 },
     { itemId: 'stone', basePrice: 4, target: 6, consumption: 1 },
     { itemId: 'scrap', basePrice: 3, target: 6, consumption: 1 },
+    {
+        itemId: 'iron_ore',
+        basePrice: 2,
+        target: 6,
+        consumption: 0,
+        startingStock: 0,
+    },
     { itemId: 'fiber', basePrice: 3, target: 6, consumption: 1 },
     { itemId: 'herbs', basePrice: 1, target: 12, consumption: 2 },
     { itemId: 'grain', basePrice: 1, target: 12, consumption: 2 },
@@ -122,30 +130,25 @@ export function depositStockSupplies(
             : fieldSupplyItems[supplier]
     let deposited = false
     for (const itemId of items) {
-        const definition = CITY_COMMODITIES.find(
-            (entry) => entry.itemId === itemId
-        )
-        if (definition === undefined) {
-            continue
-        }
-        const capacity = definition.target * 2
-        const limit =
-            itemId === 'wood' || itemId === 'stone'
-                ? fieldWorkerStockTarget(capacity)
-                : capacity
-        const quantity = Math.min(
-            availableItemQuantity(source, itemId),
-            limit - countInventoryItem(city.inventory, itemId)
-        )
-        if (
-            quantity > 0 &&
-            transferQuantity(source, city.inventory, itemId, quantity, Infinity)
-        ) {
-            recordStockDelivery(city, itemId, quantity, now)
+        if (depositStockSupply(source, city, itemId, now)) {
             deposited = true
         }
     }
     return deposited
+}
+
+export function depositStockSupply(
+    source: InventoryItemInstance[],
+    city: CityState,
+    itemId: MarketItemId,
+    now: number
+): boolean {
+    const quantity = availableItemQuantity(source, itemId)
+    if (!transferQuantity(source, city.inventory, itemId, quantity, Infinity)) {
+        return false
+    }
+    recordStockDelivery(city, itemId, quantity, now)
+    return true
 }
 
 export function recordStockDelivery(

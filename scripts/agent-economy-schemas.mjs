@@ -6,6 +6,7 @@ const items = [
     'herbs',
     'fiber',
     'scrap',
+    'iron_ore',
     'grain',
     'wheat_seed',
     'food',
