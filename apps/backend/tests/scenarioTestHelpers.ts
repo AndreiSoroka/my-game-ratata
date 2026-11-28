@@ -171,6 +171,7 @@ function fixtureRoom(
         publishEvents: (next: GameEventPayload[]) => events.push(...next),
         requestPickup: (character: GameCharacter, id: string, at: number) =>
             inventory.pickupItem(character, id, at),
+        cartActions: inventory.carts,
         chestActions: {
             handleResult: (
                 character: GameCharacter,

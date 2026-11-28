@@ -1,6 +1,7 @@
 import type { GameCharacter } from './character'
 import { cancelCharacterControl } from './characterControl'
 import { stopFieldWorkEnergyWait } from './fieldWorkRecovery'
+import { releaseScenarioCart } from './scenarioCart'
 import { cancelScenarioFollow, type ScenarioRuntime } from './scenarioState'
 
 export function pauseScenario(
@@ -37,6 +38,14 @@ export function stopScenarioControl(
     cancelScenarioFollow(actor, run)
     actor.clearPath()
     actor.setMoveInput({ x: 0, y: 0 })
+}
+
+export function finishScenarioControl(
+    actor: GameCharacter,
+    run: ScenarioRuntime
+): void {
+    stopScenarioControl(actor, run)
+    releaseScenarioCart(actor, run)
 }
 
 export function releaseScenarioInput(

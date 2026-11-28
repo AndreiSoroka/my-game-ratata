@@ -2,6 +2,7 @@ import type { AgentDecision } from '@my-game-ratata/contracts'
 
 import type { AgentDecisionResult } from '../game/agentDecisions'
 import type { GameCharacter } from '../game/character'
+import { stopNpcCart } from './cartTask'
 import type { NpcAiDiagnostics } from './diagnostics'
 import type { NpcAiActorState } from './runtimeState'
 import type { NpcAiEvent, NpcAiReply } from './types'
@@ -88,6 +89,9 @@ export function beginAcceptedNpcTask(
     state.pending = undefined
     state.attack = undefined
     state.guide = undefined
+    if (reply.decision?.type !== 'tow_cart' || reply.decision.mode !== 'stop') {
+        stopNpcCart(state)
+    }
     state.events = []
     state.task =
         reply.companionOrder != null

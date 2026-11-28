@@ -14,28 +14,34 @@ import {
     createWorldChests,
     findNearestChest,
     revealChestContents,
-    type WorldChest,
 } from './chestInteraction'
 import { invalidateWeaponAction } from './combatState'
 import type { CorpseWallet } from './corpseWallet'
 import {
     equipInventoryItem,
     type InventoryItemInstance,
-    itemQuantity,
     removeInventoryItem,
     unequipItem,
 } from './inventory'
+import { LocationCarts } from './locationCarts'
 import { resetMartyrStreak } from './martyr'
 import type { NavigationService } from './navigation'
 import { canPerformSkillAction } from './skillProgression'
 import { recordVitalityRecovery } from './vitalityPractice'
+import { parkCart } from './worldCart'
+import { isFixedLootContainer, type WorldChest } from './worldChest'
 import { snapshotWorldContainers } from './worldContainerSnapshot'
 import { WorldDeathLoot } from './worldDeathLoot'
 import { dropPosition, healFood, isPointInZones } from './worldInventoryHelpers'
-import { type LooseWorldItem, pickupWorldItem } from './worldPickup'
+import {
+    type LooseWorldItem,
+    pickupWorldItem,
+    snapshotWorldItem,
+} from './worldPickup'
 import { withWorldSound } from './worldSound'
 
 export class WorldInventory {
+    public readonly carts: LocationCarts
     public readonly containers: ChestContainers
     public readonly deathLoot: WorldDeathLoot
     private readonly chests: Map<string, WorldChest>
@@ -57,6 +63,7 @@ export class WorldInventory {
             wallet,
             this.deathLoot.returns
         )
+        this.carts = new LocationCarts(this.chests, this.containers, navigation)
     }
 
     public applyInventoryAction(
@@ -115,6 +122,7 @@ export class WorldInventory {
         if (item === undefined) {
             return []
         }
+        parkCart(player)
         resetMartyrStreak(player)
         return [
             {
@@ -160,7 +168,7 @@ export class WorldInventory {
         return [...this.chests.values()]
             .filter(
                 (chest) =>
-                    chest.kind !== 'corpse' &&
+                    isFixedLootContainer(chest) &&
                     isPointInZones(chest.position, actor.attackZones) &&
                     chestHasLineOfSight(
                         actor.position,
@@ -174,14 +182,7 @@ export class WorldInventory {
     }
 
     public snapshotItems(): WorldItemSnapshot[] {
-        return [...this.looseItems.values()].map((item) => ({
-            id: item.id,
-            itemId: item.item.itemId,
-            ...(itemQuantity(item.item) === 1
-                ? {}
-                : { quantity: itemQuantity(item.item) }),
-            position: item.position,
-        }))
+        return [...this.looseItems.values()].map(snapshotWorldItem)
     }
 
     public snapshotChests(
@@ -223,6 +224,7 @@ export class WorldInventory {
         ) {
             return []
         }
+        parkCart(player)
         resetMartyrStreak(player)
         const beforeHp = player.hp
         const restored = healFood(player, healHp)
@@ -251,6 +253,7 @@ export class WorldInventory {
         if (item === undefined) {
             return []
         }
+        parkCart(player)
         if (player.equipment.weapon?.instanceId === item.instanceId) {
             invalidateWeaponAction(player, now)
         }
@@ -268,6 +271,7 @@ export class WorldInventory {
             return []
         }
 
+        parkCart(player)
         resetMartyrStreak(player)
         const position = this.dropItemNear(item, player.position)
 
@@ -286,7 +290,7 @@ export class WorldInventory {
         itemInstanceId: string
     ): GameEventPayload[] {
         const chest = findNearestChest(
-            [...this.chests.values()].filter((item) => item.kind !== 'corpse'),
+            [...this.chests.values()].filter(isFixedLootContainer),
             player.position
         )
         return this.containers.stash(player, chest?.id, itemInstanceId)
@@ -317,13 +321,9 @@ export class WorldInventory {
                 this.navigation.worldToTile(position)
             ) && this.navigation.hasLineOfSight(origin, position)
         const landed = reachable ? position : origin
-        const looseItem = {
-            id: `${this.locationId}:world_item_${String(this.nextLooseItemIndex)}`,
-            item,
-            position: landed,
-        }
+        const id = `${this.locationId}:world_item_${String(this.nextLooseItemIndex)}`
         this.nextLooseItemIndex += 1
-        this.looseItems.set(looseItem.id, looseItem)
+        this.looseItems.set(id, { id, item, position: landed })
         return landed
     }
 }

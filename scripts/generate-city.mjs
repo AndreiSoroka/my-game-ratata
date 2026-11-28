@@ -232,6 +232,30 @@ export function addNovogorod(ctx, location) {
         anchors.push(cityAnchor(nextId(), `portal.${portalTiles.length}`, x, y))
         if (portalTiles.length === 4) break
     }
+    const reservedBerths = [...resourceTiles, ...portalTiles]
+    const cartTile = rectangleCells(plan.plaza)
+        .filter(
+            ([x, y]) =>
+                standingPoint(x, y) &&
+                [-1, 0, 1].every((dx) => {
+                    const index = at(x + dx, y)
+                    return (
+                        roads[index] &&
+                        !solid[index] &&
+                        !objects[index] &&
+                        !reservedBerths.some(
+                            ([px, py]) => px === x + dx && py === y
+                        )
+                    )
+                })
+        )
+        .sort(
+            ([ax, ay], [bx, by]) =>
+                Math.hypot(ax - plan.plaza.x - 3, ay - plan.plaza.y - 3) -
+                Math.hypot(bx - plan.plaza.x - 3, by - plan.plaza.y - 3)
+        )[0]
+    if (cartTile === undefined) throw new Error('No road berth for market cart')
+    anchors.push(cityAnchor(nextId(), 'cart.market', ...cartTile))
     anchors.push({
         id: nextId(),
         name: 'Площадь Новогорода',

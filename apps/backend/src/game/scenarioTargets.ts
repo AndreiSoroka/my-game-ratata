@@ -145,11 +145,15 @@ export function visibleScenarioTargets(
     const visible = (point: Vector2) =>
         distance(actor.position, point) <= 240 &&
         navigation.hasLineOfSight(actor.position, point)
-    if (kind === 'chest') {
+    if (kind === 'chest' || kind === 'cart') {
         targets.push(
             ...room
                 .scenarioEnvironment(actor)
-                .chests.filter((chest) => chest.kind !== 'corpse')
+                .chests.filter((chest) =>
+                    kind === 'cart'
+                        ? chest.kind === 'cart'
+                        : chest.kind !== 'corpse' && chest.kind !== 'cart'
+                )
                 .map((chest) => ({
                     id: chest.id,
                     position: chest.position,

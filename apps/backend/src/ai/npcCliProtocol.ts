@@ -56,6 +56,8 @@ function parseNpcDecision(input: unknown): NpcAiReply['decision'] | undefined {
                         : parameters,
                 })
             }
+            case 'tow_cart':
+                return parseCartDecision(input)
             case 'travel_to':
                 return validDecisionId(input['targetKey']) &&
                     typeof input['inviteEscort'] === 'boolean'
@@ -75,6 +77,22 @@ function parseNpcDecision(input: unknown): NpcAiReply['decision'] | undefined {
         }
     }
     return parseAgentDecision(input)
+}
+
+function parseCartDecision(
+    input: Record<string, unknown>
+): NpcAiReply['decision'] | undefined {
+    const { mode, cartId, destinationKey } = input
+    if (!validDecisionId(cartId)) {
+        return undefined
+    }
+    if (mode === 'deliver' && validDecisionId(destinationKey)) {
+        return { type: 'tow_cart', mode, cartId, destinationKey }
+    }
+    if ((mode === 'follow' || mode === 'stop') && destinationKey === null) {
+        return { type: 'tow_cart', mode, cartId, destinationKey }
+    }
+    return undefined
 }
 
 function validDecisionId(input: unknown): input is string {
@@ -190,6 +208,7 @@ const allowedDecisionTypes = new Set([
     'move_to',
     'use_ability',
     'guide',
+    'tow_cart',
     'travel_to',
     'leave_companion',
     'propose_follow',

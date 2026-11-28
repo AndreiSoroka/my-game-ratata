@@ -39,6 +39,9 @@ export const scenarioStepLabels: Record<ScenarioStep['kind'], string> = {
     get deposit() {
         return tGame('game.automation.depositInChest')
     },
+    get cart() {
+        return tGame('game.automation.cart')
+    },
     get wait() {
         return tGame('game.automation.wait')
     },
@@ -73,6 +76,9 @@ export const scenarioSearchLabels: Record<ScenarioSearchKind, string> = {
     },
     get chest() {
         return tGame('game.world.chest')
+    },
+    get cart() {
+        return tGame('game.automation.cart')
     },
     get item() {
         return tGame('game.automation.groundItem')
@@ -112,6 +118,7 @@ const simpleSteps = {
     attack: { kind: 'attack' },
     follow: { kind: 'follow', target: 'nearest_friendly' },
     pickup: { kind: 'pickup' },
+    cart: { kind: 'cart', action: 'attach' },
     wait: { kind: 'wait', durationMs: 1000 },
     recover: { kind: 'recover', resource: 'energy', atLeast: 80 },
 } as const satisfies Record<

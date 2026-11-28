@@ -54,6 +54,7 @@ export type ScenarioSearchKind =
     | 'brushwood'
     | 'enemy'
     | 'chest'
+    | 'cart'
     | 'item'
 export type ScenarioResourceKind =
     'wood' | 'stone' | 'herbs' | 'fiber' | 'scrap' | 'grain' | 'brushwood'
@@ -96,6 +97,8 @@ export type ScenarioStep = { id: string } & (
           target: ScenarioAbilityTarget
       }
     | { kind: 'pickup'; itemId?: ItemId }
+    | { kind: 'cart'; action: 'attach'; cartId?: string }
+    | { kind: 'cart'; action: 'detach' }
     | {
           kind: 'deposit'
           chestId?: string

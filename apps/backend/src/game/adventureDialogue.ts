@@ -25,6 +25,7 @@ import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
 import { residentDialogue } from './residentDialogue'
 import { trophyProgress } from './trophyQuest'
+import { parkCart } from './worldCart'
 export function interactAdventureNpc(
     actor: GameCharacter,
     npcId: string,
@@ -61,6 +62,7 @@ export function interactAdventureNpc(
     if (!serviceAvailable(npcId, service, availableWorkerRequests)) {
         return rejectInteraction(state, 'notice.serviceUnavailable')
     }
+    parkCart(actor)
     setNotice(state, null)
     state.dialogue =
         service === 'worker_requests'

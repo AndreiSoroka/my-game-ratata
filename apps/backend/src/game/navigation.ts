@@ -16,6 +16,7 @@ export { resolveMapRoot } from './mapFiles'
 import { clamp } from './math'
 import { type NavigationDoor, NavigationDoors } from './navigationDoors'
 export { loadNavigationService } from './navigationLoader'
+export { isRoad } from './navigationRoads'
 import {
     cellsInBounds,
     isSolidTile,
@@ -49,6 +50,7 @@ export interface MapGrid {
     speechTransparent?: ReadonlySet<number>
     /** Authored safe soil: independent of footstep sound and atlas tiles. */
     plantable?: boolean[]
+    roads?: ReadonlySet<number>
     surfaces?: GroundSurface[]
     height: number
     id: string

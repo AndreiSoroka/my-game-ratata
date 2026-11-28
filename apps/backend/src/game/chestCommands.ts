@@ -1,4 +1,27 @@
-import type { ChestClientMessage } from '@my-game-ratata/contracts'
+import type {
+    CartClientMessage,
+    ChestClientMessage,
+} from '@my-game-ratata/contracts'
+
+export function parseContainerBoundary(
+    record: Record<string, unknown>
+):
+    | { message?: ChestClientMessage | CartClientMessage; error?: string }
+    | undefined {
+    if (record['type'] === 'cart_control') {
+        const message = parseCartCommand(record)
+        return message === undefined
+            ? { error: 'Invalid cart command' }
+            : { message }
+    }
+    if (!isChestCommandType(record['type'])) {
+        return undefined
+    }
+    const message = parseChestCommand(record)
+    return message === undefined
+        ? { error: 'Invalid chest command' }
+        : { message }
+}
 
 export function isChestCommandType(type: unknown): boolean {
     return (
@@ -9,6 +32,15 @@ export function isChestCommandType(type: unknown): boolean {
         type === 'put_chest_item' ||
         type === 'take_all_chest_items'
     )
+}
+
+export function parseCartCommand(
+    record: Record<string, unknown>
+): CartClientMessage | undefined {
+    const { cartId, action } = record
+    return validId(cartId) && (action === 'attach' || action === 'detach')
+        ? { type: 'cart_control', cartId, action }
+        : undefined
 }
 
 export function isChestCommand(message: {

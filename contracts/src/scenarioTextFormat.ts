@@ -70,11 +70,16 @@ function formatAction(
     if (step.kind === 'farm') {
         return `${step.action} ${formatPlot(step)}`
     }
+    if (step.kind === 'cart') {
+        return step.action === 'detach'
+            ? 'cart detach'
+            : `cart attach${option('target', step.cartId)}`
+    }
     return formatSimpleAction(step)
 }
 
 function formatSimpleAction(
-    step: Exclude<ScenarioStep, { kind: 'go' | 'farm' }>
+    step: Exclude<ScenarioStep, { kind: 'go' | 'farm' | 'cart' }>
 ): string {
     switch (step.kind) {
         case 'search':

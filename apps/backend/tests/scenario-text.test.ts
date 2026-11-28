@@ -31,6 +31,39 @@ const source = [
     'on enemy_visible(5 tiles) after 1s -> "Скрыться" notify "Враг рядом"',
 ].join('\n')
 
+it('round-trips cart search and hitch actions without pinning a cart to one location', () => {
+    const text =
+        'repeat once\n\nmain {\n  search cart\n  go visible(cart target "market-cart")\n  cart attach target "market-cart"\n  cart detach\n}'
+    const parsed = parseScenarioText(text, options)
+    expect(parsed).toMatchObject({
+        ok: true,
+        scenario: {
+            main: [
+                { kind: 'search', target: 'cart' },
+                {
+                    kind: 'go',
+                    destination: {
+                        kind: 'visible',
+                        target: 'cart',
+                        targetId: 'market-cart',
+                    },
+                },
+                { kind: 'cart', action: 'attach', cartId: 'market-cart' },
+                { kind: 'cart', action: 'detach' },
+            ],
+        },
+    })
+    if (parsed.ok) {
+        expect(formatScenarioText(parsed.scenario)).toBe(text)
+    }
+    expect(
+        parseScenarioText(
+            text.replace('cart detach', 'cart detach target "market-cart"'),
+            options
+        )
+    ).toMatchObject({ ok: false })
+})
+
 describe('scenario authoring and save validation', () => {
     it('round-trips meaningful fields and preserves existing step identities', () => {
         const parsed = parseScenarioText(source, options)

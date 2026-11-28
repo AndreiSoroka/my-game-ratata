@@ -17,6 +17,7 @@ import {
 } from './roomNpcConversations'
 import { canConverseWithNpc } from './socialSpeech'
 import type { WhisperService } from './whispers'
+import { parkCart } from './worldCart'
 
 export class RoomNpcContacts {
     public readonly turns: RoomNpcConversations
@@ -207,7 +208,6 @@ export class RoomNpcContacts {
             )
             return true
         }
-        this.room.scenarios.pause(actor)
         const usePanel =
             this.ai()?.configured(npc.id) === true || service !== undefined
         const previous = this.adventure.walletFor(actor.id).dialogue
@@ -227,6 +227,8 @@ export class RoomNpcContacts {
         } else if (!usePanel) {
             this.adventure.closeConversations(actor.id)
         }
+        parkCart(actor)
+        this.room.scenarios.pause(actor)
         if (service !== undefined) {
             this.turns.close(actor.id)
             return true

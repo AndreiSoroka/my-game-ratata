@@ -10,6 +10,7 @@ import { rememberCorpseAllegiance } from './corpseReturnTrophy'
 import { resetMartyrStreak } from './martyr'
 import { zeroVector } from './math'
 import { clearResourcePractice } from './resourcePractice'
+import { parkCart } from './worldCart'
 
 export function applyCharacterDamage(
     character: GameCharacter,
@@ -30,6 +31,7 @@ export function applyCharacterDamage(
     character.hp = Math.max(0, character.hp - amount)
 
     if (character.hp <= 0) {
+        parkCart(character)
         resetMartyrStreak(character)
         clearResourcePractice(character)
         rememberCorpseAllegiance(character)

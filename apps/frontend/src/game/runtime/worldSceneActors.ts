@@ -1,5 +1,6 @@
 import type {
     AdventureResourceNode,
+    CharacterFacing,
     FarmPlotSnapshot,
     GameLocale,
     ItemId,
@@ -30,6 +31,15 @@ interface ItemBundle {
 interface ChestBundle {
     actor: Actor
     state: WorldChestSnapshot['state']
+    facing?: CharacterFacing
+}
+
+const cartFrame: Record<CharacterFacing, number> = { up: 0, right: 1, down: 2, left: 3 }
+
+export interface WorldSceneImages {
+    cartImage?: ImageSource
+    chestImage: ImageSource
+    farmImage: ImageSource
 }
 
 export class WorldSceneActors {
@@ -37,7 +47,6 @@ export class WorldSceneActors {
     private readonly resources = new Map<string, { actor: Actor; label: Label }>()
     private resourceLocale: GameLocale | undefined
     private readonly chestActors = new Map<string, ChestBundle>()
-    private readonly chestImage: ImageSource
     private readonly engine: Engine
     private readonly itemActors = new Map<string, ItemBundle>()
     private readonly itemImages: Map<ItemId, ImageSource>
@@ -45,13 +54,11 @@ export class WorldSceneActors {
     public constructor(
         engine: Engine,
         itemImages: Map<ItemId, ImageSource>,
-        chestImage: ImageSource,
-        farmImage: ImageSource
+        private readonly images: WorldSceneImages
     ) {
         this.engine = engine
-        this.farmViews = new FarmViews(engine, farmImage)
+        this.farmViews = new FarmViews(engine, images.farmImage)
         this.itemImages = itemImages
-        this.chestImage = chestImage
     }
 
     public update(
@@ -147,11 +154,15 @@ export class WorldSceneActors {
         for (const chest of chests) {
             const bundle = this.getChestBundle(chest)
             bundle.actor.pos = vec(chest.position.x, chest.position.y)
-            bundle.actor.z = chest.position.y
+            bundle.actor.z =
+                chest.kind === 'cart' && chest.bounds
+                    ? chest.bounds.y + chest.bounds.height / 2
+                    : chest.position.y
 
-            if (bundle.state !== chest.state) {
-                bundle.actor.graphics.use(chestSprite(this.chestImage, chest.state))
+            if (bundle.state !== chest.state || bundle.facing !== chest.facing) {
+                this.applyContainerGraphic(bundle.actor, chest)
                 bundle.state = chest.state
+                bundle.facing = chest.facing
             }
         }
     }
@@ -183,17 +194,36 @@ export class WorldSceneActors {
             return existing
         }
 
+        const cart = chest.kind === 'cart'
         const actor = new Actor({
-            anchor: vec(0.5, 0.75),
-            height: 16,
-            width: 16,
+            anchor: vec(0.5, cart ? 0.5 : 0.75),
+            height: cart ? 24 : 16,
+            width: cart ? 24 : 16,
         })
-        actor.graphics.use(chestSprite(this.chestImage, chest.state))
-        const bundle = { actor, state: chest.state }
+        this.applyContainerGraphic(actor, chest)
+        const bundle = { actor, state: chest.state, facing: chest.facing }
         this.chestActors.set(chest.id, bundle)
         this.engine.add(actor)
 
         return bundle
+    }
+
+    private applyContainerGraphic(actor: Actor, chest: WorldChestSnapshot): void {
+        if (chest.kind !== 'cart') {
+            actor.graphics.use(chestSprite(this.images.chestImage, chest.state))
+        } else if (this.images.cartImage) {
+            actor.graphics.use(
+                new Sprite({
+                    image: this.images.cartImage,
+                    sourceView: {
+                        height: 24,
+                        width: 24,
+                        x: 24 * cartFrame[chest.facing ?? 'right'],
+                        y: 0,
+                    },
+                })
+            )
+        }
     }
 
     private applyItemGraphic(actor: Actor, itemId: ItemId): void {

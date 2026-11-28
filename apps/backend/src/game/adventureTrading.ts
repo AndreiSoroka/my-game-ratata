@@ -25,6 +25,7 @@ import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
 import { availableGold } from './rewardReservations'
 import { isIssuedFieldWorkerEquipment } from './workerEquipment'
+import { parkCart } from './worldCart'
 
 export interface AdventureActionResult {
     accepted: boolean
@@ -190,6 +191,9 @@ export class AdventureTrading {
             now
         )
         receipts.set(message.requestId, { signature, result })
+        if (result.accepted) {
+            parkCart(actor)
+        }
         if (result.error !== null) {
             setNotice(state, result.error, tradeRefusalMessage(result.error))
         } else if (message.type === 'repair_items') {
@@ -294,10 +298,7 @@ function repair(
     return { accepted: true, error: null, events: [] }
 }
 
-function repairCharge(
-    actor: GameCharacter,
-    item: InventoryItemInstance
-): number {
+function repairCharge(actor: GameCharacter, item: InventoryItemInstance) {
     return isIssuedFieldWorkerEquipment(actor, item) ? 0 : itemRepairPrice(item)
 }
 function rejected(error: string): AdventureActionResult {

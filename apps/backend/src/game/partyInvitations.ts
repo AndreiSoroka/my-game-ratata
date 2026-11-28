@@ -12,6 +12,7 @@ import {
     type PartyRecord,
     pendingPartyInvitation,
 } from './partyRules'
+import { parkCart } from './worldCart'
 
 interface PartyInviteContext {
     characters: ReadonlyMap<string, GameCharacter>
@@ -74,6 +75,7 @@ export function inviteToParty(
     if (party.leaderId !== actor.id || party.members.size >= 4) {
         return 'Приглашает только лидер; в группе не больше четырёх участников.'
     }
+    parkCart(actor)
     const invitation: PartyInvitationSnapshot = {
         id: context.newInvitationId(),
         fromId: actor.id,

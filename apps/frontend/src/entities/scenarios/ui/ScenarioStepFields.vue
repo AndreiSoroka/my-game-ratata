@@ -15,6 +15,7 @@ import { UiInput, UiNumberInput, UiSelect } from '@/shared/ui/common'
 
 import { type ScenarioFarmPlot, type ScenarioVisibleTarget } from '../model/scenarioDestination'
 import { newScenarioStep, scenarioSearchLabels, scenarioStepLabels } from '../model/scenarioEditor'
+import ScenarioCartStepFields from './ScenarioCartStepFields.vue'
 import ScenarioCombatStepFields from './ScenarioCombatStepFields.vue'
 import ScenarioDepositStepFields from './ScenarioDepositStepFields.vue'
 import ScenarioDestinationEditor from './ScenarioDestinationEditor.vue'
@@ -193,6 +194,12 @@ function dash(event: Event): void {
         </template>
         <ScenarioDepositStepFields
             v-else-if="modelValue.kind === 'deposit'"
+            :model-value="modelValue"
+            :targets="targets"
+            @update:model-value="emit('update:modelValue', $event)"
+        />
+        <ScenarioCartStepFields
+            v-else-if="modelValue.kind === 'cart'"
             :model-value="modelValue"
             :targets="targets"
             @update:model-value="emit('update:modelValue', $event)"

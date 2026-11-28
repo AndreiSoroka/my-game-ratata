@@ -37,7 +37,7 @@ import { SceneMapView } from './sceneMapActor'
 import { StatusViews } from './statusViews'
 import type { RenderedTiledMap } from './tiledMap'
 import { observerTrainingArea, TrainingGuides } from './trainingGuides'
-import { WorldSceneActors } from './worldSceneActors'
+import { WorldSceneActors, type WorldSceneImages } from './worldSceneActors'
 
 export class SceneActors {
     private readonly characters: SceneCharacterViews
@@ -65,8 +65,7 @@ export class SceneActors {
         private readonly engine: Engine,
         sheets: Map<CharacterId, SpriteSheet>,
         itemImages: Map<ItemId, ImageSource>,
-        chestImage: ImageSource,
-        farmImage: ImageSource,
+        images: WorldSceneImages,
         bellImages: BellImages,
         private readonly magicViews: MagicViews,
         private readonly prayerAreas: PrayerAreaViews
@@ -84,7 +83,7 @@ export class SceneActors {
         this.buildingViews = new BuildingViews(engine)
         this.depthProps = new DepthPropViews(engine)
         this.corpseViews = new CorpseViews(engine, sheets)
-        this.worldActors = new WorldSceneActors(engine, itemImages, chestImage, farmImage)
+        this.worldActors = new WorldSceneActors(engine, itemImages, images)
         this.statusViews = new StatusViews(engine, this.characterPosition)
         this.autoAction = new AutoActionView(engine, itemImages, this.characterPosition)
         this.footsteps = new FootstepViews(engine, itemImages.get('boots'))

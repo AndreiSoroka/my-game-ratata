@@ -64,6 +64,12 @@ export type AgentDecision =
     | { type: 'move'; axis: { x: number; y: number } }
     | { type: 'move_to'; target: { x: number; y: number }; append?: boolean }
     | { type: 'guide'; targetKey: string }
+    | {
+          type: 'tow_cart'
+          cartId: string
+          mode: 'follow' | 'deliver' | 'stop'
+          destinationKey: string | null
+      }
     | { type: 'travel_to'; targetKey: string; inviteEscort: boolean }
     | { type: 'leave_companion' }
     | { type: 'propose_follow'; targetId: string }

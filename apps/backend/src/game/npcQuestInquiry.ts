@@ -8,6 +8,7 @@ import {
     questContact,
 } from './npcQuestTypes'
 import { createSpeechEvent } from './speechReceipts'
+import { parkCart } from './worldCart'
 
 interface InquiryContext {
     environment: NpcQuestEnvironment
@@ -51,6 +52,7 @@ export function inquireNpcQuest(
     if (contact === undefined) {
         return rejected()
     }
+    parkCart(actor)
     inspectQuest(
         job,
         actor.id,

@@ -34,6 +34,9 @@ export function handleRoomAction(
     context: ActionContext
 ): GameEventPayload[] | undefined {
     const { player, message, characters, now } = context
+    if (message.type === 'cart_control') {
+        return context.inventory.carts.handle(player, message, now).events
+    }
     const abilityEvents = abilityAction(context)
     if (abilityEvents !== undefined) {
         return abilityEvents

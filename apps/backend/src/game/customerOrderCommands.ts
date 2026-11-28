@@ -12,6 +12,7 @@ import { cityTradeRefusal } from './crimeRules'
 import type { CustomerOrders } from './customerOrders'
 import type { NavigationService } from './navigation'
 import { setNotice } from './notices'
+import { parkCart } from './worldCart'
 
 export class CraftOrderCommands {
     private readonly receipts = new Map<
@@ -53,6 +54,9 @@ export class CraftOrderCommands {
             now
         )
         receipts.set(message.requestId, { signature, result })
+        if (result.accepted) {
+            parkCart(actor)
+        }
         setNotice(wallet, result.error ?? successNotice(message))
         return result
     }

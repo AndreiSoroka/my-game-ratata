@@ -6,6 +6,7 @@ import { snapshotControl } from './characterControl'
 import { effectiveMaxEnergy, effectiveMaxMana } from './effectiveResources'
 import type { GameRoom } from './room'
 import { approachWorkTarget } from './scenarioApproach'
+import { approachScenarioCart, executeScenarioCartStep } from './scenarioCart'
 import { attackScenario, castScenario } from './scenarioCombat'
 import { tryScenarioDash } from './scenarioDash'
 import { depositScenario } from './scenarioDeposit'
@@ -51,6 +52,8 @@ export function executeScenarioStep(
         case 'recover':
             stopScenarioPath(actor, run)
             return recover(actor, step)
+        default:
+            return executeScenarioCartStep(actor, run, room, step, now)
     }
 }
 
@@ -165,6 +168,9 @@ function moveToDestination(
     if (target === undefined) {
         stopScenarioPath(actor, run)
         return { state: 'blocked', reason: 'Подходящая цель больше не видна.' }
+    }
+    if (destination.target === 'cart' && target.chest !== undefined) {
+        return approachScenarioCart(actor, run, room, target.chest, now)
     }
     return approachWorkTarget(actor, run, room, target, now)
 }

@@ -33,6 +33,7 @@ import {
     resourceReachable,
 } from './resourcePlacement'
 import { recordLifeWorkSpend } from './resourcePractice'
+import { parkCart } from './worldCart'
 
 export interface PlantInspection {
     position: Vector2
@@ -146,6 +147,7 @@ export class HarvestResources {
         if (!consumeInventoryItems(actor.inventory, { sapling: 1 })) {
             return reject(state, 'Нужен саженец в рюкзаке.')
         }
+        parkCart(actor)
         resetMartyrStreak(actor)
         const node: AdventureResourceNode = {
             id: `${actor.locationId}:planted:${String(tile.x)}:${String(tile.y)}:${String(++this.nextPlantId)}`,

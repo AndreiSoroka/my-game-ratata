@@ -1,13 +1,12 @@
 import {
+    CART_CAPACITY,
     CHEST_CAPACITY,
     CHEST_INTERACTION_RANGE,
     chestInteractionDistance,
     containerBounds,
-    type ContainerKind,
     FARM_SUPPLY_CHESTS,
     type GameEventPayload,
     type Vector2,
-    type WorldChestSnapshot,
     type WorldObjectBounds,
 } from '@my-game-ratata/contracts'
 
@@ -27,12 +26,16 @@ import type { NavigationService } from './navigation'
 import { overlaps } from './resourcePlacement'
 import { availableInventoryQuantity } from './rewardReservations'
 import { canPerformSkillAction } from './skillProgression'
+import { initialCartStorage } from './worldCart'
+import type { WorldChest } from './worldChest'
 import {
     dropPosition,
     generateChestContents,
     generateFarmSupplyContents,
 } from './worldInventoryHelpers'
 import { withWorldSound } from './worldSound'
+
+export type { WorldChest } from './worldChest'
 
 export function chestOpenRefusal(
     actor: GameCharacter,
@@ -101,25 +104,10 @@ export function chestRefusalNotice(
     return [{ kind: 'notice', actorId, audienceIds: [actorId], text }]
 }
 
-export interface WorldChest {
-    ashRemains?: {
-        readyAt: number
-        expiresAt: number
-        death?: { actor: GameCharacter; sequence: number }
-    }
-    kind?: ContainerKind
-    propId?: string
-    bounds?: WorldObjectBounds
-    title?: string
-    gold?: number
-    corpse?: NonNullable<WorldChestSnapshot['corpse']>
-    contents: InventoryItemInstance[]
-    id: string
-    opened: boolean
-    position: Vector2
-}
-
 export function chestCapacity(chest: WorldChest): number | undefined {
+    if (chest.kind === 'cart') {
+        return CART_CAPACITY
+    }
     return chest.kind === undefined || chest.kind === 'chest'
         ? CHEST_CAPACITY
         : undefined
@@ -235,12 +223,13 @@ export function createWorldChests(
     locationId = navigation.grid.id,
     random: () => number = Math.random
 ): Map<string, WorldChest> {
-    const chests = new Map<string, WorldChest>()
+    const { chests, cartAreas } = initialCartStorage(navigation, locationId)
     const authoredContainers = navigation.grid.containers ?? []
     const farmChests = FARM_SUPPLY_CHESTS.filter(
         (chest) => chest.locationId === locationId
     )
     const occupied = [
+        ...cartAreas,
         ...authoredContainers.map((container) => container.bounds),
         ...farmChests.map((chest) => containerBounds(chest.position)),
     ]

@@ -29,6 +29,7 @@ import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
 import { recordLifeWorkSpend } from './resourcePractice'
 import { canPerformSkillAction } from './skillProgression'
+import { parkCart } from './worldCart'
 import { withWorldSound } from './worldSound'
 
 export class AdventureFarming {
@@ -151,6 +152,7 @@ function sow(
         setAuthoredNotice(state, 'farm.seedRequired')
         return []
     }
+    parkCart(actor)
     recordLifeWorkSpend(actor, actor.drainEnergy(energy), now)
     resetMartyrStreak(actor)
     plot.phase = 'growing'

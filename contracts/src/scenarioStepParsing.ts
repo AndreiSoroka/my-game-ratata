@@ -33,6 +33,7 @@ const stepParsers = new Map<string, StepParser>([
     ['farm', parseFarm],
     ['pickup', parsePickup],
     ['deposit', parseDeposit],
+    ['cart', parseCart],
     ['wait', parseWait],
     ['recover', parseRecover],
 ])
@@ -225,6 +226,26 @@ function parseDeposit(
             ? {}
             : { locationId: record['locationId'] }),
     }
+}
+
+function parseCart(
+    record: Record<string, unknown>,
+    id: string
+): ScenarioStep | undefined {
+    const { action, cartId } = record
+    if (action === 'detach' && onlyKeys(record, ['id', 'kind', 'action'])) {
+        return { id, kind: 'cart', action }
+    }
+    return action === 'attach' &&
+        onlyKeys(record, ['id', 'kind', 'action', 'cartId']) &&
+        optionalId(cartId)
+        ? {
+              id,
+              kind: 'cart',
+              action,
+              ...(cartId === undefined ? {} : { cartId }),
+          }
+        : undefined
 }
 function parseRecover(
     record: Record<string, unknown>,

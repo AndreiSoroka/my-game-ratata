@@ -30,6 +30,7 @@ import { prayerParameters, setPrayerAvailableAt } from './prayerParameters'
 import { characterResurrectionParameters } from './resurrection'
 import { completeReviveWithoutContext } from './resurrectionCompletion'
 import { canUseResurrection, createProgression } from './skillProgression'
+import { parkCart } from './worldCart'
 
 export function shouldRetireCharacter(
     character: GameCharacter,
@@ -116,6 +117,7 @@ export function beginRevive(
         abilityId,
         'revive'
     )
+    parkCart(caster)
     caster.abilities.casting = {
         abilityId,
         receiptId: nextPrayerReceipt(caster),

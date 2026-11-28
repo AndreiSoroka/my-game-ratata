@@ -61,7 +61,10 @@ export function environmentTargets(
                         type: 'move_to' as const,
                         target: { ...target.position },
                     },
-                    ...(range <= target.interactionRange ? [command] : []),
+                    ...(target.kind !== 'cart' &&
+                    range <= target.interactionRange
+                        ? [command]
+                        : []),
                 ],
             },
         ]
@@ -85,22 +88,28 @@ function chestTargets(
     approach: Approach
 ): EnvironmentTarget[] {
     return snapshot.chests.flatMap((chest) => {
-        const point = approach([
-            chest.bounds ?? containerBounds(chest.position),
-        ])
+        const point =
+            chest.kind === 'cart'
+                ? chest.position
+                : approach([chest.bounds ?? containerBounds(chest.position)])
         return point === undefined
             ? []
             : [
                   {
-                      kind: 'chest',
+                      kind: chest.kind === 'cart' ? 'cart' : 'chest',
                       id: chest.id,
-                      name: chest.title ?? 'Сундук',
+                      name:
+                          chest.title ??
+                          (chest.kind === 'cart' ? 'Тележка' : 'Сундук'),
                       position: point,
                       interactionRange: CHEST_INTERACTION_RANGE,
                       command: { type: 'open_chest', chestId: chest.id },
                       details: {
                           kind: chest.kind ?? 'chest',
                           state: chest.state,
+                          ...(chest.kind === 'cart'
+                              ? { carrierId: chest.carrierId ?? null }
+                              : {}),
                       },
                   },
               ]

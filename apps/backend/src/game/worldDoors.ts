@@ -17,6 +17,7 @@ import { distance } from './math'
 import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
 import { occupied } from './resourcePlacement'
+import { parkCart } from './worldCart'
 import { withWorldSound } from './worldSound'
 
 type Door = NonNullable<ReturnType<NavigationService['door']>>
@@ -103,13 +104,17 @@ function applyDoorAction(
         if (occupied(door.bounds, [actor, ...characters], door.locationId)) {
             return { error: 'world.doorOccupied', events: [] }
         }
+        parkCart(actor)
         navigation.setDoorState(door.id, 'closed')
         clearBlockedPaths(navigation, door, characters)
         return doorSound(actor, door, action)
     }
-    return action === 'open' && navigation.setDoorState(door.id, 'open')
-        ? doorSound(actor, door, action)
-        : { events: [] }
+    if (action !== 'open' || door.state === 'open') {
+        return { events: [] }
+    }
+    parkCart(actor)
+    navigation.setDoorState(door.id, 'open')
+    return doorSound(actor, door, action)
 }
 
 function canUseDoor(
@@ -187,6 +192,7 @@ function knockDoor(
     if (now - (times.get(door.id) ?? -Infinity) < knockIntervalMs) {
         return { events: [] }
     }
+    parkCart(actor)
     times.set(door.id, now)
     lastKnock.set(actor, times)
     return doorSound(actor, door, 'knock')

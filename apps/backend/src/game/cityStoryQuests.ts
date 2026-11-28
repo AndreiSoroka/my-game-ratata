@@ -21,6 +21,7 @@ import { setAuthoredNotice } from './notices'
 import type { QuestFunding } from './questFunding'
 import { planQuestReward, type QuestGoldAwarder } from './questRewards'
 import { availableInventoryQuantity } from './rewardReservations'
+import { parkCart } from './worldCart'
 
 const finished = 'story.finished'
 
@@ -156,7 +157,7 @@ export class CityStoryQuests {
 
     public accept(
         state: PlayerAdventure,
-        _actor: GameCharacter,
+        actor: GameCharacter,
         definition: CityStoryDefinition,
         context: AdventureChoiceContext
     ): boolean {
@@ -167,6 +168,7 @@ export class CityStoryQuests {
             setAuthoredNotice(state, finished)
             return false
         }
+        parkCart(actor)
         state.questStatus = 'active'
         state.questAccepted = true
         state.questRewardMode = context.rewardMode ?? DEFAULT_QUEST_REWARD_MODE
@@ -255,6 +257,7 @@ export class CityStoryQuests {
             setAuthoredNotice(state, 'story.rewardUnavailable')
             return
         }
+        parkCart(actor)
         state.questStatus = 'completed'
         state.questAccepted = true
         state.questRewardMode = request.mode

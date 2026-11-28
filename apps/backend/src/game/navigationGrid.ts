@@ -9,6 +9,7 @@ import { readMapBuildings } from './mapBuildings'
 import { readCityAnchors, readCityAreas } from './mapCityAnchors'
 import { readMapLandmarks } from './mapLandmarks'
 import type { MapGrid } from './navigation'
+import { readRoadCells } from './navigationRoads'
 import { readNavigationSurfaces } from './navigationSurfaces'
 import { readWorldContainers, readWorldDoors } from './worldObjectData'
 
@@ -80,6 +81,7 @@ export function buildGrid(mapId: string, map: TiledMap): MapGrid {
         ),
         ...(encounters === undefined ? {} : { encounters }),
         ...readSpeechTransparency(map),
+        roads: authoredRoads(map),
         baseSolid: solid.map(
             (blocked, index) => blocked && (resourceCells[index] ?? 0) === 0
         ),
@@ -93,6 +95,13 @@ export function buildGrid(mapId: string, map: TiledMap): MapGrid {
         tileWidth: map.tilewidth,
         width: map.width,
     }
+}
+
+function authoredRoads(map: TiledMap): ReadonlySet<number> {
+    return readRoadCells(
+        map.properties?.find(({ name }) => name === 'roadCells')?.value,
+        map.width * map.height
+    )
 }
 
 function readSpeechTransparency(

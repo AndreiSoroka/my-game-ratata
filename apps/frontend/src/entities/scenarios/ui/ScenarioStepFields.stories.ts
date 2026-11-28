@@ -54,6 +54,12 @@ export const Waiting: Story = {
 export const Deposit: Story = {
     args: { modelValue: { id: 'deposit', kind: 'deposit', itemIds: ['wood'], mode: 'acquired' } },
 }
+export const Cart: Story = {
+    args: {
+        modelValue: { id: 'hitch', kind: 'cart', action: 'attach', cartId: 'cart-city' },
+        targets: [{ id: 'cart-city', kind: 'cart', label: 'Тележка' }],
+    },
+}
 export const Follow: Story = {
     args: {
         modelValue: { id: 'follow', kind: 'follow', target: 'reaction_target' },

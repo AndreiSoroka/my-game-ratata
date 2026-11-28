@@ -12,6 +12,7 @@ import type { GameCharacter } from './character'
 import { canObserveRoomCharacter } from './characterSight'
 import type { NavigationService } from './navigation'
 import { canConverseWithNpc, canHearSpeech } from './socialSpeech'
+import { parkCart } from './worldCart'
 
 export const WHISPER_RANGE = 48
 
@@ -90,6 +91,10 @@ export class WhisperService {
         this.partners.set(actor.id, target.id)
         this.selectedPartners.set(actor.id, target.id)
         if (command.type === 'whisper') {
+            if (command.text.trim().length === 0) {
+                return false
+            }
+            parkCart(actor)
             return this.send(actor, target, command.text, now)
         }
         return true

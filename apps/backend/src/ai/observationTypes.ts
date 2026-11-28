@@ -48,6 +48,7 @@ export interface NpcAiTarget {
         | 'landmark'
         | 'item'
         | 'chest'
+        | 'cart'
         | 'world'
         | 'resource'
         | 'farm'

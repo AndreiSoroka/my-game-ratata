@@ -7,6 +7,7 @@ import type { GameCharacter } from './character'
 import { leaveDefensiveStance } from './combatState'
 import { constellationModifiers } from './constellationModifiers'
 import { canPerformSkillAction } from './skillProgression'
+import { parkCart } from './worldCart'
 
 export function toggleDefensiveStance(
     actor: GameCharacter,
@@ -21,6 +22,7 @@ export function toggleDefensiveStance(
         return []
     }
     if (actor.combat.defensiveStance) {
+        parkCart(actor)
         leaveDefensiveStance(actor, now)
         return [
             {
@@ -36,6 +38,7 @@ export function toggleDefensiveStance(
     if (!canEnterStance(actor, now)) {
         return []
     }
+    parkCart(actor)
     actor.combat.defensiveStance = true
     actor.combat.stanceController = actor.soul.controlSource
     actor.clearPath()

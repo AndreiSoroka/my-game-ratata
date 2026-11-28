@@ -26,6 +26,7 @@ import {
     canPerformSkillAction,
     captureMasteryFactors,
 } from './skillProgression'
+import { parkCart } from './worldCart'
 
 const DISCIPLINE_CONFLICT = 'Магию и молитвы нельзя изучать вместе.'
 
@@ -65,6 +66,7 @@ export function learnFireball(
         return abilityNotice(actor, DISCIPLINE_CONFLICT)
     }
     const factors = captureMasteryFactors(scholar)
+    parkCart(actor)
     resetMartyrStreak(actor)
     actor.abilities.known.add('fireball')
     syncAbilityConstellations(actor)
@@ -108,6 +110,7 @@ export function studyMagic(
         return abilityNotice(actor, DISCIPLINE_CONFLICT)
     }
     const factors = captureMasteryFactors(actor)
+    parkCart(actor)
     resetMartyrStreak(actor)
     actor.progression.magicChaptersRead += 1
     return [
@@ -148,6 +151,7 @@ export function teachMagic(
         return abilityNotice(actor, DISCIPLINE_CONFLICT)
     }
     const factors = captureMasteryFactors(actor)
+    parkCart(actor)
     resetMartyrStreak(actor)
     resetMartyrStreak(student)
     student.abilities.known.add('fireball')
@@ -198,6 +202,7 @@ export function chooseDeity(
     if (actor.progression.patron === deityId) {
         return []
     }
+    parkCart(actor)
     resetMartyrStreak(actor)
     actor.progression.patron = deityId
     return [
@@ -243,6 +248,7 @@ export function learnAbility(
             'Этот персонаж не обучает выбранной способности.'
         )
     }
+    parkCart(actor)
     resetMartyrStreak(actor)
     actor.abilities.known.add(id)
     if (

@@ -33,11 +33,9 @@ export * from './control'
 import type { AutomationCommand } from './scenarios'
 export * from './creatures'
 export * from './scenarioApi'
-import type {
-    ChestClientMessage,
-    ContainerKind,
-    CorpseAppearance,
-} from './chests'
+import type { CartClientMessage } from './carts'
+export * from './carts'
+import type { ChestClientMessage } from './chests'
 export * from './chests'
 export type * from './cityState'
 export * from './craftOrders'
@@ -81,7 +79,6 @@ export * from './magic'
 import type { AdventureClientMessage } from './adventure'
 export * from './adventure'
 export * from './environment'
-import type { WorldObjectBounds } from './environment'
 export * from './farming'
 export * from './farms'
 export * from './graves'
@@ -239,24 +236,6 @@ export interface WorldItemSnapshot {
     position: Vector2
 }
 
-export type WorldChestState = 'closed' | 'open'
-
-export interface WorldChestSnapshot {
-    kind?: ContainerKind
-    title?: string
-    propId?: string
-    bounds?: WorldObjectBounds
-    corpse?: CorpseAppearance
-    /** Finalized remains available for a shared Ash ritual. */
-    raisable?: true
-    /** The corpse has only ritual remains. Ordinary loot has already been taken. */
-    ashOnly?: true
-    id: string
-    itemCount: number
-    position: Vector2
-    state: WorldChestState
-}
-
 export interface MapSummary {
     asset: { url: string; revision: string }
     height: number
@@ -309,6 +288,7 @@ export type ClientMessage =
     | CharacterControlCommand
     | AbilityClientMessage
     | UsePortalCommand
+    | CartClientMessage
     | ChestClientMessage
     | TheftClientMessage
     | MovementClientMessage

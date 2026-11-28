@@ -4,6 +4,7 @@ import type { GameRoom } from '../game/room'
 import { npcActionPaused } from './actionPause'
 import { npcAiActionReceipt } from './actions'
 import { reconcileNpcAiAttack } from './attackResolution'
+import { advanceNpcCart } from './cartTask'
 import type { NpcAiDiagnostics } from './diagnostics'
 import { reconcileNpcGuide } from './guide'
 import { reportNpcRequestStatus } from './requestStatus'
@@ -27,7 +28,17 @@ export function reconcileNpcAction(
     if (npcActionPaused(state, actor.id, now, room)) {
         return
     }
-    if (state.guide !== undefined) {
+    if (state.cartTask !== undefined) {
+        const alreadyHitched = state.cartTask.attached !== undefined
+        const result = advanceNpcCart(room, companions, state, actor, now)
+        if (result === 'arrived') {
+            sessions.finish(state, now, 0)
+        } else if (result !== undefined) {
+            sessions.finishWithNotice(state, result, now)
+        } else if (!alreadyHitched && state.cartTask.attached !== undefined) {
+            reportNpcRequestStatus(room, diagnostics, state, 'started', now)
+        }
+    } else if (state.guide !== undefined) {
         reconcileGuideAction(
             room,
             companions,

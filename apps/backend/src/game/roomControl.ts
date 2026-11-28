@@ -15,6 +15,7 @@ import { canWitnessCombatant } from './combatWitnesses'
 import { available } from './crimeRules'
 import { hasDeclaredHostility, setDeclaredHostility } from './personalHostility'
 import type { GameRoom } from './room'
+import { parkCart } from './worldCart'
 export function handleRoomControl(
     actor: GameCharacter,
     message: ClientMessage,
@@ -100,6 +101,7 @@ function setPersonalHostility(
     if (message.hostile === hasDeclaredHostility(actor, target)) {
         return
     }
+    parkCart(actor)
     setDeclaredHostility(actor, target, message.hostile)
     if (!message.hostile) {
         const control = snapshotControl(actor)

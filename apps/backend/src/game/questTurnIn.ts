@@ -20,6 +20,7 @@ import {
     turnInPreviewAction,
     turnInReadiness,
 } from './questTurnInRules'
+import { parkCart } from './worldCart'
 
 interface Pending extends QuestContact {
     view: QuestTurnInPromptSnapshot
@@ -163,6 +164,7 @@ export class QuestTurnInService {
         this.pending.delete(player.id)
         const outcome = this.submit(player, view, now, rewardMode)
         if (outcome.accepted) {
+            parkCart(player)
             this.completed.set(confirmationId, player.id)
         }
         return outcome
@@ -229,13 +231,10 @@ export class QuestTurnInService {
         view: QuestTurnInPromptSnapshot,
         now: number
     ) {
+        const { instanceId: id, revision } = view
         return this.catalog
             .available(player, now)
-            .find(
-                ({ entry }) =>
-                    entry.id === view.instanceId &&
-                    entry.revision === view.revision
-            )
+            .find(({ entry }) => entry.id === id && entry.revision === revision)
     }
 
     private submitBoardOrder(

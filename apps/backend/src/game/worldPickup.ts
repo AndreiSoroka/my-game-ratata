@@ -2,14 +2,20 @@ import type {
     GameEventPayload,
     PickupItemClientMessage,
     Vector2,
+    WorldItemSnapshot,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
-import { addInventoryItem, type InventoryItemInstance } from './inventory'
+import {
+    addInventoryItem,
+    type InventoryItemInstance,
+    itemQuantity,
+} from './inventory'
 import { resetMartyrStreak } from './martyr'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
 import { canPerformSkillAction } from './skillProgression'
+import { parkCart } from './worldCart'
 import { withWorldSound } from './worldSound'
 
 export const pickupRadius = 24
@@ -18,6 +24,20 @@ export interface LooseWorldItem {
     id: string
     item: InventoryItemInstance
     position: Vector2
+}
+
+export function snapshotWorldItem({
+    id,
+    item,
+    position,
+}: LooseWorldItem): WorldItemSnapshot {
+    const quantity = itemQuantity(item)
+    return {
+        id,
+        itemId: item.itemId,
+        ...(quantity === 1 ? {} : { quantity }),
+        position,
+    }
 }
 
 export type PickupRequest = (
@@ -66,6 +86,7 @@ export function pickupWorldItem(
     ) {
         return []
     }
+    parkCart(actor)
     resetMartyrStreak(actor)
     items.delete(item.id)
     return [

@@ -33,6 +33,7 @@ import { markPositionDiscontinuity } from './positionDiscontinuity'
 import { prayerAuraEffects } from './prayerAuras'
 import { confirmResourceSpend } from './resourcePractice'
 import { invalidateManualStop } from './stopCorrection'
+import { parkCart } from './worldCart'
 
 export interface MovementContext {
     character: GameCharacter
@@ -55,6 +56,9 @@ export function advanceCharacter(
     const { character, deltaMs, now } = context
     const manual = consumeMovementInputHistory(character, now, deltaMs)
     const wasAlive = character.alive
+    if (!wasAlive || character.tags.has('offline')) {
+        parkCart(character)
+    }
     character.tickTimedState(now)
     if (!wasAlive && character.alive) {
         clearMovementInputHistory(character)
@@ -65,6 +69,7 @@ export function advanceCharacter(
     }
     const feared = prayerAuraEffects(character, now).feared
     if (feared) {
+        parkCart(character)
         clearCombatTransient(character, now)
         character.clearPendingAttackHit()
     }
@@ -80,6 +85,7 @@ export function advanceCharacter(
     const forcedUntil = character.combat.lunge?.endsAt
     const forced = lungeDisplacement(character, now, deltaMs)
     if (forced !== undefined) {
+        parkCart(character)
         moveCharacter(context, deltaMs, forced, forcedUntil)
         return undefined
     }
@@ -202,7 +208,7 @@ function moveCharacter(
             character,
             deltaMs,
             moving,
-            !moving || dashMs === 0,
+            !moving || (dashMs === 0 && character.cart === undefined),
             now,
             walking,
             context.onEnergyRegen

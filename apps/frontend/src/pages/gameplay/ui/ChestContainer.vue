@@ -26,14 +26,24 @@ useEscapeOwner({ active: () => true, escape: () => emit('close'), element: panel
 const titleId = useId()
 const focusedId = ref('')
 const isCorpse = computed(() => props.chest.kind === 'corpse')
-const containerTitle = computed(() => props.chest.title ?? tGame('game.world.chest'))
+const containerTitle = computed(() =>
+    props.chest.kind === 'cart'
+        ? tGame('game.world.cart')
+        : (props.chest.title ?? tGame('game.world.chest'))
+)
 const containerName = computed(() =>
-    props.chest.kind === 'barrel' ? tGame('game.world.barrelLower') : tGame('game.world.chestLower')
+    props.chest.kind === 'cart'
+        ? tGame('game.world.cartLower')
+        : props.chest.kind === 'barrel'
+          ? tGame('game.world.barrelLower')
+          : tGame('game.world.chestLower')
 )
 const containerPlace = computed(() =>
-    props.chest.kind === 'barrel'
-        ? tGame('game.world.barrelPrepositional')
-        : tGame('game.world.chestPrepositional')
+    props.chest.kind === 'cart'
+        ? tGame('game.world.cartPrepositional')
+        : props.chest.kind === 'barrel'
+          ? tGame('game.world.barrelPrepositional')
+          : tGame('game.world.chestPrepositional')
 )
 const hasGold = computed(() => (props.chest.gold ?? 0) > 0)
 const freeSlots = computed(() => Math.max(0, INVENTORY_CAPACITY - props.player.inventory.length))

@@ -40,6 +40,7 @@ import { setNotice } from './notices'
 import { resourceApproach, resourceReachable } from './resourcePlacement'
 import { recordLifeWorkSpend } from './resourcePractice'
 import { canPerformSkillAction } from './skillProgression'
+import { parkCart } from './worldCart'
 
 const workLocks = new WeakMap<GameCharacter, number>()
 export interface GatherInspection {
@@ -193,6 +194,7 @@ export function resolveGather(
     if (outputs === undefined) {
         return rejectWork(state, 'В рюкзаке нет места для всей добычи.')
     }
+    parkCart(actor)
     resetMartyrStreak(actor)
     recordLifeWorkSpend(actor, actor.drainEnergy(work.energy), now)
     workAnimation(actor, state, now, work.duration)

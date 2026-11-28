@@ -5,6 +5,7 @@ import type { GameRoom } from '../game/room'
 import { canPerformSkillAction } from '../game/skillProgression'
 import type { PendingNpcAiAction } from './actions'
 import type { PendingNpcAiAttack } from './attackResolution'
+import { type NpcCartTask, stopNpcCart } from './cartTask'
 import { CharacterMemory } from './characterMemory'
 import { memoryForCharacter } from './characterMinds'
 import type { NpcAiGuide } from './guide'
@@ -48,6 +49,7 @@ export interface NpcAiActorState {
     pending: PendingNpcAiAction | undefined
     attack?: PendingNpcAiAttack | undefined
     guide: NpcAiGuide | undefined
+    cartTask?: NpcCartTask | undefined
     travelRequest?: Extract<NpcAiEvent, { kind: 'message' }> | undefined
     tradePausedAt: number | undefined
     controller: AbortController | undefined
@@ -160,6 +162,7 @@ export function enqueueNpcAiEvent(
 }
 
 export function clearNpcActiveTask(state: NpcAiActorState): void {
+    stopNpcCart(state)
     state.task = null
     state.events = []
     state.pending = undefined

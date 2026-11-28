@@ -7,7 +7,7 @@ import type {
     Vector2,
 } from './index'
 
-export type ContainerKind = 'chest' | 'barrel' | 'corpse'
+export type ContainerKind = 'chest' | 'barrel' | 'corpse' | 'cart'
 export interface ContainerContentsDefinition {
     itemId: ItemId
     quantity: number
@@ -47,6 +47,26 @@ export interface CorpseAppearance {
     characterId: string
     visualId: CharacterVisualId
     facing: CharacterFacing
+}
+
+export type WorldChestState = 'closed' | 'open'
+
+export interface WorldChestSnapshot {
+    kind?: ContainerKind
+    facing?: CharacterFacing
+    carrierId?: string
+    title?: string
+    propId?: string
+    bounds?: WorldObjectBounds
+    corpse?: CorpseAppearance
+    /** Finalized remains available for a shared Ash ritual. */
+    raisable?: true
+    /** The corpse has only ritual remains. Ordinary loot has already been taken. */
+    ashOnly?: true
+    id: string
+    itemCount: number
+    position: Vector2
+    state: WorldChestState
 }
 
 export interface ChestContainerSnapshot {

@@ -67,3 +67,35 @@ export const Scholar: StoryObj<StoryArgs> = {
         ],
     },
 }
+
+export const CartRear: StoryObj<StoryArgs> = {
+    args: {
+        contextLabel: 'Тележка',
+        targetKey: 'chest:market-cart',
+        actions: [
+            { id: 'cart-items', label: 'Вещи' },
+            {
+                id: 'cart-control',
+                label: 'Управление · Взять тележку',
+                disabled: true,
+                hint: 'Подойдите к ручкам тележки.',
+            },
+        ],
+    },
+}
+
+export const CartFront: StoryObj<StoryArgs> = {
+    args: {
+        contextLabel: 'Тележка',
+        targetKey: 'chest:market-cart',
+        actions: [
+            {
+                id: 'cart-items',
+                label: 'Вещи',
+                disabled: true,
+                hint: 'Подойдите к задней стороне тележки.',
+            },
+            { id: 'cart-control', label: 'Управление · Взять тележку' },
+        ],
+    },
+}

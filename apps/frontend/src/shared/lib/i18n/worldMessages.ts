@@ -1,4 +1,7 @@
+import { cartMessages } from './cartMessages'
+
 export const worldMessages = {
+    ...cartMessages,
     playerEffects: ['Эффекты игрока', 'Player effects'],
     playerVitals: ['Ресурсы игрока', 'Player vitals'],
     acceptInvitation: ['Принять приглашение', 'Accept invitation'],

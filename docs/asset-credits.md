@@ -11,6 +11,8 @@ The Novogorod buildings, market stalls, walls, gates, garden details and suburba
 - Original pack license: `apps/frontend/public/game/map/assets/KenneyTinyTown/License.txt`
 - Source record: `apps/frontend/public/game/map/assets/KenneyTinyTown/SOURCE.txt`
 
+The runtime handcart sheet uses the cart tile at (144, 64) with a mirrored side view and two project-authored end views in the same palette. The derived sprite sheet is at `apps/frontend/public/game/assets/world/handcart.png`.
+
 The atlas is copied unchanged. Attribution is appreciated by Kenney but is not required by CC0. The game composes the original tiles into deterministic maps. Novogorod buildings have walkable open doors, furnished interiors and a separate roof/facade cover layer that the client hides while the player is inside. Perimeter walls and furniture use the same collision grid as other map geometry.
 
 ## Kenney Tiny Farm

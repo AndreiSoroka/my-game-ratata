@@ -18,6 +18,7 @@ import {
     availableGold,
     availableInventoryQuantity,
 } from './rewardReservations'
+import { parkCart } from './worldCart'
 
 export interface ExchangeEnvironment {
     getCharacter(id: string): GameCharacter | undefined
@@ -221,6 +222,7 @@ export function pauseExchangeActor(
     now: number
 ): void {
     if (!session.paused.has(actor.id)) {
+        parkCart(actor)
         session.paused.set(actor.id, {
             locationId: actor.locationId,
             deathSequence: actor.deathSequence,

@@ -26,6 +26,7 @@ import { captureMasteryFactors } from './skillProgression'
 import { rollTheft, validTheftTarget } from './theftChecks'
 import { privateTheftNotice } from './theftEvents'
 import { practiceTheft } from './theftPractice'
+import { parkCart } from './worldCart'
 
 interface TheftState {
     availableAt: number
@@ -122,6 +123,7 @@ export class TheftService {
         state: TheftState,
         context: TheftContext
     ): GameEventPayload[] {
+        parkCart(actor)
         const factors = captureMasteryFactors(actor)
         spendUsefulEnergy(actor, effectiveTheftCost(actor))
         state.availableAt =

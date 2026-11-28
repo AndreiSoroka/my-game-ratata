@@ -137,6 +137,50 @@ it('pins explicit deposits by location and removes both fields when nearest is s
     }
 })
 
+it('pins a mobile cart by identity and keeps its choice while it is out of sight', async () => {
+    const snapshot = snapshotIn(city)
+    const player = snapshot.characters[0]!
+    snapshot.chests.push({
+        id: 'market-cart',
+        kind: 'cart',
+        facing: 'right',
+        itemCount: 0,
+        position: { x: 20, y: 20 },
+        state: 'closed',
+    })
+    const targets = scenarioVisibleTargets(snapshot, player, [player], () => true)
+    expect(targets).toHaveLength(1)
+    expect(targets[0]).toMatchObject({ kind: 'cart', id: 'market-cart' })
+    expect(targets[0]).not.toHaveProperty('locationId')
+    const wrapper = mount(ScenarioStepFields, {
+        props: {
+            modelValue: { id: 'hitch', kind: 'cart', action: 'attach' },
+            markers: [],
+            targets,
+        },
+    })
+    try {
+        const expected = {
+            id: 'hitch',
+            kind: 'cart',
+            action: 'attach',
+            cartId: 'market-cart',
+        } as const
+        const target = wrapper.findAll<HTMLSelectElement>('select')[2]!
+        await target.setValue('market-cart')
+        expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([expected])
+        await wrapper.setProps({ modelValue: expected, targets: [] })
+        expect(target.element.value).toBe('market-cart')
+        expect(target.element.selectedOptions[0]?.disabled).toBe(true)
+        await wrapper.findAll('select')[1]!.setValue('detach')
+        expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([
+            { id: 'hitch', kind: 'cart', action: 'detach' },
+        ])
+    } finally {
+        wrapper.unmount()
+    }
+})
+
 it('keeps a saved pinned definition clean after server normalization and a location change', async () => {
     const automation = automationFixture()
     automation.scenarios = [

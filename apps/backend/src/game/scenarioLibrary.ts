@@ -100,6 +100,7 @@ function pinScenarioTargets(
         if (
             step.kind === 'go' &&
             step.destination.kind === 'visible' &&
+            step.destination.target !== 'cart' &&
             step.destination.targetId !== undefined
         ) {
             step.destination.locationId ??= locationId

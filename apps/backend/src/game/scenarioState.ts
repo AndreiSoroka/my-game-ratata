@@ -15,6 +15,7 @@ import { ScenarioLedger } from './scenarioLedger'
 const stepFailureMs = 10_000
 
 export interface ScenarioStepState {
+    cartExit?: { locationId: string; point?: Vector2 }
     targetId?: string
     targetLocationId?: string
     progress: number
@@ -50,6 +51,7 @@ export interface ScenarioRuntime {
     lastStepResult: StepResultReceipt | undefined
     reaction: ActiveReaction | null
     followTargetId: string | undefined
+    cartAttachment?: { id: string; revision: number }
     builtin: boolean
 }
 export function stepState(actor: GameCharacter): ScenarioStepState {

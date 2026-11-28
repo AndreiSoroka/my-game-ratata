@@ -1,6 +1,7 @@
 import type { GameCharacter } from '../game/character'
 import type { CompanionService } from '../game/companions'
 import type { GameRoom } from '../game/room'
+import { beginNpcCart } from './cartTaskConsent'
 import type { NpcAiDiagnostics } from './diagnostics'
 import { NpcAiDialogue } from './dialogue'
 import { dialogueOnlyReply } from './dialogueResult'
@@ -146,11 +147,19 @@ export class NpcAiSessionActions {
                 taskSpeech(this.dialogue, state, reply.speech, now)
             }
         }
-        if (reply.decision === null) {
+        const { decision } = reply
+        if (decision === null) {
             this.wait(state, reply, now)
-            return
+        } else if (decision.type !== 'tow_cart') {
+            this.execution.execute(state, actor, reply, decision, now)
+        } else {
+            const outcome = beginNpcCart(this.room, state, actor, decision, now)
+            if (outcome === 'stopped') {
+                this.finish(state, now, reply.waitMs)
+            } else if (outcome !== 'active') {
+                this.finishWithNotice(state, outcome, now)
+            }
         }
-        this.execution.execute(state, actor, reply, reply.decision, now)
     }
 
     private wait(state: NpcAiActorState, reply: NpcAiReply, now: number): void {

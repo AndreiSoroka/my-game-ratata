@@ -32,6 +32,7 @@ import { canPerformSkillAction } from './skillProgression'
 import { castSpell } from './spellCasting'
 
 export { parseAbilityCommand } from './abilityParsing'
+import { parkCart } from './worldCart'
 
 export function handleAbilityCommand(
     actor: GameCharacter,
@@ -218,6 +219,7 @@ function castBarrier(actor: GameCharacter, now: number): GameEventPayload[] {
     if (activeBarrier(actor, now) !== null) {
         return authoredAbilityNotice(actor, 'combat.barrierActive')
     }
+    parkCart(actor)
     actor.mana -= definition.mana
     actor.abilities.availableAt.barrier = now + definition.cooldownMs
     recordResourceSpend(actor, 'mana', definition.mana)

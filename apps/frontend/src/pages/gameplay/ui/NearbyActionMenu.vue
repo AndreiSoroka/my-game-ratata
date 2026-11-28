@@ -214,6 +214,9 @@ onBeforeUnmount(returnFocus)
                 @click="activate(action.id)"
             >
                 {{ action.label }}
+                <small v-if="action.hint" class="nearby-action-panel__action-hint">
+                    {{ action.hint }}
+                </small>
             </UiButton>
             <p v-if="actions.length === 0" role="status">
                 {{ tGame('game.world.noActionsAvailableNearby') }}
@@ -229,6 +232,12 @@ onBeforeUnmount(returnFocus)
 </template>
 
 <style scoped>
+.nearby-action-panel__action-hint {
+    display: block;
+    font-size: 0.8em;
+    line-height: 1.25;
+    text-transform: none;
+}
 .nearby-action-panel {
     position: absolute;
     z-index: 50;

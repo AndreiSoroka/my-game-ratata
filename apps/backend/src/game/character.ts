@@ -96,6 +96,7 @@ export class GameCharacter {
     public progression: CharacterProgression = createProgression()
     public movement = createMovementState()
     public combat = createCombatState()
+    public cart: import('./worldCart').WorldCart | undefined
     public resourcePractice = createResourcePractice()
     public martyr = createMartyrState()
     public level = 1
@@ -274,9 +275,8 @@ export class GameCharacter {
     }
 
     public isAttackHitDue(now: number): boolean {
-        return (
-            this.pendingAttack !== undefined && now >= this.pendingAttack.hitAt
-        )
+        const { pendingAttack } = this
+        return pendingAttack !== undefined && now >= pendingAttack.hitAt
     }
 
     public consumePendingAttackHit(now: number): PendingAttackHit | undefined {

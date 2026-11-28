@@ -17,6 +17,7 @@ import {
 import { validateQuestDraft } from './npcQuestValidation'
 import { validateQuestExcursion } from './questExcursions'
 import type { RewardReservations } from './rewardReservations'
+import { parkCart } from './worldCart'
 
 export interface QuestAcceptanceContext {
     environment: NpcQuestEnvironment
@@ -83,7 +84,7 @@ export function answerQuestOffer(
     ) {
         return questResult(false, 'Договор принимает лидер группы.')
     }
-    return (
+    const outcome =
         acceptSpecialOffer(context, actor, issuer, offer, message, now) ??
         acceptGenerated(
             context,
@@ -93,7 +94,10 @@ export function answerQuestOffer(
             message.rewardMode ?? DEFAULT_QUEST_REWARD_MODE,
             now
         )
-    )
+    if (outcome.accepted) {
+        parkCart(actor)
+    }
+    return outcome
 }
 
 function acceptSpecialOffer(

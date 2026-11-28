@@ -130,6 +130,18 @@ function createAshRefuge(seed) {
     }
 }
 
+// Compact tile runs keep the authored mask independent of decorative ground GIDs.
+function roadCells(roads) {
+    const runs = []
+    for (let index = 0; index < roads.length; index++) {
+        if (!roads[index]) continue
+        const start = index
+        while (roads[index + 1]) index++
+        runs.push(`${start}:${index + 1 - start}`)
+    }
+    return runs.join(',')
+}
+
 export function generateWorldMap(definition, options = {}) {
     const { column, row } = definition
     const index = row * GRID_SIZE + column
@@ -727,6 +739,7 @@ export function generateWorldMap(definition, options = {}) {
                 : []),
             { name: 'worldColumn', type: 'int', value: column },
             { name: 'worldRow', type: 'int', value: row },
+            { name: 'roadCells', type: 'string', value: roadCells(roads) },
         ],
         renderorder: 'right-down',
         tiledversion: '1.11.2',

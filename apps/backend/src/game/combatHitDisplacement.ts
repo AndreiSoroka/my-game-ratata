@@ -21,6 +21,7 @@ import {
 } from './math'
 import type { NavigationService } from './navigation'
 import { markPositionDiscontinuity } from './positionDiscontinuity'
+import { parkCart } from './worldCart'
 
 interface ProtectedZone {
     position: Vector2
@@ -66,6 +67,7 @@ export function resolveFatZombieMeleeHit(
     if (distance(target.position, destination) <= zoneClearance) {
         return []
     }
+    parkCart(target)
     target.position = destination
     target.velocity = zeroVector()
     clearCharacterRoute(target)

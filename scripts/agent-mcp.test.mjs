@@ -105,6 +105,19 @@ test('MCP qualifies explicit scenario targets by authored location while nearest
             (entry) => !entry.properties.locationId && !entry.properties.chestId
         )
     )
+    const carts = choices.filter(
+        (entry) => entry.properties.kind.const === 'cart'
+    )
+    const attach = carts.find(
+        (entry) => entry.properties.action.const === 'attach'
+    )
+    const detach = carts.find(
+        (entry) => entry.properties.action.const === 'detach'
+    )
+    assert.deepEqual(attach.required, ['id', 'kind', 'action'])
+    assert.ok(attach.properties.cartId)
+    assert.equal(detach.properties.cartId, undefined)
+    assert.ok(pinned.properties.target.enum.includes('cart'))
 })
 
 test('MCP negotiates, lists tools and ignores notifications without stdout noise', () => {

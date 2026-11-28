@@ -50,6 +50,7 @@ import { distance } from './math'
 import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
 import { canPerformSkillAction } from './skillProgression'
+import { parkCart } from './worldCart'
 
 const resourceInteractionRange = 48
 
@@ -252,9 +253,7 @@ export class AdventureResources {
         recipeId: AdventureRecipeId,
         now = Date.now()
     ): GameEventPayload[] {
-        const recipe = adventureRecipes.find(
-            (candidate) => candidate.id === recipeId
-        )
+        const recipe = adventureRecipes.find(({ id }) => id === recipeId)
 
         if (
             !canPerformSkillAction(actor, now) ||
@@ -285,6 +284,7 @@ export class AdventureResources {
             return []
         }
 
+        parkCart(actor)
         resetMartyrStreak(actor)
         this.onCraft?.(actor, recipe.id, output.instanceId)
         setAuthoredNotice(state, 'resource.crafted', { recipe: recipe.label })

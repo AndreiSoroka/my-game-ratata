@@ -33,6 +33,7 @@ import {
     setPrayerAvailableAt,
 } from './prayerParameters'
 import { canPerformSkillAction } from './skillProgression'
+import { parkCart } from './worldCart'
 
 export function canStartPrayer(
     actor: GameCharacter,
@@ -80,6 +81,7 @@ export function beginPrayerCast(
         abilityId,
         parameters.manaCost
     )
+    parkCart(actor)
     installCast(
         actor,
         intent,
@@ -207,6 +209,7 @@ export function decorativePrayer(
     now: number,
     abilityId: PrayerActionId
 ): GameEventPayload[] {
+    parkCart(actor)
     setPrayerAvailableAt(
         actor,
         abilityId,

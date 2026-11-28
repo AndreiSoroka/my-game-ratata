@@ -22,6 +22,7 @@ import {
 import { resetMartyrStreak } from './martyr'
 import type { NavigationService } from './navigation'
 import { setNotice } from './notices'
+import { parkCart } from './worldCart'
 
 /** Municipal conversion/subsidy is separate from the finite retail seed stock. */
 export class CityFarmSupply {
@@ -190,6 +191,7 @@ export class CityFarmSupply {
                 'В рюкзаке нет места для семени. Зерно не потрачено.'
             )
         }
+        parkCart(actor)
         resetMartyrStreak(actor)
         if (cycle !== undefined) {
             cycle.outstanding = true

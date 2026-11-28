@@ -4,6 +4,7 @@ import type { GameCharacter } from '../game/character'
 import type { CompanionService } from '../game/companions'
 import type { GameRoom } from '../game/room'
 import { npcAiDecisionError } from './actions'
+import { npcCartDecisionProblem } from './cartTaskConsent'
 import { npcCombatReactionProblem } from './combatReactions'
 import { npcDecisionAudienceError } from './decisionAudience'
 import { npcDecisionExchangeError } from './decisionExchange'
@@ -223,6 +224,17 @@ function decisionProblem(
     const exchangeError = npcDecisionExchangeError(room, actor, decision)
     if (exchangeError !== undefined) {
         return problem('exchange', exchangeError)
+    }
+    if (decision.type === 'tow_cart') {
+        const error = npcCartDecisionProblem(
+            room,
+            state,
+            actor,
+            reply,
+            decision,
+            now
+        )
+        return error === undefined ? undefined : problem('cart_request', error)
     }
     if (room.social.isDecision(decision)) {
         return socialDecisionProblem(room, state, actor, decision)

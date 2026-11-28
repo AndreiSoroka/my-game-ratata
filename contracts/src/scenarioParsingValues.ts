@@ -72,6 +72,7 @@ export function searchKind(value: unknown): value is ScenarioSearchKind {
         'brushwood',
         'enemy',
         'chest',
+        'cart',
         'item',
     ].some((kind) => kind === value)
 }

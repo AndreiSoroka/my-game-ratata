@@ -29,6 +29,7 @@ import {
 } from './magicState'
 import { distance, facingDirection } from './math'
 import { markPositionDiscontinuity } from './positionDiscontinuity'
+import { parkCart } from './worldCart'
 
 export type UtilitySpell = 'chains' | 'city_portal' | 'blink' | 'dispel_magic'
 
@@ -74,6 +75,7 @@ function castChains(
 ): GameEventPayload[] {
     const { now, navigation, sameParty } = context
     const modifiers = constellationModifiers(actor)
+    parkCart(actor)
     actor.mana -= cost
     return startMagicChannel(actor, {
         abilityId: 'chains',
@@ -98,6 +100,7 @@ function beginCityPortal(actor: GameCharacter, context: AbilityContext) {
     if (context.canOpenPortal?.(actor, context.now) !== true) {
         return authoredAbilityNotice(actor, 'combat.cityPortalUnavailable')
     }
+    parkCart(actor)
     return startMagicChannel(actor, {
         abilityId: 'city_portal',
         startedAt: context.now,
@@ -272,6 +275,7 @@ function pay(
     cost: number,
     now: number
 ) {
+    parkCart(actor)
     actor.mana -= cost
     actor.abilities.availableAt[id] = now + ABILITY_DEFINITIONS[id].cooldownMs
 }

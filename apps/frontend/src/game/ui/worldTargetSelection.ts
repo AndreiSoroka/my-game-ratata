@@ -220,12 +220,14 @@ function containerCandidates(
             id: chest.id,
             kind: 'chest',
             name:
-                chest.title ??
-                (chest.kind === 'corpse'
-                    ? tGame('game.world.body')
-                    : chest.kind === 'barrel'
-                      ? tGame('game.world.barrel')
-                      : tGame('game.world.chest')),
+                chest.kind === 'cart'
+                    ? tGame('game.world.cart')
+                    : (chest.title ??
+                      (chest.kind === 'corpse'
+                          ? tGame('game.world.body')
+                          : chest.kind === 'barrel'
+                            ? tGame('game.world.barrel')
+                            : tGame('game.world.chest'))),
             position: chest.position,
             bounds: chest.bounds ?? containerBounds(chest.position),
         }))

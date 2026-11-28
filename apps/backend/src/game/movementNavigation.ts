@@ -1,11 +1,13 @@
 import { MOVEMENT_RULES, type Vector2 } from '@my-game-ratata/contracts'
 
+import { cartSpeedMultiplier } from './cartMovement'
 import type { GameCharacter } from './character'
 import { walkingTime } from './combatMovement'
 import { constellationModifiers } from './constellationModifiers'
 import { effectiveMoveSpeed } from './effectiveParameters'
 import { distance, moveToward } from './math'
 import type { MovementContext } from './movement'
+import type { NavigationService } from './navigation'
 import { openPathDoor } from './worldDoors'
 
 export function nextPosition(
@@ -27,7 +29,7 @@ export function nextPosition(
         })
     }
     const step =
-        (movementSpeed(character) *
+        (movementSpeed(character, navigation) *
             slow *
             walkingTime(character, now, deltaMs)) /
         1000
@@ -41,13 +43,20 @@ export function nextPosition(
     return advancePath(context, step)
 }
 
-export function movementSpeed(character: GameCharacter): number {
+export function movementSpeed(
+    character: GameCharacter,
+    navigation: NavigationService
+): number {
     const multiplier =
         character.movement.mode === 'sneaking'
             ? MOVEMENT_RULES.sneakSpeedMultiplier *
               constellationModifiers(character).sneakSpeedMultiplier
             : 1
-    return effectiveMoveSpeed(character) * multiplier
+    return (
+        effectiveMoveSpeed(character) *
+        multiplier *
+        cartSpeedMultiplier(character, navigation)
+    )
 }
 
 function advancePath(context: MovementContext, step: number): Vector2 {
@@ -57,7 +66,7 @@ function advancePath(context: MovementContext, step: number): Vector2 {
     if (target === undefined) {
         return { ...character.position }
     }
-    if (waypoint !== undefined && step > 0) {
+    if (waypoint !== undefined && step > 0 && character.cart === undefined) {
         const opened = openPathDoor(character, navigation, waypoint, now)
         if (opened !== undefined && opened.length > 0) {
             context.onEvents?.(opened)
@@ -68,7 +77,11 @@ function advancePath(context: MovementContext, step: number): Vector2 {
         x: next.x - character.position.x,
         y: next.y - character.position.y,
     })
-    if (waypoint !== undefined && distance(moved, waypoint) <= 1) {
+    if (
+        waypoint !== undefined &&
+        character.cart === undefined &&
+        distance(moved, waypoint) <= 1
+    ) {
         character.completePathPoint()
         return waypoint
     }

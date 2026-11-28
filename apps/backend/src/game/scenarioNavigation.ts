@@ -7,7 +7,7 @@ import {
 import type { GameCharacter } from './character'
 import { findActorPath } from './doorNavigation'
 import { distance } from './math'
-import type { NavigationService } from './navigation'
+import { isRoad, type NavigationService } from './navigation'
 import { regionalExit } from './regionalNavigation'
 import type { GameRoom } from './room'
 import type { ScenarioStepState } from './scenarioState'
@@ -19,6 +19,7 @@ interface ScenarioRoute {
         | 'previousPosition'
         | 'previousDistance'
         | 'lastPlanAt'
+        | 'cartExit'
     >
 }
 
@@ -165,6 +166,9 @@ function travelToward(
         y: next.row - current.row,
     }
     const navigation = room.navigationFor(actor)
+    if (actor.cart !== undefined) {
+        return travelCartToward(actor, run, navigation, next.id, direction, now)
+    }
     const edge = crossingEdge(actor.position, direction, navigation.summary)
     if (distance(actor.position, edge) <= 1) {
         const progressed = madeProgress(
@@ -200,6 +204,55 @@ function travelToward(
     return {
         state: progressed ? 'progress' : 'blocked',
         reason: 'Не удаётся подойти к выходу.',
+    }
+}
+
+function travelCartToward(
+    actor: GameCharacter,
+    run: ScenarioRoute,
+    navigation: NavigationService,
+    nextLocationId: string,
+    direction: Vector2,
+    now: number
+): ScenarioOutcome {
+    const step = run.step
+    if (
+        step.cartExit?.locationId !== actor.locationId ||
+        now - step.lastPlanAt >= 1000
+    ) {
+        const exit = regionalExit(
+            actor.position,
+            actor.locationId,
+            nextLocationId,
+            navigation,
+            undefined,
+            (point) => findActorPath(navigation, actor, point),
+            (point) => isRoad(navigation, point)
+        )
+        step.lastPlanAt = now
+        step.cartExit = {
+            locationId: actor.locationId,
+            ...(exit === undefined ? {} : { point: exit.point }),
+        }
+        if (exit !== undefined) {
+            actor.setPath(findActorPath(navigation, actor, exit.point))
+        }
+    }
+    const edge = step.cartExit.point
+    if (edge === undefined) {
+        actor.clearPath()
+        actor.setMoveInput({ x: 0, y: 0 })
+        return { state: 'blocked', reason: 'Нет проезжей дороги для тележки.' }
+    }
+    const remaining = distance(actor.position, edge)
+    const progressed = madeProgress(actor, run, remaining)
+    if (remaining <= 1) {
+        actor.clearPath()
+        actor.setMoveInput(direction)
+    }
+    return {
+        state: progressed ? 'progress' : 'blocked',
+        reason: 'Не удаётся провести тележку через переход.',
     }
 }
 

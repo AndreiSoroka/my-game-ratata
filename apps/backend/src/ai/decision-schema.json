@@ -635,6 +635,20 @@
                 },
                 {
                     "type": "object",
+                    "required": ["type", "cartId", "mode", "destinationKey"],
+                    "additionalProperties": false,
+                    "properties": {
+                        "type": { "type": "string", "enum": ["tow_cart"] },
+                        "cartId": { "type": "string" },
+                        "mode": {
+                            "type": "string",
+                            "enum": ["follow", "deliver", "stop"]
+                        },
+                        "destinationKey": { "type": ["string", "null"] }
+                    }
+                },
+                {
+                    "type": "object",
                     "additionalProperties": false,
                     "required": ["type", "targetKey"],
                     "properties": {

@@ -32,6 +32,7 @@ export function continuationAvailable(
         state.task !== null &&
         state.events.length > 0 &&
         state.guide === undefined &&
+        state.cartTask === undefined &&
         state.pending === undefined &&
         state.attack === undefined &&
         (state.task.background !== 'combat_reaction' ||

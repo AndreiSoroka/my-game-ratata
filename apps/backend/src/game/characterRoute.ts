@@ -99,7 +99,8 @@ export function enqueueCharacterRoute(
         from,
         target,
         navigation,
-        canAutoOpenDoors(actor)
+        canAutoOpenDoors(actor),
+        actor.cart !== undefined
     )
     if (resolved === undefined) {
         return { accepted: false, reason: 'unreachable' }
@@ -273,7 +274,8 @@ function plan(
         actor.position,
         point.requestedPosition,
         world.navigationFor(actor),
-        canAutoOpenDoors(actor)
+        canAutoOpenDoors(actor),
+        actor.cart !== undefined
     )
     if (resolved === undefined) {
         actor.clearPath()

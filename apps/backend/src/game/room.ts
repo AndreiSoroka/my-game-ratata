@@ -14,7 +14,7 @@ import { loadNavigationService } from './navigation'
 import { seedNpcPockets } from './npcPockets'
 import { createRoomCombatActions } from './roomAbilities'
 import { createRoomAgentRequester } from './roomAgent'
-import { createRoomChestActions } from './roomChests'
+import { createRoomCartActions, createRoomChestActions } from './roomChests'
 import * as roomClientDispatch from './roomClientDispatch'
 import { createRoomControlRequester } from './roomControl'
 import * as roomEconomy from './roomEconomy'
@@ -232,6 +232,7 @@ export class GameRoom {
     public readonly requestTheft: RoomServices['requestTheft']
 
     public readonly chestActions = createRoomChestActions(() => this.world)
+    public readonly cartActions = createRoomCartActions(() => this.world)
     public readonly requestPickup = createRoomItemPicker(
         () => this.world,
         this.gameplayNow

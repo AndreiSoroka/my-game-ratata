@@ -1,5 +1,6 @@
 import type { Vector2 } from '@my-game-ratata/contracts'
 
+import { canTowThroughTile } from './cartMovement'
 import type { GameCharacter } from './character'
 import type { NavigationService, TileCoordinate } from './navigation'
 
@@ -7,8 +8,9 @@ const echoReturnPaths = new WeakSet<Vector2[]>()
 
 export function canAutoOpenDoors(actor: GameCharacter): boolean {
     return (
-        scriptedDoorControl(actor) ||
-        (echoDoorControl(actor) && echoReturnPaths.has(actor.path))
+        actor.cart === undefined &&
+        (scriptedDoorControl(actor) ||
+            (echoDoorControl(actor) && echoReturnPaths.has(actor.path)))
     )
 }
 
@@ -35,6 +37,16 @@ export function findActorPath(
     from = actor.position,
     canVisit?: (tile: TileCoordinate) => boolean
 ): Vector2[] {
+    if (actor.cart !== undefined) {
+        return navigation.findPathWorld(
+            from,
+            target,
+            false,
+            (tile) =>
+                canTowThroughTile(navigation, tile) &&
+                canVisit?.(tile) !== false
+        )
+    }
     return navigation.findPathWorld(
         from,
         target,

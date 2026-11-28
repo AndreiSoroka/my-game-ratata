@@ -21,6 +21,7 @@ import {
     type ResourceSpendReceipt,
 } from './resourcePractice'
 import { canPerformSkillAction } from './skillProgression'
+import { parkCart } from './worldCart'
 
 export interface CharacterMovementState {
     mode: MovementMode
@@ -76,6 +77,7 @@ export function handleMovementCommand(
         }
         return events
     }
+    parkCart(character)
     const state = character.movement
     clearMovementInputHistory(character)
     state.dashDirection = dashDirection(character)

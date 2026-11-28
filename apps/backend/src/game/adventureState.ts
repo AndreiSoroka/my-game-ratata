@@ -12,6 +12,7 @@ import type { GameCharacter } from './character'
 import { setAuthoredNotice, setNotice } from './notices'
 import type { QuestGoldAwarder } from './questRewards'
 import { turnInHearts } from './trophyQuest'
+import { parkCart } from './worldCart'
 
 export interface PlayerAdventure {
     cityBellState?: CityBellState
@@ -70,6 +71,7 @@ export function applyAdventureChoice(
     }
 
     if (choiceId === 'accept_quest' && state.questStatus === 'available') {
+        parkCart(actor)
         state.questAccepted = true
         state.questRewardMode = context.rewardMode ?? DEFAULT_QUEST_REWARD_MODE
         state.questStatus = 'active'
@@ -87,6 +89,7 @@ export function applyAdventureChoice(
         state.questStatus === 'completed' &&
         !state.wardRestored
     ) {
+        parkCart(actor)
         state.wardRestored = true
         setAuthoredNotice(state, 'story.chapterComplete')
     }

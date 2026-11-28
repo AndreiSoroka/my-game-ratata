@@ -38,6 +38,7 @@ import {
     staleInvitation,
 } from './partyRules'
 import type { QuestGoldAwarder } from './questRewards'
+import { parkCart } from './worldCart'
 
 export class PartyService {
     public readonly contractSlots = new ContractSlots()
@@ -146,6 +147,9 @@ export class PartyService {
                     now
                 )
             case 'party_leave':
+                if (this.membership.has(actor.id)) {
+                    parkCart(actor)
+                }
                 this.remove(actor.id)
                 return this.tell(
                     actor.id,

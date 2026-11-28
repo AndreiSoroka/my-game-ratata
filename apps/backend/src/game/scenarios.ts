@@ -8,12 +8,13 @@ import type { GameCharacter } from './character'
 import { cancelCharacterControl } from './characterControl'
 import type { CharacterController } from './controllers'
 import type { GameRoom } from './room'
+import { releaseScenarioCart } from './scenarioCart'
 import { scenarioHelpers } from './scenarioHelpers'
 import {
+    finishScenarioControl,
     pauseScenario,
     releaseScenarioInput,
     resumeScenario,
-    stopScenarioControl,
 } from './scenarioInput'
 import {
     editScenarioLibrary,
@@ -139,11 +140,12 @@ export class ScenarioService {
         }
         const handled = advanceScenario(actor, run, room, now, held)
         this.schedule.observe(actor.id, run)
-        if (
-            run.snapshot.status === 'completed' &&
-            actor.id !== run.snapshot.ownerId
-        ) {
-            this.restoreDefault(actor, now)
+        if (run.snapshot.status === 'completed') {
+            if (actor.id !== run.snapshot.ownerId) {
+                this.restoreDefault(actor, now)
+            } else {
+                releaseScenarioCart(actor, run)
+            }
         }
         return handled
     }
@@ -227,6 +229,7 @@ export class ScenarioService {
                 return permission.error
             }
         }
+        releaseScenarioCart(actor, this.runs.get(actor.id))
         cancelCharacterControl(actor)
         this.reports.clear(actor.id)
         actor.clearPath()
@@ -265,7 +268,7 @@ export class ScenarioService {
         } else if (command.type === 'scenario_resume') {
             return resumeScenario(actor, run, now)
         } else {
-            stopScenarioControl(actor, run)
+            finishScenarioControl(actor, run)
             run.snapshot.status = 'stopped'
             if (actor !== owner) {
                 this.restoreDefault(actor, now)
@@ -278,7 +281,7 @@ export class ScenarioService {
         if (old === undefined) {
             return
         }
-        stopScenarioControl(actor, old)
+        finishScenarioControl(actor, old)
         this.reports.record(old.snapshot, old.definition.main.length)
         if (old.snapshot.ownerId !== actor.id) {
             this.access.release(old.snapshot.ownerId, actor)

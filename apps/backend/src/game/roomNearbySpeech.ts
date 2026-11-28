@@ -13,6 +13,7 @@ import type { NpcHeardSpeech } from './roomNpcConversations'
 import { canConverseWithNpc, speechAvailable } from './socialSpeech'
 import { projectSpeechFocus } from './speechFocus'
 import { createSpeechEvent } from './speechReceipts'
+import { parkCart } from './worldCart'
 
 export type NearbySpeechObserver = (
     speech: NpcHeardSpeech,
@@ -31,6 +32,7 @@ export function sayNearby(
         return
     }
 
+    parkCart(actor)
     const event = createSpeechEvent(actor, message.text)
     event.channel = 'say'
     const focus = projectSpeechFocus(room, actor, message.focusKey, now)

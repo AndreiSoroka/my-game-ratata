@@ -32,6 +32,7 @@ import {
 import { sendInitialRoomState } from './roomSnapshotPublication'
 import { clearSocketViewport } from './roomViewport'
 import { closeSnapshotSocket } from './snapshotStream'
+import { parkCart } from './worldCart'
 
 export interface JoinContext {
     closeChestViews?: (actorId: string) => void
@@ -181,6 +182,7 @@ function markDetached(
     now: number,
     onDetached: JoinContext['onDetached']
 ): void {
+    parkCart(character)
     character.connected = false
     setCharacterControlSource(character, 'script')
     onDetached?.(character, now)

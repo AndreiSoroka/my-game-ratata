@@ -1,4 +1,4 @@
-import type { WorldChestSnapshot } from '@my-game-ratata/contracts'
+import { cartBounds, type WorldChestSnapshot } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import { chestHasLineOfSight, type WorldChest } from './chestInteraction'
@@ -34,12 +34,22 @@ export function snapshotWorldContainers(
             ? { kind: chest.kind, title: chest.title, corpse: chest.corpse }
             : {}),
         ...(chest.propId === undefined ? {} : { propId: chest.propId }),
-        ...(chest.bounds === undefined ? {} : { bounds: { ...chest.bounds } }),
+        ...(chest.kind === 'cart'
+            ? {
+                  facing: chest.facing,
+                  bounds: cartBounds(chest.position, chest.facing),
+                  ...(chest.carrierId === undefined
+                      ? {}
+                      : { carrierId: chest.carrierId }),
+              }
+            : chest.bounds === undefined
+              ? {}
+              : { bounds: { ...chest.bounds } }),
         ...(accessibleRemains.has(chest.id) ? { raisable: true as const } : {}),
         ...(!chests.has(chest.id) ? { ashOnly: true as const } : {}),
         id: chest.id,
         itemCount: chest.contents.length,
-        position: chest.position,
+        position: { ...chest.position },
         state: chest.opened ? 'open' : 'closed',
     }))
 }

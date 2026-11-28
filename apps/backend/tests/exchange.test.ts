@@ -1,10 +1,56 @@
-import { INVENTORY_CAPACITY } from '@my-game-ratata/contracts'
+import {
+    CART_HITCH_DISTANCE,
+    INVENTORY_CAPACITY,
+} from '@my-game-ratata/contracts'
 import { expect, it } from 'vitest'
 
+import type { GameCharacter } from '../src/game/character'
 import { parseExchangeCommand } from '../src/game/exchangeCommands'
 import { createItemInstance, itemQuantity } from '../src/game/inventoryItems'
 import { RewardReservations } from '../src/game/rewardReservations'
+import type { WorldCart } from '../src/game/worldCart'
 import { exchangeFixture } from './exchangeFixture'
+
+it('parks each cart only when its carrier chooses to enter the exchange', () => {
+    const f = exchangeFixture()
+    const first = hitchCart(f.a)
+    const second = hitchCart(f.b)
+    const invite = { type: 'exchange_invite', targetId: f.b.id } as const
+    expect(f.send(f.a, { ...invite, targetId: 'missing' }).accepted).toBe(false)
+    expect(f.a.cart).toBe(first)
+    expect(f.send(f.a, invite).accepted).toBe(true)
+    expect(f.a.cart).toBeUndefined()
+    expect(first.carrierId).toBeUndefined()
+    expect(f.b.cart).toBe(second)
+    const exchangeId = f.service.snapshot(f.b.id)?.id ?? ''
+    expect(
+        f.send(f.b, { type: 'exchange_answer', exchangeId, accept: false })
+            .accepted
+    ).toBe(true)
+    expect(f.b.cart).toBe(second)
+    f.open()
+    expect(f.b.cart).toBeUndefined()
+    expect(second.carrierId).toBeUndefined()
+})
+
+function hitchCart(actor: GameCharacter): WorldCart {
+    const cart: WorldCart = {
+        id: `cart-${actor.id}`,
+        kind: 'cart',
+        facing: 'right',
+        position: {
+            x: actor.position.x - CART_HITCH_DISTANCE,
+            y: actor.position.y,
+        },
+        locationId: actor.locationId,
+        carrierId: actor.id,
+        attachmentRevision: 1,
+        contents: [],
+        opened: false,
+    }
+    actor.cart = cart
+    return cart
+}
 
 it('transfers a gift exactly once and exposes only offered inventory', () => {
     const f = exchangeFixture()

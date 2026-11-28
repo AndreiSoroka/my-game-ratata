@@ -13,6 +13,7 @@ import { consumeInventoryItems, countInventoryItem } from './inventory'
 import { canConsumeInventoryItems } from './inventoryStacks'
 import { resetMartyrStreak } from './martyr'
 import { availableItemQuantity } from './rewardReservations'
+import { parkCart } from './worldCart'
 
 export function trophyProgress(
     state: PlayerAdventure,
@@ -101,6 +102,7 @@ export function turnInHearts(
     if (result?.ok !== true) {
         return false
     }
+    parkCart(actor)
     resetMartyrStreak(actor)
     actor.inventory.splice(0, actor.inventory.length, ...prepared)
     state.rewardKeys.add(adventureQuest.id)

@@ -16,6 +16,7 @@ import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
 import { restoreEnergy } from './resourcePractice'
 import { nextSpeechId } from './speechReceipts'
+import { parkCart } from './worldCart'
 import { loadWorldObjects, type WorldObjectDefinition } from './worldObjectData'
 import { withWorldSound } from './worldSound'
 
@@ -138,6 +139,7 @@ export class WorldObjects {
             return []
         }
         if (object.kind === 'sign' || object.kind === 'quest_board') {
+            parkCart(actor)
             readWorldObject(actor, state, object)
             return []
         }
@@ -183,6 +185,7 @@ export class WorldObjects {
             )
             return []
         }
+        parkCart(actor)
         const events =
             this.cities?.activate(
                 object.locationId,
@@ -210,6 +213,7 @@ export class WorldObjects {
             setAuthoredNotice(state, 'world.drinkWait')
             return []
         }
+        parkCart(actor)
         const { restored: recovered, events } = restoreEnergy(actor, 15, now)
         if (recovered > 0) {
             resetMartyrStreak(actor)

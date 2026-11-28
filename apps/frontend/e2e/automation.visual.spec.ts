@@ -39,3 +39,18 @@ test('an active reaction is visible alongside normal run controls', async ({ pag
     await readyUiStory(page)
     await expect(status).toHaveScreenshot('scenario-active-reaction.png')
 })
+
+test('cart steps offer a pinned cart before hitching and an unhitch action', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(uiStoryUrl('entities-scenarios-scenariostepfields--cart'))
+    const fields = page.locator('.automation-fields')
+    const action = fields.getByRole('combobox', { name: 'Действие с тележкой', exact: true })
+    const target = fields.getByRole('combobox', { name: 'Тележка', exact: true })
+    await expect(action).toHaveValue('attach')
+    await expect(target).toHaveValue('cart-city')
+    await expectUiFits(fields, 390)
+    await readyUiStory(page)
+    await expect(fields).toHaveScreenshot('scenario-cart-step.png')
+    await action.selectOption('detach')
+    await expect(target).toHaveCount(0)
+})

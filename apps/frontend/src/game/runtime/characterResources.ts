@@ -15,6 +15,7 @@ import type { PrayerAreaImages } from './prayerAreaViews'
 
 export interface CharacterResources {
     bellImages: BellImages
+    cartImage: ImageSource
     chestImage: ImageSource
     farmImage: ImageSource
     fireImage: ImageSource
@@ -33,6 +34,9 @@ export function createCharacterResources(): CharacterResources {
     const farmImage = new ImageSource('/game/map/assets/KenneyTinyFarm/tilemap_packed.png')
     const fireImage = new ImageSource('/game/assets/world/magic/fire-spells.png')
     const chestImage = new ImageSource('/game/map/assets/MysticWoods/objects/chest_01.png')
+    const cartImage = new ImageSource('/game/assets/world/handcart.png', {
+        filtering: ImageFiltering.Pixel,
+    })
     const bellImages: BellImages = {
         states: {
             silent: new ImageSource('/game/assets/world/memory-bell/silent.png'),
@@ -71,6 +75,7 @@ export function createCharacterResources(): CharacterResources {
 
     return {
         bellImages,
+        cartImage,
         chestImage,
         farmImage,
         fireImage,
@@ -79,6 +84,7 @@ export function createCharacterResources(): CharacterResources {
             loadables: [
                 ...images.values(),
                 ...itemImages.values(),
+                cartImage,
                 chestImage,
                 farmImage,
                 fireImage,

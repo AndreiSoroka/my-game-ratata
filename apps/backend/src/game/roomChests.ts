@@ -1,8 +1,24 @@
-import type { ChestClientMessage } from '@my-game-ratata/contracts'
+import type {
+    CartClientMessage,
+    ChestClientMessage,
+} from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import { executeContainerCommand } from './containerCommands'
 import type { WorldLocations } from './worldLocations'
+
+export function createRoomCartActions(world: () => WorldLocations) {
+    return {
+        handle: (
+            actor: GameCharacter,
+            message: CartClientMessage,
+            now: number
+        ) =>
+            world()
+                .get(actor.locationId)
+                .inventory.carts.handle(actor, message, now),
+    }
+}
 
 export function createRoomChestActions(world: () => WorldLocations) {
     return {

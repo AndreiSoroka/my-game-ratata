@@ -48,6 +48,11 @@ function parseArguments(
             return { ...parsePlot(line), action: kind }
         case 'deposit':
             return parseDeposit(line)
+        case 'cart': {
+            const action = line.take()
+            const cartId = line.optionalString('target')
+            return { action, ...(cartId === undefined ? {} : { cartId }) }
+        }
         case 'attack':
         case 'pickup': {
             const key = kind === 'attack' ? 'target' : 'itemId'

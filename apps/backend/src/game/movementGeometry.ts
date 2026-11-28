@@ -1,5 +1,6 @@
 import type { Vector2 } from '@my-game-ratata/contracts'
 
+import { towCart } from './cartMovement'
 import { limitMovementByChains, magicRootedUntil } from './magicState'
 import { distance, zeroVector } from './math'
 import type { MovementContext } from './movement'
@@ -64,13 +65,26 @@ export function resolveMovementGeometry(
         dashUntil <= now
     ) {
         resolveManualLegs(context, manual, effects.slowMultiplier, result)
-        return result
+    } else {
+        resolveSingleLeg(context, step, effects, result)
     }
+    return result
+}
+
+function resolveSingleLeg(
+    context: MovementContext,
+    step: MovementStep,
+    effects: ReturnType<typeof prayerAuraEffects>,
+    result: ResolvedMovement
+): void {
+    const { character, navigation, now } = context
+    const { dashMs } = result
     clearMovementInputHistory(character)
     const before = { ...character.position }
-    const distanceBudget =
-        (movementSpeed(character) * effects.slowMultiplier * step.movementMs) /
-        1000
+    const speed = movementSpeed(character, navigation) * effects.slowMultiplier
+    const distanceBudget = (speed * step.movementMs) / 1000
+    const waypoint =
+        character.cart === undefined ? undefined : character.nextPathPoint()
     const next = effects.feared
         ? before
         : step.forced === undefined
@@ -87,14 +101,16 @@ export function resolveMovementGeometry(
         context.navigation,
         now
     )
-    resolveLeg(context, desired, result)
+    resolveLeg(context, desired, result, speed)
+    if (waypoint !== undefined && distance(character.position, waypoint) <= 1) {
+        character.completePathPoint()
+    }
     result.continuationUntil =
         step.forced === undefined
             ? !effects.feared && dashMs > 0
-                ? dashUntil
+                ? character.movement.dashUntil
                 : undefined
             : step.forcedUntil
-    return result
 }
 
 function continuingManualInput({
@@ -125,7 +141,6 @@ function resolveManualLegs(
 ): void {
     const { character, now, navigation } = context
     const boost = character.combat.arrowStep
-    const speed = (movementSpeed(character) * slow) / 1000
     const trace = tracksManualStop(character)
         ? ([] as StopCorrectionLeg[])
         : undefined
@@ -140,7 +155,9 @@ function resolveManualLegs(
             result.halted = true
             break
         }
-        const amount = speed * timedWalkingBudget(character, segment, boost)
+        const speed = movementSpeed(character, navigation) * slow
+        const amount =
+            (speed * timedWalkingBudget(character, segment, boost)) / 1000
         let actual = 0
         const next = navigation.moveWithCollision(
             character.position,
@@ -159,7 +176,7 @@ function resolveManualLegs(
             navigation,
             now
         )
-        resolveLeg(context, desired, result)
+        resolveLeg(context, desired, result, speed)
         if (trace !== undefined) {
             // A constraint applied after tile collision invalidates this trace.
             if (distance(character.position, next) > 1e-8) {
@@ -196,17 +213,22 @@ function resolveManualLegs(
 function resolveLeg(
     context: MovementContext,
     next: Vector2,
-    result: ResolvedMovement
+    result: ResolvedMovement,
+    speed: number
 ): void {
-    const { character, now } = context
+    const { character, navigation, now } = context
     const before = { ...character.position }
     const desired = boundedPursuitStep(character, before, next, now)
     const actual = limitMovementByChains(character, desired, now)
-    character.position = actual
-    const traveled = distance(before, actual)
+    const position =
+        character.cart === undefined
+            ? actual
+            : towCart(character, character.cart, navigation, actual, speed)
+    character.position = position
+    const traveled = distance(before, position)
     result.traveled += traveled
     if (traveled > 0) {
-        result.facing = { x: actual.x - before.x, y: actual.y - before.y }
+        result.facing = { x: position.x - before.x, y: position.y - before.y }
     }
     if (desired.x !== actual.x || desired.y !== actual.y) {
         result.clipping = { desired, actual }

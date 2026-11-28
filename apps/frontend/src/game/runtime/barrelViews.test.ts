@@ -24,7 +24,7 @@ it('keeps authored barrel art without drawing a chest on top, both before and af
         remove: vi.fn<(actor: unknown) => void>(),
     } as unknown as Engine
     const image = {} as ImageSource
-    const view = new WorldSceneActors(engine, new Map(), image, image)
+    const view = new WorldSceneActors(engine, new Map(), { chestImage: image, farmImage: image })
     const barrel: WorldChestSnapshot = {
         id: 'barrel',
         kind: 'barrel',

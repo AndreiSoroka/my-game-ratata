@@ -9,6 +9,7 @@ import {
     nearbyPlayers,
     type PartyRecord,
 } from './partyRules'
+import { parkCart } from './worldCart'
 
 export function answerPartyInvitation(
     actor: GameCharacter,
@@ -47,6 +48,7 @@ export function answerPartyInvitation(
     if (context.guild.hasActiveJob(`solo:${actor.id}`)) {
         return 'Сначала заверши свой личный договор, чтобы не потерять его.'
     }
+    parkCart(actor)
     resetMartyrStreak(actor)
     party.members.add(actor.id)
     context.guild.addLateMember(party.id, actor)

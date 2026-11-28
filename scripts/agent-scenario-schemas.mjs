@@ -11,6 +11,7 @@ const search = {
         'brushwood',
         'enemy',
         'chest',
+        'cart',
         'item',
     ],
 }
@@ -112,6 +113,10 @@ const steps = {
                 locationId,
             }),
             step('pickup', { itemId }, []),
+            step('cart', { action: { const: 'attach' }, cartId: id }, [
+                'action',
+            ]),
+            step('cart', { action: { const: 'detach' } }),
             step(
                 'deposit',
                 {

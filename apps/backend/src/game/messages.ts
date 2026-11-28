@@ -8,7 +8,7 @@ import {
 } from '@my-game-ratata/contracts'
 
 import { parseControlCommand } from './characterControl'
-import { isChestCommandType, parseChestCommand } from './chestCommands'
+import { parseContainerBoundary } from './chestCommands'
 import { parseCombatReference } from './combatTargetParsing'
 import { parseExtraCommand } from './extraCommands'
 import { parseAbandonLife, parseJoin, parseLocale } from './identityMessages'
@@ -80,11 +80,9 @@ export function parseClientMessage(
         return parseAutomationBoundary(record)
     }
 
-    if (isChestCommandType(record['type'])) {
-        const message = parseChestCommand(record)
-        return message === undefined
-            ? { error: 'Invalid chest command' }
-            : { message }
+    const container = parseContainerBoundary(record)
+    if (container !== undefined) {
+        return container
     }
     if (
         ['auto_action', 'auto_attack', 'follow', 'cancel_control'].includes(

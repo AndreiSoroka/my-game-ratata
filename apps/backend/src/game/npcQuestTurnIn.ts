@@ -11,6 +11,7 @@ import {
     questContact,
     questTransferReachable,
 } from './npcQuestTypes'
+import { parkCart } from './worldCart'
 
 export function turnInNpcQuest(
     context: {
@@ -75,6 +76,7 @@ export function completeNpcQuest(
     shares: QuestRewardShare[],
     now: number
 ): void {
+    parkCart(actor)
     job.view.status = 'completed'
     job.submittedBy = actor.id
     job.view.rewardShares = shares

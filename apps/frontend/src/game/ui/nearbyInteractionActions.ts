@@ -7,8 +7,6 @@ import type {
     WorldSnapshot,
 } from '@my-game-ratata/contracts'
 import {
-    CHEST_FOOTPRINT_SIZE,
-    CHEST_INTERACTION_RANGE,
     COMPANION_REQUEST_RANGE,
     doorApproachPoints,
     FARM_INTERACTION_RANGE,
@@ -22,9 +20,9 @@ import { characterName, locationName, tGame, tLocalized } from '@/shared/lib/i18
 
 import type { TargetHighlight } from '../runtime/interactionTargetViews'
 import { ashCharacterActions } from './ashActions'
-import { chestActions } from './chestActions'
+import { chestTargets } from './chestActions'
 import { relation } from './combatTargeting'
-import { corpseSharesGrave, graveTargets } from './graveInteractions'
+import { graveTargets } from './graveInteractions'
 import { facingInteractionTarget, interactionDistance } from './interactionTargets'
 import { justiceActions } from './justiceActions'
 import type { NearbyAction } from './nearbyActions'
@@ -274,26 +272,6 @@ function farmTargets(snapshot: WorldSnapshot, player: CharacterSnapshot): Target
             position: plot.position,
             range: FARM_INTERACTION_RANGE,
             actions: [farmAction(plot, player, snapshot.serverTime)],
-        }))
-}
-function chestTargets(snapshot: WorldSnapshot, player: CharacterSnapshot): TargetCandidate[] {
-    return snapshot.chests
-        .filter(
-            (chest) =>
-                !(snapshot.graves ?? []).some((grave) => corpseSharesGrave(chest, grave, player))
-        )
-        .map((chest) => ({
-            key: `chest:${chest.id}`,
-            name: chest.title ?? tGame('game.world.chest'),
-            position: chest.position,
-            range: CHEST_INTERACTION_RANGE,
-            bounds: chest.bounds ?? {
-                x: chest.position.x - CHEST_FOOTPRINT_SIZE / 2,
-                y: chest.position.y - CHEST_FOOTPRINT_SIZE / 2,
-                width: CHEST_FOOTPRINT_SIZE,
-                height: CHEST_FOOTPRINT_SIZE,
-            },
-            actions: chestActions({ ...snapshot, chests: [chest] }, player),
         }))
 }
 function itemTargets(snapshot: WorldSnapshot, player: CharacterSnapshot): TargetCandidate[] {

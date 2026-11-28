@@ -20,7 +20,9 @@ import {
     recordPursuitEntry,
     recordPursuitPortalEntry,
 } from './pursuitTravel'
-import { edgeExitDirection } from './regionalNavigation'
+import { edgeExitDirection, surfaceArrival } from './regionalNavigation'
+import { parkCart } from './worldCart'
+import { transferSurfaceCart } from './worldCartTravel'
 import { createLocationState, type LocationState } from './worldLocationState'
 export type { LocationState } from './worldLocationState'
 import type { WorldMaps } from './worldMaps'
@@ -162,24 +164,18 @@ export class WorldLocations {
             this.blockedEdges.set(character.id, edge)
             return next === undefined ? dragonBoundaryMessage : cityEntryMessage
         }
-        const summary = next.navigation.summary
         if (!this.canTravel(character, next.description.id, now)) {
             return undefined
         }
-        const margin = summary.tileWidth * 2.5
-        const position = {
-            x:
-                direction.x > 0
-                    ? margin
-                    : direction.x < 0
-                      ? summary.worldWidth - margin
-                      : character.position.x,
-            y:
-                direction.y > 0
-                    ? margin
-                    : direction.y < 0
-                      ? summary.worldHeight - margin
-                      : character.position.y,
+        const position = surfaceArrival(
+            character.position,
+            direction,
+            next.navigation
+        )
+        if (
+            !transferSurfaceCart(character, current, next, direction, position)
+        ) {
+            return undefined
         }
         const notice = this.transfer(character, next, position, now)
         recordPursuitEntry(character, now)
@@ -214,6 +210,7 @@ export class WorldLocations {
         if (
             next === undefined ||
             target === undefined ||
+            character.cart !== undefined ||
             !canUsePassage(character, now) ||
             npcModelRole(character.id) === 'city_coordinator' ||
             forbiddenCityEntry(character, next) ||
@@ -250,6 +247,7 @@ export class WorldLocations {
         ) {
             return undefined
         }
+        parkCart(character)
         onPassage(passage)
         stopForPassage(character)
         const next = this.get(passage.destination.locationId)

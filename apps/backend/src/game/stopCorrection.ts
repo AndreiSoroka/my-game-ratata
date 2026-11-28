@@ -86,6 +86,10 @@ export function beginManualStopEpisode(
     socket: RoomSocket,
     actor: GameCharacter
 ): void {
+    if (actor.cart !== undefined) {
+        invalidateManualStop(actor)
+        return
+    }
     if (
         activeEpisode(actor, socket) !== undefined &&
         actors.get(actor)?.pending === undefined
@@ -244,6 +248,7 @@ function pendingIsFresh(pending: PendingStop, now: number): boolean {
 
 function correctionMovementBlocked(actor: GameCharacter, now: number): boolean {
     return (
+        actor.cart !== undefined ||
         actor.stunUntil > now ||
         actor.isActionLocked(now) ||
         actor.combat.defensiveStance ||

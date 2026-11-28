@@ -19,15 +19,7 @@ export function scenarioVisibleTargets(
     const locationId = snapshot.location?.id
     result.push(...resourceTargets(snapshot, visible))
     result.push(...enemyTargets(characters, player, visible, locationId))
-    for (const chest of snapshot.chests) {
-        if (visible(chest.position))
-            result.push({
-                kind: 'chest',
-                id: chest.id,
-                label: chest.title ?? tGame('game.world.chest'),
-                locationId,
-            })
-    }
+    result.push(...containerTargets(snapshot, visible))
     for (const item of snapshot.items) {
         if (visible(item.position))
             result.push({
@@ -43,6 +35,35 @@ export function scenarioVisibleTargets(
                 kind: 'grain',
                 id: plot.id,
                 label: tGame('game.automation.farmPlot'),
+                locationId,
+            })
+    }
+    return result
+}
+function containerTargets(
+    snapshot: WorldSnapshot,
+    visible: (position: Vector2, bounds?: WorldObjectBounds) => boolean
+): ScenarioVisibleTarget[] {
+    const result: ScenarioVisibleTarget[] = []
+    const locationId = snapshot.location?.id
+    for (const chest of snapshot.chests) {
+        if (chest.kind === 'cart') {
+            if (visible(chest.position, chest.bounds)) {
+                result.push({
+                    kind: 'cart',
+                    id: chest.id,
+                    label:
+                        chest.title ??
+                        `${tGame('game.automation.cart')} · ${Math.round(chest.position.x)}, ${Math.round(chest.position.y)}`,
+                })
+            }
+            continue
+        }
+        if (visible(chest.position))
+            result.push({
+                kind: 'chest',
+                id: chest.id,
+                label: chest.title ?? tGame('game.world.chest'),
                 locationId,
             })
     }

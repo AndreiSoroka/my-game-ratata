@@ -31,6 +31,31 @@ export function edgeExitDirection(
     return undefined
 }
 
+export function surfaceArrival(
+    position: Vector2,
+    direction: Vector2,
+    destination: NavigationService
+): Vector2 {
+    const { tileWidth, tileHeight, worldWidth, worldHeight } =
+        destination.summary
+    const marginX = tileWidth * 2.5
+    const marginY = tileHeight * 2.5
+    return {
+        x:
+            direction.x > 0
+                ? marginX
+                : direction.x < 0
+                  ? worldWidth - marginX
+                  : position.x,
+        y:
+            direction.y > 0
+                ? marginY
+                : direction.y < 0
+                  ? worldHeight - marginY
+                  : position.y,
+    }
+}
+
 export function regionalRoute(
     fromId: string,
     targetId: string
@@ -84,7 +109,8 @@ export function regionalExit(
     navigation: NavigationService,
     preferredPoint?: Vector2,
     pathTo: (target: Vector2) => readonly Vector2[] = (target) =>
-        navigation.findPathWorld(from, target)
+        navigation.findPathWorld(from, target),
+    canUseEdge: (point: Vector2) => boolean = () => true
 ): RegionalExit | undefined {
     const direction = regionalDirection(locationId, nextLocationId)
     if (direction === undefined) {
@@ -122,11 +148,13 @@ export function regionalExit(
                               : height * tileHeight - tileHeight / 2,
                   }
         }
-    ).sort(
-        (a, b) =>
-            Math.hypot(a.x - preferred.x, a.y - preferred.y) -
-            Math.hypot(b.x - preferred.x, b.y - preferred.y)
     )
+        .filter(canUseEdge)
+        .sort(
+            (a, b) =>
+                Math.hypot(a.x - preferred.x, a.y - preferred.y) -
+                Math.hypot(b.x - preferred.x, b.y - preferred.y)
+        )
     for (const point of candidates) {
         const path = pathTo(point)
         if (
