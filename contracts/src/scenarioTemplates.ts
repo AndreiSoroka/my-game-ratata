@@ -47,10 +47,11 @@ function addGathering(
     {
         workMarkerId = '',
         storageMarkerId = '',
-        amount = 3,
+        amount: configuredAmount,
     }: ScenarioTemplateParameters,
     material: 'wood' | 'stone' | 'scrap'
 ): void {
+    const amount = configuredAmount ?? (material === 'stone' ? 'depleted' : 3)
     scenario.main.push(
         go('work', workMarkerId),
         { id: 'gather', kind: 'gather', resource: material, amount },
@@ -62,7 +63,11 @@ function addGathering(
         name: 'Разгрузка / Unload',
         steps: [
             go('early-storage', storageMarkerId),
-            deposit('early-unload', material, 'all'),
+            deposit(
+                'early-unload',
+                material,
+                amount === 'depleted' ? 'acquired' : 'all'
+            ),
         ],
     })
     scenario.reactions.push({

@@ -1,4 +1,3 @@
-import { prayerSchoolId } from '@my-game-ratata/contracts'
 import {
     ABILITY_DEFINITIONS,
     type AbilityId,
@@ -10,6 +9,7 @@ import {
     isFireSpell,
     isPrayerAction,
     PRAYER_SCHOOL_DEFINITIONS,
+    prayerSchoolId,
     type ProjectilePath,
     snapshotPrayerParameters,
     type WorldCombatTarget,
@@ -186,12 +186,11 @@ function impactCues(
                 count: 0,
             },
         ]
-    if (event.kind === 'absorb' && (event.amount === undefined || event.amount > 0)) {
-        const cues: EffectCue[] = [
+    if (event.kind === 'absorb' && (event.amount === undefined || event.amount > 0))
+        return [
             { ...base, kind: 'barrier', color: BARRIER_COLOR, duration: 250, count: 4 },
+            ...prayerHit(event, actor, base),
         ]
-        return [...cues, ...prayerHit(event, actor, base)]
-    }
     if (event.kind === 'damage' && (event.amount === undefined || event.amount > 0))
         return prayerHit(event, actor, base)
     return []
@@ -219,6 +218,7 @@ function prayerHit(
 export function eventCaption(event: GameEventPayload): string | undefined {
     const captions: Partial<Record<GameEventPayload['kind'], () => string | undefined>> = {
         tree_chop: () => (event.amount === 1 ? '+1' : tGame('game.canvas.treeNotched')),
+        stone_mine: () => (event.amount === 1 ? '+1' : tGame('game.canvas.stoneChipped')),
         heal: () => healingCaption(event),
         absorb: () =>
             event.amount === undefined

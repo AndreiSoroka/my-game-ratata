@@ -32,7 +32,7 @@ it('uses authored gathering capabilities for a crafted stone axe', () => {
 describe('shared authoritative logging and mining', () => {
     it.each([
         ['tree', 13.5, 'notice', 8],
-        ['stone', 4.5, 'resource_gather', 7],
+        ['stone', 13.5, 'notice', 8],
     ] as const)(
         'validates and charges the discounted cost for %s work',
         (source, cost, eventKind, remaining) => {
@@ -203,14 +203,23 @@ describe('harvest refusal and shared source state', () => {
 
     it('replenishes a mined stone only on the authoritative deadline update', () => {
         const f = fixture('stone', 1)
-        f.gather()
+        for (const now of [0, 2_000, 4_000, 6_000]) {
+            f.clock.now = now
+            f.gather()
+        }
+        const readyAt = f.clock.now + STONE_REGROW_MS
         expect(f.resources.snapshot()[0]?.phase).toBe('depleted')
         expect(f.navigation.isSolidTile({ x: 11, y: 11 })).toBe(false)
-        f.clock.now = STONE_REGROW_MS - 1
+        f.clock.now = readyAt - 1
         f.update()
         expect(f.resources.snapshot()[0]?.remaining).toBe(0)
         f.clock.now++
         expect(f.resources.snapshot()[0]?.remaining).toBe(0)
+        const outside = f.actor.position
+        f.actor.position = f.node.position
+        f.update()
+        expect(f.resources.snapshot()[0]?.remaining).toBe(0)
+        f.actor.position = outside
         f.update()
         expect(f.resources.snapshot()[0]).toMatchObject({
             phase: 'ready',
@@ -275,7 +284,7 @@ describe('artisan logging', () => {
         expect(working.durability).toBe(99)
     })
 
-    it('requires the root for using a bag tool and leaves mining costs unchanged', () => {
+    it('requires the root to use a bag pickaxe and applies logging savings only to logging', () => {
         const f = fixture('stone')
         const tool = weapon(f.actor)
         delete f.actor.equipment.weapon
@@ -284,8 +293,8 @@ describe('artisan logging', () => {
         expect(f.gather()).toEqual([])
         f.actor.progression.constellations.opened.add(ARTISAN_STARS.root)
         f.actor.progression.constellations.opened.add(ARTISAN_STARS.economy)
-        expect(f.gather()[0]?.kind).toBe('resource_gather')
-        expect(f.actor.energy).toBe(energy - 5)
+        expect(f.gather()[0]?.kind).toBe('notice')
+        expect(f.actor.energy).toBe(energy - 15)
         expect(tool.durability).toBe(999)
         expect(f.actor.equipment.weapon).toBeUndefined()
     })

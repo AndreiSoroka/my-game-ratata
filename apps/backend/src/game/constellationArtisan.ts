@@ -1,5 +1,7 @@
 import {
     ARTISAN_LUMBER_RULES,
+    ARTISAN_MINING_RULES,
+    ARTISAN_MINING_STARS,
     ARTISAN_STARS,
     MASTERY_NAMES,
 } from '@my-game-ratata/contracts'
@@ -58,27 +60,72 @@ const lumberjack = [
     },
 ] as const
 
-export const artisanStars: ConstellationStar[] = lumberjack.map(
-    ({ id, name, description }, index) => ({
-        acquisition: 'random',
+const miner = [
+    {
+        id: ARTISAN_MINING_STARS.hand,
+        name: 'Твёрдая рука',
+        description: 'Для добычи камня нужно три удара киркой вместо четырёх.',
+        english: [
+            'Steady hand',
+            'Mining a stone takes three pickaxe strikes instead of four.',
+        ],
+    },
+    {
+        id: ARTISAN_MINING_STARS.economy,
+        name: 'Экономный удар',
+        description: 'Удар киркой по залежи расходует на 30% меньше энергии.',
+        english: [
+            'Efficient strike',
+            'A pickaxe strike on a deposit costs 30% less energy.',
+        ],
+    },
+    {
+        id: ARTISAN_MINING_STARS.twoStrikes,
+        name: 'Удар по трещине',
+        description: 'Для добычи камня достаточно двух ударов киркой.',
+        english: [
+            'Strike the crack',
+            'Mining a stone takes two pickaxe strikes.',
+        ],
+    },
+    {
+        id: ARTISAN_MINING_STARS.endurance,
+        name: 'Выносливость каменщика',
+        description: `Максимальный запас энергии увеличен на ${String(ARTISAN_MINING_RULES.energyBonus)} единиц.`,
+        english: [
+            'Miner’s endurance',
+            `You gain ${String(ARTISAN_MINING_RULES.energyBonus)} maximum energy.`,
+        ],
+    },
+] as const
+
+function branchStars(
+    branch: ReadonlyArray<{ id: string; name: string; description: string }>
+): ConstellationStar[] {
+    return branch.map(({ id, name, description }, index) => ({
+        acquisition: 'event',
         minimumLevel: index + 1,
         id,
         constellationId: artisanPath.id,
         name,
         description,
-        parents: [lumberjack[index - 1]?.id ?? root],
+        parents: [branch[index - 1]?.id ?? root],
         evidence: [],
         kind: 'passive',
         effectType: 'passive',
-    })
-)
+    }))
+}
+
+export const artisanStars = [...branchStars(lumberjack), ...branchStars(miner)]
 
 export const artisanEnglishText: Readonly<Record<string, StarText>> = {
     [root]: [
         'Artisan',
         'You can use a suitable tool in working condition straight from your backpack.',
     ],
-    ...Object.fromEntries(lumberjack.map(({ id, english }) => [id, english])),
+    ...Object.fromEntries(
+        [...lumberjack, ...miner].map(({ id, english }) => [id, english])
+    ),
 }
 
 export const artisanTemplatePositions: Readonly<Record<string, SkyPoint>> = {
@@ -87,4 +134,8 @@ export const artisanTemplatePositions: Readonly<Record<string, SkyPoint>> = {
     [economy]: { x: 275, y: -450 },
     [oneStrike]: { x: 185, y: -720 },
     [endurance]: { x: 360, y: -955 },
+    [ARTISAN_MINING_STARS.hand]: { x: -235, y: 165 },
+    [ARTISAN_MINING_STARS.economy]: { x: -340, y: 425 },
+    [ARTISAN_MINING_STARS.twoStrikes]: { x: -550, y: 575 },
+    [ARTISAN_MINING_STARS.endurance]: { x: -545, y: 860 },
 }

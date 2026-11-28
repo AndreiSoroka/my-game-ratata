@@ -16,6 +16,7 @@ import {
     availableInventoryQuantity,
     availableItemQuantity,
 } from './rewardReservations'
+import { type FieldSupplierJob, fieldSupplyItems } from './workerSupplies'
 export const periodMs = 600_000
 export interface CityCommodityDefinition {
     itemId: MarketItemId
@@ -103,18 +104,22 @@ export interface CityState {
     history: StockEvent[]
 }
 
-export function lumberjackStockTarget(capacity: number): number {
+export type CitySupplyJob = 'herbalist' | FieldSupplierJob
+
+export function fieldWorkerStockTarget(capacity: number): number {
     return Math.ceil(capacity * 0.8)
 }
 
 export function depositStockSupplies(
     source: InventoryItemInstance[],
     city: CityState,
-    supplier: 'herbalist' | 'lumberjack',
+    supplier: CitySupplyJob,
     now: number
 ): boolean {
-    const items: MarketItemId[] =
-        supplier === 'lumberjack' ? ['wood', 'brushwood'] : ['herbs']
+    const items =
+        supplier === 'herbalist'
+            ? (['herbs'] as const)
+            : fieldSupplyItems[supplier]
     let deposited = false
     for (const itemId of items) {
         const definition = CITY_COMMODITIES.find(
@@ -125,7 +130,9 @@ export function depositStockSupplies(
         }
         const capacity = definition.target * 2
         const limit =
-            itemId === 'wood' ? lumberjackStockTarget(capacity) : capacity
+            itemId === 'wood' || itemId === 'stone'
+                ? fieldWorkerStockTarget(capacity)
+                : capacity
         const quantity = Math.min(
             availableItemQuantity(source, itemId),
             limit - countInventoryItem(city.inventory, itemId)

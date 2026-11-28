@@ -1,5 +1,6 @@
 import type { GameCharacter } from './character'
 import { advanceCharacterControl } from './characterControl'
+import { stopFieldWorkEnergyWait } from './fieldWorkRecovery'
 import type { GameRoom } from './room'
 import { executeScenarioStep } from './scenarioActions'
 import type { ScenarioOutcome } from './scenarioNavigation'
@@ -13,7 +14,6 @@ import {
     scenarioFollowActive,
     type ScenarioRuntime,
 } from './scenarioState'
-import { stopTreeEnergyWait } from './treeWorkRecovery'
 
 /** Advances at most one semantic step; only shared domain services resolve outcomes. */
 export function advanceScenario(
@@ -161,7 +161,7 @@ function suspend(
     run: ScenarioRuntime,
     reason: 'death' | 'conversation'
 ): true {
-    stopTreeEnergyWait(actor, 'scenario', run.lastAt)
+    stopFieldWorkEnergyWait(actor, 'scenario', run.lastAt)
     run.snapshot.interruption = reason
     actor.clearPath()
     actor.setMoveInput({ x: 0, y: 0 })

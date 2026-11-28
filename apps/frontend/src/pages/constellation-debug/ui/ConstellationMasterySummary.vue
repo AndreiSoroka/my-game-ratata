@@ -63,8 +63,10 @@ const threshold = computed(() => masteryThreshold(level.value))
 const repetitions = computed(() =>
     rate.value > 0n ? (threshold.value + rate.value - 1n) / rate.value : 0n
 )
-const pending = computed(
-    () => level.value - paidConstellationStars(props.activeIds, props.path, props.heroClass)
+const pending = computed(() =>
+    props.path === 'artisan'
+        ? 0
+        : level.value - paidConstellationStars(props.activeIds, props.path, props.heroClass)
 )
 const xp = (value: bigint) => displayMasteryExperience(formatMasteryExperience(value))
 const percent = (value: number) =>

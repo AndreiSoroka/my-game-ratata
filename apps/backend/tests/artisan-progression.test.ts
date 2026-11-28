@@ -1,16 +1,21 @@
 import {
     ARTISAN_LUMBER_RULES,
+    ARTISAN_MINING_STARS,
     ARTISAN_STARS,
     MASTERY_REWARDS,
     parseMasteryExperience,
 } from '@my-game-ratata/contracts'
 import { describe, expect, it } from 'vitest'
 
-import { recordWoodHarvest } from '../src/game/artisanProgression'
+import {
+    recordStoneHarvest,
+    recordWoodHarvest,
+} from '../src/game/artisanProgression'
 import { curseWithAshExhaustion } from '../src/game/ashExhaustion'
 import { constellationWireId } from '../src/game/constellationNodes'
 import { hasStar } from '../src/game/constellations'
 import { effectiveMaxEnergy } from '../src/game/effectiveResources'
+import { retainMasteryExperience } from '../src/game/masteryLoss'
 import { prepareConstellationLayout } from '../src/game/personalConstellationSky'
 import { snapshotProgression } from '../src/game/progressionObservation'
 import { abilityHero } from './abilityTestHelpers'
@@ -96,5 +101,101 @@ describe('Artisan lumberjack progression', () => {
             effectiveMaxEnergy(withoutArtisan) *
                 (1 + ARTISAN_LUMBER_RULES.energyBonus / beforeCap)
         )
+    })
+})
+
+describe('independent Artisan mining practice', () => {
+    const miner = ARTISAN_MINING_STARS
+
+    it('opens Artisan on an exhausted deposit and records just the last stone at discovery', () => {
+        const actor = abilityHero('vanguard')
+        expect(recordStoneHarvest(actor, false, 100)).toEqual([])
+        expect(hasStar(actor, root)).toBe(false)
+        expect(actor.progression.artisanPractice).toBeUndefined()
+
+        recordStoneHarvest(actor, true, 200)
+        const reward = parseMasteryExperience(
+            String(MASTERY_REWARDS.stoneHarvest)
+        )
+        expect(hasStar(actor, root)).toBe(true)
+        expect(actor.progression.masteries.artisan.experience).toBe(reward)
+        expect(actor.progression.artisanPractice).toEqual({
+            wood: 0n,
+            stone: reward,
+        })
+    })
+
+    it('credits the corresponding branch with the same conflict-adjusted experience', () => {
+        const actor = abilityHero('vanguard')
+        actor.progression.masteries.blade.level = 4
+        recordStoneHarvest(actor, true, 0)
+        const experience = actor.progression.masteries.artisan.experience
+        expect(experience).toBeGreaterThan(0n)
+        expect(experience).toBeLessThan(parseMasteryExperience('25'))
+        expect(actor.progression.artisanPractice).toEqual({
+            wood: 0n,
+            stone: experience,
+        })
+    })
+
+    it('counts both rewards in the visible level and opens stars only from the matching practice', () => {
+        const actor = abilityHero('vanguard')
+        recordStoneHarvest(actor, true, 0)
+        recordStoneHarvest(actor, false, 100)
+        recordWoodHarvest(actor, false, 200)
+        recordWoodHarvest(actor, false, 300)
+        expect(actor.progression.masteries.artisan.level).toBe(1)
+        expect(hasStar(actor, miner.hand)).toBe(false)
+        expect(hasStar(actor, hand)).toBe(false)
+        prepareConstellationLayout(actor)
+        const snapshot = snapshotProgression(actor, 300)
+        expect(
+            snapshot.masteries.find(({ id }) => id === 'artisan')
+        ).toMatchObject({
+            level: 1,
+            totalExperience: '100',
+            pendingOpenings: 0,
+        })
+        for (const id of [hand, miner.hand]) {
+            expect(
+                snapshot.constellations?.nodes.find(
+                    ({ id: wire }) => wire === constellationWireId(id)
+                )
+            ).toMatchObject({ unlocked: false, levelLocked: true })
+        }
+
+        recordStoneHarvest(actor, false, 400)
+        recordStoneHarvest(actor, false, 500)
+        expect(hasStar(actor, miner.hand)).toBe(true)
+        expect(hasStar(actor, hand)).toBe(false)
+        recordWoodHarvest(actor, false, 600)
+        recordWoodHarvest(actor, false, 700)
+        expect(hasStar(actor, hand)).toBe(true)
+        expect(hasStar(actor, miner.economy)).toBe(false)
+    })
+
+    it('keeps legacy wood XP, starts mining at zero, and stacks both energy bonuses', () => {
+        const actor = abilityHero('vanguard')
+        const energy = effectiveMaxEnergy(actor)
+        actor.progression.masteries.artisan = { level: 4, experience: 0n }
+        for (const id of [root, hand, economy, oneStrike, endurance]) {
+            actor.progression.constellations.opened.add(id)
+        }
+        for (let index = 0; index < 28; index++) {
+            recordStoneHarvest(actor, false, index)
+            expect(hasStar(actor, miner.endurance)).toBe(index === 27)
+        }
+        const practice = parseMasteryExperience('700')
+        expect(actor.progression.artisanPractice).toEqual({
+            wood: practice,
+            stone: practice,
+        })
+        expect(effectiveMaxEnergy(actor)).toBe(energy + 40)
+        expect(actor.energy).toBe(energy)
+
+        retainMasteryExperience(actor, 1n, 2n)
+        expect(hasStar(actor, endurance)).toBe(false)
+        expect(hasStar(actor, miner.endurance)).toBe(false)
+        expect(effectiveMaxEnergy(actor)).toBe(energy)
     })
 })

@@ -57,6 +57,7 @@ export const MASTERY_REWARDS = Object.freeze({
     magicChapter: 50,
     magicTeaching: 50,
     woodHarvest: 25,
+    stoneHarvest: 25,
 })
 export type MasteryRewardId = keyof typeof MASTERY_REWARDS
 
@@ -86,6 +87,7 @@ const rewardLabels: Record<MasteryRewardId, string> = {
     magicChapter: 'Изучение новой главы',
     magicTeaching: 'Обучение другого новому заклинанию',
     woodHarvest: 'Добытое бревно после открытия Ремесленника',
+    stoneHarvest: 'Добытый камень после открытия Ремесленника',
 }
 const pathRewards: Record<ConstellationId, readonly MasteryRewardId[]> = {
     blade: ['swordHit'],
@@ -115,7 +117,7 @@ const pathRewards: Record<ConstellationId, readonly MasteryRewardId[]> = {
     prayer_grave: ['healing', 'resurrection', 'ashRaise', 'ashBrand'],
     undead: [],
     fat_zombie: [],
-    artisan: ['woodHarvest'],
+    artisan: ['woodHarvest', 'stoneHarvest'],
 }
 export function masteryRewardsForConstellation(id: ConstellationId) {
     return pathRewards[id].map((reward) => ({

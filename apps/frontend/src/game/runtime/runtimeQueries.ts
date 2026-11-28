@@ -76,6 +76,10 @@ export function isFloatingNotice(event: GameEventPayload): boolean {
     )
 }
 
+export function isGatherStrikeEvent(event: GameEventPayload): boolean {
+    return event.kind === 'tree_chop' || event.kind === 'stone_mine'
+}
+
 export function isChatEvent(
     event: GameEventPayload
 ): event is GameEventPayload & { actorId: string; text: string } {

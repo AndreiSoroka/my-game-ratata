@@ -3,7 +3,7 @@ import type { AdventureResourceNode } from '@my-game-ratata/contracts'
 type ResourceCandidate = Readonly<
     Pick<
         AdventureResourceNode,
-        'id' | 'kind' | 'locationId' | 'phase' | 'remaining'
+        'id' | 'kind' | 'locationId' | 'phase' | 'remaining' | 'source'
     > & {
         position: Readonly<AdventureResourceNode['position']>
     }

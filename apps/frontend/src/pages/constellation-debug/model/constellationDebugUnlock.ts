@@ -1,8 +1,12 @@
 import {
     ABILITY_DEFINITIONS,
+    ARTISAN_BRANCH_NAMES,
     ARTISAN_STARS,
+    artisanBranchForStar,
+    formatMasteryExperience,
     type HeroClass,
     MASTERY_NAMES,
+    masteryTotalExperience,
 } from '@my-game-ratata/contracts'
 
 import { magicLevelAbilities } from '../../../../../backend/src/game/constellationMagicStars'
@@ -17,15 +21,10 @@ export interface ConstellationUnlockDescription {
     conditions: string[]
     chanceBoosts: string[]
 }
-const artisanOpening = [
-    'Все условия обязательны. При их выполнении тратится одно открытие Ремесленника. Если следующая звезда пока недоступна, открытие сохраняется.',
-]
 const eventConditions: Record<string, string[]> = {
-    [ARTISAN_STARS.root]: ['Открывается после добычи последнего бревна из стоящего дерева.'],
-    [ARTISAN_STARS.hand]: artisanOpening,
-    [ARTISAN_STARS.economy]: artisanOpening,
-    [ARTISAN_STARS.oneStrike]: artisanOpening,
-    [ARTISAN_STARS.endurance]: artisanOpening,
+    [ARTISAN_STARS.root]: [
+        'Открывается после добычи последнего бревна из стоящего дерева или последнего камня из залежи.',
+    ],
     'arrow.moving_shot': ['Открывается автоматически на 4-м уровне Стрелы без расхода открытия.'],
     'prayer.martyr': [
         'Уровень Чудес от 0 до 2: до третьего уровня.',
@@ -76,8 +75,14 @@ export function describeConstellationUnlock(
     const node = fullConstellationCatalog.find((entry) => entry.id === nodeId)
     if (!node) return { conditions: [], chanceBoosts: [] }
     const minimum = minimumConstellationLevel(nodeId, heroClass)
+    const branch = artisanBranchForStar(nodeId)
     const conditions: string[] = []
-    if (minimum > 0)
+    if (branch !== undefined) {
+        const total = formatMasteryExperience(masteryTotalExperience(minimum))
+        conditions.push(
+            `Ветка «${ARTISAN_BRANCH_NAMES[branch]}»: накоплено ${total} XP за своё ремесло.`
+        )
+    } else if (minimum > 0)
         conditions.push(`${MASTERY_NAMES[node.constellationId]}: уровень не ниже ${minimum}.`)
     const parents = constellationBuildParents(nodeId)
     if (parents.length)
@@ -94,7 +99,8 @@ export function describeConstellationUnlock(
     }
     if (node.ability)
         conditions.push(`Изучена способность «${ABILITY_DEFINITIONS[node.ability].name}».`)
-    conditions.push(...acquisitionConditions(nodeId, node.acquisition, heroClass))
+    if (branch === undefined)
+        conditions.push(...acquisitionConditions(nodeId, node.acquisition, heroClass))
     const chanceBoosts =
         costsConstellationOpening(node, heroClass) && node.evidence.length
             ? [

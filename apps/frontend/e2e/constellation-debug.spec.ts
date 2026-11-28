@@ -1,4 +1,4 @@
-import { ARTISAN_STARS, type HeroClass } from '@my-game-ratata/contracts'
+import { ARTISAN_MINING_STARS, ARTISAN_STARS, type HeroClass } from '@my-game-ratata/contracts'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import { fullConstellationCatalog } from '../../backend/src/game/constellationNodes'
@@ -59,19 +59,22 @@ async function enableInspectedStar(page: Page, id: string): Promise<void> {
     await page.getByTestId('selected-star-toggle').click()
 }
 
-test('Artisan shows the ordered lumberjack stars and their mastery reward', async ({ page }) => {
+test('Artisan shows independent logging and mining branches and their shared level', async ({
+    page,
+}) => {
     await openAtlas(page, 'artisan', 'vanguard')
     const graph = page.getByRole('group', { name: 'Созвездия развития' })
-    await expect(graph.locator('[data-node-id^="artisan."]')).toHaveCount(5)
+    await expect(graph.locator('[data-node-id^="artisan."]')).toHaveCount(9)
     await enableInspectedStar(page, ARTISAN_STARS.root)
     const card = page.getByTestId('selected-star-card')
     await expect(card.getByRole('heading')).toHaveText('Ремесленник')
     await expect(card).toContainText('рюкзак')
     const mastery = page.getByTestId('debug-mastery-summary')
     await mastery.locator(':scope > summary').click()
-    await expect(mastery.getByTestId('debug-mastery-reward').locator('option')).toContainText(
-        '25 XP'
-    )
+    await expect(mastery.getByTestId('debug-mastery-reward').locator('option')).toHaveText([
+        'Добытое бревно после открытия Ремесленника · 25 XP',
+        'Добытый камень после открытия Ремесленника · 25 XP',
+    ])
 
     for (const [id, name, level] of [
         [ARTISAN_STARS.hand, 'Мастерская рука', 1],
@@ -86,6 +89,21 @@ test('Artisan shows the ordered lumberjack stars and their mastery reward', asyn
             String(level)
         )
     }
+    await selectBuildStar(page, ARTISAN_MINING_STARS.hand)
+    const requirement = page.locator('[data-required-path="artisan"]')
+    await expect(requirement).toHaveAttribute('data-current', '0')
+    await expect(requirement).toContainText('Каменщик')
+    for (const [id, name, level] of [
+        [ARTISAN_MINING_STARS.hand, 'Твёрдая рука', 1],
+        [ARTISAN_MINING_STARS.economy, 'Экономный удар', 2],
+        [ARTISAN_MINING_STARS.twoStrikes, 'Удар по трещине', 3],
+        [ARTISAN_MINING_STARS.endurance, 'Выносливость каменщика', 4],
+    ] as const) {
+        await enableInspectedStar(page, id)
+        await expect(card.getByRole('heading')).toHaveText(name)
+        await expect(requirement).toHaveAttribute('data-current', String(level))
+    }
+    await expect(mastery.getByTestId('debug-mastery-level')).toHaveText('5')
 })
 
 test('stealth and theft have separate constellations, practice and chance examples', async ({

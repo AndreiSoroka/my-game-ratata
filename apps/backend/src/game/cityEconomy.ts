@@ -5,6 +5,7 @@ export { artisanRecipes } from './productionWorkOrders'
 import {
     CITY_COMMODITIES,
     type CityState,
+    type CitySupplyJob,
     depositStockSupplies,
     periodMs,
     recordStockDelivery,
@@ -54,7 +55,7 @@ export class CityEconomyService {
 
     public depositSupplies(
         actor: GameCharacter,
-        supplier: 'herbalist' | 'lumberjack',
+        supplier: CitySupplyJob,
         now: number
     ): boolean {
         const city = this.cities.get(actor.locationId)

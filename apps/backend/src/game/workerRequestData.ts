@@ -10,6 +10,7 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
+import type { WorkerFieldRoute } from './workerNavigation'
 import type { WorkerWorkAdapter } from './workerRequestWork'
 
 export const WORKER_SETTLEMENT_PROFILES: readonly WorkerSettlementProfile[] = [
@@ -51,6 +52,7 @@ export interface WorkerIncident {
         plotId: string
         retry?: { at: number; reason: string; block: 'bag' | 'seeds' }
     }
+    toolRepair?: { route: WorkerFieldRoute; nextAt: number }
     threatObservedAt?: number
     activityReason?: WorkerActivitySnapshot['reason']
     activityIntent?: WorkerActivitySnapshot['intent']

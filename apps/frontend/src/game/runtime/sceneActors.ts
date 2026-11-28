@@ -96,7 +96,7 @@ export class SceneActors {
                 return position && this.isPositionVisible(position) ? { position } : undefined
             },
             this.characterPosition,
-            (event) => this.depthProps.treeCaption(event)
+            (event) => this.depthProps.gatherCaption(event)
         )
         this.characters = new SceneCharacterViews(
             engine,

@@ -1,4 +1,7 @@
-import type { AdventureClientMessage } from '@my-game-ratata/contracts'
+import {
+    type AdventureClientMessage,
+    isItemBroken,
+} from '@my-game-ratata/contracts'
 
 import type { AdventureActionResult } from './adventureTrading'
 import { agentSpeech } from './agentSpeech'
@@ -7,7 +10,9 @@ import type { GameRoom } from './room'
 import { canPerformSkillAction } from './skillProgression'
 import { recordWorkerActivity, recordWorkerResult } from './workerActivityState'
 import { parkWorkerAtClerk } from './workerClerkParking'
-import { approach, stop } from './workerNavigation'
+import { isIssuedFieldWorkerEquipment } from './workerEquipment'
+import { approach, stop, WorkerFieldRoute } from './workerNavigation'
+import { repairWorker } from './workerRepair'
 import { recordWorkerIncidentActivity } from './workerRequestActivity'
 import { WORKER_REQUEST_RADIUS, type WorkerIncident } from './workerRequestData'
 import { advanceTrialSeedVisit } from './workerTrialSeedSupply'
@@ -107,19 +112,25 @@ function advanceTrial(
         returnToClerk(incident, actor, room, now)
         return
     }
-    if (advanceTrialSeedVisit(incident, actor, room, now, perform)) {
+    const target = incident.target
+    const atWorksite = actor.locationId === target.locationId
+    if (atWorksite) {
+        incident.view.stage = 'working'
+    }
+    if (
+        advanceTrialToolRepair(incident, actor, room, now, perform) ||
+        advanceTrialSeedVisit(incident, actor, room, now, perform)
+    ) {
         return
     }
-    const target = incident.target
     incident.view.reason = null
-    if (actor.locationId !== target.locationId) {
+    if (!atWorksite) {
         approach(actor, room, target.locationId, target.position)
         incident.view.reason = hasRoute(actor)
             ? null
             : 'К рабочему участку нет доступного пути.'
         return
     }
-    incident.view.stage = 'working'
     const result = incident.adapter.advance(
         actor,
         room,
@@ -149,6 +160,50 @@ function advanceTrial(
         incident.returnReady = true
         incident.view.stage = 'returning'
     }
+}
+
+function advanceTrialToolRepair(
+    incident: WorkerIncident,
+    actor: GameCharacter,
+    room: GameRoom,
+    now: number,
+    perform: AuthorizedWorkerCommand
+): boolean {
+    const tool = actor.equipment.weapon
+    if (
+        incident.view.stage !== 'working' ||
+        incident.target.kind !== 'resource' ||
+        tool === undefined ||
+        !isItemBroken(tool) ||
+        !isIssuedFieldWorkerEquipment(actor, tool)
+    ) {
+        delete incident.toolRepair
+        return false
+    }
+    incident.activityReason = 'repair'
+    incident.activityIntent = 'repair'
+    incident.view.reason =
+        'Для проверки участка чиню рабочий инструмент у кузнеца.'
+    const visit = (incident.toolRepair ??= {
+        route: new WorkerFieldRoute(),
+        nextAt: now,
+    })
+    if (now >= visit.nextAt) {
+        const delay = repairWorker(
+            actor,
+            room,
+            now,
+            () => `${incident.view.id}-repair-${String(now)}`,
+            visit.route,
+            (worker, context, message, at) => {
+                const result = perform(worker, message, context, at)
+                recordWorkerResult(worker, message.type, result, at)
+                return result
+            }
+        )
+        visit.nextAt = now + (delay ?? 0)
+    }
+    return true
 }
 
 function returnToClerk(

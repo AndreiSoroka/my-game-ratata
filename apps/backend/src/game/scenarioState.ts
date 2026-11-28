@@ -16,6 +16,7 @@ const stepFailureMs = 10_000
 
 export interface ScenarioStepState {
     targetId?: string
+    targetLocationId?: string
     progress: number
     waitMs: number
     previousPosition: Vector2

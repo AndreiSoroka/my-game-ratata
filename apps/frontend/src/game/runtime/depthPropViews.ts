@@ -35,18 +35,31 @@ export class DepthPropViews {
         position: Vector2,
         tree: NonNullable<GameEventPayload['treeChop']>
     ): Vector2 {
-        const prop = tree.propId === undefined ? undefined : this.actors.get(tree.propId)
-        if (prop) return { x: prop.pos.x + prop.width / 2, y: prop.pos.y - 2 }
         const height = this.graphics?.[tree.profile]?.height ?? 64
-        return { x: position.x, y: position.y + 6 - height }
+        return this.propCaptionAnchor(tree.propId) ?? { x: position.x, y: position.y + 6 - height }
     }
 
-    public treeCaption(
+    public gatherCaption(
         event: GameEventPayload
     ): { position: Vector2; captionAnchor: Vector2 } | undefined {
         const { amount, position, treeChop } = event
-        if (!position || !treeChop || (amount !== 0 && amount !== 1)) return undefined
-        return { position, captionAnchor: this.treeCaptionPosition(position, treeChop) }
+        if (!position || (amount !== 0 && amount !== 1)) return undefined
+        if (event.kind === 'tree_chop' && treeChop) {
+            return { position, captionAnchor: this.treeCaptionPosition(position, treeChop) }
+        }
+        if (event.kind === 'stone_mine') {
+            const captionAnchor = this.propCaptionAnchor(event.stoneMine?.propId) ?? {
+                x: position.x,
+                y: position.y - 26,
+            }
+            return { position, captionAnchor }
+        }
+        return undefined
+    }
+
+    private propCaptionAnchor(propId: string | undefined): Vector2 | undefined {
+        const prop = propId === undefined ? undefined : this.actors.get(propId)
+        return prop && { x: prop.pos.x + prop.width / 2, y: prop.pos.y - 2 }
     }
 
     public dispose(): void {

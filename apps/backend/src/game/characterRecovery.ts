@@ -10,6 +10,7 @@ import { refreshCombatState } from './combatState'
 import { constellationModifiers } from './constellationModifiers'
 import { effectiveMaxEnergy, effectiveMaxMana } from './effectiveResources'
 import { fatZombieBonuses } from './fatZombieModifiers'
+import { fieldWorkEnergyRate } from './fieldWorkRecovery'
 import { magicManaRegenSuppressed } from './magicState'
 import { recordMartyrRecovery, resetMartyrStreak } from './martyr'
 import { zeroVector } from './math'
@@ -21,7 +22,6 @@ import {
     consumeResourceRecovery,
     restoreEnergy,
 } from './resourcePractice'
-import { treeWorkEnergyRate } from './treeWorkRecovery'
 import {
     repairRestingUndead,
     undeadEnergyRecoveryMultiplier,
@@ -191,7 +191,7 @@ function recoverNaturalEnergy(
     ) {
         return []
     }
-    const energyRate = treeWorkEnergyRate(
+    const energyRate = fieldWorkEnergyRate(
         character,
         characterEnergyRegenRate(character, moving, walking),
         () => characterEnergyRegenRate(character, true, false),

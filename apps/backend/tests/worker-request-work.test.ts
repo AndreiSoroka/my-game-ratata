@@ -1,4 +1,5 @@
 import {
+    ARTISAN_MINING_RULES,
     CENTER_LOCATION_ID,
     FARM_GROW_MS,
     INVENTORY_CAPACITY,
@@ -34,8 +35,8 @@ describe('real work steps verify a saved worksite', () => {
         ).toBe(true)
     })
 
-    it('counts generic scrap accepted with no domain event as a real step', () => {
-        const test = new WorkerSimulation('miner', { scrap: true })
+    it('counts a generic stone fixture accepted with no domain event as a real step', () => {
+        const test = new WorkerSimulation('miner', { genericResource: true })
         startTrial(test)
         test.until(() => test.current().stage === 'ready')
         expect(test.commands).toHaveLength(1)
@@ -43,7 +44,7 @@ describe('real work steps verify a saved worksite', () => {
             accepted: true,
             events: [],
         })
-        expect(countInventoryItem(test.worker.inventory, 'scrap')).toBe(1)
+        expect(countInventoryItem(test.worker.inventory, 'stone')).toBe(1)
         expect(
             test.adventure.resourceSnapshot(test.worksite.locationId)[0]
                 ?.remaining
@@ -188,8 +189,8 @@ describe('farming and gathering availability during verification', () => {
             sourceRemaining: 0,
             additionalSources: [
                 {
-                    id: 'nearby-scrap',
-                    kind: 'scrap',
+                    id: 'nearby-stone',
+                    kind: 'stone',
                     locationId: 'map-2-1',
                     remaining: 8,
                     position: { x: 536, y: 744 },
@@ -200,7 +201,7 @@ describe('farming and gathering availability during verification', () => {
         test.until(() => test.current().stage === 'ready')
         expect(test.commands[0]?.message).toMatchObject({
             type: 'gather',
-            nodeId: 'nearby-scrap',
+            nodeId: 'nearby-stone',
         })
     })
 
@@ -217,6 +218,70 @@ describe('farming and gathering availability during verification', () => {
                 ?.remaining
         ).toBe(8)
         expect(test.commands).toHaveLength(0)
+    })
+})
+
+it('repairs an issued pickaxe that breaks during a trial and finishes the same worksite', () => {
+    const test = new WorkerSimulation('miner')
+    const pickaxe = required(test.worker.equipment.weapon)
+    pickaxe.durability = 1
+    startTrial(test)
+    const requestId = test.current().id
+    const gold = test.adventure.snapshot(test.worker.id).gold
+    const worksite = required(readWorkerActivity(test.worker)?.worksite)
+
+    test.until(() => readWorkerActivity(test.worker)?.intent === 'repair')
+    expect(test.current()).toMatchObject({
+        id: requestId,
+        stage: 'working',
+    })
+    expect(pickaxe.durability).toBe(0)
+    expect(test.commands).toHaveLength(1)
+    expect(countInventoryItem(test.worker.inventory, 'stone')).toBe(0)
+
+    const smith = test.addSmith()
+    const repair = {
+        type: 'repair_items' as const,
+        npcId: smith.id,
+        instanceIds: [pickaxe.instanceId],
+        expectedTotal: 0,
+    }
+    expect(
+        test.requests.allowsWork(test.worker.id, {
+            ...repair,
+            requestId: 'external-repair',
+        })
+    ).toBe(false)
+    test.until(() => test.current().stage === 'ready')
+
+    const repairs = test.commands.filter(
+        ({ message }) => message.type === 'repair_items'
+    )
+    expect(repairs).toHaveLength(1)
+    expect(repairs[0]).toMatchObject({
+        message: repair,
+        locationId: CENTER_LOCATION_ID,
+        permitted: true,
+        result: { accepted: true },
+    })
+    const strikes = test.commands.filter(
+        ({ message }) => message.type === 'gather'
+    )
+    expect(strikes).toHaveLength(ARTISAN_MINING_RULES.baseStrikes)
+    expect(
+        strikes.every(
+            ({ message, locationId }) =>
+                message.type === 'gather' &&
+                message.nodeId === worksite.sourceId &&
+                locationId === worksite.locationId
+        )
+    ).toBe(true)
+    expect(countInventoryItem(test.worker.inventory, 'stone')).toBe(1)
+    expect(test.adventure.snapshot(test.worker.id).gold).toBe(gold)
+    expect(test.player.inventory).toHaveLength(0)
+    expect(test.current()).toMatchObject({
+        id: requestId,
+        proofAccepted: true,
     })
 })
 

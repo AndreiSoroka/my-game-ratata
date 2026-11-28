@@ -1,40 +1,57 @@
 import {
     type AdventureResourceNode,
-    TREE_PLANT_ENERGY,
     type Vector2,
     WORLD_LOCATION_DEFINITIONS,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
-import { effectiveWorkEnergy } from './effectiveParameters'
-import type { GatherInspection } from './harvestWork'
-import { countInventoryItem } from './inventory'
-import { distance } from './math'
 import {
-    occupied,
-    resourceApproach,
-    resourceReachable,
-} from './resourcePlacement'
+    stopFieldWorkEnergyWait,
+    waitForFieldWorkEnergy,
+} from './fieldWorkRecovery'
+import type { GatherInspection } from './harvestWork'
+import { resourceApproach, resourceReachable } from './resourcePlacement'
 import type { GameRoom } from './room'
-import { stopTreeEnergyWait, waitForTreeEnergy } from './treeWorkRecovery'
 import { recordWorkerActivity } from './workerActivityState'
-import { executeWorkerAdventure, workerDecisionMs } from './workerCommands'
+import {
+    completedResourceWork,
+    executeWorkerAdventure,
+    workerDecisionMs,
+} from './workerCommands'
 import { hasNoRoute } from './workerFarm'
+import { WorkerGrovePlanting } from './workerGrovePlanting'
 import { sourceCost, stop, WorkerFieldRoute } from './workerNavigation'
+import { type FieldSupplierJob, fieldSupplyItems } from './workerSupplies'
 
 const retryDelay = 5_000
 const locationOrder = new Map(
     WORLD_LOCATION_DEFINITIONS.map(({ id }, index) => [id, index])
 )
-type GroveWork = 'working' | 'felled' | 'no_source' | 'bag_full'
+type WorksiteOutcome = 'working' | 'depleted' | 'no_source' | 'bag_full'
 
-export class WorkerLumberjackGrove {
+const worksiteText = {
+    lumberjack: {
+        search: 'Ищу доступный лесной участок.',
+        work: 'Выхожу на лесной участок за древесиной.',
+    },
+    miner: {
+        search: 'Ищу доступную залежь камня.',
+        work: 'Выхожу на участок за камнем.',
+    },
+} as const
+
+export class WorkerFieldWorksite {
     public selected: AdventureResourceNode | undefined
     private approachPoint: Vector2 | undefined
     private readonly route = new WorkerFieldRoute()
     private readonly unreachable = new Map<string, number>()
     private nextSearchAt = 0
-    private nextPlantAt = 0
+    private readonly planting: WorkerGrovePlanting | undefined
+
+    public constructor(private readonly job: FieldSupplierJob) {
+        this.planting =
+            job === 'lumberjack' ? new WorkerGrovePlanting() : undefined
+    }
 
     public clearWorksite(): void {
         this.selected = undefined
@@ -45,7 +62,7 @@ export class WorkerLumberjackGrove {
         actor: GameCharacter,
         room: GameRoom,
         now: number
-    ): GroveWork {
+    ): WorksiteOutcome {
         const service = room.adventureForWorkers()
         if (this.selected === undefined && now >= this.nextSearchAt) {
             this.selected = this.select(actor, room, now)
@@ -54,7 +71,7 @@ export class WorkerLumberjackGrove {
         }
         const target = this.selected
         if (target === undefined) {
-            wait(actor, now, 'unavailable', 'Ищу доступный лесной участок.')
+            wait(actor, now, 'unavailable', worksiteText[this.job].search)
             return 'no_source'
         }
         const live = service.resourceSnapshot(target.locationId, target.id)[0]
@@ -66,7 +83,7 @@ export class WorkerLumberjackGrove {
             actor,
             {
                 reason: 'working',
-                text: 'Выхожу на лесной участок за древесиной.',
+                text: worksiteText[this.job].work,
                 intent: 'work',
                 worksite: {
                     kind: 'resource',
@@ -80,15 +97,15 @@ export class WorkerLumberjackGrove {
         if (!this.approach(actor, room, live, now)) {
             return 'working'
         }
-        return this.chop(actor, room, live, now)
+        return this.strike(actor, room, live, now)
     }
 
-    private chop(
+    private strike(
         actor: GameCharacter,
         room: GameRoom,
         node: AdventureResourceNode,
         now: number
-    ): GroveWork {
+    ): WorksiteOutcome {
         if (node.source !== undefined) {
             const check = room
                 .adventureForWorkers()
@@ -112,14 +129,11 @@ export class WorkerLumberjackGrove {
         if (!result.accepted) {
             return 'no_source'
         }
-        const felled =
-            node.source === 'tree' &&
+        return node.source !== undefined &&
             node.remaining === 1 &&
-            result.events.some(
-                (event) =>
-                    event.kind === 'resource_gather' && event.itemId === 'wood'
-            )
-        return felled ? 'felled' : 'working'
+            completedResourceWork(node.source, result)
+            ? 'depleted'
+            : 'working'
     }
 
     private handleInspection(
@@ -127,13 +141,13 @@ export class WorkerLumberjackGrove {
         node: AdventureResourceNode,
         check: GatherInspection,
         now: number
-    ): GroveWork {
+    ): WorksiteOutcome {
         if (check.status === 'energy') {
-            waitForTreeEnergy(actor, 'lumberjack', now, workerDecisionMs)
+            waitForFieldWorkEnergy(actor, this.job, now, workerDecisionMs)
             wait(actor, now, 'break', check.reason ?? 'Восстанавливаю силы.')
             return 'working'
         }
-        stopTreeEnergyWait(actor, 'lumberjack', now)
+        stopFieldWorkEnergyWait(actor, this.job, now)
         if (check.reasonCode === 'capacity') {
             wait(
                 actor,
@@ -150,7 +164,7 @@ export class WorkerLumberjackGrove {
                 actor,
                 now,
                 'unavailable',
-                check.reason ?? 'Рубка сейчас недоступна.'
+                check.reason ?? 'Добыча сейчас недоступна.'
             )
         }
         return 'working'
@@ -229,10 +243,12 @@ export class WorkerLumberjackGrove {
             }
         }
         const service = room.adventureForWorkers()
+        const material = fieldSupplyItems[this.job][0]
         return service.selectResourceSnapshot(
             (node) =>
                 locationOrder.has(node.locationId) &&
-                node.kind === 'wood' &&
+                node.kind === material &&
+                (this.job === 'lumberjack' || node.source === 'stone') &&
                 node.remaining > 0 &&
                 (node.phase === 'ready' || node.phase === undefined) &&
                 !this.unreachable.has(node.id)
@@ -245,62 +261,8 @@ export class WorkerLumberjackGrove {
     }
 
     public plant(actor: GameCharacter, room: GameRoom, now: number): boolean {
-        const site = this.selected
-        if (
-            site?.bounds === undefined ||
-            site.locationId !== actor.locationId ||
-            now < this.nextPlantAt ||
-            countInventoryItem(actor.inventory, 'sapling') === 0 ||
-            actor.energy < effectiveWorkEnergy(actor, TREE_PLANT_ENERGY)
-        ) {
-            return false
-        }
-        const navigation = room.navigationFor(actor)
-        if (
-            navigation.grid.plantable === undefined ||
-            !resourceReachable(actor, site.bounds, navigation)
-        ) {
-            return false
-        }
-        const position = plantingPosition(actor, room)
-        if (position === undefined) {
-            this.nextPlantAt = now + retryDelay
-            return false
-        }
-        return executeWorkerAdventure(
-            actor,
-            room,
-            { type: 'plant_tree', position },
-            now
-        ).accepted
+        return this.planting?.advance(actor, room, this.selected, now) ?? false
     }
-}
-
-function plantingPosition(
-    actor: GameCharacter,
-    room: GameRoom
-): Vector2 | undefined {
-    const service = room.adventureForWorkers()
-    const navigation = room.navigationFor(actor)
-    const center = navigation.worldToTile(actor.position)
-    const offsets = [0, 1, -1, 2, -2, 3, -3]
-    const positions = offsets.flatMap((x) =>
-        offsets.map((y) =>
-            navigation.tileToWorld({ x: center.x + x, y: center.y + y })
-        )
-    )
-    return positions
-        .sort(
-            (a, b) => distance(actor.position, a) - distance(actor.position, b)
-        )
-        .find((position) => {
-            const check = service.previewPlant(actor, position, navigation)
-            return (
-                check.available &&
-                resourceReachable(actor, check.bounds, navigation) &&
-                !occupied(check.bounds, [actor], actor.locationId)
-            )
-        })
 }
 
 function wait(

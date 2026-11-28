@@ -5,6 +5,11 @@ import type { CityEconomyService } from './cityEconomy'
 import type { NavigationService } from './navigation'
 
 export const supplyMerchantId = 'npc_merchant_1'
+export const fieldSupplyItems = {
+    lumberjack: ['wood', 'brushwood'],
+    miner: ['stone'],
+} as const
+export type FieldSupplierJob = keyof typeof fieldSupplyItems
 
 export function createWorkerDelivery(
     economy: () => CityEconomyService,
@@ -17,13 +22,7 @@ export function createWorkerDelivery(
         now: number
     ) =>
         allowed(actor)
-            ? deliverLumberjackSupplies(
-                  economy(),
-                  actor,
-                  merchant,
-                  navigation,
-                  now
-              )
+            ? deliverFieldSupplies(economy(), actor, merchant, navigation, now)
             : {
                   accepted: false,
                   error: 'Работа приостановлена до завершения обращения за помощью.',
@@ -31,15 +30,16 @@ export function createWorkerDelivery(
               }
 }
 
-function deliverLumberjackSupplies(
+function deliverFieldSupplies(
     economy: CityEconomyService,
     actor: GameCharacter,
     merchant: GameCharacter | undefined,
     navigation: NavigationService,
     now: number
 ): AdventureActionResult {
+    const job = supplierJob(actor)
     if (
-        !actor.tags.has('worker.lumberjack') ||
+        job === undefined ||
         !actor.tags.has(`worker.city.${actor.locationId}`) ||
         merchant === undefined ||
         resolveAdventureNpc(
@@ -56,10 +56,18 @@ function deliverLumberjackSupplies(
             events: [],
         }
     }
-    const accepted = economy.depositSupplies(actor, 'lumberjack', now)
+    const accepted = economy.depositSupplies(actor, job, now)
     return {
         accepted,
         error: accepted ? null : 'Нет припасов или места в городском запасе.',
         events: [],
     }
+}
+
+function supplierJob(actor: GameCharacter): FieldSupplierJob | undefined {
+    return actor.tags.has('worker.lumberjack')
+        ? 'lumberjack'
+        : actor.tags.has('worker.miner')
+          ? 'miner'
+          : undefined
 }

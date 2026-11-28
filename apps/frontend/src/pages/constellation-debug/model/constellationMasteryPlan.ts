@@ -1,7 +1,10 @@
 import {
+    ARTISAN_BRANCH_STARS,
+    type ArtisanBranch,
     type ConstellationId,
     createMasteryLevels,
     type HeroClass,
+    masteryTotalExperience,
 } from '@my-game-ratata/contracts'
 
 import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
@@ -40,7 +43,18 @@ export function constellationBuildLevels(activeIds: ReadonlySet<string>, heroCla
                 minimumConstellationLevel(id, heroClass)
             )
     }
+    const artisanTotal =
+        masteryTotalExperience(artisanBuildRank(activeIds, 'wood')) +
+        masteryTotalExperience(artisanBuildRank(activeIds, 'stone'))
+    while (masteryTotalExperience(levels.artisan + 1) <= artisanTotal) levels.artisan += 1
     return levels
+}
+
+export function artisanBuildRank(activeIds: ReadonlySet<string>, branch: ArtisanBranch): number {
+    return ARTISAN_BRANCH_STARS[branch].reduce(
+        (rank, id, index) => (activeIds.has(id) ? index + 1 : rank),
+        0
+    )
 }
 
 export function constellationStarPlan(id: string, heroClass?: HeroClass) {

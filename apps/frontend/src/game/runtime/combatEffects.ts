@@ -26,6 +26,7 @@ import { aimEffectPosition, combatEffectPose, isMeleeEffect } from './combatEffe
 import { CombatParticles } from './combatParticles'
 import { EFFECT_BUDGET } from './effectBudget'
 import { BARRIER_COLOR, EffectGraphics } from './effectGraphics'
+import { isGatherStrikeEvent } from './runtimeQueries'
 
 type EffectTarget = Pick<CharacterSnapshot, 'position'> & { captionAnchor?: Vector2 }
 
@@ -59,16 +60,18 @@ export class CombatEffects {
             target: WorldCombatTarget
         ) => EffectTarget | undefined = () => undefined,
         private readonly characterPosition: (id: string) => Vector2 | undefined = () => undefined,
-        private readonly treeCaption: (event: GameEventPayload) => EffectTarget | undefined = () =>
-            undefined
+        private readonly gatherCaption: (
+            event: GameEventPayload
+        ) => EffectTarget | undefined = () => undefined
     ) {
         this.particles = new CombatParticles(engine, this.reduced)
         engine.on('postupdate', this.update)
     }
     public receive(event: GameEventPayload): void {
         const actor = this.character(event.actorId ?? '')
-        const targetId = event.kind === 'tree_chop' ? undefined : captionCharacterId(event)
-        const target = this.eventTarget(event, targetId)
+        const gatherStrike = isGatherStrikeEvent(event)
+        const targetId = gatherStrike ? undefined : captionCharacterId(event)
+        const target = gatherStrike ? this.gatherCaption(event) : this.eventTarget(event, targetId)
         this.stopEndedEffect(event)
         if (!target) return
         if (event.kind === 'notice' && event.noticeKind === 'prayer_unanswered')
@@ -79,13 +82,12 @@ export class CombatEffects {
             this.label(
                 target,
                 caption,
-                event.kind === 'tree_chop' ? '#f5d592' : captionColor(event, actor),
+                gatherStrike ? '#f5d592' : captionColor(event, actor),
                 targetId,
                 isCompletedPrayer(event) ? event : undefined
             )
     }
     private eventTarget(event: GameEventPayload, id: string | undefined): EffectTarget | undefined {
-        if (event.kind === 'tree_chop') return this.treeCaption(event)
         if (event.target && event.kind !== 'attack') return this.worldTarget(event.target)
         return this.character(id ?? '')
     }

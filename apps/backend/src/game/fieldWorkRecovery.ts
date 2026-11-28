@@ -2,14 +2,14 @@ import type { GameCharacter } from './character'
 import type { EnergyRecoveryRate } from './characterRecovery'
 import { roomTickMs } from './worldClock'
 
-type WaitOwner = 'automatic' | 'scenario' | 'lumberjack' | 'trial'
+type WaitOwner = 'automatic' | 'scenario' | 'lumberjack' | 'miner' | 'trial'
 
 interface WorkInterval {
     from: number
     until: number
 }
 
-interface TreeWorkRecovery {
+interface FieldWorkRecovery {
     locationId: string
     lifeStartedAt: number
     deathSequence: number
@@ -20,9 +20,9 @@ interface TreeWorkRecovery {
     precedingWait?: WorkInterval | undefined
 }
 
-const states = new WeakMap<GameCharacter, TreeWorkRecovery>()
+const states = new WeakMap<GameCharacter, FieldWorkRecovery>()
 
-function current(actor: GameCharacter): TreeWorkRecovery | undefined {
+function current(actor: GameCharacter): FieldWorkRecovery | undefined {
     const state = states.get(actor)
     if (
         state !== undefined &&
@@ -37,7 +37,7 @@ function current(actor: GameCharacter): TreeWorkRecovery | undefined {
     return state
 }
 
-function forActor(actor: GameCharacter): TreeWorkRecovery {
+function forActor(actor: GameCharacter): FieldWorkRecovery {
     const state = current(actor) ?? {
         locationId: actor.locationId,
         lifeStartedAt: actor.lifeStartedAt,
@@ -47,7 +47,7 @@ function forActor(actor: GameCharacter): TreeWorkRecovery {
     return state
 }
 
-export function recordTreeSwing(
+export function recordFieldWorkSwing(
     actor: GameCharacter,
     now: number,
     duration: number
@@ -65,7 +65,7 @@ export function recordTreeSwing(
     }
 }
 
-export function waitForTreeEnergy(
+export function waitForFieldWorkEnergy(
     actor: GameCharacter,
     owner: WaitOwner,
     now: number,
@@ -89,7 +89,7 @@ export function waitForTreeEnergy(
     }
 }
 
-export function stopTreeEnergyWait(
+export function stopFieldWorkEnergyWait(
     actor: GameCharacter,
     owner: WaitOwner,
     now?: number
@@ -103,7 +103,7 @@ export function stopTreeEnergyWait(
 }
 
 /** Keep the existing recovery rates and attribute each part of the tick to its actual activity. */
-export function treeWorkEnergyRate(
+export function fieldWorkEnergyRate(
     actor: GameCharacter,
     normal: EnergyRecoveryRate,
     laborRate: () => EnergyRecoveryRate,

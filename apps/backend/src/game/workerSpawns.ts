@@ -11,9 +11,10 @@ import { citySpawnPosition } from './mapCityAnchors'
 import type { NavigationService } from './navigation'
 import { initializeNpcProgression } from './npcProgression'
 import type { SpawnedCharacter } from './spawns'
-import { registerLumberjackEquipment } from './workerEquipment'
+import { registerFieldWorkerEquipment } from './workerEquipment'
 import { walkableNear } from './workerNavigation'
-export type WorkerJob = 'lumberjack' | 'miner' | 'farmer'
+import type { FieldSupplierJob } from './workerSupplies'
+export type WorkerJob = FieldSupplierJob | 'farmer'
 const jobs: Array<{
     job: WorkerJob
     id: string
@@ -97,8 +98,8 @@ export function createEconomyWorkers(
                 createItemInstance(definition.tool)
             )
         }
-        if (definition.job === 'lumberjack') {
-            registerLumberjackEquipment(character)
+        if (definition.job !== 'farmer') {
+            registerFieldWorkerEquipment(character)
         }
         if (definition.job === 'farmer') {
             addInventoryItem(

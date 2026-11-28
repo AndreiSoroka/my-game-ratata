@@ -1,21 +1,21 @@
 import type { GameCharacter } from './character'
 import type { InventoryItemInstance } from './inventory'
 
-const issuedLumberjackEquipment = new WeakMap<
+const issuedFieldWorkerEquipment = new WeakMap<
     GameCharacter,
     ReadonlySet<string>
 >()
 
-export function registerLumberjackEquipment(actor: GameCharacter): void {
-    issuedLumberjackEquipment.set(
+export function registerFieldWorkerEquipment(actor: GameCharacter): void {
+    issuedFieldWorkerEquipment.set(
         actor,
         new Set(Object.values(actor.equipment).map((item) => item.instanceId))
     )
 }
 
-export function isIssuedLumberjackEquipment(
+export function isIssuedFieldWorkerEquipment(
     actor: GameCharacter,
     item: InventoryItemInstance
 ): boolean {
-    return issuedLumberjackEquipment.get(actor)?.has(item.instanceId) === true
+    return issuedFieldWorkerEquipment.get(actor)?.has(item.instanceId) === true
 }

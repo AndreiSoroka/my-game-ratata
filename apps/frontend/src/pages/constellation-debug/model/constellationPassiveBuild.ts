@@ -1,5 +1,7 @@
 import {
     ARTISAN_LUMBER_RULES,
+    ARTISAN_MINING_RULES,
+    ARTISAN_MINING_STARS,
     ARTISAN_STARS,
     ITEM_DEFINITIONS,
     MOVEMENT_RULES,
@@ -30,6 +32,17 @@ const contributions: Record<string, Builder> = {
     ],
     [ARTISAN_STARS.endurance]: () => [
         row('Максимальный запас энергии', `+${ARTISAN_LUMBER_RULES.energyBonus} EN`),
+    ],
+    [ARTISAN_MINING_STARS.hand]: () => [
+        row('Ударов киркой на камень', String(ARTISAN_MINING_RULES.handStrikes)),
+    ],
+    [ARTISAN_MINING_STARS.economy]: () =>
+        reduction('Расход энергии удара киркой', 1 - ARTISAN_MINING_RULES.energyMultiplier),
+    [ARTISAN_MINING_STARS.twoStrikes]: () => [
+        row('Ударов киркой на камень', String(ARTISAN_MINING_RULES.masterStrikes)),
+    ],
+    [ARTISAN_MINING_STARS.endurance]: () => [
+        row('Максимальный запас энергии', `+${ARTISAN_MINING_RULES.energyBonus} EN`),
     ],
     'blade.damage1': (b) => additive('Усиление урона мечом', b.swordDamageMultiplier - 1),
     'blade.damage2': (b) => additive('Усиление урона мечом', b.swordDamageMultiplier - 1),

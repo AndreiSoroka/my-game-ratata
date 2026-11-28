@@ -16,7 +16,7 @@ import { NavigationService } from '../src/game/navigation'
 
 export function forestAutoActionFixture(
     remaining = 2,
-    source: 'tree' | 'bush' | 'branches' = 'tree'
+    source: 'tree' | 'stone' | 'bush' | 'branches' = 'tree'
 ) {
     const node: AdventureResourceNode = {
         id: 'selected',
@@ -24,12 +24,17 @@ export function forestAutoActionFixture(
         phase: 'ready',
         remaining,
         treeSize: 'adult',
-        kind: source === 'tree' ? 'wood' : 'brushwood',
+        kind:
+            source === 'tree'
+                ? 'wood'
+                : source === 'stone'
+                  ? 'stone'
+                  : 'brushwood',
         locationId: 'map-2-2',
         position: { x: 184, y: 184 },
         bounds: { x: 160, y: 160, width: 48, height: 32 },
         matureBounds: { x: 160, y: 160, width: 48, height: 32 },
-        ...(source === 'tree'
+        ...(source === 'tree' || source === 'stone'
             ? { collisionBounds: { x: 160, y: 160, width: 48, height: 32 } }
             : {}),
     }
@@ -40,7 +45,9 @@ export function forestAutoActionFixture(
         controllerKind: 'network_player',
         spawnPosition: { x: 184, y: 224 },
     })
-    actor.equipment.weapon = createItemInstance('axe')
+    actor.equipment.weapon = createItemInstance(
+        source === 'stone' ? 'pickaxe' : 'axe'
+    )
     const navigation = new NavigationService({
         id: 'map-2-2',
         width: 40,

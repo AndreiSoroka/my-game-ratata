@@ -21,7 +21,7 @@ const restStops = [
 type RestStop = (typeof restStops)[number]
 
 /** One destination per pause, with a reachable alternative when the space fills. */
-export class WorkerLumberjackRest {
+export class WorkerFieldRest {
     private nextStop = 0
     private start: number | undefined
     private restingAt: { stop: RestStop; position: Vector2 } | undefined
@@ -71,7 +71,7 @@ export class WorkerLumberjackRest {
         const arrived = this.route.advance(
             actor,
             room,
-            { id: `lumberjack-rest-${place.id}`, locationId: cityId, position },
+            { id: `worker-rest-${place.id}`, locationId: cityId, position },
             3,
             now
         )

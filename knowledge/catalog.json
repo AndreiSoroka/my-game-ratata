@@ -596,7 +596,8 @@
             ],
             "sources": [
                 "apps/backend/src/game/workerSpawns.ts",
-                "apps/backend/src/game/workerGather.ts",
+                "apps/backend/src/game/workerFieldSupplier.ts",
+                "apps/backend/src/game/workerFieldWorksite.ts",
                 "apps/backend/src/game/workerFarm.ts",
                 "apps/backend/src/game/productionWorkOrders.ts"
             ],
@@ -1290,7 +1291,11 @@
                 "apps/backend/tests/forest-resources.test.ts"
             ],
             "facts": {
-                "mining.pickaxe.energy": 5,
+                "mining.strikesPerStone": 4,
+                "mining.handStrikesPerStone": 3,
+                "mining.masterStrikesPerStone": 2,
+                "mining.pickaxe.energy": 15,
+                "mining.pickaxe.economyEnergy": 10.5,
                 "mining.pickaxe.durationMs": 2000,
                 "mining.pickaxe.wear": 1,
                 "mining.regrowthMs": 1200000

@@ -66,7 +66,9 @@ export function snapshotProgression(
                             mastery.experience
                     ),
                     pendingOpenings:
-                        actor.progression.constellations.credits[id],
+                        id === 'artisan'
+                            ? 0
+                            : actor.progression.constellations.credits[id],
                     conflictMultiplier: factors[id],
                 }
             }),

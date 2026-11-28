@@ -1,3 +1,4 @@
+import { hasArtisanPractice } from './artisanPractice'
 import type { GameCharacter } from './character'
 import { fullConstellationCatalog } from './constellationNodes'
 import { minimumConstellationLevel } from './constellationRequirements'
@@ -29,10 +30,12 @@ export function refreshConstellationActivity(actor: GameCharacter): void {
     while (changed) {
         changed = false
         for (const node of candidates) {
+            const minimum = minimumConstellationLevel(node.id, actor.heroClass)
             if (
                 active.has(node.id) &&
-                (levels[node.constellationId] <
-                    minimumConstellationLevel(node.id, actor.heroClass) ||
+                (levels[node.constellationId] < minimum ||
+                    (node.constellationId === 'artisan' &&
+                        !hasArtisanPractice(actor, node.id, minimum)) ||
                     node.parents.some((id) => !active.has(id)))
             ) {
                 active.delete(node.id)

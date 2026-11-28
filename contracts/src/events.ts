@@ -37,6 +37,7 @@ export type GameEventKind =
     | 'door_interact'
     | 'resource_gather'
     | 'tree_chop'
+    | 'stone_mine'
     | 'tree_plant'
     | 'heal'
     | 'absorb'
@@ -85,6 +86,8 @@ export interface GameEventPayload {
     objectId?: string
     /** Standing-tree artwork at the moment the chop was accepted. */
     treeChop?: { profile: import('./trees').TreeProfile; propId?: string }
+    /** Stone deposit artwork at the moment the strike was accepted. */
+    stoneMine?: { propId?: string }
     eventId?: string
     position?: import('./index').Vector2
     /** Server-authored status earned by a successful private worker inspection. */

@@ -132,8 +132,8 @@ export const knowledgeMessages = {
     studentNearby: ['Ученик рядом', 'Student nearby'],
     teachFirebolt: ['Научить огненной стреле', 'Teach Firebolt'],
     artisanExperience: [
-        'Опыт за добытые брёвна. Ремесленник открывается после завершения рубки дерева.',
-        'Earn experience for harvesting logs. Artisan unlocks when you finish cutting down a tree.',
+        'Ремесленник открывается после полной рубки дерева или добычи последнего камня из залежи. Брёвна развивают Лесоруба, камни — Каменщика. Уровень Ремесленника общий.',
+        'Artisan unlocks when you finish cutting down a tree or mine the last stone from a deposit. Logs train Lumberjack and stones train Miner. Artisan has one shared level.',
     ],
     theftExperience: [
         'Опыт за кражу предмета и за тихий промах по NPC с доступным предметом. Откройте взаимодействие клавишей F в тихом ходе.',

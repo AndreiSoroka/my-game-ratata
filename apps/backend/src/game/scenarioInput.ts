@@ -1,7 +1,7 @@
 import type { GameCharacter } from './character'
 import { cancelCharacterControl } from './characterControl'
+import { stopFieldWorkEnergyWait } from './fieldWorkRecovery'
 import { cancelScenarioFollow, type ScenarioRuntime } from './scenarioState'
-import { stopTreeEnergyWait } from './treeWorkRecovery'
 
 export function pauseScenario(
     actor: GameCharacter,
@@ -33,7 +33,7 @@ export function stopScenarioControl(
     actor: GameCharacter,
     run: ScenarioRuntime
 ): void {
-    stopTreeEnergyWait(actor, 'scenario')
+    stopFieldWorkEnergyWait(actor, 'scenario')
     cancelScenarioFollow(actor, run)
     actor.clearPath()
     actor.setMoveInput({ x: 0, y: 0 })

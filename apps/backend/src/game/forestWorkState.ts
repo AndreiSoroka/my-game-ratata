@@ -7,8 +7,8 @@ import type {
 
 import type { GameCharacter } from './character'
 import type { ControlWorld } from './controlWorld'
+import { stopFieldWorkEnergyWait } from './fieldWorkRecovery'
 import { releaseWorkLock } from './harvestWork'
-import { stopTreeEnergyWait } from './treeWorkRecovery'
 
 export type ForestAction = Extract<
     CharacterAutoAction,
@@ -63,7 +63,7 @@ export function clearForestAction(actor: GameCharacter): boolean {
         return false
     }
     work.delete(actor)
-    stopTreeEnergyWait(actor, 'automatic')
+    stopFieldWorkEnergyWait(actor, 'automatic')
     actor.interruptWork = undefined
     if (state.ownsLock) {
         releaseWorkLock(actor)

@@ -180,6 +180,7 @@ export function visibleScenarioTargets(
                 distance(actor.position, b.position)
         )
 }
+
 function chestEdgeVisible(
     actor: GameCharacter,
     chest: WorldChestSnapshot | undefined,
@@ -244,7 +245,7 @@ function environmentalTargets(
     }
     return targets
 }
-function resourceEdgeVisible(
+export function resourceEdgeVisible(
     actor: GameCharacter,
     node: AdventureResourceNode | undefined,
     room: GameRoom

@@ -1,6 +1,8 @@
 import {
     type AdventureResourceNode,
     ARTISAN_LUMBER_RULES,
+    ARTISAN_MINING_RULES,
+    ARTISAN_MINING_STARS,
     ARTISAN_STARS,
     type GatherOperation,
     isItemBroken,
@@ -20,9 +22,23 @@ import {
 import { reservedInventoryQuantity } from './rewardReservations'
 export const TREE_GROW_MS = 10 * 60_000
 export const STONE_REGROW_MS = 20 * 60_000
-// Different mastery ranks contribute exact whole units to the same current log.
-const completeLogEffort = 6
-const logEffort = new WeakMap<AdventureResourceNode, number>()
+// Twelve divides evenly by every supported strike count in both professions.
+const effortPerYield = 12
+const fieldEffort = new WeakMap<AdventureResourceNode, number>()
+const fieldWorkRules = {
+    tree: {
+        ...ARTISAN_LUMBER_RULES,
+        handStar: ARTISAN_STARS.hand,
+        expertStar: ARTISAN_STARS.oneStrike,
+        economyStar: ARTISAN_STARS.economy,
+    },
+    stone: {
+        ...ARTISAN_MINING_RULES,
+        handStar: ARTISAN_MINING_STARS.hand,
+        expertStar: ARTISAN_MINING_STARS.twoStrikes,
+        economyStar: ARTISAN_MINING_STARS.economy,
+    },
+}
 interface WorkTool {
     tool?: InventoryItemInstance | undefined
     energy: number
@@ -59,11 +75,21 @@ export function harvestOutputs(
     return outputs
 }
 
-export function isStandingTreeHarvest(
+function isStandingTreeHarvest(
     node: AdventureResourceNode,
     operation: GatherOperation
 ): boolean {
     return node.source === 'tree' && operation === 'harvest'
+}
+
+export function isFieldStrikeHarvest(
+    node: AdventureResourceNode,
+    operation: GatherOperation
+): node is AdventureResourceNode & { source: keyof typeof fieldWorkRules } {
+    return (
+        operation === 'harvest' &&
+        (node.source === 'tree' || node.source === 'stone')
+    )
 }
 
 export function commitGatherYield(
@@ -72,8 +98,8 @@ export function commitGatherYield(
     operation: GatherOperation
 ): InventoryItemInstance[] | undefined {
     if (
-        isStandingTreeHarvest(node, operation) &&
-        !advanceLogEffort(actor, node)
+        isFieldStrikeHarvest(node, operation) &&
+        !advanceFieldEffort(actor, node)
     ) {
         return []
     }
@@ -81,24 +107,25 @@ export function commitGatherYield(
     if (!addInventoryItems(actor.inventory, outputs)) {
         return undefined
     }
-    logEffort.delete(node)
+    fieldEffort.delete(node)
     return outputs
 }
 
-function advanceLogEffort(
+function advanceFieldEffort(
     actor: GameCharacter,
-    node: AdventureResourceNode
+    node: AdventureResourceNode & { source: keyof typeof fieldWorkRules }
 ): boolean {
-    const strikes = hasStar(actor, ARTISAN_STARS.oneStrike)
-        ? ARTISAN_LUMBER_RULES.masterStrikes
-        : hasStar(actor, ARTISAN_STARS.hand)
-          ? ARTISAN_LUMBER_RULES.handStrikes
-          : ARTISAN_LUMBER_RULES.baseStrikes
-    const next = (logEffort.get(node) ?? 0) + completeLogEffort / strikes
-    if (next >= completeLogEffort) {
+    const rules = fieldWorkRules[node.source]
+    const strikes = hasStar(actor, rules.expertStar)
+        ? rules.masterStrikes
+        : hasStar(actor, rules.handStar)
+          ? rules.handStrikes
+          : rules.baseStrikes
+    const next = (fieldEffort.get(node) ?? 0) + effortPerYield / strikes
+    if (next >= effortPerYield) {
         return true
     }
-    logEffort.set(node, next)
+    fieldEffort.set(node, next)
     return false
 }
 
@@ -120,15 +147,13 @@ export function gatheringTool(
             ? { energy: effectiveWorkEnergy(actor, 1), duration: 800, wear: 0 }
             : undefined
     }
-    const base =
-        source === 'tree'
-            ? treeWorkEnergy(
-                  actor,
-                  operation,
-                  capability.energy,
-                  gathering?.tree?.removalEnergy
-              )
-            : capability.energy
+    const base = gatherEnergy(
+        actor,
+        node,
+        operation,
+        capability.energy,
+        gathering?.tree?.removalEnergy
+    )
     return {
         tool,
         energy: effectiveWorkEnergy(actor, base),
@@ -137,8 +162,9 @@ export function gatheringTool(
     }
 }
 
-function treeWorkEnergy(
+function gatherEnergy(
     actor: GameCharacter,
+    node: AdventureResourceNode,
     operation: GatherOperation,
     energy: number,
     removalEnergy = energy
@@ -146,9 +172,13 @@ function treeWorkEnergy(
     if (operation !== 'harvest') {
         return removalEnergy
     }
-    return hasStar(actor, ARTISAN_STARS.economy)
-        ? energy * ARTISAN_LUMBER_RULES.energyMultiplier
-        : energy
+    if (isFieldStrikeHarvest(node, operation)) {
+        const rules = fieldWorkRules[node.source]
+        if (hasStar(actor, rules.economyStar)) {
+            return energy * rules.energyMultiplier
+        }
+    }
+    return energy
 }
 
 function selectGatheringTool(

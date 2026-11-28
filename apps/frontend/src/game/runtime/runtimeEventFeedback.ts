@@ -3,7 +3,7 @@ import type { GameEventPayload } from '@my-game-ratata/contracts'
 import { tLocalized } from '@/shared/lib/i18n'
 
 import type { RatataGameOptions } from './runtimeOptions'
-import { isFloatingNotice, isNoticeForPlayer } from './runtimeQueries'
+import { isFloatingNotice, isGatherStrikeEvent, isNoticeForPlayer } from './runtimeQueries'
 
 export function isLocalDeath(event: GameEventPayload, playerId: string | undefined): boolean {
     return (
@@ -19,7 +19,7 @@ export function shouldPresentWorldEvent(
     locationId: string | undefined
 ): boolean {
     return (
-        event.kind !== 'tree_chop' ||
+        !isGatherStrikeEvent(event) ||
         (playerId !== undefined &&
             locationId !== undefined &&
             event.actorId === playerId &&

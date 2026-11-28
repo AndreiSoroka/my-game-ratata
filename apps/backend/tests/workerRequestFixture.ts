@@ -18,6 +18,7 @@ import { advanceCharacter } from '../src/game/movement'
 import { NavigationService } from '../src/game/navigation'
 import { findVisibleTarget } from '../src/game/queries'
 import type { GameRoom } from '../src/game/room'
+import { registerFieldWorkerEquipment } from '../src/game/workerEquipment'
 import { WorkerRequestService } from '../src/game/workerRequests'
 import type { WorkerJob } from '../src/game/workerSpawns'
 import { WorldLocations } from '../src/game/worldLocations'
@@ -51,7 +52,7 @@ export class WorkerSimulation {
     public constructor(
         job: WorkerJob,
         options: {
-            scrap?: boolean
+            genericResource?: boolean
             sourceRemaining?: number
             additionalSources?: AdventureResourceNode[]
             attackPosition?: { x: number; y: number }
@@ -107,6 +108,9 @@ export class WorkerSimulation {
             this.worker.equipment,
             createItemInstance(job === 'miner' ? 'pickaxe' : 'axe')
         )
+        if (job !== 'farmer') {
+            registerFieldWorkerEquipment(this.worker)
+        }
         this.enemy = actor(
             'enemy',
             plot.locationId,
@@ -143,6 +147,15 @@ export class WorkerSimulation {
         this.characters.set(farmer.id, farmer)
         this.controllers.set(farmer, new EconomyWorkerController('farmer'))
         return farmer
+    }
+
+    public addSmith(): GameCharacter {
+        const smith = actor('npc_smith_1', CENTER_LOCATION_ID, {
+            x: this.clerk.position.x + 80,
+            y: this.clerk.position.y + 32,
+        })
+        this.characters.set(smith.id, smith)
+        return smith
     }
 
     private createRoom(): GameRoom {
@@ -363,7 +376,7 @@ function actor(
 function createResource(
     job: WorkerJob,
     plot: { locationId: string; position: { x: number; y: number } },
-    options: { scrap?: boolean; sourceRemaining?: number }
+    options: { genericResource?: boolean; sourceRemaining?: number }
 ): AdventureResourceNode {
     const node: AdventureResourceNode = {
         id: 'work-resource',
@@ -386,8 +399,7 @@ function createResource(
             height: 16,
         },
     }
-    if (options.scrap === true) {
-        node.kind = 'scrap'
+    if (options.genericResource === true) {
         delete node.source
         delete node.bounds
         delete node.collisionBounds

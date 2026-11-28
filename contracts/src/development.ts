@@ -31,6 +31,49 @@ export const ARTISAN_LUMBER_RULES = {
     energyBonus: 20,
 } as const
 
+export const ARTISAN_MINING_STARS = {
+    hand: 'artisan.miner_hand',
+    economy: 'artisan.miner_economy',
+    twoStrikes: 'artisan.miner_two_strikes',
+    endurance: 'artisan.miner_endurance',
+} as const
+
+export const ARTISAN_MINING_RULES = {
+    baseStrikes: 4,
+    handStrikes: 3,
+    masterStrikes: 2,
+    energyMultiplier: 0.7,
+    energyBonus: 20,
+} as const
+
+export const ARTISAN_BRANCH_STARS = {
+    wood: [
+        ARTISAN_STARS.hand,
+        ARTISAN_STARS.economy,
+        ARTISAN_STARS.oneStrike,
+        ARTISAN_STARS.endurance,
+    ],
+    stone: [
+        ARTISAN_MINING_STARS.hand,
+        ARTISAN_MINING_STARS.economy,
+        ARTISAN_MINING_STARS.twoStrikes,
+        ARTISAN_MINING_STARS.endurance,
+    ],
+} as const
+export type ArtisanBranch = keyof typeof ARTISAN_BRANCH_STARS
+export const ARTISAN_BRANCH_NAMES = {
+    wood: 'Лесоруб',
+    stone: 'Каменщик',
+} as const
+
+export function artisanBranchForStar(id: string): ArtisanBranch | undefined {
+    return ARTISAN_BRANCH_STARS.wood.some((star) => star === id)
+        ? 'wood'
+        : ARTISAN_BRANCH_STARS.stone.some((star) => star === id)
+          ? 'stone'
+          : undefined
+}
+
 /** A numeric observation, never a disguised authoritative value. Upper range bounds are exclusive. */
 export type ObservedValue =
     | { kind: 'exact'; value: number }

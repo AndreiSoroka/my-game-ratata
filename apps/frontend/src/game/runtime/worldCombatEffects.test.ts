@@ -69,13 +69,16 @@ vi.mock('./combatParticles', () => ({
 beforeEach(() => {
     rendered.views = []
 })
-it('shows only the tree caption at the world anchor and expires it like other floating text', () => {
+it.each([
+    ['tree_chop', 'Надрублено'],
+    ['stone_mine', 'Надколото'],
+] as const)('shows the %s caption at its world anchor and expires it', (kind, chipped) => {
     const { actor, effects, frame } = setup()
-    const event = { kind: 'tree_chop', actorId: actor.id, position: { x: 180, y: 140 } } as const
+    const event = { kind, actorId: actor.id, position: { x: 180, y: 140 } } as const
     effects.receive({ ...event, amount: 0 })
     effects.receive({ ...event, amount: 1 })
     expect(rendered.views).toMatchObject([
-        { text: 'Надрублено', pos: { x: 180, y: 75 } },
+        { text: chipped, pos: { x: 180, y: 75 } },
         { text: '+1', pos: { x: 180, y: 75 } },
     ])
     frame(500)
@@ -85,13 +88,16 @@ it('shows only the tree caption at the world anchor and expires it like other fl
     effects.dispose()
 })
 
-it('dispatches a tree caption only for its local owner and location', () => {
-    const event = { kind: 'tree_chop', actorId: 'hero', locationId: 'grove' } as const
-    expect(shouldPresentWorldEvent(event, 'hero', 'grove')).toBe(true)
-    expect(shouldPresentWorldEvent(event, 'neighbor', 'grove')).toBe(false)
-    expect(shouldPresentWorldEvent(event, 'hero', 'city')).toBe(false)
-    expect(shouldPresentWorldEvent(event, undefined, 'grove')).toBe(false)
-})
+it.each(['tree_chop', 'stone_mine'] as const)(
+    'dispatches %s only for its local owner and location',
+    (kind) => {
+        const event = { kind, actorId: 'hero', locationId: 'grove' } as const
+        expect(shouldPresentWorldEvent(event, 'hero', 'grove')).toBe(true)
+        expect(shouldPresentWorldEvent(event, 'neighbor', 'grove')).toBe(false)
+        expect(shouldPresentWorldEvent(event, 'hero', 'city')).toBe(false)
+        expect(shouldPresentWorldEvent(event, undefined, 'grove')).toBe(false)
+    }
+)
 function setup() {
     let tick: ((event: { elapsed: number }) => void) | undefined
     const actor = characterFixture('archer', { position: { x: 100, y: 100 }, facing: 'left' })

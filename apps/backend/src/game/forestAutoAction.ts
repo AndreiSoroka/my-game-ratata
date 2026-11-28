@@ -6,6 +6,10 @@ import { availableActor } from './autoActionTargets'
 import type { GameCharacter } from './character'
 import type { ControlWorld } from './controlWorld'
 import {
+    stopFieldWorkEnergyWait,
+    waitForFieldWorkEnergy,
+} from './fieldWorkRecovery'
+import {
     clearForestAction,
     equipmentKey,
     type ForestAction,
@@ -14,7 +18,6 @@ import {
     type WorkState,
 } from './forestWorkState'
 import { distance } from './math'
-import { stopTreeEnergyWait, waitForTreeEnergy } from './treeWorkRecovery'
 export {
     clearForestAction,
     samePendingPlant,
@@ -112,12 +115,12 @@ function advanceGather(
     ) {
         actor.clearPath()
         actor.setMoveInput({ x: 0, y: 0 })
-        waitForTreeEnergy(actor, 'automatic', now)
+        waitForFieldWorkEnergy(actor, 'automatic', now)
         state.waiting = 'resources'
         state.progressAt = now
         return true
     }
-    stopTreeEnergyWait(actor, 'automatic', now)
+    stopFieldWorkEnergyWait(actor, 'automatic', now)
     if (inspection.status === 'stop') {
         if (inspection.reason !== undefined) {
             service.reportWorkProblem(actor, inspection.reason)

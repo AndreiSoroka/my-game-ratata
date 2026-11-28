@@ -5,6 +5,7 @@ import {
     type LocalizedMessage,
 } from '@my-game-ratata/contracts'
 
+import { hasArtisanPractice } from './artisanPractice'
 import type { GameCharacter } from './character'
 import {
     constellationPaths,
@@ -107,10 +108,12 @@ function observeNode(
         )
     }
     const learned = learnedIds.has(node.id)
+    const minimum = minimumConstellationLevel(node.id, actor.heroClass)
     const levelLocked =
         !learned &&
-        actor.progression.masteries[node.constellationId].level <
-            minimumConstellationLevel(node.id, actor.heroClass)
+        (actor.progression.masteries[node.constellationId].level < minimum ||
+            (node.constellationId === 'artisan' &&
+                !hasArtisanPractice(actor, node.id, minimum)))
     const english = learned ? constellationEnglishText[node.id] : undefined
     return {
         id: constellationWireId(node.id),

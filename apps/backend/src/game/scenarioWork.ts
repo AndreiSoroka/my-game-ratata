@@ -5,10 +5,16 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
+import {
+    stopFieldWorkEnergyWait,
+    waitForFieldWorkEnergy,
+} from './fieldWorkRecovery'
+import { isFieldStrikeHarvest } from './harvestRules'
 import { countInventoryItem } from './inventory'
 import { resourceReachable } from './resourcePlacement'
 import type { GameRoom } from './room'
 import { workingApproach } from './scenarioApproach'
+import { gatherTarget } from './scenarioGatherTargets'
 import { navigateScenario, type ScenarioOutcome } from './scenarioNavigation'
 import { retryOutcome } from './scenarioRetries'
 import type { ScenarioRuntime } from './scenarioState'
@@ -17,7 +23,6 @@ import {
     visibleScenarioPlot,
     visibleScenarioTargets,
 } from './scenarioTargets'
-import { stopTreeEnergyWait, waitForTreeEnergy } from './treeWorkRecovery'
 
 export function scenarioFarmCommand(
     step: Pick<Extract<ScenarioStep, { kind: 'farm' }>, 'action' | 'plotId'>
@@ -92,23 +97,18 @@ export function gatherScenario(
     if (typeof step.amount === 'number' && run.step.progress >= step.amount) {
         return { state: 'done' }
     }
-    const kind = step.resource === 'wood' ? 'tree' : step.resource
-    const target = visibleScenarioTargets(
-        actor,
-        room,
-        kind,
-        undefined,
-        now,
-        run.step.targetId
-    )[0]
-    if (target === undefined) {
-        delete run.step.targetId
-        return {
-            state: 'blocked',
-            reason: 'Подходящего ресурса в области видимости нет.',
-        }
+    const target = gatherTarget(actor, run, room, step, now)
+    if (target === undefined || target === 'depleted') {
+        stopFieldWorkEnergyWait(actor, 'scenario', now)
+        return target === 'depleted'
+            ? { state: 'done' }
+            : {
+                  state: 'blocked',
+                  reason: 'Подходящего ресурса в области видимости нет.',
+              }
     }
     run.step.targetId = target.id
+    run.step.targetLocationId = actor.locationId
     const navigation = room.navigationFor(actor)
     const reached =
         target.resource?.bounds === undefined
@@ -118,6 +118,7 @@ export function gatherScenario(
               ) <= 36
             : resourceReachable(actor, target.resource.bounds, navigation)
     if (!reached) {
+        stopFieldWorkEnergyWait(actor, 'scenario', now)
         return workingApproach(actor, run, room, target, now)
     }
     actor.clearPath()
@@ -142,8 +143,11 @@ function performGather(
     target: ScenarioTarget,
     now: number
 ): ScenarioOutcome {
-    if (target.resource?.source === 'tree') {
-        const wait = waitForLumberEnergy(actor, room, target.id, now)
+    if (
+        target.resource !== undefined &&
+        isFieldStrikeHarvest(target.resource, 'harvest')
+    ) {
+        const wait = waitForGatherEnergy(actor, room, target.id, now)
         if (wait !== undefined) {
             return wait
         }
@@ -182,7 +186,7 @@ function performGather(
     return { state: 'progress' }
 }
 
-function waitForLumberEnergy(
+function waitForGatherEnergy(
     actor: GameCharacter,
     room: GameRoom,
     nodeId: string,
@@ -200,10 +204,10 @@ function waitForLumberEnergy(
         check.status !== 'energy' ||
         !service.workIsAllowed(actor, scenarioGatherCommand(nodeId))
     ) {
-        stopTreeEnergyWait(actor, 'scenario', now)
+        stopFieldWorkEnergyWait(actor, 'scenario', now)
         return undefined
     }
-    waitForTreeEnergy(actor, 'scenario', now)
+    waitForFieldWorkEnergy(actor, 'scenario', now)
     return {
         state: 'waiting',
         ...(check.reason === undefined ? {} : { reason: check.reason }),

@@ -16,12 +16,12 @@ export const scenarioTemplates = [
         id: 'miner',
         name: { ru: 'Каменщик', en: 'Miner' },
         description: {
-            ru: 'Добыть камень или лом и разгрузить сумку.',
-            en: 'Mine stone or scrap and unload your bag.',
+            ru: 'Выработать каменную залежь целиком или собрать заданное количество и отнести добытое в сундук.',
+            en: 'Mine out a stone deposit or gather a set amount and bring it to a chest.',
         },
         requirements: {
-            ru: 'Кирка, метки месторождения и склада',
-            en: 'Pickaxe, worksite and storage markers',
+            ru: 'Кирка для камня, метки месторождения и склада',
+            en: 'Pickaxe for stone, worksite and storage markers',
         },
     },
     {

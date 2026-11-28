@@ -21,7 +21,8 @@ import {
 import { advanceCharacter } from '../src/game/movement'
 import { NavigationService } from '../src/game/navigation'
 import type { GameRoom } from '../src/game/room'
-import { registerLumberjackEquipment } from '../src/game/workerEquipment'
+import { registerFieldWorkerEquipment } from '../src/game/workerEquipment'
+import type { FieldSupplierJob } from '../src/game/workerSupplies'
 import { WorldInventory } from '../src/game/worldInventory'
 import { required } from './containerTestHelpers'
 
@@ -30,7 +31,12 @@ export function economyWorkerFixture(
     {
         merchantPresent = true,
         plantable = false,
-    }: { merchantPresent?: boolean; plantable?: boolean } = {}
+        job = 'lumberjack',
+    }: {
+        merchantPresent?: boolean
+        plantable?: boolean
+        job?: FieldSupplierJob
+    } = {}
 ) {
     let now = 0
     const navigation = new NavigationService({
@@ -53,15 +59,18 @@ export function economyWorkerFixture(
         resourceNodes,
         worldObjects: [],
     })
-    const worker = cityActor('npc_lumberjack_1', { x: 72, y: 72 })
-    worker.tags.add('worker.lumberjack')
+    const worker = cityActor(`npc_${job}_1`, { x: 72, y: 72 })
+    worker.tags.add(`worker.${job}`)
     worker.tags.add(`worker.city.${CENTER_LOCATION_ID}`)
-    equipDirect(worker.equipment, createItemInstance('axe'))
+    equipDirect(
+        worker.equipment,
+        createItemInstance(job === 'miner' ? 'pickaxe' : 'axe')
+    )
     equipDirect(worker.equipment, createItemInstance('boots'))
-    registerLumberjackEquipment(worker)
+    registerFieldWorkerEquipment(worker)
     const merchant = cityActor('npc_merchant_1', { x: 24, y: 72 })
     const smith = cityActor('npc_smith_1', { x: 72, y: 24 })
-    const controller = new EconomyWorkerController('lumberjack')
+    const controller = new EconomyWorkerController(job)
     const inventory = new WorldInventory(navigation)
     const deliveries = vi.spyOn(service, 'deliverWorkerSupplies')
     const characters = merchantPresent
@@ -166,7 +175,7 @@ function stockItems(
 }
 
 export function source(
-    kind: 'tree' | 'bush' | 'branches',
+    kind: 'tree' | 'stone' | 'bush' | 'branches',
     position: Vector2 = { x: 200, y: 72 },
     id: string = kind
 ): AdventureResourceNode {
@@ -176,18 +185,18 @@ export function source(
         width: 16,
         height: 16,
     }
+    const principal = kind === 'tree' || kind === 'stone'
     return {
         id,
         source: kind,
         locationId: CENTER_LOCATION_ID,
-        kind: kind === 'tree' ? 'wood' : 'brushwood',
+        kind:
+            kind === 'tree' ? 'wood' : kind === 'stone' ? 'stone' : 'brushwood',
         phase: 'ready',
-        remaining: kind === 'tree' ? 8 : kind === 'bush' ? 2 : 1,
+        remaining: principal ? 8 : kind === 'bush' ? 2 : 1,
         position,
         bounds,
-        ...(kind === 'tree'
-            ? { collisionBounds: bounds, matureBounds: bounds }
-            : {}),
+        ...(principal ? { collisionBounds: bounds, matureBounds: bounds } : {}),
     }
 }
 

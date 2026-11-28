@@ -26,6 +26,9 @@ const emit = defineEmits<{
 const selectedId = ref<ScenarioTemplateId>('lumberjack')
 const parameters = ref<ScenarioTemplateParameters>({})
 const selected = computed(() => scenarioTemplates.find((entry) => entry.id === selectedId.value)!)
+const stoneTemplate = computed(
+    () => selectedId.value === 'miner' && (parameters.value.resource ?? 'stone') === 'stone'
+)
 const coverAbilities = computed(() =>
     props.abilities.filter((id) => scenarioAbilityTargets(id).includes('self'))
 )
@@ -60,6 +63,10 @@ function select(event: Event): void {
 function setPlot(plot: ScenarioFarmPlot): void {
     parameters.value.plotId = plot.id
     parameters.value.plotLocationId = plot.locationId
+}
+function setAmountMode(event: Event): void {
+    if ((event.target as HTMLSelectElement).value === 'depleted') delete parameters.value.amount
+    else parameters.value.amount ??= 3
 }
 function copy(): void {
     if (!props.full)
@@ -127,8 +134,24 @@ function copy(): void {
                     <option value="scrap">{{ tGame('game.automation.scrapMetal') }}</option>
                 </UiSelect>
             </label>
+            <label v-if="stoneTemplate">
+                {{ tGame('game.automation.howMuchGather') }}
+                <UiSelect
+                    :border-width="4"
+                    :value="parameters.amount === undefined ? 'depleted' : 'count'"
+                    @change="setAmountMode"
+                >
+                    <option value="depleted">
+                        {{ tGame('game.automation.untilSourceRunsOut') }}
+                    </option>
+                    <option value="count">{{ tGame('game.automation.fixedAmount') }}</option>
+                </UiSelect>
+            </label>
             <UiNumberInput
-                v-if="selectedId === 'lumberjack' || selectedId === 'miner'"
+                v-if="
+                    selectedId === 'lumberjack' ||
+                    (selectedId === 'miner' && (!stoneTemplate || parameters.amount !== undefined))
+                "
                 :model-value="parameters.amount ?? 3"
                 :label="tGame('game.trade.quantity')"
                 :min="1"

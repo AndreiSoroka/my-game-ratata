@@ -11,6 +11,7 @@ export const canvasMessages = {
     grain: ['Зерно', 'Grain'],
     scrap: ['Металл', 'Scrap metal'],
     stone: ['Камень', 'Stone'],
+    stoneChipped: ['Надколото', 'Chipped'],
     sapling: ['Саженцы', 'Saplings'],
     brushwood: ['Хворост', 'Brushwood'],
     stun: ['СТАН', 'STUN'],

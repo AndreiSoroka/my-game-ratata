@@ -4,6 +4,7 @@ import {
     masteryTotalExperience,
 } from '@my-game-ratata/contracts'
 
+import { retainArtisanPractice } from './artisanPractice'
 import type { GameCharacter } from './character'
 import { reconcileConstellationLevels } from './constellations'
 import { effectiveMaxEnergy, effectiveMaxMana } from './effectiveResources'
@@ -27,6 +28,13 @@ export function debitMasteryExperience(
     const balance = deep ? masteryExperienceTotal(mastery) : mastery.experience
     if (amount <= 0n || amount > balance) {
         return false
+    }
+    if (id === 'artisan' && actor.progression.artisanPractice !== undefined) {
+        const total = masteryExperienceTotal(mastery)
+        retainArtisanPractice(actor, total - amount, total)
+        lowerMasteryTotal(mastery, total - amount)
+        reconcileMasteryLoss(actor)
+        return true
     }
     if (amount <= mastery.experience) {
         mastery.experience -= amount
@@ -74,6 +82,7 @@ export function retainMasteryExperience(
             (masteryExperienceTotal(mastery) * numerator) / denominator
         )
     }
+    retainArtisanPractice(actor, numerator, denominator)
     reconcileMasteryLoss(actor)
 }
 

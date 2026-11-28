@@ -5,6 +5,13 @@ import { borrowStarterApple, buyTestAxe, collapseTestControls } from './forest-w
 import { joinSocial } from './social-helpers'
 import { captureInitialSnapshot } from './world-navigation'
 
+const facingAxes = {
+    up: { x: 0, y: -1 },
+    down: { x: 0, y: 1 },
+    left: { x: -1, y: 0 },
+    right: { x: 1, y: 0 },
+}
+
 export async function prepareForestAppleDrop(page: Page, other: Page) {
     const initial = captureInitialSnapshot(page)
     await page.bringToFront()
@@ -21,21 +28,69 @@ export async function prepareForestAppleDrop(page: Page, other: Page) {
     const sample = await dropTestApple(other, apple)
     await takeLooseApple(other, sample.id)
 
-    // Loose items scatter in eight directions. The observed prior drop gives the
-    // next offset so ordinary movement can stage the apple in front of the cutter.
-    const angle = (((Number(sample.id.split('_').at(-1)) + 1) % 8) * Math.PI) / 4
-    const offset = { x: Math.cos(angle) * 18, y: Math.sin(angle) * 18 }
-    await page.bringToFront()
-    const { key, position, axis } = await faceTestTree(page, offset, initial())
-    const destination = {
+    const offset = nextDropOffset(sample.id)
+    const rejected: Array<{ key: string; staged: boolean; live: unknown }> = []
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+        await page.bringToFront()
+        const { key, position, facing } = await faceTestTree(
+            page,
+            offset,
+            initial(),
+            rejected.map(({ key }) => key)
+        )
+        const axis = facingAxes[facing]
+        const target = appleDropDestination(position, axis, offset)
+        const staged = await stageAppleCarrier(other, target, axis)
+        const live = await readTreeStance(page, key)
+        if (
+            staged &&
+            live.phase === 'ready' &&
+            live.remaining >= 2 &&
+            live.facing === facing &&
+            live.focus === key
+        ) {
+            return { apple, chestPosition, key, helperId, previousDrop: sample.id }
+        }
+        rejected.push({ key, staged, live })
+    }
+    throw new Error(`No live tree facing the cutter after staging: ${JSON.stringify(rejected)}`)
+}
+
+function appleDropDestination(position: Vector2, axis: Vector2, offset: Vector2): Vector2 {
+    return {
         x: position.x + axis.x * 3 - offset.x,
         y: position.y + axis.y * 3 - offset.y,
     }
-    await stageAppleCarrier(other, destination, axis)
-    return { apple, chestPosition, key, helperId, destination }
 }
 
-async function stageAppleCarrier(page: Page, destination: Vector2, axis: Vector2): Promise<void> {
+function nextDropOffset(previousDrop: string): Vector2 {
+    // Loose items scatter in eight directions based on the observed drop sequence.
+    const angle = (((Number(previousDrop.split('_').at(-1)) + 1) % 8) * Math.PI) / 4
+    return { x: Math.cos(angle) * 18, y: Math.sin(angle) * 18 }
+}
+
+async function readTreeStance(page: Page, key: string) {
+    return page.evaluate((key) => {
+        const state = window.__ratataTest!.getState()
+        const node = state.snapshot?.adventure?.resourceNodes.find(
+            ({ id }) => `resource:${id}` === key
+        )
+        const { position, facing } = state.player!
+        return {
+            position,
+            facing,
+            phase: node?.phase,
+            remaining: node?.remaining ?? 0,
+            focus: document.querySelector('.hotbar')?.getAttribute('data-focused-target-key'),
+        }
+    }, key)
+}
+
+async function stageAppleCarrier(
+    page: Page,
+    destination: Vector2,
+    axis: Vector2
+): Promise<boolean> {
     const map = await page.evaluate(() => window.__ratataTest!.getState().location!.map)
     for (const sideways of [32, -32, 0]) {
         const target = {
@@ -61,12 +116,12 @@ async function stageAppleCarrier(page: Page, destination: Vector2, axis: Vector2
                 target,
                 { polling: 100, timeout: 18_000 }
             )
-            return
+            return true
         } catch (error) {
             if (!(error instanceof errors.TimeoutError)) throw error
         }
     }
-    throw new Error('No staging route for the apple carrier')
+    return false
 }
 
 export async function dropForestApple(
@@ -74,7 +129,32 @@ export async function dropForestApple(
     other: Page,
     fixture: Awaited<ReturnType<typeof prepareForestAppleDrop>>
 ) {
-    const { apple, key, helperId, destination } = fixture
+    const { apple, key, helperId } = fixture
+    let previousDrop = fixture.previousDrop
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+        const { position, facing } = await readTreeStance(page, key)
+        const destination = appleDropDestination(
+            position,
+            facingAxes[facing],
+            nextDropOffset(previousDrop)
+        )
+        await moveAppleCarrier(page, other, helperId, destination)
+        const dropped = await dropTestApple(other, apple)
+        const geometry = await appleContestGeometry(page, key, dropped.id)
+        if (attempt < 2 && (!geometry.closer || !geometry.facing || !geometry.reachable)) {
+            // The lumberjack can scatter other items while we stage. Aim again
+            // from the most recent apple drop, leaving the cutter untouched.
+            await takeLooseApple(other, dropped.id)
+            previousDrop = dropped.id
+            continue
+        }
+        expect(geometry).toEqual({ closer: true, facing: true, reachable: true })
+        return dropped.id
+    }
+    throw new Error('Could not stage a competing apple drop')
+}
+
+async function moveAppleCarrier(page: Page, other: Page, helperId: string, destination: Vector2) {
     await other.evaluate(
         (target) => window.__ratataTest!.send({ type: 'move_to', target }),
         destination
@@ -96,10 +176,7 @@ export async function dropForestApple(
                 { helperId, destination }
             )
         )
-        .toBeLessThanOrEqual(4)
-    const dropped = await dropTestApple(other, apple)
-    await assertAppleCompetesForFocus(page, key, dropped.id)
-    return dropped.id
+        .toBeLessThanOrEqual(1.5)
 }
 
 async function dropTestApple(page: Page, itemInstanceId: string) {
@@ -132,38 +209,45 @@ async function takeLooseApple(page: Page, worldItemId: string): Promise<void> {
     expect(result.status, result.reason).toBe('condition_met')
 }
 
-async function faceTestTree(page: Page, offset: Vector2, initial: WorldSnapshot | undefined) {
+async function faceTestTree(
+    page: Page,
+    offset: Vector2,
+    initial: WorldSnapshot | undefined,
+    rejected: string[]
+) {
     const resources = initial?.adventure?.resourceNodes ?? []
     return page.evaluate(
-        async ({ offset, resources }) => {
+        async ({ offset, resources, rejected }) => {
             const api = window.__ratataTest!
-            const start = api.getState().player!.position
+            const state = api.getState()
+            const start = state.player!.position
             const axis =
                 Math.abs(offset.x) >= Math.abs(offset.y)
                     ? { x: Math.sign(offset.x), y: 0 }
                     : { x: 0, y: Math.sign(offset.y) }
-            const facingAxes = {
-                up: { x: 0, y: -1 },
-                down: { x: 0, y: 1 },
-                left: { x: -1, y: 0 },
-                right: { x: 1, y: 0 },
-            }
-            const trees = resources
+            const live = state.snapshot?.adventure?.resourceNodes ?? []
+            const nodes = new Map([...resources, ...live].map((node) => [node.id, node]))
+            const trees = [...nodes.values()]
                 .filter(
                     (node) =>
-                        node.source === 'tree' && node.remaining >= 2 && node.bounds !== undefined
+                        node.source === 'tree' &&
+                        node.phase === 'ready' &&
+                        node.remaining >= 2 &&
+                        node.bounds !== undefined &&
+                        !rejected.includes(`resource:${node.id}`)
                 )
                 .sort(
                     (a, b) =>
+                        Number(b.treeSize === 'adult') - Number(a.treeSize === 'adult') ||
                         Math.hypot(a.position.x - start.x, a.position.y - start.y) -
-                        Math.hypot(b.position.x - start.x, b.position.y - start.y)
+                            Math.hypot(b.position.x - start.x, b.position.y - start.y)
                 )
             const attempts: unknown[] = []
             for (const tree of trees.slice(0, 5)) {
                 const bounds = tree.bounds!
                 const point = {
-                    x: bounds.x + bounds.width / 2 - axis.x * (bounds.width / 2 + 26),
-                    y: bounds.y + bounds.height / 2 - axis.y * (bounds.height / 2 + 26),
+                    x: bounds.x + bounds.width / 2 - axis.x * (bounds.width / 2 + 40),
+                    y: bounds.y + bounds.height / 2 - axis.y * (bounds.height / 2 + 40),
                 }
                 const reached = await api.navigate(point, { timeoutMs: 22_000, tolerance: 6 })
                 if (reached.status !== 'arrived') {
@@ -179,16 +263,16 @@ async function faceTestTree(page: Page, offset: Vector2, initial: WorldSnapshot 
                 const focus = document
                     .querySelector('.hotbar')
                     ?.getAttribute('data-focused-target-key')
-                if (focus === key) return { key, axis: facingAxes[facing], position }
+                if (focus === key) return { key, facing, position }
                 attempts.push({ tree: tree.id, point, position, facing, focus })
             }
             throw new Error(`No tree suitable for a facing drop: ${JSON.stringify(attempts)}`)
         },
-        { offset, resources }
+        { offset, resources, rejected }
     )
 }
 
-async function assertAppleCompetesForFocus(page: Page, key: string, id: string): Promise<void> {
+async function appleContestGeometry(page: Page, key: string, id: string) {
     const fixture = await page.waitForFunction(
         ({ key, id }) => {
             const observation = window.__ratataTest!.observe()
@@ -208,5 +292,5 @@ async function assertAppleCompetesForFocus(page: Page, key: string, id: string):
         },
         { key, id }
     )
-    expect(await fixture.jsonValue()).toEqual({ closer: true, facing: true, reachable: true })
+    return fixture.jsonValue()
 }

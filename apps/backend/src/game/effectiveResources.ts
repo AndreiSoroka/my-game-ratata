@@ -1,4 +1,9 @@
-import { ARTISAN_LUMBER_RULES, ARTISAN_STARS } from '@my-game-ratata/contracts'
+import {
+    ARTISAN_LUMBER_RULES,
+    ARTISAN_MINING_RULES,
+    ARTISAN_MINING_STARS,
+    ARTISAN_STARS,
+} from '@my-game-ratata/contracts'
 
 import { ashExhaustionCapacity } from './ashExhaustion'
 import type { GameCharacter } from './character'
@@ -42,5 +47,8 @@ export function effectiveMaxEnergy(actor: GameCharacter): number {
     const artisanBonus = opened.has(ARTISAN_STARS.endurance)
         ? ARTISAN_LUMBER_RULES.energyBonus
         : 0
-    return (normal + artisanBonus) * ashExhaustionCapacity(actor)
+    const minerBonus = opened.has(ARTISAN_MINING_STARS.endurance)
+        ? ARTISAN_MINING_RULES.energyBonus
+        : 0
+    return (normal + artisanBonus + minerBonus) * ashExhaustionCapacity(actor)
 }

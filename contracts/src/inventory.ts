@@ -126,7 +126,7 @@ export const ITEM_DEFINITIONS: Record<ItemId, ItemDefinition> = {
         equipmentSlots: ['weapon'],
         price: 25,
         maxDurability: 1000,
-        gathering: { stone: { energy: 5, durationMs: 2000, wear: 1 } },
+        gathering: { stone: { energy: 15, durationMs: 2000, wear: 1 } },
         fullRepairPrice: 10,
         durabilityWear: { attack: 5 },
         weapon: { minDamage: 3, maxDamage: 6 },

@@ -1,6 +1,5 @@
 import {
     FARM_PLOTS,
-    type MarketItemId,
     type WorkerActivitySnapshot,
     type WorkerWorkTarget,
 } from '@my-game-ratata/contracts'
@@ -280,23 +279,8 @@ export function hasNoRoute(actor: GameCharacter): boolean {
     return !actor.hasPath() && input.x === 0 && input.y === 0
 }
 
-export function workerDeliveryCount(
-    actor: GameCharacter,
-    itemId: MarketItemId,
-    job: string
-): number {
+export function farmerDeliveryCount(actor: GameCharacter): number {
     const reserve =
-        job === 'farmer' &&
-        itemId === 'grain' &&
-        countInventoryItem(actor.inventory, 'wheat_seed') === 0
-            ? 1
-            : 0
-    return Math.max(0, countInventoryItem(actor.inventory, itemId) - reserve)
-}
-
-export function deliveryKinds(job: string): MarketItemId[] {
-    if (job === 'lumberjack') {
-        return ['wood', 'brushwood']
-    }
-    return job === 'miner' ? ['stone', 'scrap'] : ['grain']
+        countInventoryItem(actor.inventory, 'wheat_seed') === 0 ? 1 : 0
+    return Math.max(0, countInventoryItem(actor.inventory, 'grain') - reserve)
 }

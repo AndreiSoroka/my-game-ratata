@@ -1,5 +1,6 @@
 import {
     ARTISAN_LUMBER_RULES,
+    ARTISAN_MINING_RULES,
     BACKGROUND_MASTERY_MULTIPLIER,
     CENTER_LOCATION_ID,
     FARM_GROW_MS,
@@ -49,7 +50,12 @@ export function knowledgeFactValues(): Readonly<Record<string, number>> {
         'forestry.growthMs': TREE_GROW_MS,
         'forestry.sapling.stackLimit': ITEM_DEFINITIONS.sapling.maxStack ?? 1,
         'mining.regrowthMs': STONE_REGROW_MS,
+        'mining.strikesPerStone': ARTISAN_MINING_RULES.baseStrikes,
+        'mining.handStrikesPerStone': ARTISAN_MINING_RULES.handStrikes,
+        'mining.masterStrikesPerStone': ARTISAN_MINING_RULES.masterStrikes,
         'mining.pickaxe.energy': pickaxe.energy,
+        'mining.pickaxe.economyEnergy':
+            pickaxe.energy * ARTISAN_MINING_RULES.energyMultiplier,
         'mining.pickaxe.durationMs': pickaxe.durationMs,
         'mining.pickaxe.wear': pickaxe.wear,
         'farming.growthMs': FARM_GROW_MS,

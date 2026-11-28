@@ -1,21 +1,19 @@
-import {
-    CENTER_LOCATION_ID,
-    type MarketItemId,
-    quoteMarketTrade,
-} from '@my-game-ratata/contracts'
+import { CENTER_LOCATION_ID, quoteMarketTrade } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import type { CharacterController } from './controllers'
+import { stopFieldWorkEnergyWait } from './fieldWorkRecovery'
 import type { GameRoom } from './room'
 import { canPerformSkillAction } from './skillProgression'
-import { stopTreeEnergyWait } from './treeWorkRecovery'
 import { recordWorkerActivity } from './workerActivityState'
-import { workerDecisionMs } from './workerCommands'
-import { executeWorkerAdventure } from './workerCommands'
-import { deliveryKinds, workerDeliveryCount, WorkerFarm } from './workerFarm'
-import { WorkerGather } from './workerGather'
-import { WorkerLumberjack } from './workerLumberjack'
-import { approachCharacter, fleeWorker } from './workerNavigation'
+import { executeWorkerAdventure, workerDecisionMs } from './workerCommands'
+import { farmerDeliveryCount, WorkerFarm } from './workerFarm'
+import { WorkerFieldSupplier } from './workerFieldSupplier'
+import {
+    approachCharacter,
+    fleeWorker,
+    type WorkerFieldRoute,
+} from './workerNavigation'
 import { repairWorker } from './workerRepair'
 import { resourceWorkTarget } from './workerRequestData'
 import type { WorkerJob } from './workerSpawns'
@@ -26,10 +24,12 @@ export class EconomyWorkerController implements CharacterController {
     private initialized = false
     private readonly farming = new WorkerFarm()
     private requestIndex = 0
-    private readonly lumberjack = new WorkerLumberjack()
-    private readonly gathering = new WorkerGather()
+    private readonly supplier: WorkerFieldSupplier | undefined
 
-    public constructor(private readonly job: WorkerJob) {}
+    public constructor(private readonly job: WorkerJob) {
+        this.supplier =
+            job === 'farmer' ? undefined : new WorkerFieldSupplier(job)
+    }
 
     public update(actor: GameCharacter, room: GameRoom, now: number): void {
         const service = room.adventureForWorkers()
@@ -42,12 +42,14 @@ export class EconomyWorkerController implements CharacterController {
         }
         this.nextDecisionAt = now + workerDecisionMs
         if (this.interrupted(actor, room, now)) {
-            stopTreeEnergyWait(actor, 'lumberjack', now)
+            if (this.job !== 'farmer') {
+                stopFieldWorkEnergyWait(actor, this.job, now)
+            }
             return
         }
-        if (this.job === 'lumberjack') {
-            this.lumberjack.update(actor, room, now, () =>
-                this.repair(actor, room, now)
+        if (this.supplier !== undefined) {
+            this.supplier.update(actor, room, now, (route) =>
+                this.repair(actor, room, now, route)
             )
             return
         }
@@ -57,11 +59,7 @@ export class EconomyWorkerController implements CharacterController {
         if (this.repair(actor, room, now)) {
             return
         }
-        if (this.job === 'farmer') {
-            this.farming.update(actor, room, now)
-        } else {
-            this.gathering.update(actor, room, now)
-        }
+        this.farming.update(actor, room, now)
     }
 
     private deliver(
@@ -69,22 +67,18 @@ export class EconomyWorkerController implements CharacterController {
         room: GameRoom,
         now: number
     ): boolean {
-        const kinds = deliveryKinds(this.job)
         const merchant = room.getCharacter('npc_merchant_1')
         const market = room
             .adventureForWorkers()
             .economy.snapshot(merchant?.locationId ?? CENTER_LOCATION_ID, now)
-        const deliveryCount = (itemId: MarketItemId) =>
-            workerDeliveryCount(actor, itemId, this.job)
-        const row = kinds
-            .map((id) => market?.rows.find((row) => row.itemId === id))
-            .find(
-                (candidate) =>
-                    candidate !== undefined &&
-                    deliveryCount(candidate.itemId) > 0 &&
-                    candidate.stock < candidate.capacity
-            )
-        if (row === undefined || this.waitForBatch(actor, room)) {
+        const available = farmerDeliveryCount(actor)
+        const row = market?.rows.find((entry) => entry.itemId === 'grain')
+        if (
+            row === undefined ||
+            available === 0 ||
+            row.stock >= row.capacity ||
+            this.waitForBatch(actor, room)
+        ) {
             return false
         }
         if (merchant?.alive !== true) {
@@ -111,11 +105,7 @@ export class EconomyWorkerController implements CharacterController {
         if (!approachCharacter(actor, room, merchant)) {
             return true
         }
-        const itemId = row.itemId
-        const quantity = Math.min(
-            deliveryCount(itemId),
-            row.capacity - row.stock
-        )
+        const quantity = Math.min(available, row.capacity - row.stock)
         const total = quoteMarketTrade(row, 'sell', quantity)
         if (total === null) {
             this.nextDecisionAt = now + 5000
@@ -128,7 +118,7 @@ export class EconomyWorkerController implements CharacterController {
                 type: 'market_trade',
                 npcId: merchant.id,
                 side: 'sell',
-                itemId,
+                itemId: row.itemId,
                 quantity,
                 expectedTotal: total,
                 requestId: this.requestId(actor),
@@ -140,16 +130,24 @@ export class EconomyWorkerController implements CharacterController {
 
     private waitForBatch(actor: GameCharacter, room: GameRoom): boolean {
         return (
-            this.job === 'farmer' &&
             this.farming.remaining > 0 &&
             room.adventureForWorkers().farmSupply.workSchedule(actor.id)
                 .stop === undefined
         )
     }
 
-    private repair(actor: GameCharacter, room: GameRoom, now: number): boolean {
-        const delay = repairWorker(actor, room, now, () =>
-            this.requestId(actor)
+    private repair(
+        actor: GameCharacter,
+        room: GameRoom,
+        now: number,
+        route?: WorkerFieldRoute
+    ): boolean {
+        const delay = repairWorker(
+            actor,
+            room,
+            now,
+            () => this.requestId(actor),
+            route
         )
         if (delay === undefined) {
             return false
@@ -183,26 +181,16 @@ export class EconomyWorkerController implements CharacterController {
             this.farming.reconcile(actor, room)
         }
         const target =
-            this.job === 'farmer'
+            this.supplier === undefined
                 ? this.farming.target
-                : resourceWorkTarget(
-                      this.job === 'lumberjack'
-                          ? this.lumberjack.selected
-                          : this.gathering.selected
-                  )
+                : resourceWorkTarget(this.supplier.selected)
         return room.workerRequests.updateWorker(
             actor,
             this.job,
             room,
             now,
             target,
-            (message) => {
-                this.lumberjack.clearWorksite()
-                this.gathering.selected = undefined
-                if (this.job === 'miner' && message.type === 'gather') {
-                    this.gathering.recordProbe(actor, room, message.nodeId, now)
-                }
-            }
+            () => this.supplier?.clearWorksite()
         )
     }
 

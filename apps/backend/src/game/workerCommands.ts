@@ -14,12 +14,15 @@ export function completedResourceWork(
     source: AdventureResourceNode['source'],
     result: AdventureActionResult
 ): boolean {
+    const material =
+        source === 'tree' ? 'wood' : source === 'stone' ? 'stone' : undefined
     return (
         result.accepted &&
-        (source !== 'tree' ||
+        (material === undefined ||
             result.events.some(
                 (event) =>
-                    event.kind === 'resource_gather' && event.itemId === 'wood'
+                    event.kind === 'resource_gather' &&
+                    event.itemId === material
             ))
     )
 }

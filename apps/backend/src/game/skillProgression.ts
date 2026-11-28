@@ -1,4 +1,5 @@
 import {
+    type ArtisanBranch,
     backgroundMasteryRewardMicros,
     type ConstellationId,
     constellationIds,
@@ -16,6 +17,7 @@ import {
 } from '@my-game-ratata/contracts'
 
 import { ashTargetCastInProgress } from './abilityState'
+import { awardArtisanPractice } from './artisanPractice'
 import type { GameCharacter } from './character'
 import { canWalkDuringPrayer } from './combatMovement'
 import {
@@ -41,6 +43,8 @@ export interface MasteryPractice {
 export interface CharacterProgression {
     constellations: CharacterConstellations
     masteries: Record<ConstellationId, MasteryPractice>
+    /** Original Artisan experience belongs to wood until the first tracked award. */
+    artisanPractice?: Record<ArtisanBranch, bigint>
     rewardReceipts: Set<string>
     patron: DeityId
     magicChaptersRead: number
@@ -104,6 +108,7 @@ export interface MasteryAwardOptions {
     receiptId?: string | undefined
     evidence?: string[] | undefined
     factors?: Readonly<Record<ConstellationId, number>> | undefined
+    artisanBranch?: ArtisanBranch
 }
 interface ResolvedMasteryAward {
     id: ConstellationId
@@ -156,9 +161,12 @@ function applyMasteryAwards(
     if (options.receiptId !== undefined) {
         actor.progression.rewardReceipts.add(options.receiptId)
     }
-    const events = awards.flatMap(({ id, micros }) =>
-        applyMasteryAward(actor, id, micros)
-    )
+    const events = awards.flatMap(({ id, micros }) => {
+        if (id === 'artisan' && options.artisanBranch !== undefined) {
+            awardArtisanPractice(actor, options.artisanBranch, micros)
+        }
+        return applyMasteryAward(actor, id, micros)
+    })
     if (actor.progression.constellations.dormant.size > 0) {
         reconcileConstellationLevels(actor)
     } else {
@@ -228,7 +236,7 @@ function applyMasteryAward(
     while (mastery.experience >= masteryThreshold(mastery.level)) {
         mastery.experience -= masteryThreshold(mastery.level)
         mastery.level += 1
-        if (mastery.level > previousHighestLevel) {
+        if (id !== 'artisan' && mastery.level > previousHighestLevel) {
             state.credits[id] += 1
         }
         events.push({

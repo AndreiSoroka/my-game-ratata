@@ -151,3 +151,41 @@ describe('scenario authoring and save validation', () => {
         ).toBe(false)
     })
 })
+
+it('mines a full stone deposit by default and preserves numeric and scrap presets', () => {
+    const build = (
+        parameters: Parameters<typeof buildScenarioFromTemplate>[3]
+    ) =>
+        buildScenarioFromTemplate('miner', 'miner', 'Miner', {
+            workMarkerId: 'grove',
+            storageMarkerId: 'store',
+            ...parameters,
+        })
+    const defaultMiner = build({})
+    expect(defaultMiner.main[1]).toMatchObject({
+        kind: 'gather',
+        resource: 'stone',
+        amount: 'depleted',
+    })
+    expect(defaultMiner.main[3]).toMatchObject({
+        kind: 'deposit',
+        mode: 'acquired',
+        itemIds: ['stone'],
+    })
+    expect(defaultMiner.sequences[0]?.steps[1]).toMatchObject({
+        kind: 'deposit',
+        mode: 'acquired',
+    })
+    expect(build({ amount: 2 }).main[1]).toMatchObject({
+        resource: 'stone',
+        amount: 2,
+    })
+    expect(build({ resource: 'scrap' }).main[1]).toMatchObject({
+        resource: 'scrap',
+        amount: 3,
+    })
+    expect(build({ resource: 'scrap', amount: 5 }).main[1]).toMatchObject({
+        resource: 'scrap',
+        amount: 5,
+    })
+})

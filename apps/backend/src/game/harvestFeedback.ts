@@ -20,7 +20,9 @@ export function gatherResultText(
         ? ' Инструмент сломан — кузнец сможет починить.'
         : ''
     if (!complete) {
-        return `Дерево надрублено.${toolNotice}`
+        const progress =
+            node.source === 'stone' ? 'Залежь надколота.' : 'Дерево надрублено.'
+        return `${progress}${toolNotice}`
     }
     const reward =
         operation === 'cut_sapling'
@@ -34,24 +36,30 @@ export function gatherResultText(
     return `${reward}${node.phase === 'stump' ? ' Остался пень.' : ''}${toolNotice}`
 }
 
-export function treeChopEvent(
+export function fieldStrikeEvent(
     actor: GameCharacter,
-    node: AdventureResourceNode,
-    logCompleted: boolean
+    node: AdventureResourceNode & { source: 'tree' | 'stone' },
+    yieldCompleted: boolean
 ): GameEventPayload {
-    return {
-        kind: 'tree_chop',
+    const shared = {
         actorId: actor.id,
         audienceIds: [actor.id],
         objectId: node.id,
         locationId: node.locationId,
         position: { ...node.position },
-        amount: logCompleted ? 1 : 0,
-        treeChop: {
-            profile: node.treeProfile ?? node.visual ?? 'forest',
-            ...(node.propId === undefined ? {} : { propId: node.propId }),
-        },
+        amount: yieldCompleted ? 1 : 0,
     }
+    const artwork = node.propId === undefined ? {} : { propId: node.propId }
+    return node.source === 'stone'
+        ? { ...shared, kind: 'stone_mine', stoneMine: artwork }
+        : {
+              ...shared,
+              kind: 'tree_chop',
+              treeChop: {
+                  ...artwork,
+                  profile: node.treeProfile ?? node.visual ?? 'forest',
+              },
+          }
 }
 
 export function successfulGatherEvents(

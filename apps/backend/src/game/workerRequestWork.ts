@@ -8,12 +8,15 @@ import type {
 
 import type { AdventureActionResult } from './adventureTrading'
 import type { GameCharacter } from './character'
+import {
+    stopFieldWorkEnergyWait,
+    waitForFieldWorkEnergy,
+} from './fieldWorkRecovery'
 import type { GatherInspection } from './harvestWork'
 import { countInventoryItem } from './inventory'
 import { distance } from './math'
 import { resourceApproach, resourceReachable } from './resourcePlacement'
 import type { GameRoom } from './room'
-import { stopTreeEnergyWait, waitForTreeEnergy } from './treeWorkRecovery'
 import { completedResourceWork, workerDecisionMs } from './workerCommands'
 import { approach } from './workerNavigation'
 import { WORKER_REQUEST_RADIUS } from './workerRequestData'
@@ -161,7 +164,7 @@ function gatherStep(
     if (check.status !== 'ready') {
         return unavailableGatherStep(actor, check, now)
     }
-    stopTreeEnergyWait(actor, 'trial', now)
+    stopFieldWorkEnergyWait(actor, 'trial', now)
     const result = perform({ type: 'gather', nodeId: node.id })
     return {
         done: completedResourceWork(node.source, result),
@@ -175,14 +178,14 @@ function unavailableGatherStep(
     now: number
 ): WorkerStepResult {
     if (check.status === 'energy') {
-        waitForTreeEnergy(actor, 'trial', now, workerDecisionMs)
+        waitForFieldWorkEnergy(actor, 'trial', now, workerDecisionMs)
         return {
             done: false,
             reason: check.reason ?? 'Восстанавливаю силы.',
             block: 'break',
         }
     }
-    stopTreeEnergyWait(actor, 'trial', now)
+    stopFieldWorkEnergyWait(actor, 'trial', now)
     return {
         done: false,
         reason:
@@ -302,5 +305,5 @@ export const WORKER_WORK_ADAPTERS: ReadonlyMap<string, WorkerWorkAdapter> =
     new Map([
         ['farmer', farmer],
         ['lumberjack', gatherAdapter(['wood'])],
-        ['miner', gatherAdapter(['stone', 'scrap'])],
+        ['miner', gatherAdapter(['stone'])],
     ])

@@ -24,7 +24,7 @@ import { resetMartyrStreak } from './martyr'
 import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
 import { availableGold } from './rewardReservations'
-import { isIssuedLumberjackEquipment } from './workerEquipment'
+import { isIssuedFieldWorkerEquipment } from './workerEquipment'
 
 export interface AdventureActionResult {
     accepted: boolean
@@ -298,7 +298,7 @@ function repairCharge(
     actor: GameCharacter,
     item: InventoryItemInstance
 ): number {
-    return isIssuedLumberjackEquipment(actor, item) ? 0 : itemRepairPrice(item)
+    return isIssuedFieldWorkerEquipment(actor, item) ? 0 : itemRepairPrice(item)
 }
 function rejected(error: string): AdventureActionResult {
     return { accepted: false, error, events: [] }

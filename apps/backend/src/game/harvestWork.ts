@@ -8,21 +8,21 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { PlayerAdventure } from './adventureState'
-import { recordWoodHarvest } from './artisanProgression'
+import { recordStoneHarvest, recordWoodHarvest } from './artisanProgression'
 import type { GameCharacter } from './character'
 import { hasStar } from './constellations'
 import { effectiveMaxEnergy } from './effectiveResources'
 import {
+    fieldStrikeEvent,
     gatherResultText,
     successfulGatherEvents,
-    treeChopEvent,
 } from './harvestFeedback'
 import {
     commitGatherYield,
     completeGatherOperation,
     gatheringTool,
     harvestOutputs,
-    isStandingTreeHarvest,
+    isFieldStrikeHarvest,
     operationMatches,
 } from './harvestRules'
 import {
@@ -33,13 +33,13 @@ import {
 import { resetMartyrStreak } from './martyr'
 export { STONE_REGROW_MS, stumpBounds, TREE_GROW_MS } from './harvestRules'
 
+import { recordFieldWorkSwing } from './fieldWorkRecovery'
 import { wearItem } from './itemDurability'
 import type { NavigationService } from './navigation'
 import { setNotice } from './notices'
 import { resourceApproach, resourceReachable } from './resourcePlacement'
 import { recordLifeWorkSpend } from './resourcePractice'
 import { canPerformSkillAction } from './skillProgression'
-import { recordTreeSwing } from './treeWorkRecovery'
 
 const workLocks = new WeakMap<GameCharacter, number>()
 export interface GatherInspection {
@@ -94,8 +94,11 @@ export function inspectGather(
     if (work === undefined) {
         return stop(missingToolText(actor, operation), 'tool')
     }
-    const treeCut = isStandingTreeHarvest(node, operation)
-    const energyRefusal = workEnergyRefusal(actor, work.energy, treeCut)
+    const energyRefusal = workEnergyRefusal(
+        actor,
+        work.energy,
+        isFieldStrikeHarvest(node, operation)
+    )
     if (energyRefusal !== undefined) {
         return stop(energyRefusal, 'energy')
     }
@@ -119,16 +122,16 @@ export function inspectGather(
 function workEnergyRefusal(
     actor: GameCharacter,
     paid: number,
-    treeCut: boolean
+    fieldStrike: boolean
 ): string | undefined {
     if (actor.energy >= paid) {
         return undefined
     }
-    if (!treeCut) {
+    if (!fieldStrike) {
         return requiredEnergyText(paid)
     }
     return effectiveMaxEnergy(actor) < paid
-        ? 'Не хватает максимального запаса сил для удара по дереву.'
+        ? 'Не хватает максимального запаса сил для работы.'
         : undefined
 }
 
@@ -138,7 +141,7 @@ function inspectNearbyWork(
     now: number,
     work: NonNullable<ReturnType<typeof gatheringTool>>
 ): GatherInspection {
-    if (gatherCoolingDown(actor, state, now)) {
+    if (now < state.gatherAllowedAt || actor.isActionLocked(now)) {
         return { status: 'cooldown' }
     }
     return actor.energy < work.energy
@@ -196,12 +199,12 @@ export function resolveGather(
     const collisionBounds = node.collisionBounds
     const broken =
         work.tool === undefined ? false : wearItem(work.tool, work.wear)
-    const treeCut = isStandingTreeHarvest(node, operation)
-    const complete = !treeCut || outputs.length > 0
-    let chop: GameEventPayload | undefined
-    if (treeCut) {
-        recordTreeSwing(actor, now, work.duration)
-        chop = treeChopEvent(actor, node, complete)
+    const fieldStrike = isFieldStrikeHarvest(node, operation)
+    const complete = !fieldStrike || outputs.length > 0
+    let strike: GameEventPayload | undefined
+    if (fieldStrike) {
+        recordFieldWorkSwing(actor, now, work.duration)
+        strike = fieldStrikeEvent(actor, node, complete)
     }
     if (complete) {
         completeGatherOperation(node, operation, now)
@@ -217,14 +220,26 @@ export function resolveGather(
         text,
         collisionBounds
     )
-    if (chop !== undefined) {
+    if (strike !== undefined) {
         if (complete) {
-            dropTreeLoot(actor, node, drops)
-            events.push(...recordWoodHarvest(actor, node.remaining === 0, now))
+            events.push(...recordFieldYield(actor, node, now, drops))
         }
-        events.push(chop)
+        events.push(strike)
     }
     return events
+}
+
+function recordFieldYield(
+    actor: GameCharacter,
+    node: AdventureResourceNode,
+    now: number,
+    drops?: HarvestDrops
+): GameEventPayload[] {
+    if (node.source === 'stone') {
+        return recordStoneHarvest(actor, node.remaining === 0, now)
+    }
+    dropTreeLoot(actor, node, drops)
+    return recordWoodHarvest(actor, node.remaining === 0, now)
 }
 
 function dropTreeLoot(
@@ -287,11 +302,4 @@ function gatherActorAvailable(
         actor.stunUntil <= now &&
         actor.locationId === node.locationId
     )
-}
-function gatherCoolingDown(
-    actor: GameCharacter,
-    state: PlayerAdventure,
-    now: number
-): boolean {
-    return now < state.gatherAllowedAt || actor.isActionLocked(now)
 }

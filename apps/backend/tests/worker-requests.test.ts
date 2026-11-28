@@ -86,7 +86,9 @@ describe('ordinary worker verification trips', () => {
             ).not.toBeNull()
             test.until(() => test.current().stage === 'ready')
             expect(test.worker.locationId).toBe(CENTER_LOCATION_ID)
-            expect(test.commands).toHaveLength(job === 'lumberjack' ? 3 : 1)
+            expect(test.commands).toHaveLength(
+                job === 'lumberjack' ? 3 : job === 'miner' ? 4 : 1
+            )
             expect(test.commands[0]?.message.type).toBe(
                 job === 'farmer' ? 'farm_action' : 'gather'
             )

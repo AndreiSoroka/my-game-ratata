@@ -288,7 +288,7 @@ export class WorkerRequestService {
             now,
             (worker, message, context, at) => {
                 const result = this.perform(worker, message, context, at)
-                if (result.accepted) {
+                if (result.accepted && message.type !== 'repair_items') {
                     onWork?.(message)
                 }
                 return result

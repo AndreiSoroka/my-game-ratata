@@ -133,6 +133,22 @@ it('drops cached resource state on map disposal and retains full-list removal be
     expect(current.kill).toHaveBeenCalledOnce()
 })
 
+it('anchors a mining caption above the authored rock or the observed deposit position', () => {
+    const { view, bitmap, graphics } = fixture()
+    view.setProps(
+        [{ id: 'rock', bitmap, x: 60, y: 48, baseY: 80, width: 16, height: 16 }],
+        graphics
+    )
+    const event = { kind: 'stone_mine', amount: 0, position: { x: 68, y: 80 } } as const
+    expect(view.gatherCaption({ ...event, stoneMine: { propId: 'rock' } })).toMatchObject({
+        captionAnchor: { x: 68, y: 46 },
+    })
+    expect(view.gatherCaption({ ...event, amount: 1 })).toMatchObject({
+        captionAnchor: { x: 68, y: 54 },
+    })
+    expect(view.gatherCaption({ ...event, amount: 2 })).toBeUndefined()
+})
+
 it.each(['apple', 'pine'] as const)(
     'renders a %s tree fallback with its own profile art',
     (profile) => {

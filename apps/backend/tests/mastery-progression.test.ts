@@ -302,7 +302,7 @@ describe('authoritative mastery crossover', () => {
         })
     })
     it.each(['network_player', 'scripted', 'mob1'] as const)(
-        'uses the same crossover and retained openings for all nine constellations with %s control',
+        'uses the same mastery curve and retains ordinary openings with %s control',
         (controllerKind) => {
             for (const constellationId of constellationIds) {
                 const actor = abilityHero('cleric', 'humanoid', controllerKind)
@@ -319,6 +319,7 @@ describe('authoritative mastery crossover', () => {
                     receiptId: `crossover:${controllerKind}:${constellationId}`,
                 }
                 const events = awardMasteries(actor, awards, options)
+                const openings = constellationId === 'artisan' ? 0 : 9
                 expect(actor.progression.masteries[constellationId]).toEqual({
                     level: 9,
                     experience: xp('17.125'),
@@ -328,14 +329,14 @@ describe('authoritative mastery crossover', () => {
                 ).toHaveLength(9)
                 expect(
                     actor.progression.constellations.credits[constellationId]
-                ).toBe(9)
+                ).toBe(openings)
                 expect(awardMasteries(actor, awards, options)).toEqual([])
                 expect(
                     actor.progression.masteries[constellationId].experience
                 ).toBe(xp('17.125'))
                 expect(
                     actor.progression.constellations.credits[constellationId]
-                ).toBe(9)
+                ).toBe(openings)
             }
         }
     )

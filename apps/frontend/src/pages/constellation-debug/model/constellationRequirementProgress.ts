@@ -1,4 +1,6 @@
 import {
+    ARTISAN_BRANCH_NAMES,
+    artisanBranchForStar,
     type ConstellationId,
     createMasteryLevels,
     type HeroClass,
@@ -7,7 +9,11 @@ import {
 
 import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
 import { minimumConstellationLevel } from '../../../../../backend/src/game/constellationRequirements'
-import { constellationBuildLevels, constellationStarPlan } from './constellationMasteryPlan'
+import {
+    artisanBuildRank,
+    constellationBuildLevels,
+    constellationStarPlan,
+} from './constellationMasteryPlan'
 
 export interface ConstellationLevelRequirement {
     id: ConstellationId
@@ -25,6 +31,20 @@ export function constellationRequirementProgress(
 ): ConstellationLevelRequirement[] | undefined {
     const node = fullConstellationCatalog.find((entry) => entry.id === nodeId)
     if (!node) return undefined
+    const branch = artisanBranchForStar(nodeId)
+    if (branch !== undefined) {
+        const required = minimumConstellationLevel(nodeId, heroClass)
+        const current = artisanBuildRank(activeIds, branch)
+        return [
+            {
+                id: 'artisan',
+                name: ARTISAN_BRANCH_NAMES[branch],
+                required,
+                current,
+                satisfied: current >= required,
+            },
+        ]
+    }
     const minimum = createMasteryLevels()
     for (const id of constellationStarPlan(nodeId, heroClass).ids) {
         const ancestor = fullConstellationCatalog.find((entry) => entry.id === id)!
