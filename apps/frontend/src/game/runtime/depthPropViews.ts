@@ -1,5 +1,7 @@
 import type {
     AdventureResourceNode,
+    GameEventPayload,
+    Vector2,
     ViewportBounds,
     WorldGraveSnapshot,
 } from '@my-game-ratata/contracts'
@@ -27,6 +29,24 @@ export class DepthPropViews {
         for (const prop of props) {
             this.actors.set(prop.id, this.create(prop.bitmap, prop.x, prop.y, prop.baseY))
         }
+    }
+
+    public treeCaptionPosition(
+        position: Vector2,
+        tree: NonNullable<GameEventPayload['treeChop']>
+    ): Vector2 {
+        const prop = tree.propId === undefined ? undefined : this.actors.get(tree.propId)
+        if (prop) return { x: prop.pos.x + prop.width / 2, y: prop.pos.y - 2 }
+        const height = this.graphics?.[tree.profile]?.height ?? 64
+        return { x: position.x, y: position.y + 6 - height }
+    }
+
+    public treeCaption(
+        event: GameEventPayload
+    ): { position: Vector2; captionAnchor: Vector2 } | undefined {
+        const { amount, position, treeChop } = event
+        if (!position || !treeChop || (amount !== 0 && amount !== 1)) return undefined
+        return { position, captionAnchor: this.treeCaptionPosition(position, treeChop) }
     }
 
     public dispose(): void {

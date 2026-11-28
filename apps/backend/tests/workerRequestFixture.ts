@@ -88,6 +88,9 @@ export class WorkerSimulation {
                     : [this.node, ...(options.additionalSources ?? [])],
             worldObjects: [],
         })
+        this.adventure.setWorkPermission((actor, message) =>
+            this.requests.allowsWork(actor.id, message)
+        )
         this.worker = actor(
             options.workerIdentity?.id ?? 'worker',
             plot.locationId,

@@ -164,7 +164,9 @@ it('uses one chop sound per strike, including the strike with multiple outputs',
     }
     for (const outputCount of [1, 1, 3]) {
         const events = gather()
-        expect(events).toHaveLength(outputCount)
+        expect(
+            events.filter((event) => event.kind !== 'tree_chop')
+        ).toHaveLength(outputCount)
         const cues = events.flatMap(
             (event) => projectWorldSound(event, view) ?? []
         )

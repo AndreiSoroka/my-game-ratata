@@ -78,6 +78,26 @@ describe('occupied slots and quantity boundaries', () => {
         expect(grainBag).toEqual(before)
     })
 
+    it.each(['sapling', 'wheat_seed'] as const)(
+        'merges %s to fifteen while preserving existing instance identities',
+        (itemId) => {
+            const single = createItemInstance(itemId)
+            const stack = createItemInstance(itemId, 14)
+            const extra = createItemInstance(itemId, 16)
+            const bag = [single, stack]
+            const before = structuredClone(bag)
+            expect(addInventoryItems(bag, [extra], 2)).toBe(false)
+            expect(bag).toEqual(before)
+            expect(addInventoryItems(bag, [extra], 3)).toBe(true)
+            expect(bag.map(itemQuantity)).toEqual([15, 15, 1])
+            expect(bag.map(({ instanceId }) => instanceId)).toEqual([
+                single.instanceId,
+                stack.instanceId,
+                extra.instanceId,
+            ])
+        }
+    )
+
     it('rolls back earlier merges when a later batch item does not fit or repeats an ID', () => {
         const bag = filledBag('herbs', 8)
         const before = structuredClone(bag)

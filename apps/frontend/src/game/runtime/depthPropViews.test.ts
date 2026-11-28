@@ -14,7 +14,7 @@ interface Graphic {
     options: { width: number; height: number; draw: (context: CanvasRenderingContext2D) => void }
 }
 interface ViewActor {
-    options: { collisionType: string; pos: Vector2; z: number }
+    options: { collisionType: string; pos: Vector2; z: number; width: number }
     pos: Vector2
     z: number
     graphics: { use: ReturnType<typeof vi.fn<(graphic: Graphic) => void>>; isVisible?: boolean }
@@ -22,7 +22,13 @@ interface ViewActor {
 }
 vi.mock('excalibur', () => ({
     Actor: class {
-        public constructor(public options: ViewActor['options']) {}
+        public pos: Vector2
+        public constructor(public options: ViewActor['options']) {
+            this.pos = options.pos
+        }
+        public get width() {
+            return this.options.width
+        }
         public graphics = { use: vi.fn<(graphic: Graphic) => void>() }
         public kill = vi.fn<() => void>()
     },
@@ -83,6 +89,13 @@ it('retains omitted resource art, updates its phase on reentry and removes it on
     view.updateResources([{ ...tree, phase: 'stump', remaining: 0 }], nearby)
     const stump = actors[1]!
     expect(original.graphics.isVisible).toBe(false)
+    expect(
+        view.treeCaptionPosition(tree.position, {
+            profile: 'forest',
+            propId: 'authored-tree',
+        })
+    ).toEqual({ x: 72, y: 46 })
+    expect(view.treeCaptionPosition(tree.position, { profile: 'forest' })).toEqual({ x: 72, y: 62 })
     view.updateResources([], away)
     expect(stump.kill).not.toHaveBeenCalled()
     view.updateResources([tree], nearby)

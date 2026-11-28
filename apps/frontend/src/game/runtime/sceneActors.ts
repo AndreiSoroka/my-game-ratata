@@ -11,6 +11,7 @@ import type {
 import { BoundingBox, Engine, type ImageSource, type SpriteSheet } from 'excalibur'
 
 import type { CharacterId } from '../assets/characterCatalog'
+import { AutoActionView } from './autoActionView'
 import type { BellImages } from './bellViews'
 import { BuildingViews } from './buildingViews'
 import { CombatEffects } from './combatEffects'
@@ -29,6 +30,7 @@ import type { MotionTiming } from './ownerMotionLead'
 import type { PrayerAreaViews } from './prayerAreaViews'
 import type { PrayerPreviewHighlight } from './prayerPreviewPresentation'
 import { RouteWaypointViews } from './routeWaypointViews'
+import { isLocalDeath } from './runtimeEventFeedback'
 import type { SnapshotReference } from './runtimeSnapshotStream'
 import { SceneCharacterViews } from './sceneCharacterViews'
 import { SceneMapView } from './sceneMapActor'
@@ -53,6 +55,7 @@ export class SceneActors {
     private readonly mapView: SceneMapView
     private mapBounds = new BoundingBox()
     private localPlayerId: string | undefined
+    private readonly autoAction: AutoActionView
     private readonly statusViews: StatusViews
     private readonly footsteps: FootstepViews
     private readonly combatEffects: CombatEffects
@@ -83,6 +86,7 @@ export class SceneActors {
         this.corpseViews = new CorpseViews(engine, sheets)
         this.worldActors = new WorldSceneActors(engine, itemImages, chestImage, farmImage)
         this.statusViews = new StatusViews(engine, this.characterPosition)
+        this.autoAction = new AutoActionView(engine, itemImages, this.characterPosition)
         this.footsteps = new FootstepViews(engine, itemImages.get('boots'))
         this.combatEffects = new CombatEffects(
             engine,
@@ -91,7 +95,8 @@ export class SceneActors {
                 const position = this.gravePositions.get(target.id)
                 return position && this.isPositionVisible(position) ? { position } : undefined
             },
-            this.characterPosition
+            this.characterPosition,
+            (event) => this.depthProps.treeCaption(event)
         )
         this.characters = new SceneCharacterViews(
             engine,
@@ -105,6 +110,7 @@ export class SceneActors {
     }
 
     public clearDamage(): void {
+        this.autoAction.clear()
         this.guides.clear()
         this.characters.clearDamage()
         this.combatEffects.clear()
@@ -124,6 +130,7 @@ export class SceneActors {
         this.magicViews.dispose()
         this.prayerAreas.clear()
         this.statusViews.dispose()
+        this.autoAction.dispose()
         this.footsteps.dispose()
         this.routeWaypoints.dispose()
         this.combatTarget.dispose()
@@ -132,6 +139,7 @@ export class SceneActors {
         this.gravePositions.clear()
     }
     public showDamage(event: GameEventPayload): void {
+        if (isLocalDeath(event, this.localPlayerId)) this.autoAction.clear()
         this.interactionObjects.receive(event)
         this.combatEffects.receive(event)
         this.characters.receive(event, event.targetId === this.localPlayerId)
@@ -185,6 +193,7 @@ export class SceneActors {
             this.isCharacterVisible(character.id)
         )
         this.statusViews.sync(visibleCharacters)
+        this.autoAction.sync(player, snapshot.adventure?.resourceNodes ?? [])
         this.combatEffects.sync(visibleCharacters)
         this.prayerAreas.sync(visibleCharacters, snapshot.serverTime)
         this.placeAttachedViews()
@@ -227,7 +236,10 @@ export class SceneActors {
     public readonly setMotionTiming = (timing: MotionTiming) =>
         this.characters.setMotionTiming(timing)
     public readonly resetMotion = () => this.characters.resetMotion()
-    public readonly holdMotion = () => this.characters.holdMotion()
+    public readonly holdMotion = () => {
+        this.autoAction.clear()
+        this.characters.holdMotion()
+    }
     public readonly beginStop = (requestId: number) =>
         this.localPlayerId ? this.characters.beginStop(this.localPlayerId, requestId) : undefined
     public readonly cancelStop = () => this.characters.cancelStop()
@@ -300,6 +312,7 @@ export class SceneActors {
     }
 
     private placeAttachedViews(): void {
+        this.autoAction.reposition()
         this.statusViews.reposition()
         this.combatEffects.reposition()
         this.prayerAreas.reposition(this.characterPosition)

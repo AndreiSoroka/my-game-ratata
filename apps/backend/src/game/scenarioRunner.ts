@@ -13,6 +13,7 @@ import {
     scenarioFollowActive,
     type ScenarioRuntime,
 } from './scenarioState'
+import { stopTreeEnergyWait } from './treeWorkRecovery'
 
 /** Advances at most one semantic step; only shared domain services resolve outcomes. */
 export function advanceScenario(
@@ -160,6 +161,7 @@ function suspend(
     run: ScenarioRuntime,
     reason: 'death' | 'conversation'
 ): true {
+    stopTreeEnergyWait(actor, 'scenario', run.lastAt)
     run.snapshot.interruption = reason
     actor.clearPath()
     actor.setMoveInput({ x: 0, y: 0 })

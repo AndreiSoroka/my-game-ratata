@@ -8,7 +8,9 @@ import type { GameCharacter } from './character'
 import type { CharacterController } from './controllers'
 import type { GameRoom } from './room'
 import { canPerformSkillAction } from './skillProgression'
+import { stopTreeEnergyWait } from './treeWorkRecovery'
 import { recordWorkerActivity } from './workerActivityState'
+import { workerDecisionMs } from './workerCommands'
 import { executeWorkerAdventure } from './workerCommands'
 import { deliveryKinds, workerDeliveryCount, WorkerFarm } from './workerFarm'
 import { WorkerGather } from './workerGather'
@@ -38,8 +40,9 @@ export class EconomyWorkerController implements CharacterController {
         if (now < this.nextDecisionAt) {
             return
         }
-        this.nextDecisionAt = now + 500
+        this.nextDecisionAt = now + workerDecisionMs
         if (this.interrupted(actor, room, now)) {
+            stopTreeEnergyWait(actor, 'lumberjack', now)
             return
         }
         if (this.job === 'lumberjack') {
@@ -175,7 +178,7 @@ export class EconomyWorkerController implements CharacterController {
                 request.stage !== 'cancelled'
             )
         }
-        this.nextIncidentAt = now + 500
+        this.nextIncidentAt = now + workerDecisionMs
         if (this.job === 'farmer') {
             this.farming.reconcile(actor, room)
         }

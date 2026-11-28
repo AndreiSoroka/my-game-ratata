@@ -1,6 +1,7 @@
 import type { AdventureResourceNode, Vector2 } from '@my-game-ratata/contracts'
 import { isItemBroken } from '@my-game-ratata/contracts'
 
+import type { AdventureService } from './adventure'
 import { availableActor } from './autoActionTargets'
 import type { GameCharacter } from './character'
 import type { ControlWorld } from './controlWorld'
@@ -13,6 +14,7 @@ import {
     type WorkState,
 } from './forestWorkState'
 import { distance } from './math'
+import { stopTreeEnergyWait, waitForTreeEnergy } from './treeWorkRecovery'
 export {
     clearForestAction,
     samePendingPlant,
@@ -80,7 +82,7 @@ export function advanceForestAction(
         return false
     }
     return state.action.kind === 'gather'
-        ? advanceGather(actor, state, state.action, world, now)
+        ? advanceGather(actor, state, state.action, world, service, now)
         : advancePlant(actor, state, state.action, world, now)
 }
 function advanceGather(
@@ -88,20 +90,34 @@ function advanceGather(
     state: WorkState,
     action: Extract<ForestAction, { kind: 'gather' }>,
     world: ControlWorld,
+    service: AdventureService,
     now: number
 ): boolean {
-    const service = world.adventureForWorkers?.()
-    if (service === undefined) {
-        return finish(actor)
-    }
     const navigation = world.navigationFor(actor)
+    const message = {
+        type: 'gather',
+        nodeId: action.nodeId,
+        operation: gatherOperation(action),
+    } as const
     const inspection = service.inspectGather(
         actor,
-        action.nodeId,
-        gatherOperation(action),
+        message.nodeId,
+        message.operation,
         now,
         navigation
     )
+    if (
+        inspection.status === 'energy' &&
+        service.workIsAllowed(actor, message)
+    ) {
+        actor.clearPath()
+        actor.setMoveInput({ x: 0, y: 0 })
+        waitForTreeEnergy(actor, 'automatic', now)
+        state.waiting = 'resources'
+        state.progressAt = now
+        return true
+    }
+    stopTreeEnergyWait(actor, 'automatic', now)
     if (inspection.status === 'stop') {
         if (inspection.reason !== undefined) {
             service.reportWorkProblem(actor, inspection.reason)
@@ -112,21 +128,12 @@ function advanceGather(
         return approach(actor, state, inspection.target, world, now)
     }
     state.progressAt = now
-    state.waiting = inspection.status === 'cooldown' ? 'cooldown' : null
-    if (state.waiting !== null) {
+    if (inspection.status === 'cooldown') {
+        state.waiting = 'cooldown'
         return true
     }
-    const result = service.handleResult(
-        actor,
-        {
-            type: 'gather',
-            nodeId: action.nodeId,
-            operation: gatherOperation(action),
-        },
-        [],
-        navigation,
-        now
-    )
+    state.waiting = null
+    const result = service.handleResult(actor, message, [], navigation, now)
     publishForestEvents(world, result.events)
     if (!result.accepted) {
         return finish(actor)
@@ -135,9 +142,7 @@ function advanceGather(
     if (inspection.tool !== undefined && isItemBroken(inspection.tool)) {
         return finish(actor)
     }
-    const node = service
-        .resourceSnapshot(actor.locationId)
-        .find((entry) => entry.id === action.nodeId)
+    const node = service.resourceSnapshot(actor.locationId, action.nodeId)[0]
     // A newly created stump is a new operation, never the next automatic strike.
     if (sourceFinished(node)) {
         return finish(actor)

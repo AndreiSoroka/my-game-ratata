@@ -9,6 +9,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { RatataGame } from '../../../game/runtime/ratataGame'
 import { attackableTarget, relation } from '../../../game/ui/combatTargeting'
 import {
+    activeGatherAction,
     isWorldTargetEligible,
     nextWorldTarget,
     selectableWorldTargets,
@@ -60,7 +61,8 @@ export function useWorldTargetSelection(props: SelectionProps, effects: Selectio
         const previous = selectedKey.value
         const self = `character:${props.player.id}`
         selectedKey.value = previous === self ? undefined : self
-        if (previous && previous !== self) resetSelectedAction(previous)
+        if (previous !== self && activeGatherAction(props.player.control)) effects.cancel()
+        else if (previous && previous !== self) resetSelectedAction(previous)
         else effects.resetGesture()
     }
     function acquireAttackTarget(): string | undefined {
@@ -85,13 +87,11 @@ export function useWorldTargetSelection(props: SelectionProps, effects: Selectio
         if (selectedTarget.value && eligible(selectedTarget.value)) return true
         const invalidKey = selectedKey.value
         selectedKey.value = undefined
-        resetSelectedAction(invalidKey)
+        resetSelectedAction(invalidKey, true)
         return false
     }
-    function resetSelectedAction(key: string): void {
-        if (effects.hasPendingAttack(key) || targetedControlKey(props.player.control) === key)
-            effects.cancel()
-        else effects.resetGesture()
+    function resetSelectedAction(key: string, preserveGather = false): void {
+        resetActionForSelection(key, props.player.control, effects, preserveGather)
     }
     installSelectionLifecycle(props, state, validateSelection, resetSelectedAction)
     return {
@@ -109,6 +109,21 @@ export function useWorldTargetSelection(props: SelectionProps, effects: Selectio
         cycle,
         validateSelection,
     }
+}
+
+function resetActionForSelection(
+    key: string,
+    control: CharacterControlSnapshot | undefined,
+    effects: SelectionEffects,
+    preserveGather: boolean
+): void {
+    const owned = targetedControlKey(control) === key
+    if (
+        effects.hasPendingAttack(key) ||
+        (owned && (!preserveGather || !activeGatherAction(control)))
+    )
+        effects.cancel()
+    else effects.resetGesture()
 }
 
 function nearestAttackTarget(
@@ -200,12 +215,13 @@ function installSelectionLifecycle(
     props: SelectionProps,
     state: ReturnType<typeof createSelectionState>,
     validateSelection: () => boolean,
-    resetSelectedAction: (key: string) => void
+    resetSelectedAction: (key: string, preserveGather?: boolean) => void
 ): void {
     const { candidates, grave, focusedTarget, selectedKey } = state
     watch([candidates, () => props.player], validateSelection)
     watch([() => focusedTarget.value?.key, selectedKey], ([key, pinned], [previous, wasPinned]) => {
-        if (!pinned && !wasPinned && previous && previous !== key) resetSelectedAction(previous)
+        if (!pinned && !wasPinned && previous && previous !== key)
+            resetSelectedAction(previous, true)
     })
     watch(
         [() => grave.value?.id, () => grave.value?.phase],

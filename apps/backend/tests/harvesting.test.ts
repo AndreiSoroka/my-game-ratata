@@ -20,7 +20,7 @@ it('uses authored gathering capabilities for a crafted stone axe', () => {
     const energy = f.actor.energy
     expect(f.gather()[0]?.kind).toBe('notice')
     expect(itemDurability(tool)).toBe(99)
-    expect(f.actor.energy).toBe(energy - 10)
+    expect(f.actor.energy).toBe(energy - 15)
     f.clock.now = 1_999
     expect(f.gather()).toEqual([])
     f.clock.now = 2_000
@@ -31,7 +31,7 @@ it('uses authored gathering capabilities for a crafted stone axe', () => {
 
 describe('shared authoritative logging and mining', () => {
     it.each([
-        ['tree', 9, 'notice', 8],
+        ['tree', 13.5, 'notice', 8],
         ['stone', 4.5, 'resource_gather', 7],
     ] as const)(
         'validates and charges the discounted cost for %s work',
@@ -71,7 +71,9 @@ describe('shared authoritative logging and mining', () => {
         }
         expect(itemDurability(tool)).toBe(976)
         expect(countInventoryItem(f.actor.inventory, 'wood')).toBe(8)
-        expect(countInventoryItem(f.actor.inventory, 'sapling')).toBe(2)
+        expect(
+            f.actor.inventory.filter((item) => item.itemId === 'sapling')
+        ).toMatchObject([{ quantity: 2 }])
         expect(countInventoryItem(f.actor.inventory, 'brushwood')).toBe(1)
         expect(f.resources.snapshot()[0]).toMatchObject({
             phase: 'stump',
@@ -93,7 +95,7 @@ describe('shared authoritative logging and mining', () => {
         const energy = f.actor.energy
         f.gather()
         expect(itemDurability(sword)).toBe(180)
-        expect(f.actor.energy).toBe(energy - 10)
+        expect(f.actor.energy).toBe(energy - 20)
         f.clock.now = 3_999
         expect(f.gather()).toEqual([])
         f.clock.now = 4_000
@@ -120,7 +122,6 @@ describe('shared authoritative logging and mining', () => {
         expect(f.actor.energy).toBe(energy)
         expect(itemDurability(weapon(f.actor))).toBe(1_000)
         expect(f.resources.snapshot()[0]?.remaining).toBe(1)
-        f.actor.inventory.pop()
         f.actor.inventory.pop()
         for (let index = 0; index < 3; index++) {
             f.gather()
@@ -221,9 +222,9 @@ describe('harvest refusal and shared source state', () => {
 
 describe('artisan logging', () => {
     it.each([
-        [ARTISAN_STARS.hand, 2, 10],
-        [ARTISAN_STARS.economy, 2, 7],
-        [ARTISAN_STARS.oneStrike, 1, 7],
+        [ARTISAN_STARS.hand, 2, 15],
+        [ARTISAN_STARS.economy, 2, 10.5],
+        [ARTISAN_STARS.oneStrike, 1, 10.5],
     ] as const)('applies the speed and energy of %s', (star, strikes, cost) => {
         const f = fixture()
         const opened = f.actor.progression.constellations.opened
@@ -294,10 +295,7 @@ describe('free soil planting', () => {
     function planting() {
         const f = fixture()
         f.actor.position = { x: 328, y: 376 }
-        f.actor.inventory = [
-            createItemInstance('sapling'),
-            createItemInstance('sapling'),
-        ]
+        f.actor.inventory = [createItemInstance('sapling', 2)]
         const plant = () =>
             f.resources.handle(
                 f.actor,

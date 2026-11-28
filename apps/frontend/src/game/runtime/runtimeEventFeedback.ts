@@ -13,6 +13,20 @@ export function isLocalDeath(event: GameEventPayload, playerId: string | undefin
     )
 }
 
+export function shouldPresentWorldEvent(
+    event: GameEventPayload,
+    playerId: string | undefined,
+    locationId: string | undefined
+): boolean {
+    return (
+        event.kind !== 'tree_chop' ||
+        (playerId !== undefined &&
+            locationId !== undefined &&
+            event.actorId === playerId &&
+            event.locationId === locationId)
+    )
+}
+
 export function runtimeEventFeedback(
     event: GameEventPayload,
     playerId: string | undefined,

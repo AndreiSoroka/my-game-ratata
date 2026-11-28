@@ -1,8 +1,8 @@
 import type { NpcAiCoordinator } from '../ai/coordinator'
 import { advanceRoomSimulation, type SimulationContext } from './roomSimulation'
-import type { WorldClock } from './worldClock'
+import { roomTickMs, type WorldClock } from './worldClock'
 
-export const roomTickMs = 50
+export { roomTickMs } from './worldClock'
 
 /** Runs the room on logical time, without accumulating paused intervals as movement. */
 export class RoomLoop {

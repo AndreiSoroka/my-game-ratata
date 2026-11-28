@@ -1,5 +1,7 @@
 import type { WorldEmptyMode } from '@my-game-ratata/contracts'
 
+export const roomTickMs = 50
+
 /** Gameplay time excludes intervals during which the empty room is paused. */
 export class WorldClock {
     private pausedAt: number | undefined

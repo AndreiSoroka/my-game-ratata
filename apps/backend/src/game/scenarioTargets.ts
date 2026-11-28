@@ -124,7 +124,8 @@ export function visibleScenarioTargets(
     room: GameRoom,
     kind: ScenarioSearchKind,
     itemId?: ItemId,
-    now = Date.now()
+    now = Date.now(),
+    pinnedResourceId?: string
 ): ScenarioTarget[] {
     if (kind === 'enemy') {
         const target = visibleScenarioEnemy(actor, room, now)
@@ -133,15 +134,22 @@ export function visibleScenarioTargets(
             : [{ id: target.id, position: target.position, character: target }]
     }
     const navigation = room.navigationFor(actor)
-    const environment = room.scenarioEnvironment(actor)
-    const targets = environmentalTargets(actor, room, kind, itemId, now)
+    const targets = environmentalTargets(
+        actor,
+        room,
+        kind,
+        itemId,
+        now,
+        pinnedResourceId
+    )
     const visible = (point: Vector2) =>
         distance(actor.position, point) <= 240 &&
         navigation.hasLineOfSight(actor.position, point)
     if (kind === 'chest') {
         targets.push(
-            ...environment.chests
-                .filter((chest) => chest.kind !== 'corpse')
+            ...room
+                .scenarioEnvironment(actor)
+                .chests.filter((chest) => chest.kind !== 'corpse')
                 .map((chest) => ({
                     id: chest.id,
                     position: chest.position,
@@ -151,8 +159,9 @@ export function visibleScenarioTargets(
     }
     if (kind === 'item') {
         targets.push(
-            ...environment.items
-                .filter(
+            ...room
+                .scenarioEnvironment(actor)
+                .items.filter(
                     (item) => itemId === undefined || item.itemId === itemId
                 )
                 .map((item) => ({ id: item.id, position: item.position, item }))
@@ -197,12 +206,13 @@ function environmentalTargets(
     room: GameRoom,
     kind: ScenarioSearchKind,
     itemId: ItemId | undefined,
-    now: number
+    now: number,
+    pinnedResourceId?: string
 ): ScenarioTarget[] {
     const material = kind === 'tree' ? 'wood' : kind
     const service = room.adventureForWorkers()
     const targets: ScenarioTarget[] = service
-        .resourceSnapshot(actor.locationId)
+        .resourceSnapshot(actor.locationId, pinnedResourceId)
         .filter(
             (node) =>
                 node.kind === material &&
@@ -219,7 +229,12 @@ function environmentalTargets(
         targets.push(
             ...service
                 .farmSnapshot(actor.locationId, now)
-                .filter((plot) => plot.phase === 'ripe')
+                .filter(
+                    (plot) =>
+                        plot.phase === 'ripe' &&
+                        (pinnedResourceId === undefined ||
+                            plot.id === pinnedResourceId)
+                )
                 .map((plot) => ({
                     id: plot.id,
                     position: plot.position,

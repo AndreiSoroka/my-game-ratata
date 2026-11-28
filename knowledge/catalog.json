@@ -868,6 +868,7 @@
                 "farming.sow.energy": 5,
                 "farming.sow.seeds": 1,
                 "farming.harvest.grain": 3,
+                "farming.wheatSeed.stackLimit": 15,
                 "farming.seedDrops.min": 0,
                 "farming.seedDrops.max": 3
             }
@@ -942,11 +943,14 @@
                 "forestry.adult.brushwood": 1,
                 "forestry.small.wood": 2,
                 "forestry.small.brushwood": 1,
-                "forestry.axe.energy": 10,
-                "forestry.axe.economyEnergy": 7,
+                "forestry.axe.energy": 15,
+                "forestry.axe.economyEnergy": 10.5,
+                "forestry.axe.removalEnergy": 5,
                 "forestry.axe.durationMs": 2000,
                 "forestry.axe.wear": 1,
-                "forestry.sword.energy": 10,
+                "forestry.sword.energy": 20,
+                "forestry.sword.economyEnergy": 14,
+                "forestry.sword.removalEnergy": 10,
                 "forestry.sword.durationMs": 4000,
                 "forestry.sword.wear": 20
             }
@@ -987,7 +991,8 @@
                 "apps/backend/tests/forest-commands.test.ts"
             ],
             "facts": {
-                "forestry.growthMs": 600000
+                "forestry.growthMs": 600000,
+                "forestry.sapling.stackLimit": 15
             }
         },
         {

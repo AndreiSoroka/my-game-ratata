@@ -16,7 +16,7 @@ it('picks up loose brushwood along the timber route and adds nearby branches to 
         x: 300,
         y: 300,
     })
-    test.run(65_000)
+    test.run(120_000)
     expect(test.row('wood').stock).toBe(14)
     expect(test.row('brushwood')).toMatchObject({
         stock: 10,

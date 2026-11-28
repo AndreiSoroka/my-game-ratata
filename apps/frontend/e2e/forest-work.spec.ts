@@ -1,18 +1,114 @@
-import { type PlantTreePreview, quoteMarketTrade } from '@my-game-ratata/contracts'
+import {
+    type AdventureResourceNode,
+    type PlantTreePreview,
+    quoteMarketTrade,
+    type WorldSnapshot,
+} from '@my-game-ratata/contracts'
 import { expect, type Page, test, type TestInfo } from '@playwright/test'
 
-import { waitForBrushwood } from './world-navigation'
+import { dropForestApple, prepareForestAppleDrop } from './forest-apple-helpers'
+import {
+    approachForestMarket,
+    collapseTestControls,
+    findForestBranch,
+    forestNavigationTimeoutMs,
+    returnStarterApple,
+} from './forest-work-helpers'
+import { captureInitialSnapshot } from './world-navigation'
 
-// Finite shared sources can require a second approach around an entire building.
-const resourceNavigationTimeoutMs = 40_000
 // Two resource approaches, the shop/merchant/return legs and the planting checks.
 const forestScenarioTimeoutMs = 240_000
+
+test('keeps a closer apple from interrupting an active chop or taking the F prompt', async ({
+    page,
+    browser,
+}) => {
+    test.setTimeout(forestScenarioTimeoutMs)
+    const commands: string[] = []
+    page.on('websocket', (socket) => {
+        if (new URL(socket.url()).pathname !== '/ws') return
+        socket.on('framesent', ({ payload }) => {
+            if (typeof payload === 'string')
+                commands.push((JSON.parse(payload) as { type: string }).type)
+        })
+    })
+    const other = await browser.newPage()
+    try {
+        const prepared = await prepareForestAppleDrop(page, other)
+        const { key, apple, chestPosition } = prepared
+        await page.locator('canvas[data-game-canvas=true]').focus()
+        const hotbar = page.locator('.hotbar')
+        await expect(hotbar).toHaveAttribute('data-focused-target-key', key)
+        await page.keyboard.press('KeyF')
+        await expect
+            .poll(() =>
+                page.evaluate(() => window.__ratataTest!.getState().player?.control?.action)
+            )
+            .toMatchObject({
+                kind: 'gather',
+                nodeId: key.slice('resource:'.length),
+            })
+        const actionCommands = commands.length
+        const droppedId = await dropForestApple(page, other, prepared)
+        await expect(hotbar).toHaveAttribute('data-focused-target-key', key)
+        const priorLogs = await page.evaluate(
+            () => window.__ratataTest!.getState().snapshot!.adventure!.materials.wood
+        )
+        await page.keyboard.press('KeyF')
+        const log = await page.evaluate(
+            (priorLogs) =>
+                window.__ratataTest!.waitFor(
+                    { type: 'inventory', itemId: 'wood', atLeast: priorLogs + 1 },
+                    { timeoutMs: 10_000 }
+                ),
+            priorLogs
+        )
+        expect(log.status, log.reason).toBe('condition_met')
+        await expect(hotbar).toHaveAttribute('data-focused-target-key', key)
+        expect(
+            commands
+                .slice(actionCommands)
+                .filter((type) =>
+                    [
+                        'cancel_control',
+                        'auto_action',
+                        'movement_mode',
+                        'move_input',
+                        'pickup_item',
+                    ].includes(type)
+                )
+        ).toEqual([])
+
+        await page.keyboard.press('KeyQ')
+        await expect
+            .poll(() => page.evaluate(() => window.__ratataTest!.getState().player?.control?.mode))
+            .toBe('none')
+        await page.keyboard.press('KeyQ')
+        await expect(hotbar).toHaveAttribute('data-focused-target-key', `item:${droppedId}`)
+        await page.keyboard.press('KeyF')
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    (id) =>
+                        window
+                            .__ratataTest!.getState()
+                            .player?.inventory.some(({ instanceId }) => instanceId === id),
+                    apple
+                )
+            )
+            .toBe(true)
+        await returnStarterApple(page, apple, chestPosition)
+    } finally {
+        await other.close()
+    }
+})
 
 for (const mobile of [false, true]) {
     test(`selects planting from any slot with zero saplings and collects a pinned forest source (${mobile ? 'mobile' : 'desktop'})`, async ({
         page,
     }, info) => {
         test.setTimeout(forestScenarioTimeoutMs)
+        const initial = captureInitialSnapshot(page)
         const previews: PlantTreePreview[] = []
         page.on('websocket', (socket) =>
             socket.on('framereceived', (frame) => {
@@ -35,27 +131,8 @@ for (const mobile of [false, true]) {
         await expect(canvas).toBeVisible()
         await collapseTestControls(page)
         await verifySaplingBindings(page)
-        await waitForBrushwood(page, mobile)
-        const source = await page.evaluate(() => {
-            const state = window.__ratataTest!.getState()
-            return state
-                .snapshot!.adventure!.resourceNodes.filter(
-                    (node) => node.source === 'branches' && node.phase === 'ready'
-                )
-                .sort(
-                    (first, second) =>
-                        Math.hypot(
-                            first.position.x - state.player!.position.x,
-                            first.position.y - state.player!.position.y
-                        ) -
-                        Math.hypot(
-                            second.position.x - state.player!.position.x,
-                            second.position.y - state.player!.position.y
-                        )
-                )[0]
-        })
-        expect(source).toBeDefined()
-        const navigation = await approachForestSource(page, source!.id)
+        const source = await findForestBranch(page, initial(), { mobile })
+        const navigation = await approachForestSource(page, source)
         expect(navigation.status, JSON.stringify(navigation)).toBe('arrived')
         const result = await page.evaluate(async (nodeId) => {
             const api = window.__ratataTest!
@@ -88,7 +165,7 @@ for (const mobile of [false, true]) {
                     notice: state.snapshot!.adventure!.notice,
                 },
             }
-        }, source!.id)
+        }, source.id)
         expect(result.status, JSON.stringify(result)).toBe('condition_met')
         await expect
             .poll(() =>
@@ -98,14 +175,14 @@ for (const mobile of [false, true]) {
                             .__ratataTest!.getState()
                             .snapshot!.adventure!.resourceNodes.find((node) => node.id === id)
                             ?.phase,
-                    source!.id
+                    source.id
                 )
             )
             .toBe('removed')
         await expect
             .poll(() => page.evaluate(() => window.__ratataTest!.getState().player?.control?.mode))
             .toBe('none')
-        await verifyPlantingForChromium(page, info, source!.position, previews)
+        await verifyPlantingForChromium(page, info, source, initial(), previews)
         await page.screenshot({
             path: info.outputPath(`forest-${mobile ? 'mobile' : 'desktop'}.png`),
         })
@@ -115,58 +192,24 @@ for (const mobile of [false, true]) {
 async function verifyPlantingForChromium(
     page: Page,
     info: TestInfo,
-    position: { x: number; y: number },
+    source: AdventureResourceNode,
+    initial: WorldSnapshot | undefined,
     previews: PlantTreePreview[]
 ): Promise<void> {
     if (info.project.name !== 'chromium') return
+    const secondBranch = await findForestBranch(page, initial, { harvestedId: source.id })
+    await acquireSecondBrushwood(page, secondBranch)
     await acquireSapling(page)
     const back = await page.evaluate(
-        (position) => window.__ratataTest!.navigate(position, { timeoutMs: 20_000 }),
-        position
+        ({ position, timeoutMs }) => window.__ratataTest!.navigate(position, { timeoutMs }),
+        { position: source.position, timeoutMs: forestNavigationTimeoutMs }
     )
-    expect(back.status).toBe('arrived')
+    expect(back.status, JSON.stringify(back)).toBe('arrived')
     await plantAndCancel(page, 4, previews)
 }
 
-async function collapseTestControls(page: Page): Promise<void> {
-    const toggle = page
-        .getByRole('complementary', { name: 'Game test controls' })
-        .getByRole('button', { name: /Test controls/ })
-    if ((await toggle.getAttribute('aria-expanded')) === 'true') await toggle.click()
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-}
-
 async function acquireSapling(page: Page): Promise<void> {
-    await acquireSecondBrushwood(page)
-    const shop = await page.evaluate(() =>
-        window
-            .__ratataTest!.observe()
-            .targets.find((target) => target.kind === 'building' && target.name.includes('Лавка'))!
-    )
-    expect(shop).toBeDefined()
-    expect(
-        (
-            await page.evaluate(
-                (targetKey) => window.__ratataTest!.navigate({ targetKey }, { timeoutMs: 20_000 }),
-                shop.key
-            )
-        ).status
-    ).toBe('arrived')
-    const merchant = await page.evaluate(() =>
-        window
-            .__ratataTest!.getState()
-            .snapshot!.characters.find((actor) => actor.id === 'npc_merchant_1')!
-    )
-    expect(merchant).toBeDefined()
-    expect(
-        (
-            await page.evaluate(
-                (position) =>
-                    window.__ratataTest!.navigate(position, { timeoutMs: 10_000, tolerance: 20 }),
-                merchant.position
-            )
-        ).status
-    ).toBe('arrived')
+    await approachForestMarket(page)
     const brushwood = await page.evaluate(() =>
         window
             .__ratataTest!.getState()
@@ -219,6 +262,7 @@ async function acquireSapling(page: Page): Promise<void> {
     })
     expect(bought).toBe('condition_met')
 }
+
 async function plantAndCancel(
     page: Page,
     slot: number,
@@ -358,28 +402,8 @@ async function verifySaplingBindings(page: Page): Promise<void> {
     }
 }
 
-async function acquireSecondBrushwood(page: Page): Promise<void> {
-    const source = await page.evaluate(() => {
-        const api = window.__ratataTest!
-        return api
-            .getState()
-            .snapshot!.adventure!.resourceNodes.filter(
-                (node) => node.source === 'branches' && node.phase === 'ready'
-            )
-            .sort(
-                (first, second) =>
-                    Math.hypot(
-                        first.position.x - api.getState().player!.position.x,
-                        first.position.y - api.getState().player!.position.y
-                    ) -
-                    Math.hypot(
-                        second.position.x - api.getState().player!.position.x,
-                        second.position.y - api.getState().player!.position.y
-                    )
-            )[0]
-    })
-    expect(source).toBeDefined()
-    const approach = await approachForestSource(page, source!.id)
+async function acquireSecondBrushwood(page: Page, source: AdventureResourceNode): Promise<void> {
+    const approach = await approachForestSource(page, source)
     expect(approach.status, JSON.stringify(approach)).toBe('arrived')
     const gathered = await page.evaluate(async (sourceId) => {
         const api = window.__ratataTest!
@@ -412,13 +436,13 @@ async function acquireSecondBrushwood(page: Page): Promise<void> {
                 notice: state.snapshot!.adventure!.notice,
             },
         }
-    }, source!.id)
+    }, source.id)
     expect(gathered.status, JSON.stringify(gathered)).toBe('condition_met')
 }
 
-async function approachForestSource(page: Page, sourceId: string) {
+async function approachForestSource(page: Page, source: AdventureResourceNode) {
     return page.evaluate(
-        async ({ sourceId, timeoutMs }) => {
+        async ({ source, timeoutMs }) => {
             const api = window.__ratataTest!
             const start = api.getState().player!.position
             const samples: unknown[] = []
@@ -434,20 +458,18 @@ async function approachForestSource(page: Page, sourceId: string) {
             }, 4_000)
             try {
                 return {
-                    ...(await api.navigate(
-                        { targetKey: `resource:${sourceId}` },
-                        { timeoutMs, tolerance: 12 }
-                    )),
+                    // A detour around a building can briefly put the branch outside the viewport.
+                    ...(await api.navigate(source.position, { timeoutMs, tolerance: 12 })),
                     start,
                     samples,
                     source: api
                         .getState()
-                        .snapshot?.adventure?.resourceNodes.find((node) => node.id === sourceId),
+                        .snapshot?.adventure?.resourceNodes.find((node) => node.id === source.id),
                 }
             } finally {
                 clearInterval(timer)
             }
         },
-        { sourceId, timeoutMs: resourceNavigationTimeoutMs }
+        { source, timeoutMs: forestNavigationTimeoutMs }
     )
 }

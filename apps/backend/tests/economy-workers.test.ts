@@ -15,7 +15,7 @@ it('fells a whole adult tree before bringing its real logs to the merchant', () 
     ).toBeGreaterThanOrEqual(2)
     expect(test.remaining('tree')).toBeGreaterThan(0)
     expect(test.deliveries.mock.results).toHaveLength(0)
-    test.run(45_000)
+    test.run(100_000)
     expect(
         test.service.resourceSnapshot(CENTER_LOCATION_ID, 'tree')[0]
     ).toMatchObject({ phase: 'stump', remaining: 0 })
@@ -24,6 +24,7 @@ it('fells a whole adult tree before bringing its real logs to the merchant', () 
         deliveredLast10Minutes: 8,
     })
     expect(test.deliveries.mock.results).toHaveLength(1)
+    expect(test.deliveries.mock.calls[0]?.[3]).toBeGreaterThanOrEqual(80_000)
     expect(test.deliveries.mock.results[0]?.value).toMatchObject({
         accepted: true,
     })
@@ -75,7 +76,7 @@ it('keeps supplies on the worker when dead, too far, blocked by a request, or wi
     const absent = economyWorkerFixture([source('tree')], {
         merchantPresent: false,
     })
-    absent.run(65_000)
+    absent.run(120_000)
     expect(countInventoryItem(absent.worker.inventory, 'wood')).toBe(8)
     expect(absent.row('wood').stock).toBe(6)
     const deposit = () =>
@@ -105,7 +106,7 @@ it('fells a whole tree near the stock target and delivers surplus before another
         source('tree', { x: 248, y: 72 }, 'next-tree'),
     ])
     test.stockTo('wood', 19)
-    test.run(65_000)
+    test.run(120_000)
     expect(test.row('wood').stock).toBe(20)
     expect(test.remaining('tree')).toBe(0)
     expect(countInventoryItem(test.worker.inventory, 'wood')).toBe(7)
@@ -139,7 +140,7 @@ it('finishes the current tree when another supplier fills the timber reserve', (
     expect(test.remaining('tree')).toBeLessThan(8)
     expect(test.remaining('tree')).toBeGreaterThan(0)
     test.stockTo('wood', 20)
-    test.run(45_000)
+    test.run(100_000)
     expect(test.remaining('tree')).toBe(0)
     expect(countInventoryItem(test.worker.inventory, 'wood')).toBe(8)
     expect(test.row('wood').stock).toBe(20)
@@ -207,14 +208,35 @@ it('covers three hours of twelve-log baseline consumption after filling the real
         ],
         { plantable: true }
     )
-    test.run(200_000)
+    test.run(280_000)
     expect(test.row('wood').stock).toBe(20)
     for (let interval = 1; interval <= 36; interval += 1) {
-        test.advanceTo(interval * 300_000)
+        test.run(interval * 300_000 - test.now())
         expect(test.row('wood').stock).toBe(19)
-        test.run(75_000)
+        test.run(170_000)
         expect(test.row('wood').stock).toBe(20)
     }
     expect(test.row('wood').consumptionPer10Minutes).toBe(2)
     expect(test.service.snapshot(test.worker.id).gold).toBe(20)
+})
+
+it('waits beside the same tree at moving-rate recovery until another strike is affordable', () => {
+    const test = economyWorkerFixture([source('tree')])
+    test.worker.energy = 0
+    for (
+        let elapsed = 0;
+        elapsed < 4_000 && readWorkerActivity(test.worker)?.reason !== 'break';
+        elapsed += 100
+    ) {
+        test.run(100)
+    }
+    expect(readWorkerActivity(test.worker)).toMatchObject({ reason: 'break' })
+    const energy = test.worker.energy
+    const position = { ...test.worker.position }
+    test.run(400)
+    expect(test.worker.position).toEqual(position)
+    expect(test.worker.energy - energy).toBeCloseTo(1.2)
+    expect(test.commands).toHaveLength(0)
+    test.run(7_000)
+    expect(test.commands).toContainEqual({ type: 'gather', nodeId: 'tree' })
 })

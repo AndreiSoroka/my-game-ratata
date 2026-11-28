@@ -14,7 +14,6 @@ interface RuntimeKeyContext {
     send: (command: ClientMessage) => void
     move: (code: string) => void
     options: RatataGameOptions
-    stopMovement: () => void
 }
 
 export function handleRuntimeKeyDown(event: KeyboardEvent, actions: RuntimeKeyContext): void {
@@ -30,12 +29,7 @@ export function handleRuntimeKeyDown(event: KeyboardEvent, actions: RuntimeKeyCo
             pickup: () => actions.send({ type: 'pickup_item' }),
             inventory: actions.options.onInventoryToggle,
             character: actions.options.onCharacterToggle,
-            context: actions.options.onContextAction
-                ? () => {
-                      actions.stopMovement()
-                      actions.options.onContextAction?.()
-                  }
-                : undefined,
+            context: actions.options.onContextAction,
         })
     )
         return

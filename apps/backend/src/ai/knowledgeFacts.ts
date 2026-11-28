@@ -37,12 +37,17 @@ export function knowledgeFactValues(): Readonly<Record<string, number>> {
         'forestry.axe.energy': axe.energy,
         'forestry.axe.economyEnergy':
             axe.energy * ARTISAN_LUMBER_RULES.energyMultiplier,
+        'forestry.axe.removalEnergy': axe.removalEnergy ?? axe.energy,
         'forestry.axe.durationMs': axe.durationMs,
         'forestry.axe.wear': axe.wear,
         'forestry.sword.energy': sword.energy,
+        'forestry.sword.economyEnergy':
+            sword.energy * ARTISAN_LUMBER_RULES.energyMultiplier,
+        'forestry.sword.removalEnergy': sword.removalEnergy ?? sword.energy,
         'forestry.sword.durationMs': sword.durationMs,
         'forestry.sword.wear': sword.wear,
         'forestry.growthMs': TREE_GROW_MS,
+        'forestry.sapling.stackLimit': ITEM_DEFINITIONS.sapling.maxStack ?? 1,
         'mining.regrowthMs': STONE_REGROW_MS,
         'mining.pickaxe.energy': pickaxe.energy,
         'mining.pickaxe.durationMs': pickaxe.durationMs,
@@ -51,6 +56,8 @@ export function knowledgeFactValues(): Readonly<Record<string, number>> {
         'farming.sow.energy': FARM_SOW_ENERGY,
         'farming.sow.seeds': FARM_SOW_SEEDS,
         'farming.harvest.grain': FARM_HARVEST_GRAIN,
+        'farming.wheatSeed.stackLimit':
+            ITEM_DEFINITIONS.wheat_seed.maxStack ?? 1,
         'farming.seedDrops.min': Math.min(
             ...FARM_HARVEST_SEED_DROPS.map((drop) => drop.quantity)
         ),

@@ -1,7 +1,9 @@
 import {
     type AbilityId,
+    type CharacterControlSnapshot,
     type CharacterRelationship,
     type CharacterSnapshot,
+    type ClientMessage,
     containerBounds,
     graveBounds,
     isArrowAbility,
@@ -44,6 +46,24 @@ export interface WorldSelectionOptions {
     tileSize: number
     isVisible: WorldTargetVisibility
     characters?: readonly CharacterSnapshot[]
+}
+
+export function activeGatherAction(control: CharacterControlSnapshot | undefined) {
+    const action = control?.action
+    return control?.mode === 'action' && action?.kind === 'gather' ? action : undefined
+}
+
+export function matchesGatherCommand(
+    work: ReturnType<typeof activeGatherAction>,
+    command: ClientMessage
+): boolean {
+    const requested = command.type === 'auto_action' ? command.action : undefined
+    return (
+        work !== undefined &&
+        requested?.kind === 'gather' &&
+        work.nodeId === requested.nodeId &&
+        (work.operation ?? 'harvest') === (requested.operation ?? 'harvest')
+    )
 }
 
 /** Selection allows room to approach with every learned ability, independently of action reach. */

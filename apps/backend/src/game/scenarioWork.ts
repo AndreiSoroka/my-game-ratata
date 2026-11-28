@@ -17,6 +17,7 @@ import {
     visibleScenarioPlot,
     visibleScenarioTargets,
 } from './scenarioTargets'
+import { stopTreeEnergyWait, waitForTreeEnergy } from './treeWorkRecovery'
 
 export function scenarioFarmCommand(
     step: Pick<Extract<ScenarioStep, { kind: 'farm' }>, 'action' | 'plotId'>
@@ -92,11 +93,14 @@ export function gatherScenario(
         return { state: 'done' }
     }
     const kind = step.resource === 'wood' ? 'tree' : step.resource
-    const candidates = visibleScenarioTargets(actor, room, kind, undefined, now)
-    const target =
-        run.step.targetId === undefined
-            ? candidates[0]
-            : candidates.find((entry) => entry.id === run.step.targetId)
+    const target = visibleScenarioTargets(
+        actor,
+        room,
+        kind,
+        undefined,
+        now,
+        run.step.targetId
+    )[0]
     if (target === undefined) {
         delete run.step.targetId
         return {
@@ -138,6 +142,12 @@ function performGather(
     target: ScenarioTarget,
     now: number
 ): ScenarioOutcome {
+    if (target.resource?.source === 'tree') {
+        const wait = waitForLumberEnergy(actor, room, target.id, now)
+        if (wait !== undefined) {
+            return wait
+        }
+    }
     const before = structuredClone(actor.inventory)
     const count = countInventoryItem(actor.inventory, step.resource)
     const command =
@@ -172,6 +182,34 @@ function performGather(
     return { state: 'progress' }
 }
 
+function waitForLumberEnergy(
+    actor: GameCharacter,
+    room: GameRoom,
+    nodeId: string,
+    now: number
+): ScenarioOutcome | undefined {
+    const service = room.adventureForWorkers()
+    const check = service.inspectGather(
+        actor,
+        nodeId,
+        'harvest',
+        now,
+        room.navigationFor(actor)
+    )
+    if (
+        check.status !== 'energy' ||
+        !service.workIsAllowed(actor, scenarioGatherCommand(nodeId))
+    ) {
+        stopTreeEnergyWait(actor, 'scenario', now)
+        return undefined
+    }
+    waitForTreeEnergy(actor, 'scenario', now)
+    return {
+        state: 'waiting',
+        ...(check.reason === undefined ? {} : { reason: check.reason }),
+    }
+}
+
 function sourceFinished(
     actor: GameCharacter,
     room: GameRoom,
@@ -187,9 +225,8 @@ function sourceFinished(
         )
     }
     return (
-        service
-            .resourceSnapshot(actor.locationId)
-            .find((node) => node.id === target.id)?.remaining === 0
+        service.resourceSnapshot(actor.locationId, target.id)[0]?.remaining ===
+        0
     )
 }
 

@@ -300,7 +300,7 @@ it('combines mixed-skill strikes into one harvest and rewards only the finisher'
     expect(countInventoryItem(f.actor.inventory, 'sapling')).toBe(2)
     expect(countInventoryItem(f.actor.inventory, 'brushwood')).toBe(1)
     expect(other.inventory).toEqual([])
-    expect(other.energy).toBe(otherEnergy - 10)
+    expect(other.energy).toBe(otherEnergy - 15)
     expect(other.equipment.weapon?.durability).toBe(999)
     expect(
         f.actor.progression.constellations.opened.has(ARTISAN_STARS.root)

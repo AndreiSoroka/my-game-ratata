@@ -16,8 +16,9 @@ import {
     resourceReachable,
 } from './resourcePlacement'
 import type { GameRoom } from './room'
+import { stopTreeEnergyWait, waitForTreeEnergy } from './treeWorkRecovery'
 import { recordWorkerActivity } from './workerActivityState'
-import { executeWorkerAdventure } from './workerCommands'
+import { executeWorkerAdventure, workerDecisionMs } from './workerCommands'
 import { hasNoRoute } from './workerFarm'
 import { sourceCost, stop, WorkerFieldRoute } from './workerNavigation'
 
@@ -127,6 +128,12 @@ export class WorkerLumberjackGrove {
         check: GatherInspection,
         now: number
     ): GroveWork {
+        if (check.status === 'energy') {
+            waitForTreeEnergy(actor, 'lumberjack', now, workerDecisionMs)
+            wait(actor, now, 'break', check.reason ?? 'Восстанавливаю силы.')
+            return 'working'
+        }
+        stopTreeEnergyWait(actor, 'lumberjack', now)
         if (check.reasonCode === 'capacity') {
             wait(
                 actor,
@@ -136,9 +143,7 @@ export class WorkerLumberjackGrove {
             )
             return 'bag_full'
         }
-        if (check.reasonCode === 'energy') {
-            wait(actor, now, 'break', check.reason ?? 'Восстанавливаю силы.')
-        } else if (check.status === 'range') {
+        if (check.status === 'range') {
             this.skip(node, now)
         } else if (check.status === 'stop') {
             wait(

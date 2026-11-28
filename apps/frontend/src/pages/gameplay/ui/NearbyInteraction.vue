@@ -18,6 +18,7 @@ import {
     type InteractionTarget,
     nearbyInteractionTarget,
 } from '../../../game/ui/nearbyInteractionActions'
+import { activeGatherAction, matchesGatherCommand } from '../../../game/ui/worldTargetSelection'
 import { availableDialogueTargets, dialogueNeighbors } from '../model/dialogueNeighbors'
 import { gameUiSoundKey } from '../model/gameUiSound'
 import NearbyActionMenu from './NearbyActionMenu.vue'
@@ -56,6 +57,7 @@ const selectionKey = computed(
               ? `character:${props.selectedId}`
               : undefined)
 )
+const activeGather = computed(() => activeGatherAction(props.player?.control))
 function resolveTarget(key?: string, ignoreFacing = false): InteractionTarget | undefined {
     if (!props.snapshot || !props.player) return undefined
     return nearbyInteractionTarget(
@@ -70,9 +72,15 @@ function resolveTarget(key?: string, ignoreFacing = false): InteractionTarget | 
 }
 const target = computed(() => {
     const menu = opened.value
-    return menu
-        ? resolveTarget(menu.key, menu.ignoreFacing)
-        : resolveTarget(selectionKey.value, Boolean(selectionKey.value))
+    if (menu) return resolveTarget(menu.key, menu.ignoreFacing)
+    const explicit = selectionKey.value
+    if (explicit !== undefined) return resolveTarget(explicit, true)
+    const work = activeGather.value
+    if (!work) return resolveTarget()
+    const source = resolveTarget(`resource:${work.nodeId}`, true)
+    return source?.actions.some(({ command }) => matchesGatherCommand(work, command))
+        ? source
+        : undefined
 })
 const grave = computed(() =>
     props.snapshot?.graves?.find((entry) => `grave:${entry.id}` === target.value?.key)
@@ -154,14 +162,9 @@ function resolveMenuTarget(expectedKey: string | undefined, forceMenu: boolean) 
     if (current && canOpenFor(expectedKey ?? current.key)) return current
 }
 function directActionForMenu(forceMenu: boolean, forcedCharacter: boolean) {
-    if (forcedCharacter) return undefined
-    const action = directAction.value
-    if (
-        forceMenu &&
-        action?.command.type === 'world_interact' &&
-        action.command.doorAction !== undefined
-    )
-        return undefined
+    const action = forcedCharacter ? undefined : directAction.value
+    const command = action?.command
+    if (forceMenu && command?.type === 'world_interact' && command.doorAction !== undefined) return
     return action
 }
 function openMenu(expectedKey?: string, forceMenu = false): void {
@@ -171,6 +174,10 @@ function openMenu(expectedKey?: string, forceMenu = false): void {
     if (!player || !selected) return
     const explicit = selected.key === selectionKey.value
     const direct = directActionForMenu(forceMenu, forcedCharacter)
+    if (selected.actions.some(({ command }) => matchesGatherCommand(activeGather.value, command))) {
+        focusWorldInput()
+        return
+    }
     if (!direct && !selectMenuTarget(selected, explicit)) return
     stopMovement(player)
     if (direct) {

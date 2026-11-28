@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { characterFixture } from '../testing/characterFixture'
 import { combatEffectCues, eventCaption } from './combatEffectPlan'
 import { CombatEffects } from './combatEffects'
-import { runtimeEventFeedback } from './runtimeEventFeedback'
+import { runtimeEventFeedback, shouldPresentWorldEvent } from './runtimeEventFeedback'
 
 interface View {
     pos: { x: number; y: number }
@@ -69,6 +69,29 @@ vi.mock('./combatParticles', () => ({
 beforeEach(() => {
     rendered.views = []
 })
+it('shows only the tree caption at the world anchor and expires it like other floating text', () => {
+    const { actor, effects, frame } = setup()
+    const event = { kind: 'tree_chop', actorId: actor.id, position: { x: 180, y: 140 } } as const
+    effects.receive({ ...event, amount: 0 })
+    effects.receive({ ...event, amount: 1 })
+    expect(rendered.views).toMatchObject([
+        { text: 'Надрублено', pos: { x: 180, y: 75 } },
+        { text: '+1', pos: { x: 180, y: 75 } },
+    ])
+    frame(500)
+    expect(rendered.views[1]?.pos).toEqual({ x: 180, y: 71 })
+    frame(500)
+    expect(rendered.views.every(({ dead }) => dead)).toBe(true)
+    effects.dispose()
+})
+
+it('dispatches a tree caption only for its local owner and location', () => {
+    const event = { kind: 'tree_chop', actorId: 'hero', locationId: 'grove' } as const
+    expect(shouldPresentWorldEvent(event, 'hero', 'grove')).toBe(true)
+    expect(shouldPresentWorldEvent(event, 'neighbor', 'grove')).toBe(false)
+    expect(shouldPresentWorldEvent(event, 'hero', 'city')).toBe(false)
+    expect(shouldPresentWorldEvent(event, undefined, 'grove')).toBe(false)
+})
 function setup() {
     let tick: ((event: { elapsed: number }) => void) | undefined
     const actor = characterFixture('archer', { position: { x: 100, y: 100 }, facing: 'left' })
@@ -85,7 +108,14 @@ function setup() {
         },
         off: vi.fn<() => void>(),
     } as unknown as Engine
-    const effects = new CombatEffects(engine, (id) => (id === actor.id ? actor : undefined), world)
+    const effects = new CombatEffects(
+        engine,
+        (id) => (id === actor.id ? actor : undefined),
+        world,
+        undefined,
+        ({ position }) =>
+            position && { position, captionAnchor: { x: position.x, y: position.y - 65 } }
+    )
     return { actor, effects, world, frame: (elapsed: number) => tick?.({ elapsed }) }
 }
 it('aims a projectile at the typed grave without manufacturing a character target', () => {

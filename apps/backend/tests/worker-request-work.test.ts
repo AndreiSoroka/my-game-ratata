@@ -28,7 +28,7 @@ describe('real work steps verify a saved worksite', () => {
         const farmer = createEconomyWorkers(
             test.room.navigationFor({ locationId: CENTER_LOCATION_ID })
         ).find(({ character }) => character.id === 'npc_farmer_1')?.character
-        expect(farmer?.inventory.map(itemQuantity)).toEqual([9, 1])
+        expect(farmer?.inventory.map(itemQuantity)).toEqual([10])
         expect(
             farmer?.inventory.every((item) => item.itemId === 'wheat_seed')
         ).toBe(true)

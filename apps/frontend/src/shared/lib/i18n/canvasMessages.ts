@@ -7,6 +7,7 @@ export const canvasMessages = {
     herbs: ['Травы', 'Herbs'],
     fiber: ['Волокно', 'Fiber'],
     wood: ['Древесина', 'Wood'],
+    treeNotched: ['Надрублено', 'Notched'],
     grain: ['Зерно', 'Grain'],
     scrap: ['Металл', 'Scrap metal'],
     stone: ['Камень', 'Stone'],

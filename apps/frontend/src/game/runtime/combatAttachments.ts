@@ -1,5 +1,5 @@
 import type { GameEventPayload, Vector2 } from '@my-game-ratata/contracts'
-import { type Actor, Color, Font, vec } from 'excalibur'
+import { type Actor, Color, Font, Label, vec } from 'excalibur'
 
 import type { EffectCue } from './combatEffectPlan'
 import { isMeleeEffect } from './combatEffectPose'
@@ -37,14 +37,23 @@ export function takePrayerCompletion<
     return undefined
 }
 
-export function combatCaptionFont(color: string): Font {
-    return new Font({
+export function createCombatCaption(
+    target: { position: Vector2; captionAnchor?: Vector2 },
+    text: string,
+    color: string
+): Label {
+    const font = new Font({
         size: 8,
         bold: true,
         color: Color.fromHex(color),
         family: 'system-ui',
         shadow: { color: Color.Black, offset: vec(1, 1), blur: 0 },
     })
+    const { x, y } = target.position
+    const anchor = target.captionAnchor ?? { x, y: y - 42 }
+    const label = new Label({ text, pos: vec(anchor.x, anchor.y), z: y + 30, font })
+    label.graphics.anchor = vec(0.5, 1)
+    return label
 }
 
 /** Attached cosmetics follow the body; trajectories and world-area effects keep server geometry. */

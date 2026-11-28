@@ -146,11 +146,11 @@ export const itemDescriptions = withAuthoredRussian(
         stone: 'Mined stone. Occupies a separate inventory slot.',
         brushwood: 'Dry twigs for kindling and city heating. Stacks up to 9 per slot.',
         sapling:
-            'Plant on clear ground to grow a mature forest tree in 10 minutes. Remove any stump first.',
+            'Plant on clear ground to grow a mature forest tree in 10 minutes. Remove any stump first. Stacks up to 15 per slot.',
         herbs: 'An ingredient for trail food. Stacks up to 9 per slot.',
         grain: 'Harvested wheat for baking bread. Stacks up to 9 per slot.',
         wheat_seed:
-            'Use one seed to sow a wheat plot. Found in chests and sometimes collected with the harvest. Stacks up to 9 per slot.',
+            'Use one seed to sow a wheat plot. Found in chests and sometimes collected with the harvest. Stacks up to 15 per slot.',
         fiber: 'Tough plant fiber used in crafting.',
         scrap: 'Metal used to make weapons.',
         wood: 'A crafting material. Occupies a separate inventory slot.',

@@ -218,6 +218,7 @@ function prayerHit(
 }
 export function eventCaption(event: GameEventPayload): string | undefined {
     const captions: Partial<Record<GameEventPayload['kind'], () => string | undefined>> = {
+        tree_chop: () => (event.amount === 1 ? '+1' : tGame('game.canvas.treeNotched')),
         heal: () => healingCaption(event),
         absorb: () =>
             event.amount === undefined

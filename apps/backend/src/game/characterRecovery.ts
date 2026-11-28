@@ -21,6 +21,7 @@ import {
     consumeResourceRecovery,
     restoreEnergy,
 } from './resourcePractice'
+import { treeWorkEnergyRate } from './treeWorkRecovery'
 import {
     repairRestingUndead,
     undeadEnergyRecoveryMultiplier,
@@ -190,7 +191,12 @@ function recoverNaturalEnergy(
     ) {
         return []
     }
-    const energyRate = characterEnergyRegenRate(character, moving, walking)
+    const energyRate = treeWorkEnergyRate(
+        character,
+        characterEnergyRegenRate(character, moving, walking),
+        () => characterEnergyRegenRate(character, true, false),
+        now - deltaMs
+    )
     onEnergyRegen?.(energyRate)
     const rate = energyRate(now, deltaMs)
     return rate > 0

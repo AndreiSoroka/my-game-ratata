@@ -55,6 +55,8 @@ it('clears a stump with an axe, frees its whole footprint and replants using a f
     })
     expect(planted?.id).not.toBe(f.node.id)
     f.clock.now += 2000
+    f.actor.equipment.weapon = createItemInstance('old_sword')
+    const energyBeforeCut = f.actor.energy
     expect(
         f.resources.handle(
             f.actor,
@@ -68,6 +70,7 @@ it('clears a stump with an axe, frees its whole footprint and replants using a f
             f.navigation
         )[0]?.kind
     ).toBe('notice')
+    expect(f.actor.energy).toBe(energyBeforeCut - 10)
     expect(
         f.resources.snapshot().find((node) => node.id === planted?.id)?.phase
     ).toBe('removed')

@@ -64,6 +64,7 @@ for (const mobile of [false, true]) {
             page.evaluate(() => window.__ratataTest!.getState().player!.position.x)
 
         await navigate(page, yard.inside)
+        await waitForTrainingFrame(page, yard.inside)
         await expect(selected).toHaveCount(0)
         await activateBlade(page, attack, mobile, 1)
         await expect(selected).toHaveAttribute('data-selected-target-key', `character:${dummyId}`)
@@ -75,6 +76,7 @@ for (const mobile of [false, true]) {
         await page.keyboard.press('Escape')
         await expect(selected).toHaveCount(0)
         await navigate(page, yard.inside)
+        await waitForTrainingFrame(page, yard.inside)
         await activateBlade(page, attack, mobile, 2)
         await expect(selected).toHaveAttribute('data-selected-target-key', `character:${dummyId}`)
         await expect(attack).toHaveAttribute('aria-pressed', 'true')
@@ -269,6 +271,22 @@ async function waitForAttackIdle(page: Page): Promise<void> {
         const player = window.__ratataTest!.getState().player
         return player?.control?.mode === 'none' && player.cooldowns.attackMsLeft === 0
     })
+}
+
+async function waitForTrainingFrame(page: Page, position: Vector2): Promise<void> {
+    await page.waitForFunction(
+        ({ position, dummyId }) => {
+            const owner = window.__ratataGameDebug?.lastDrawnOwnerPose?.()?.position
+            return (
+                owner &&
+                Math.hypot(owner.x - position.x, owner.y - position.y) <= 3 &&
+                window
+                    .__ratataTest!.observe()
+                    .targets.some(({ key }) => key === `character:${dummyId}`)
+            )
+        },
+        { position, dummyId }
+    )
 }
 
 async function join(page: Page, name: string, heroClass: HeroClass = 'ranger') {

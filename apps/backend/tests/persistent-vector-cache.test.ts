@@ -1,7 +1,6 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { setImmediate } from 'node:timers'
 
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
@@ -21,7 +20,6 @@ import { NavigationService } from '../src/game/navigation'
 const directories: string[] = []
 const indexes: SemanticIndex[] = []
 const profile = { fingerprint: 'test-model-a', dimensions: 2 }
-const immediate = () => new Promise<void>((resolve) => setImmediate(resolve))
 
 beforeEach(() => vi.stubGlobal('Bun', { env: {} }))
 afterEach(async () => {
@@ -175,16 +173,17 @@ it('keeps in-memory search working when the cache cannot be written', async () =
 
 it('merges concurrent cache writers without losing entries or exposing temporary files', async () => {
     const file = await path()
-    const options = { attempts: 500, wait: immediate }
+    const diagnostic = vi.fn()
     const caches = Array.from(
         { length: 4 },
-        () => new PersistentVectorCache(file, profile, () => undefined, options)
+        () => new PersistentVectorCache(file, profile, diagnostic)
     )
     await Promise.all(
         caches.map((cache, number) =>
             cache.put([[`текст-${String(number)}`, [1, 0]]])
         )
     )
+    expect(diagnostic).not.toHaveBeenCalled()
     const reopened = new PersistentVectorCache(file, profile)
     for (let number = 0; number < caches.length; number++) {
         expect(await reopened.get(`текст-${String(number)}`)).toEqual([1, 0])

@@ -89,7 +89,7 @@ describe('whole harvests and barrel rewards', () => {
         const setup = fixture('herbs', 'network_player', () => 0.9)
         addInventoryItems(setup.actor.inventory, [
             createItemInstance('grain', 6),
-            createItemInstance('wheat_seed', 8),
+            createItemInstance('wheat_seed', 14),
         ])
         fillFood(setup.actor, INVENTORY_CAPACITY - 2)
         const command = {
@@ -108,7 +108,7 @@ describe('whole harvests and barrel rewards', () => {
             setup.actor.inventory
                 .filter((item) => item.itemId === 'wheat_seed')
                 .map((item) => item.quantity ?? 1)
-        ).toEqual([9, 1])
+        ).toEqual([15, 1])
         expect(setup.actor.inventory).toHaveLength(INVENTORY_CAPACITY)
         expect(setup.snapshot().farmPlots[0]?.phase).toBe('bare')
     })

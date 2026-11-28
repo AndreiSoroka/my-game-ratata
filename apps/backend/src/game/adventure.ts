@@ -57,6 +57,8 @@ export class AdventureService {
     private readonly trading: AdventureTrading
     private readonly orderCommands: CraftOrderCommands
     private workPermission: WorkerProductionCheck = () => true
+    public readonly workIsAllowed: WorkerProductionCheck = (actor, message) =>
+        this.workPermission(actor, message)
     private questRewardMembers = (actorId: string): readonly string[] => [
         actorId,
     ]
@@ -188,7 +190,7 @@ export class AdventureService {
         objects: () => this.worldObjects,
         stateFor: (id) => this.stateFor(id),
         now: () => this.now(),
-        permission: (actor, message) => this.workPermission(actor, message),
+        permission: this.workIsAllowed,
     })
     public readonly handle = this.requests.handle
     public readonly handleResult = this.requests.handleResult

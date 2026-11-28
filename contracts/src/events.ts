@@ -36,6 +36,7 @@ export type GameEventKind =
     | 'bell_activate'
     | 'door_interact'
     | 'resource_gather'
+    | 'tree_chop'
     | 'tree_plant'
     | 'heal'
     | 'absorb'
@@ -82,6 +83,8 @@ export interface GameEventPayload {
     delivery?: import('./combat').AttackDelivery
     attackGeometry?: import('./combat').AttackGeometry
     objectId?: string
+    /** Standing-tree artwork at the moment the chop was accepted. */
+    treeChop?: { profile: import('./trees').TreeProfile; propId?: string }
     eventId?: string
     position?: import('./index').Vector2
     /** Server-authored status earned by a successful private worker inspection. */

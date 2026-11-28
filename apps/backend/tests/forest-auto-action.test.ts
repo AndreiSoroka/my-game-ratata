@@ -1,87 +1,22 @@
 import {
     type AdventureClientMessage,
-    type AdventureResourceNode,
     ARTISAN_STARS,
-    type CharacterAutoAction,
     INVENTORY_CAPACITY,
 } from '@my-game-ratata/contracts'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-import { AdventureService } from '../src/game/adventure'
 import { GameCharacter } from '../src/game/character'
 import {
-    advanceCharacterControl,
     cancelCharacterControl,
-    setCharacterControl,
     snapshotControl,
 } from '../src/game/characterControl'
-import type { ControlWorld } from '../src/game/controlWorld'
 import { countInventoryItem, createItemInstance } from '../src/game/inventory'
 import { advanceCharacter } from '../src/game/movement'
-import { NavigationService } from '../src/game/navigation'
 import { plantingPreview } from '../src/game/plantingPreview'
 import type { GameRoom } from '../src/game/room'
 import { createScenarioRun } from '../src/game/scenarioState'
 import { gatherScenario } from '../src/game/scenarioWork'
-
-function fixture(remaining = 2, source: 'tree' | 'bush' | 'branches' = 'tree') {
-    const node: AdventureResourceNode = {
-        id: 'selected',
-        source,
-        phase: 'ready',
-        remaining,
-        treeSize: 'adult',
-        kind: source === 'tree' ? 'wood' : 'brushwood',
-        locationId: 'map-2-2',
-        position: { x: 184, y: 184 },
-        bounds: { x: 160, y: 160, width: 48, height: 32 },
-        matureBounds: { x: 160, y: 160, width: 48, height: 32 },
-        ...(source === 'tree'
-            ? { collisionBounds: { x: 160, y: 160, width: 48, height: 32 } }
-            : {}),
-    }
-    const actor = new GameCharacter({
-        id: 'worker',
-        nickname: 'Worker',
-        archetype: 'human',
-        controllerKind: 'network_player',
-        spawnPosition: { x: 184, y: 224 },
-    })
-    actor.equipment.weapon = createItemInstance('axe')
-    const navigation = new NavigationService({
-        id: 'map-2-2',
-        width: 40,
-        height: 40,
-        tileWidth: 16,
-        tileHeight: 16,
-        solid: Array<boolean>(1600).fill(false),
-        plantable: Array<boolean>(1600).fill(true),
-        solidLayerNames: [],
-    })
-    const service = new AdventureService({
-        resourceNodes: [node],
-        worldObjects: [],
-        now: () => 0,
-    })
-    const world: ControlWorld = {
-        getCharacter: () => undefined,
-        navigationFor: () => navigation,
-        adventureForWorkers: () => service,
-        publishEvents: vi.fn(),
-        requestAttack: vi.fn(),
-    }
-    service.update(0, () => navigation, [actor])
-    const start = (
-        action: CharacterAutoAction = { kind: 'gather', nodeId: node.id },
-        now = 0
-    ) => setCharacterControl(actor, { type: 'auto_action', action }, world, now)
-    const tick = (now: number) => advanceCharacterControl(actor, world, now)
-    const read = () =>
-        service
-            .resourceSnapshot(actor.locationId)
-            .find((entry) => entry.id === node.id)
-    return { actor, navigation, service, world, start, tick, read }
-}
+import { forestAutoActionFixture as fixture } from './forestAutoActionFixture'
 
 describe('forest automatic work through shared simulation', () => {
     it('gives the first strike immediately, respects the boundary and stops before the stump', () => {
@@ -179,6 +114,75 @@ describe('forest automatic work through shared simulation', () => {
     })
 })
 
+describe('natural recovery during tree work', () => {
+    it('uses the slow recovery rate through a cancelled swing, then returns to idle', () => {
+        const f = fixture(8)
+        f.actor.energy = 60
+        f.start()
+        f.tick(0)
+        const spent = f.actor.energy
+        cancelCharacterControl(f.actor)
+        advanceCharacter({
+            character: f.actor,
+            navigation: f.navigation,
+            now: 3000,
+            deltaMs: 3000,
+        })
+        expect(f.actor.energy).toBeCloseTo(spent + 12)
+        expect(snapshotControl(f.actor).mode).toBe('none')
+    })
+    it('clears a paid swing on location change and keeps unrelated branch work at idle recovery', () => {
+        const tree = fixture(8)
+        tree.actor.energy = 60
+        tree.start()
+        tree.tick(0)
+        const spent = tree.actor.energy
+        tree.actor.locationId = 'map-2-1'
+        advanceCharacter({
+            character: tree.actor,
+            navigation: tree.navigation,
+            now: 1000,
+            deltaMs: 1000,
+        })
+        expect(tree.actor.energy).toBeCloseTo(spent + 6)
+
+        const branch = fixture(1, 'branches')
+        branch.actor.energy = 60
+        branch.start()
+        branch.tick(0)
+        advanceCharacter({
+            character: branch.actor,
+            navigation: branch.navigation,
+            now: 500,
+            deltaMs: 500,
+        })
+        expect(branch.actor.energy).toBeCloseTo(63)
+    })
+
+    it('rejects an unaffordable maximum and does not keep an unauthorized order waiting', () => {
+        const limited = fixture(8)
+        limited.actor.config.resources.maxEnergy = 14
+        limited.actor.energy = 14
+        expect(limited.start()).toBe(false)
+        expect(limited.read()?.remaining).toBe(8)
+
+        const refused = fixture(8)
+        refused.actor.energy = 0
+        refused.service.setWorkPermission(() => false)
+        expect(refused.start()).toBe(true)
+        refused.tick(0)
+        expect(snapshotControl(refused.actor).mode).toBe('none')
+        advanceCharacter({
+            character: refused.actor,
+            navigation: refused.navigation,
+            now: 1000,
+            deltaMs: 1000,
+        })
+        expect(refused.actor.energy).toBeCloseTo(6)
+        expect(refused.actor.equipment.weapon?.durability).toBe(1000)
+    })
+})
+
 describe('automatic work approach, tool and resource limits', () => {
     it('stops on breakage of the actual bag tool, without drawing another one', () => {
         const f = fixture()
@@ -214,7 +218,7 @@ describe('automatic work approach, tool and resource limits', () => {
         expect(countInventoryItem(f.actor.inventory, 'wood')).toBeGreaterThan(0)
         expect(f.actor.position.y).toBeLessThan(320)
     })
-    it('rejects a full bag and stops on exhaustion without extra cost', () => {
+    it('rejects a full bag, then waits at the same tree on exhaustion and resumes without another click', () => {
         const f = fixture()
         f.actor.inventory = Array.from({ length: INVENTORY_CAPACITY }, () =>
             createItemInstance('stone')
@@ -224,13 +228,36 @@ describe('automatic work approach, tool and resource limits', () => {
         expect(f.actor.energy).toBe(energy)
         expect(f.read()?.remaining).toBe(2)
         f.actor.inventory = []
-        f.actor.energy = 10
-        f.start()
+        f.actor.energy = 15
+        expect(f.start()).toBe(true)
         f.tick(0)
+        advanceCharacter({
+            character: f.actor,
+            navigation: f.navigation,
+            now: 2000,
+            deltaMs: 2000,
+        })
         f.tick(2000)
         expect(f.read()?.remaining).toBe(2)
-        expect(f.actor.energy).toBe(0)
-        expect(snapshotControl(f.actor).mode).toBe('none')
+        expect(f.actor.energy).toBeCloseTo(6)
+        expect(snapshotControl(f.actor)).toMatchObject({
+            mode: 'action',
+            waiting: 'resources',
+            targetId: 'selected',
+        })
+        expect(f.actor.equipment.weapon?.durability).toBe(999)
+        for (let now = 2050; now <= 5100; now += 50) {
+            f.tick(now)
+            advanceCharacter({
+                character: f.actor,
+                navigation: f.navigation,
+                now,
+                deltaMs: 50,
+            })
+        }
+        expect(f.actor.equipment.weapon?.durability).toBe(998)
+        expect(f.actor.energy).toBeLessThan(1)
+        expect(f.read()?.remaining).toBe(2)
     })
 })
 
@@ -274,6 +301,55 @@ it('waits between lumber strikes and only advances a scenario after receiving wo
     expect(tick(4000)).toBe('done')
     expect(run.step.progress).toBe(1)
     expect(f.actor.equipment.weapon?.durability).toBe(997)
+})
+
+it('keeps a scenario lumber step waiting at a valid target with no energy', () => {
+    const f = fixture()
+    f.actor.energy = 0
+    const room = {
+        ...f.world,
+        scenarioEnvironment: () => ({ chests: [], items: [] }),
+        requestAdventure: (
+            actor: GameCharacter,
+            command: AdventureClientMessage,
+            now: number
+        ) => f.service.handleResult(actor, command, [], f.navigation, now),
+    } as unknown as GameRoom
+    const step = {
+        id: 'cut',
+        kind: 'gather',
+        resource: 'wood',
+        amount: 1,
+    } as const
+    const run = createScenarioRun(
+        f.actor,
+        f.actor.id,
+        {
+            id: 'forest-scenario',
+            name: 'Forest scenario',
+            main: [step],
+            repeat: 1,
+            sequences: [],
+            reactions: [],
+        },
+        0
+    )
+    expect(gatherScenario(f.actor, run, room, step, 0).state).toBe('waiting')
+    for (let now = 50; now <= 5100; now += 50) {
+        gatherScenario(f.actor, run, room, step, now)
+        advanceCharacter({
+            character: f.actor,
+            navigation: f.navigation,
+            now,
+            deltaMs: 50,
+        })
+    }
+    expect(run.step.targetId).toBe('selected')
+    expect(run.step.progress).toBe(0)
+    expect(f.actor.equipment.weapon?.durability).toBe(999)
+    expect(f.actor.energy).toBeLessThan(1)
+    f.service.setWorkPermission(() => false)
+    expect(gatherScenario(f.actor, run, room, step, 7100).state).toBe('blocked')
 })
 
 describe('planting previews and one-shot approach', () => {

@@ -3,7 +3,6 @@ import {
     ARTISAN_STARS,
     type GameEventPayload,
     type GatherOperation,
-    ITEM_DEFINITIONS,
     TREE_PROFILES,
     type Vector2,
 } from '@my-game-ratata/contracts'
@@ -12,6 +11,12 @@ import type { PlayerAdventure } from './adventureState'
 import { recordWoodHarvest } from './artisanProgression'
 import type { GameCharacter } from './character'
 import { hasStar } from './constellations'
+import { effectiveMaxEnergy } from './effectiveResources'
+import {
+    gatherResultText,
+    successfulGatherEvents,
+    treeChopEvent,
+} from './harvestFeedback'
 import {
     commitGatherYield,
     completeGatherOperation,
@@ -34,11 +39,11 @@ import { setNotice } from './notices'
 import { resourceApproach, resourceReachable } from './resourcePlacement'
 import { recordLifeWorkSpend } from './resourcePractice'
 import { canPerformSkillAction } from './skillProgression'
-import { withWorldSound } from './worldSound'
+import { recordTreeSwing } from './treeWorkRecovery'
 
 const workLocks = new WeakMap<GameCharacter, number>()
 export interface GatherInspection {
-    status: 'ready' | 'range' | 'cooldown' | 'stop'
+    status: 'ready' | 'range' | 'cooldown' | 'energy' | 'stop'
     target?: Vector2
     reason?: string
     reasonCode?: 'energy' | 'capacity' | 'tool'
@@ -89,8 +94,10 @@ export function inspectGather(
     if (work === undefined) {
         return stop(missingToolText(actor, operation), 'tool')
     }
-    if (actor.energy < work.energy) {
-        return stop(`Для работы нужно ${String(work.energy)} сил.`, 'energy')
+    const treeCut = isStandingTreeHarvest(node, operation)
+    const energyRefusal = workEnergyRefusal(actor, work.energy, treeCut)
+    if (energyRefusal !== undefined) {
+        return stop(energyRefusal, 'energy')
     }
     if (
         !canAddInventoryItems(actor.inventory, harvestOutputs(node, operation))
@@ -101,14 +108,50 @@ export function inspectGather(
         )
     }
     if (resourceReachable(actor, node.bounds, navigation)) {
-        return gatherCoolingDown(actor, state, now)
-            ? { status: 'cooldown' }
-            : { status: 'ready', tool: work.tool }
+        return inspectNearbyWork(actor, state, now, work)
     }
     const target = resourceApproach(actor, node.bounds, navigation, 240)
     return target === undefined
         ? stop('Ресурс не виден или к нему нет подхода.')
         : { status: 'range', target }
+}
+
+function workEnergyRefusal(
+    actor: GameCharacter,
+    paid: number,
+    treeCut: boolean
+): string | undefined {
+    if (actor.energy >= paid) {
+        return undefined
+    }
+    if (!treeCut) {
+        return requiredEnergyText(paid)
+    }
+    return effectiveMaxEnergy(actor) < paid
+        ? 'Не хватает максимального запаса сил для удара по дереву.'
+        : undefined
+}
+
+function inspectNearbyWork(
+    actor: GameCharacter,
+    state: PlayerAdventure,
+    now: number,
+    work: NonNullable<ReturnType<typeof gatheringTool>>
+): GatherInspection {
+    if (gatherCoolingDown(actor, state, now)) {
+        return { status: 'cooldown' }
+    }
+    return actor.energy < work.energy
+        ? {
+              status: 'energy',
+              reason: requiredEnergyText(work.energy),
+              reasonCode: 'energy',
+          }
+        : { status: 'ready', tool: work.tool }
+}
+
+function requiredEnergyText(energy: number): string {
+    return `Для работы нужно ${String(energy)} сил.`
 }
 
 function missingToolText(
@@ -155,12 +198,17 @@ export function resolveGather(
         work.tool === undefined ? false : wearItem(work.tool, work.wear)
     const treeCut = isStandingTreeHarvest(node, operation)
     const complete = !treeCut || outputs.length > 0
+    let chop: GameEventPayload | undefined
+    if (treeCut) {
+        recordTreeSwing(actor, now, work.duration)
+        chop = treeChopEvent(actor, node, complete)
+    }
     if (complete) {
         completeGatherOperation(node, operation, now)
     }
     const text = setNotice(
         state,
-        resultText(node, operation, outputs, complete, broken)
+        gatherResultText(node, operation, outputs, complete, broken)
     )
     const events = successfulGatherEvents(
         actor,
@@ -169,46 +217,16 @@ export function resolveGather(
         text,
         collisionBounds
     )
-    if (treeCut && complete) {
-        dropTreeLoot(actor, node, drops)
-        events.push(...recordWoodHarvest(actor, node.remaining === 0, now))
+    if (chop !== undefined) {
+        if (complete) {
+            dropTreeLoot(actor, node, drops)
+            events.push(...recordWoodHarvest(actor, node.remaining === 0, now))
+        }
+        events.push(chop)
     }
     return events
 }
 
-function successfulGatherEvents(
-    actor: GameCharacter,
-    node: AdventureResourceNode,
-    outputs: InventoryItemInstance[],
-    text: string,
-    collisionBounds: AdventureResourceNode['collisionBounds']
-): GameEventPayload[] {
-    const events: GameEventPayload[] =
-        outputs.length === 0
-            ? [{ kind: 'notice', actorId: actor.id, text }]
-            : outputs.map((item) => ({
-                  kind: 'resource_gather' as const,
-                  actorId: actor.id,
-                  itemId: item.itemId,
-                  amount: item.quantity ?? 1,
-                  text,
-              }))
-    const first = events[0]
-    const sourceBounds = collisionBounds ?? node.bounds
-    if (
-        first !== undefined &&
-        (node.source === 'tree' || node.source === 'stone')
-    ) {
-        withWorldSound(
-            first,
-            node.source === 'tree' ? 'chop' : 'mine',
-            node.locationId,
-            node.position,
-            sourceBounds === undefined ? {} : { sourceBounds }
-        )
-    }
-    return events
-}
 function dropTreeLoot(
     actor: GameCharacter,
     node: AdventureResourceNode,
@@ -270,31 +288,6 @@ function gatherActorAvailable(
         actor.locationId === node.locationId
     )
 }
-function resultText(
-    node: AdventureResourceNode,
-    operation: GatherOperation,
-    outputs: InventoryItemInstance[],
-    complete: boolean,
-    broken: boolean
-): string {
-    const toolNotice = broken
-        ? ' Инструмент сломан — кузнец сможет починить.'
-        : ''
-    if (!complete) {
-        return `Дерево надрублено.${toolNotice}`
-    }
-    const reward =
-        operation === 'cut_sapling'
-            ? 'Саженец удалён без добычи.'
-            : outputs
-                  .map(
-                      (item) =>
-                          `${ITEM_DEFINITIONS[item.itemId].name} +${String(item.quantity ?? 1)}`
-                  )
-                  .join('. ') + '.'
-    return `${reward}${node.phase === 'stump' ? ' Остался пень.' : ''}${toolNotice}`
-}
-
 function gatherCoolingDown(
     actor: GameCharacter,
     state: PlayerAdventure,

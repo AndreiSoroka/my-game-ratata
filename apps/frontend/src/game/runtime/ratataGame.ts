@@ -21,7 +21,7 @@ import type { PrayerPreviewHighlight } from './prayerPreviewPresentation'
 import { projectCharacter, projectPosition } from './runtimeCharacterTargets'
 import { RuntimeChatInput } from './runtimeChatInput'
 import { updateRuntimeDebug } from './runtimeDebug'
-import { isLocalDeath, runtimeEventFeedback } from './runtimeEventFeedback'
+import { isLocalDeath, runtimeEventFeedback, shouldPresentWorldEvent } from './runtimeEventFeedback'
 import { handleRuntimeKeyDown } from './runtimeKeyDown'
 import { runtimeMapRequest } from './runtimeMapLoading'
 import { RuntimeMovementControls } from './runtimeMovementControls'
@@ -262,7 +262,6 @@ export class RatataGame {
             send: (command) => this.send(command),
             move: (code) => this.movement.move(code),
             options: this.options,
-            stopMovement: () => this.sendCommand({ type: 'move_input', axis: { x: 0, y: 0 } }),
         })
     }
 
@@ -284,6 +283,7 @@ export class RatataGame {
     }
 
     private handleServerEvent(event: GameEventPayload, serverTime: number): void {
+        if (!shouldPresentWorldEvent(event, this.localPlayerId, this.snapshot?.location?.id)) return
         this.options.onEvent?.(event)
         this.view?.audio.playEventSound(event, this.isMapReady ? serverTime : undefined)
         if (isLocalDeath(event, this.localPlayerId)) this.invalidateAudioSnapshot()

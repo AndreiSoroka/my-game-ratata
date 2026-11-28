@@ -94,7 +94,7 @@ it('checks the whole seed purchase fits before taking gold or changing a partial
     const wallet = createAdventureState()
     wallet.gold = 100
     actor.inventory = [
-        createItemInstance('wheat_seed', 8),
+        createItemInstance('wheat_seed', 14),
         ...Array.from({ length: 49 }, () => createItemInstance('food')),
     ]
     const command = {
@@ -121,7 +121,7 @@ it('checks the whole seed purchase fits before taking gold or changing a partial
         ).accepted
     ).toBe(true)
     expect(actor.inventory).toHaveLength(50)
-    expect(countInventoryItem(actor.inventory, 'wheat_seed')).toBe(9)
+    expect(countInventoryItem(actor.inventory, 'wheat_seed')).toBe(15)
     expect(wallet.gold).toBe(100 - price)
     expect(seedRow(economy).stock).toBe(5)
 })

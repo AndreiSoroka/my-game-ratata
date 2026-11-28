@@ -96,7 +96,7 @@ export const ITEM_DEFINITIONS: Record<ItemId, ItemDefinition> = {
         price: 25,
         maxDurability: 1000,
         gathering: {
-            tree: { energy: 10, removalEnergy: 5, durationMs: 2000, wear: 1 },
+            tree: { energy: 15, removalEnergy: 5, durationMs: 2000, wear: 1 },
             bush: { energy: 1, durationMs: 400, wear: 1 },
         },
         fullRepairPrice: 10,
@@ -114,7 +114,7 @@ export const ITEM_DEFINITIONS: Record<ItemId, ItemDefinition> = {
         fullRepairPrice: 4,
         durabilityWear: { attack: 5 },
         gathering: {
-            tree: { energy: 10, removalEnergy: 5, durationMs: 2000, wear: 1 },
+            tree: { energy: 15, removalEnergy: 5, durationMs: 2000, wear: 1 },
             bush: { energy: 1, durationMs: 400, wear: 1 },
         },
         weapon: { minDamage: 2, maxDamage: 4 },
@@ -148,10 +148,10 @@ export const ITEM_DEFINITIONS: Record<ItemId, ItemDefinition> = {
     sapling: {
         id: 'sapling',
         name: 'Саженец',
-        maxStack: 1,
+        maxStack: 15,
         price: 3,
         description:
-            'Посади на свободной земле, чтобы за 10 минут вырастить взрослое лесное дерево. Пень сначала нужно убрать.',
+            'Посади на свободной земле, чтобы за 10 минут вырастить взрослое лесное дерево. Пень сначала нужно убрать. До 15 саженцев в ячейке.',
     },
     herbs: {
         id: 'herbs',
@@ -168,9 +168,9 @@ export const ITEM_DEFINITIONS: Record<ItemId, ItemDefinition> = {
     wheat_seed: {
         id: 'wheat_seed',
         name: 'Семена пшеницы',
-        maxStack: 9,
+        maxStack: 15,
         description:
-            'Одно семя нужно для посева грядки пшеницы. Иногда встречаются в сундуках и выпадают с урожаем. До 9 единиц в ячейке.',
+            'Одно семя нужно для посева грядки пшеницы. Иногда встречаются в сундуках и выпадают с урожаем. До 15 семян в ячейке.',
     },
     fiber: {
         id: 'fiber',
@@ -209,7 +209,7 @@ export const ITEM_DEFINITIONS: Record<ItemId, ItemDefinition> = {
     },
     old_sword: {
         gathering: {
-            tree: { energy: 10, durationMs: 4000, wear: 20 },
+            tree: { energy: 20, removalEnergy: 10, durationMs: 4000, wear: 20 },
             bush: { energy: 2, durationMs: 600, wear: 1 },
         },
         equipmentSlots: ['weapon'],
@@ -226,7 +226,7 @@ export const ITEM_DEFINITIONS: Record<ItemId, ItemDefinition> = {
     },
     simple_sword: {
         gathering: {
-            tree: { energy: 10, durationMs: 4000, wear: 20 },
+            tree: { energy: 20, removalEnergy: 10, durationMs: 4000, wear: 20 },
             bush: { energy: 2, durationMs: 600, wear: 1 },
         },
         equipmentSlots: ['weapon'],

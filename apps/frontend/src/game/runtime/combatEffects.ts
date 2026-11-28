@@ -5,10 +5,10 @@ import {
     type Vector2,
     type WorldCombatTarget,
 } from '@my-game-ratata/contracts'
-import { Actor, type Engine, Label, type PostUpdateEvent, vec } from 'excalibur'
+import { Actor, type Engine, type PostUpdateEvent, vec } from 'excalibur'
 
 import {
-    combatCaptionFont,
+    createCombatCaption,
     endedCombatEffect,
     repositionCombatAttachments,
     takePrayerCompletion,
@@ -27,7 +27,7 @@ import { CombatParticles } from './combatParticles'
 import { EFFECT_BUDGET } from './effectBudget'
 import { BARRIER_COLOR, EffectGraphics } from './effectGraphics'
 
-type EffectTarget = Pick<CharacterSnapshot, 'position'>
+type EffectTarget = Pick<CharacterSnapshot, 'position'> & { captionAnchor?: Vector2 }
 
 interface Effect {
     actor: Actor
@@ -58,14 +58,16 @@ export class CombatEffects {
         private readonly worldTarget: (
             target: WorldCombatTarget
         ) => EffectTarget | undefined = () => undefined,
-        private readonly characterPosition: (id: string) => Vector2 | undefined = () => undefined
+        private readonly characterPosition: (id: string) => Vector2 | undefined = () => undefined,
+        private readonly treeCaption: (event: GameEventPayload) => EffectTarget | undefined = () =>
+            undefined
     ) {
         this.particles = new CombatParticles(engine, this.reduced)
         engine.on('postupdate', this.update)
     }
     public receive(event: GameEventPayload): void {
         const actor = this.character(event.actorId ?? '')
-        const targetId = captionCharacterId(event)
+        const targetId = event.kind === 'tree_chop' ? undefined : captionCharacterId(event)
         const target = this.eventTarget(event, targetId)
         this.stopEndedEffect(event)
         if (!target) return
@@ -77,12 +79,13 @@ export class CombatEffects {
             this.label(
                 target,
                 caption,
-                captionColor(event, actor),
+                event.kind === 'tree_chop' ? '#f5d592' : captionColor(event, actor),
                 targetId,
                 isCompletedPrayer(event) ? event : undefined
             )
     }
     private eventTarget(event: GameEventPayload, id: string | undefined): EffectTarget | undefined {
+        if (event.kind === 'tree_chop') return this.treeCaption(event)
         if (event.target && event.kind !== 'attack') return this.worldTarget(event.target)
         return this.character(id ?? '')
     }
@@ -216,13 +219,7 @@ export class CombatEffects {
         labelCharacterId: string | undefined,
         prayerCompletion?: Effect['prayerCompletion']
     ): void {
-        const actor = new Label({
-            text,
-            pos: vec(target.position.x, target.position.y - 42),
-            z: target.position.y + 30,
-            font: combatCaptionFont(color),
-        })
-        actor.graphics.anchor = vec(0.5, 1)
+        const actor = createCombatCaption(target, text, color)
         this.add({
             actor,
             started: this.now,
