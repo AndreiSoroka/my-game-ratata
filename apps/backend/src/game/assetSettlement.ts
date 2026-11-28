@@ -48,7 +48,7 @@ export function planAssetSettlement(
         return undefined
     }
     for (const { bag, items } of incoming) {
-        if (!addInventoryItems(bag.plan, items, bag.capacity)) {
+        if (!addInventoryItems(bag.plan, items, bag.capacity, bag.original)) {
             return undefined
         }
     }

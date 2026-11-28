@@ -77,7 +77,8 @@ export function parseNpcInteractionService(
             service !== 'orders' &&
             service !== 'repair' &&
             service !== 'city_affairs' &&
-            service !== 'worker_requests')
+            service !== 'worker_requests' &&
+            service !== 'herbalism')
     ) {
         return { error: 'Invalid NPC interaction service.' }
     }

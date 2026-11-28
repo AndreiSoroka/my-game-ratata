@@ -43,16 +43,20 @@ describe('Novogorod region definition and danger', () => {
             )
         ).toHaveLength(1)
         const nodes = createAdventureResourceNodes()
-        expect(nodes).toHaveLength(GRID_SIZE * GRID_SIZE * 2)
+        expect(nodes).toHaveLength(GRID_SIZE * GRID_SIZE * 9 + 1)
         for (const location of WORLD_LOCATION_DEFINITIONS) {
             expect(location.dangerLevel).toBe(
                 Math.abs(location.column - 2) + Math.abs(location.row - 2)
             )
-            expect(
-                nodes
-                    .filter((node) => node.locationId === location.id)
-                    .map((node) => node.kind)
-            ).toEqual(['herbs', 'fiber'])
+            const local = nodes.filter(
+                (node) => node.locationId === location.id
+            )
+            expect(local.filter((node) => node.kind === 'fiber')).toHaveLength(
+                1
+            )
+            expect(local.filter((node) => node.kind === 'herbs')).toHaveLength(
+                location.id === CENTER_LOCATION_ID ? 9 : 8
+            )
             if (location.dangerLevel === 0) {
                 expect(createLocationEnemies(openMap(), location)).toEqual([])
             }

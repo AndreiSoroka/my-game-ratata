@@ -225,8 +225,7 @@ export class WorldInventory {
         }
         parkCart(player)
         resetMartyrStreak(player)
-        const beforeHp = player.hp
-        const restored = healFood(player, healHp)
+        const { restored, useful } = healFood(player, healHp)
         return [
             {
                 actorId: player.id,
@@ -234,7 +233,7 @@ export class WorldInventory {
                 itemId: item.itemId,
                 kind: 'item_eat',
             },
-            ...recordVitalityRecovery(player, player.hp - beforeHp, now),
+            ...recordVitalityRecovery(player, useful, now),
         ]
     }
 

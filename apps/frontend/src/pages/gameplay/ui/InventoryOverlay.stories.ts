@@ -44,3 +44,29 @@ export const Default: Story = {
 }
 export const UserInventory: Story = { ...Default }
 export const Equipment: Story = { ...Default, args: { character: character(true) } }
+
+export const UnidentifiedHerbs: Story = {
+    ...Default,
+    args: {
+        character: characterFixture('self', {
+            inventory: Array.from({ length: 5 }, (_, index) => ({
+                instanceId: `sample-${index}`,
+                itemId: 'unknown_herb',
+            })),
+        }),
+    },
+}
+
+export const IdentifiedHerbs: Story = {
+    ...Default,
+    args: {
+        character: characterFixture('self', {
+            inventory: [
+                { instanceId: 'sample-0', itemId: 'herbs', quantity: 2 },
+                { instanceId: 'sample-1', itemId: 'poisonous_herb' },
+                { instanceId: 'sample-2', itemId: 'common_herb' },
+                { instanceId: 'sample-3', itemId: 'magical_herb' },
+            ],
+        }),
+    },
+}

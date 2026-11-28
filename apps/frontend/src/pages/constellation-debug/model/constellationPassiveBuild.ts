@@ -9,6 +9,7 @@ import {
 
 import { resolveConstellationBonuses } from '../../../../../backend/src/game/constellationBonuses'
 import type { ConstellationStar } from '../../../../../backend/src/game/constellationCatalog'
+import { herbalismStars } from '../../../../../backend/src/game/constellationHerbalism'
 import type { ConstellationBuildSummary } from './constellationBuildSummary'
 
 const number = (value: number) =>
@@ -179,13 +180,14 @@ const knowledge: Record<string, Rows> = {
     ...resourceKnowledge('life.energy', 'энергии', [25, 10, null]),
     ...healthKnowledge(),
 }
+const herbalismStarIds = new Set(herbalismStars.map(({ id }) => id))
 
 /** Resolve one authored contribution, even when later or unrelated stars are selected. */
 export function describePassiveConstellationBuild(
     node: Readonly<ConstellationStar>
 ): Pick<ConstellationBuildSummary, 'rows' | 'effects'> {
     if (node.effectType !== 'passive') throw new Error(`Not a passive star: ${node.id}`)
-    if (node.constellationId === 'undead' || node.constellationId === 'fat_zombie')
+    if (['undead', 'fat_zombie'].includes(node.constellationId) || herbalismStarIds.has(node.id))
         return { rows: [], effects: [node.description] }
     if (['blade', 'arrow'].includes(node.constellationId) && node.results?.length)
         return {

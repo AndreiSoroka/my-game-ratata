@@ -5,6 +5,7 @@ import type {
     AdventureSnapshot,
     ClientMessage,
 } from '@my-game-ratata/contracts'
+import { computed } from 'vue'
 
 import { craftOrderPaymentText, craftOrderStatusLabels } from '@/entities/shops'
 import { itemName, tGame, tLocalized } from '@/shared/lib/i18n'
@@ -16,7 +17,7 @@ const materials: { id: AdventureMaterial; label: string }[] = [
     {
         id: 'herbs',
         get label() {
-            return tGame('game.character.herbs')
+            return itemName('herbs')
         },
     },
     {
@@ -44,6 +45,11 @@ const materials: { id: AdventureMaterial; label: string }[] = [
         },
     },
 ]
+const visibleMaterials = computed(() =>
+    props.adventure.recipes.some(({ id }) => id === 'food')
+        ? materials
+        : materials.filter(({ id }) => id !== 'herbs')
+)
 
 function costLabel(recipe: AdventureRecipe): string {
     return materials
@@ -65,7 +71,7 @@ function canCraft(recipe: AdventureRecipe): boolean {
 <template>
     <section class="character-crafting" :aria-label="tGame('game.character.materialsAndCrafting')">
         <dl class="crafting-materials">
-            <template v-for="material in materials" :key="material.id">
+            <template v-for="material in visibleMaterials" :key="material.id">
                 <dt>{{ material.label }}</dt>
                 <dd>{{ adventure.materials[material.id] }}</dd>
             </template>

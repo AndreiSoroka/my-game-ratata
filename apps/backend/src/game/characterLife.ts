@@ -60,7 +60,7 @@ export function canAbandonLife(character: GameCharacter): boolean {
 }
 
 export function retireCharacter(character: GameCharacter): GameEventPayload {
-    character.inventory = []
+    character.inventory.length = 0
     character.equipment = {}
     character.xp = 0
     character.level = 1

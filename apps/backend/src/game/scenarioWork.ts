@@ -1,6 +1,7 @@
 import {
     type AdventureClientMessage,
     FARM_INTERACTION_RANGE,
+    HERB_ITEM_IDS,
     type ScenarioStep,
 } from '@my-game-ratata/contracts'
 
@@ -153,7 +154,7 @@ function performGather(
         }
     }
     const before = structuredClone(actor.inventory)
-    const count = countInventoryItem(actor.inventory, step.resource)
+    const count = gatheredQuantity(actor, step.resource)
     const command =
         target.farmId === undefined
             ? scenarioGatherCommand(target.id)
@@ -172,7 +173,7 @@ function performGather(
     run.ledger.acquired(before, actor.inventory)
     run.step.progress += Math.max(
         0,
-        countInventoryItem(actor.inventory, step.resource) - count
+        gatheredQuantity(actor, step.resource) - count
     )
     if (typeof step.amount === 'number' && run.step.progress >= step.amount) {
         return { state: 'done' }
@@ -274,4 +275,17 @@ export function pickupScenario(
     }
     run.ledger.acquired(before, actor.inventory)
     return { state: 'done' }
+}
+
+function gatheredQuantity(
+    actor: GameCharacter,
+    resource: Extract<ScenarioStep, { kind: 'gather' }>['resource']
+): number {
+    return resource === 'herbs'
+        ? Object.values(HERB_ITEM_IDS).reduce(
+              (total, itemId) =>
+                  total + countInventoryItem(actor.inventory, itemId),
+              0
+          )
+        : countInventoryItem(actor.inventory, resource)
 }

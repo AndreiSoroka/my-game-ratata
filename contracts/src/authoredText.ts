@@ -78,6 +78,13 @@ const lines = {
         'Are there dragons here?',
     ],
     'dialogue.trade': ['Покажи товары', 'Show me your wares'],
+    'dialogue.herbalismLesson': ['Объяснить травы', 'Explain the herbs'],
+    'dialogue.herbalismReady': [
+        'Вы готовы получить знания?',
+        'Are you ready to learn?',
+    ],
+    'dialogue.herbalismYes': ['Да', 'Yes'],
+    'dialogue.herbalismNo': ['Нет', 'No'],
     'dialogue.leave': ['До встречи', 'See you later'],
     'dialogue.close': ['Закрыть', 'Close'],
     'dialogue.acceptQuest': [
@@ -181,8 +188,8 @@ const lines = {
         'I’m Ignat. Words won’t stop a pack. Make a sword, take food, and find allies. Even the nearby outskirts punish carelessness.',
     ],
     'resident.herbalist': [
-        'Я Злата. Травы ищи у площади, а лекарский сад — рядом с моим домом. В походе еда и помощь клерика важнее тяжёлого кошелька.',
-        'I’m Zlata. Look near the square for herbs. The medicinal garden is beside my house. Food and a cleric will do you more good on the road than a heavy purse.',
+        'Я Злата. Собери сам по одной траве каждого из четырёх видов и принеси образцы. Я объясню, как их различать. За ядовитой травой придётся сходить в лес.',
+        'I’m Zlata. Gather all four kinds of herbs yourself and bring me a sample of each. I’ll teach you how to tell them apart. Poisonous herbs grow in the forest.',
     ],
     'resident.baker': [
         'Елисей. После ночной дороги хорошо вернуться в тёплый дом. Запасы можно купить в городской лавке Саввы, когда торговля открыта.',

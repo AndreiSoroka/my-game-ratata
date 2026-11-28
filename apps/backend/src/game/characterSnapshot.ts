@@ -10,6 +10,7 @@ import { shouldRetireCharacter } from './characterLife'
 import { constellationModifiers } from './constellationModifiers'
 import { effectiveCharacterStats } from './effectiveParameters'
 import { effectiveMaxEnergy, effectiveMaxMana } from './effectiveResources'
+import { snapshotHerbPoison } from './herbPoison'
 import {
     equippedLightSource,
     snapshotEquipment,
@@ -24,6 +25,9 @@ export function createCharacterSnapshot(
     includePrivate = true
 ): CharacterSnapshot & { stats: CharacterStatsSnapshot } {
     const lightSource = equippedLightSource(character)
+    const herbPoison = includePrivate
+        ? snapshotHerbPoison(character, now)
+        : undefined
     const equipment = snapshotEquipment(character.equipment)
     if (!includePrivate) {
         delete equipment.light
@@ -50,6 +54,7 @@ export function createCharacterSnapshot(
         facing: character.facing,
         faction: character.faction,
         health: { kind: 'exact', current: character.hp, max: character.maxHp },
+        ...(herbPoison === undefined ? {} : { herbPoison }),
         heroClass: character.heroClass ?? null,
         level: character.level,
         xp: character.xp,

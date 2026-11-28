@@ -1,4 +1,4 @@
-import { ITEM_DEFINITIONS } from '@my-game-ratata/contracts'
+import { isConcreteItemId, ITEM_DEFINITIONS } from '@my-game-ratata/contracts'
 
 import { type InventoryItemInstance, itemQuantity } from './inventoryItems'
 export function validQuantity(item: InventoryItemInstance): boolean {
@@ -7,7 +7,7 @@ export function validQuantity(item: InventoryItemInstance): boolean {
 }
 
 export function validCondition(item: InventoryItemInstance): boolean {
-    if (!Object.hasOwn(ITEM_DEFINITIONS, item.itemId)) {
+    if (!isConcreteItemId(item.itemId)) {
         return false
     }
     const definition = ITEM_DEFINITIONS[item.itemId]
@@ -36,7 +36,6 @@ export function validInventory(
     for (const item of inventory) {
         const definition = ITEM_DEFINITIONS[item.itemId]
         if (
-            !Object.hasOwn(ITEM_DEFINITIONS, item.itemId) ||
             !validQuantity(item) ||
             !validCondition(item) ||
             itemQuantity(item) > (definition.maxStack ?? 1) ||

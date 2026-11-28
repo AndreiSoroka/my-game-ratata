@@ -9,10 +9,9 @@ import {
     abortDialogueTrade,
     beginAcceptedNpcTask,
     dialogueReplyConsumed,
-    replySpeech,
 } from './dialogueResult'
 import { applyNpcSocialReply } from './dialogueSocialReply'
-import { speakNpcDialogue } from './dialogueSpeech'
+import { publishNpcReplySpeech, speakNpcDialogue } from './dialogueSpeech'
 import { acceptsNpcTask, validateNpcDialogueReply } from './dialogueValidation'
 import type { NpcAiObservation } from './observationTypes'
 import { reportNpcRequestStatus } from './requestStatus'
@@ -176,27 +175,17 @@ export class NpcAiDialogue {
                 event
             )
         }
-        const text = replySpeech(reply)
         rememberDialogueReply(state, event, reply)
-        if (text !== null) {
-            this.speak(state, event, text, now)
-        } else if (
-            reply.decision !== null ||
-            reply.companionOrder != null ||
-            reply.offerService != null
-        ) {
-            this.room.social.npcSpeech.turns.reply(actor, event, '', now)
-        } else {
-            this.room.social.npcSpeech.fail(event, now)
-        }
-        if (reply.offerService != null) {
-            this.room.social.npcSpeech.offerService(
-                actor,
-                event.senderId,
-                reply.offerService,
-                now
-            )
-        }
+        publishNpcReplySpeech(
+            this.room,
+            this.companions,
+            this.diagnostics,
+            state,
+            actor,
+            event,
+            reply,
+            now
+        )
         const socialHandled =
             reply.decision !== null &&
             this.room.social.isDecision(reply.decision)

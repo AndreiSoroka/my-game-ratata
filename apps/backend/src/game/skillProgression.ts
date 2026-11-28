@@ -5,6 +5,7 @@ import {
     constellationIds,
     type DeityId,
     type GameEventPayload,
+    type HerbKind,
     isMotherPrayer,
     MASTERY_NAMES,
     masteryConflict,
@@ -45,6 +46,8 @@ export interface CharacterProgression {
     masteries: Record<ConstellationId, MasteryPractice>
     /** Original Artisan experience belongs to wood until the first tracked award. */
     artisanPractice?: Record<ArtisanBranch, bigint>
+    gatheredHerbs: Set<HerbKind>
+    herbPractice: Partial<Record<HerbKind, number>>
     rewardReceipts: Set<string>
     patron: DeityId
     magicChaptersRead: number
@@ -58,6 +61,8 @@ export function createProgression(): CharacterProgression {
         masteries: Object.fromEntries(
             constellationIds.map((id) => [id, { level: 0, experience: 0n }])
         ) as Record<ConstellationId, MasteryPractice>,
+        gatheredHerbs: new Set(),
+        herbPractice: {},
         rewardReceipts: new Set(),
         patron: 'hearth',
         magicChaptersRead: 0,

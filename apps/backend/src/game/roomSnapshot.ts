@@ -8,6 +8,8 @@ import type { AdventureService } from './adventure'
 import type { GameCharacter } from './character'
 import { observeGraveCombat } from './combatObservation'
 import { heardFootsteps } from './hearing'
+import { knowsHerbalism } from './herbalism'
+import { observeHerbItem } from './herbObservation'
 import type { NavigationService } from './navigation'
 import type { PartyService } from './parties'
 import { createSnapshot } from './queries'
@@ -76,7 +78,14 @@ export function roomSnapshot(
     }
     const snapshot = createSnapshot(
         charactersInLocation(context.characters, locationId).values(),
-        location.inventory.snapshotItems(),
+        location.inventory
+            .snapshotItems()
+            .map((item) =>
+                observeHerbItem(
+                    item,
+                    observer !== undefined && knowsHerbalism(observer)
+                )
+            ),
         location.inventory.snapshotChests(now, observer),
         context.tick,
         now,

@@ -1,8 +1,15 @@
-import type { SocialSnapshot } from '@my-game-ratata/contracts'
+import type {
+    ExchangeSnapshot,
+    ItemInstanceSnapshot,
+    NpcQuestSocialSnapshot,
+    SocialSnapshot,
+} from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import { usesHerbExchangePolicy } from './cityHerbExchange'
 import type { ExchangeService } from './exchange'
+import { knowsHerbalism } from './herbalism'
+import { observeHerbItem } from './herbObservation'
 import type { NpcQuestService } from './npcQuests'
 import { npcDialogueMode } from './npcRoster'
 import type { QuestTurnInService } from './questTurnIn'
@@ -44,6 +51,7 @@ export function createRoomSocialSnapshot(
         const exchange = exchanges.snapshot(actor.id)
         const questView = quests.snapshot(actor.id, now)
         const questTurnIn = turnIns.snapshot(actor, now)
+        const identified = knowsHerbalism(actor)
         const partnerId =
             questTurnIn?.issuerId ??
             questView.questOffer?.issuerId ??
@@ -54,7 +62,7 @@ export function createRoomSocialSnapshot(
         const activity = communication.snapshot(actor, now)
         const npcActivity = turns.activity(actor, now)
         return {
-            exchange,
+            exchange: observeExchange(exchange, identified),
             privateMessages: whispers.heardMessages(actor.id, true),
             ...turns.departures.snapshot(actor, now),
             ...activity,
@@ -68,8 +76,65 @@ export function createRoomSocialSnapshot(
                 ...npcActivity,
             ],
             whisper: whispers.snapshot(actor, now, partnerId, true),
-            ...questView,
-            questTurnIn,
+            ...observeQuests({ ...questView, questTurnIn }, identified),
         }
+    }
+}
+
+function observeExchange(
+    exchange: ExchangeSnapshot | null,
+    identified: boolean
+): ExchangeSnapshot | null {
+    if (exchange === null || identified) {
+        return exchange
+    }
+    return {
+        ...exchange,
+        own: {
+            ...exchange.own,
+            items: exchange.own.items.map((item) =>
+                observeHerbItem(item, false)
+            ),
+        },
+        other: {
+            ...exchange.other,
+            items: exchange.other.items.map((item) =>
+                observeHerbItem(item, false)
+            ),
+        },
+    }
+}
+
+function observeQuests(
+    view: NpcQuestSocialSnapshot,
+    identified: boolean
+): NpcQuestSocialSnapshot {
+    if (identified) {
+        return view
+    }
+    const result = { ...view }
+    if (result.questOffer != null) {
+        result.questOffer = observeQuestRewards(result.questOffer)
+    }
+    if (result.questTurnIn != null) {
+        result.questTurnIn = observeQuestRewards(result.questTurnIn)
+    }
+    if (result.quests !== undefined) {
+        result.quests = result.quests.map(observeQuestRewards)
+    }
+    if (result.issuerQuests !== undefined) {
+        result.issuerQuests = result.issuerQuests.map(observeQuestRewards)
+    }
+    return result
+}
+
+function observeQuestRewards<T extends { rewardItems: ItemInstanceSnapshot[] }>(
+    quest: T
+): T {
+    return {
+        ...quest,
+        rewardItems: quest.rewardItems.map((item) =>
+            observeHerbItem(item, false)
+        ),
     }
 }

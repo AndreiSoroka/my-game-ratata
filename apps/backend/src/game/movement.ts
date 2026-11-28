@@ -42,6 +42,7 @@ export interface MovementContext {
     now: number
     idleDestination?: Vector2
     onNoise?: (noise: MovementNoise) => void
+    onOrdinaryWalk?: (before: Vector2) => void
     onEvents?: (events: GameEventPayload[]) => void
     onEnergyRegen?: (rate: EnergyRecoveryRate) => void
     /** Presentation metadata only; it cannot change resolved movement. */
@@ -217,6 +218,22 @@ function moveCharacter(
     context.onEvents?.(events)
     if (now >= character.movement.dashUntil) {
         character.movement.dashUntil = 0
+    }
+    reportOrdinaryWalk(context, walking, before)
+}
+
+function reportOrdinaryWalk(
+    context: MovementContext,
+    walking: boolean,
+    before: Vector2
+): void {
+    if (
+        context.onOrdinaryWalk !== undefined &&
+        walking &&
+        context.idleDestination === undefined &&
+        !prayerAuraEffects(context.character, context.now).feared
+    ) {
+        context.onOrdinaryWalk(before)
     }
 }
 

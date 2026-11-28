@@ -44,6 +44,8 @@ const {
     openShop,
 } = useAdventureDialogueView(() => props.adventure.dialogue)
 const isSign = computed(() => props.adventure.dialogue?.kind === 'sign')
+const isHerbLesson = computed(() => props.adventure.dialogue?.kind === 'herb_lesson')
+const hasInlineText = computed(() => isSign.value || isHerbLesson.value)
 const dialogueName = computed(() => {
     const dialogue = props.adventure.dialogue
     return dialogue === null
@@ -71,7 +73,7 @@ const choices = computed(() =>
         : undefined
 )
 const hasNeighbors = computed(
-    () => !isSign.value && Boolean(props.neighbors?.left || props.neighbors?.right)
+    () => !hasInlineText.value && Boolean(props.neighbors?.left || props.neighbors?.right)
 )
 const viewTitle = computed(() =>
     view.value === 'conversation'
@@ -151,12 +153,13 @@ function handleKeys(event: KeyboardEvent): void {
         escapeDialogue()
         return
     }
-    if (dialogueSpeechKeys(event, panel.value, props.adventure.dialogue)) return
+    if (!isHerbLesson.value && dialogueSpeechKeys(event, panel.value, props.adventure.dialogue))
+        return
     if (!navigateDialogueActions(event, panel.value)) navigatePanelFocus(event, panel.value)
 }
 watch(
-    () => props.adventure.dialogue?.npcId,
-    (key, oldKey) => {
+    [() => props.adventure.dialogue?.npcId, isHerbLesson],
+    ([key], [oldKey]) => {
         if (!key) {
             if (isWhisperPartner(oldKey)) {
                 previousFocus = undefined
@@ -183,9 +186,9 @@ watch(
         class="adventure-dialogue"
         :class="{ 'adventure-dialogue--sign': isSign }"
         role="dialog"
-        aria-modal="false"
+        :aria-modal="isHerbLesson"
         :aria-describedby="
-            !isSign && adventure.dialogue.text
+            !hasInlineText && adventure.dialogue.text
                 ? speechBubbleId(adventure.dialogue.npcId, adventure.dialogue.speechId)
                 : undefined
         "
@@ -201,12 +204,12 @@ watch(
             :heading="heading"
             :choices="choices"
             :inline-text="
-                isSign
+                hasInlineText
                     ? tLocalized(adventure.dialogue.textMessage, adventure.dialogue.text)
                     : undefined
             "
             :hint="
-                !isSign && adventure.dialogue.text
+                !hasInlineText && adventure.dialogue.text
                     ? tGame('game.conversation.pageupPagedownReadTabSelect')
                     : undefined
             "

@@ -6,10 +6,12 @@ import {
     ironMineLocation,
     type Vector2,
     type WorldDirection,
+    type WorldObjectBounds,
     type WorldObjectSnapshot,
 } from '@my-game-ratata/contracts'
 import { expect, type Page, test } from '@playwright/test'
 
+import { WorldMaps } from '../../backend/src/game/worldMaps'
 import { currentMap, mapObjects, property } from './dungeon-navigation'
 import { collapseTestControls } from './forest-work-helpers'
 import { joinSocial } from './social-helpers'
@@ -44,7 +46,7 @@ test('buys the first pickaxe, mines ore and shares the furnace result through F'
     })
 
     await test.step('Gather fuel and mine at the exterior ore face', async () => {
-        await collectFurnaceMaterials(page)
+        await collectFurnaceMaterials(page, world.adventure!.resourceNodes)
     })
 
     await test.step('Smelt after using the furnace interaction and collect automatically', async () => {
@@ -136,36 +138,95 @@ async function gatherWood(page: Page, resources: readonly AdventureResourceNode[
     for (const tree of trees) {
         const carried = await materialCount(page, 'wood')
         if (carried >= 10) break
-        const point = interactionApproachPoints(position, [tree.bounds!], 16)[0]!
-        await page.evaluate(
-            async ({ point, id, carried }) => {
-                const api = window.__ratataTest!
-                if (
-                    (await api.navigate(point, { tolerance: 10, timeoutMs: 12_000 })).status !==
-                    'arrived'
-                )
-                    return
-                const tree = api
-                    .getState()
-                    .snapshot?.adventure?.resourceNodes.find((node) => node.id === id)
-                if (tree?.phase !== 'ready') return
-                const goal = {
-                    type: 'inventory',
-                    itemId: 'wood',
-                    atLeast: Math.min(10, carried + tree.remaining),
-                } as const
-                api.send({ type: 'auto_action', action: { kind: 'gather', nodeId: tree.id } })
-                const result = await api.waitFor(goal, { timeoutMs: 60_000 })
-                if (result.status === 'timeout') await api.waitFor(goal, { timeoutMs: 40_000 })
-                api.stop()
-            },
-            { point, id: tree.id, carried }
-        )
+        if (!(await approachBounds(page, tree.bounds!))) continue
+        await chopTree(page, tree.id, carried)
     }
     await expect.poll(() => materialCount(page, 'wood')).toBe(10)
 }
 
-async function collectFurnaceMaterials(page: Page): Promise<void> {
+async function approachBounds(page: Page, bounds: WorldObjectBounds): Promise<boolean> {
+    const position = await page.evaluate(() => window.__ratataTest!.getState().player!.position)
+    const point = interactionApproachPoints(position, [bounds], 16)[0]!
+    return page.evaluate(
+        async (target) =>
+            (await window.__ratataTest!.navigate(target, { tolerance: 8, timeoutMs: 25_000 }))
+                .status === 'arrived',
+        point
+    )
+}
+
+async function chopTree(page: Page, nodeId: string, carried: number): Promise<void> {
+    const harvest = await page.evaluate((nodeId) => {
+        const api = window.__ratataTest!
+        const snapshot = api.getState().snapshot!
+        const tree = snapshot.adventure!.resourceNodes.find(({ id }) => id === nodeId)
+        if (tree?.phase !== 'ready') return undefined
+        api.send({ type: 'auto_action', action: { kind: 'gather', nodeId } })
+        return { tick: snapshot.tick, remaining: tree.remaining }
+    }, nodeId)
+    if (!harvest) return
+
+    const goal = Math.min(10, carried + harvest.remaining)
+    try {
+        await page.waitForFunction(
+            ({ tick, goal, nodeId }) => {
+                const state = window.__ratataTest!.getState()
+                if (!state.snapshot || state.snapshot.tick <= tick + 3) return false
+                const action = state.player?.control?.action
+                return (
+                    (state.snapshot.adventure?.materials.wood ?? 0) >= goal ||
+                    action?.kind !== 'gather' ||
+                    action.nodeId !== nodeId
+                )
+            },
+            { tick: harvest.tick, goal, nodeId },
+            { timeout: 60_000 }
+        )
+    } finally {
+        await page.evaluate(() => window.__ratataTest!.stop())
+    }
+}
+
+async function collectBarrelWood(page: Page): Promise<void> {
+    const barrels = new WorldMaps({ seed })
+        .navigation(CENTER_LOCATION_ID)
+        .grid.containers?.filter(({ contents }) => contents.some(({ itemId }) => itemId === 'wood'))
+    for (const barrel of barrels ?? []) {
+        if ((await materialCount(page, 'wood')) >= 6) break
+        if (!(await approachBounds(page, barrel.bounds))) continue
+        await page.evaluate(async (chestId) => {
+            const api = window.__ratataTest!
+            const opened = await api.act(
+                { type: 'open_chest', chestId },
+                { until: { type: 'chest', chestId } }
+            )
+            if (opened.status !== 'condition_met') return
+            const state = api.getState().snapshot!
+            const wood = state.chest?.items.find(({ itemId }) => itemId === 'wood')
+            if (wood) {
+                await api.act(
+                    { type: 'take_chest_item', chestId, itemInstanceId: wood.instanceId },
+                    {
+                        until: {
+                            type: 'inventory',
+                            itemId: 'wood',
+                            atLeast: state.adventure!.materials.wood + 1,
+                        },
+                    }
+                )
+            }
+            await api.act(
+                { type: 'close_chest', chestId },
+                { until: { type: 'chest', chestId: null } }
+            )
+        }, barrel.id)
+    }
+}
+
+async function collectFurnaceMaterials(
+    page: Page,
+    cityResources: readonly AdventureResourceNode[]
+): Promise<void> {
     const locationId = ironMineLocation(seed)
     const city = getWorldLocationDefinition(CENTER_LOCATION_ID)!
     const site = getWorldLocationDefinition(locationId)!
@@ -178,18 +239,11 @@ async function collectFurnaceMaterials(page: Page): Promise<void> {
                 ? 'north'
                 : 'south'
     const back = { west: 'east', east: 'west', north: 'south', south: 'north' } as const
-    await travel(page, direction)
-    await page.waitForFunction(() =>
-        window
-            .__ratataTest!.getState()
-            .snapshot?.adventure?.resourceNodes.some(({ source }) => source === 'tree')
-    )
-    const nearby = await page.evaluate(
-        () => window.__ratataTest!.getState().snapshot!.adventure!.resourceNodes
-    )
-    await gatherWood(page, nearby)
-    await gatherStarterMaterial(page, nearby, 'brushwood', 2)
+    await collectBarrelWood(page)
+    await gatherWood(page, cityResources)
+    await gatherStarterMaterial(page, cityResources, 'brushwood', 2)
     await equip(page, 'pickaxe')
+    await travel(page, direction)
     await travel(page, direction)
     const nodeId = `${locationId}:mine:iron`
     const face = mapObjects(await currentMap(page), 'Harvest sources').find(

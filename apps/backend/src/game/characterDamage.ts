@@ -15,13 +15,14 @@ import { parkCart } from './worldCart'
 export function applyCharacterDamage(
     character: GameCharacter,
     amount: number,
-    now: number
+    now: number,
+    kind: 'hit' | 'periodic' = 'hit'
 ): void {
     if (!character.alive || character.trainingTarget !== undefined) {
         return
     }
 
-    if (amount > 0) {
+    if (amount > 0 && kind === 'hit') {
         markAshExhaustionCastDamaged(character)
         cancelAshTame(character)
         delete character.combat.combo
@@ -53,5 +54,11 @@ export function applyCharacterDamage(
         return
     }
 
-    character.setAnimation('damaged', now, 300)
+    if (kind === 'hit') {
+        character.setAnimation('damaged', now, 300)
+    }
+}
+
+export function resolveRespawnDelayMs(target: GameCharacter): number {
+    return target.controllerKind === 'network_player' ? 5000 : 15000
 }

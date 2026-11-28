@@ -60,6 +60,37 @@ it('plays the inventory cue only when directional keys move focus', async () => 
     }
 })
 
+it('requires one free backpack slot per unidentified herb in a chest stack', async () => {
+    const inventory: ItemInstanceSnapshot[] = Array.from({ length: 48 }, (_, index) => ({
+        instanceId: `herb-${index}`,
+        itemId: 'unknown_herb',
+    }))
+    const wrapper = mount(ChestContainer, {
+        props: {
+            chest: {
+                chestId: 'chest',
+                items: [{ instanceId: 'herb-stack', itemId: 'unknown_herb', quantity: 3 }],
+            },
+            player: characterFixture('self', { inventory }),
+        },
+        attachTo: document.body,
+    })
+    try {
+        const stack = wrapper.get<HTMLButtonElement>('[data-dialog-action="chest:herb-stack"]')
+        expect(stack.element.disabled).toBe(true)
+        await wrapper.setProps({
+            player: characterFixture('self', { inventory: inventory.slice(1) }),
+        })
+        expect(stack.element.disabled).toBe(false)
+        await stack.trigger('click')
+        expect(wrapper.emitted('command')).toEqual([
+            [{ type: 'take_chest_item', chestId: 'chest', itemInstanceId: 'herb-stack' }],
+        ])
+    } finally {
+        wrapper.unmount()
+    }
+})
+
 describe('chest stack capacity', () => {
     it('uses open chest capacity for deposits and keeps focus on a usable action after updates', async () => {
         const player = characterFixture('self', {

@@ -5,8 +5,34 @@ import {
     type InventoryItemInstance,
     itemQuantity,
 } from './inventoryItems'
-import { addInventoryItems, transferInventoryItem } from './inventoryStacks'
-import { availableInventoryQuantity } from './rewardReservations'
+import { addInventoryItems } from './inventoryStacks'
+import {
+    availableInventoryQuantity,
+    reservedInventoryQuantity,
+} from './rewardReservations'
+
+export function transferInventoryItem(
+    source: InventoryItemInstance[],
+    destination: InventoryItemInstance[],
+    instanceId: string,
+    capacity = INVENTORY_CAPACITY,
+    allowReserved = false
+): InventoryItemInstance | undefined {
+    if (source === destination) {
+        return undefined
+    }
+    const index = source.findIndex((item) => item.instanceId === instanceId)
+    const item = source[index]
+    if (
+        item === undefined ||
+        (!allowReserved && reservedInventoryQuantity(source, instanceId) > 0) ||
+        !addInventoryItems(destination, [item], capacity)
+    ) {
+        return undefined
+    }
+    source.splice(index, 1)
+    return item
+}
 
 /** Atomically transfers a real portion; failed capacity checks preserve both bags. */
 export function transferInventoryQuantity(

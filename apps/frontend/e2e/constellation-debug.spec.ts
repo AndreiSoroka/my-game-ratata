@@ -59,12 +59,10 @@ async function enableInspectedStar(page: Page, id: string): Promise<void> {
     await page.getByTestId('selected-star-toggle').click()
 }
 
-test('Artisan shows independent logging and mining branches and their shared level', async ({
-    page,
-}) => {
+test('Artisan shows logging, mining and herbalism with their own practice', async ({ page }) => {
     await openAtlas(page, 'artisan', 'vanguard')
     const graph = page.getByRole('group', { name: 'Созвездия развития' })
-    await expect(graph.locator('[data-node-id^="artisan."]')).toHaveCount(10)
+    await expect(graph.locator('[data-node-id^="artisan."]')).toHaveCount(21)
     await enableInspectedStar(page, ARTISAN_STARS.root)
     const card = page.getByTestId('selected-star-card')
     await expect(card.getByRole('heading')).toHaveText('Ремесленник')
@@ -108,6 +106,14 @@ test('Artisan shows independent logging and mining branches and their shared lev
     await expect(card.getByRole('heading')).toHaveText('Зоркий глаз на руду')
     await expect(card).toContainText('10 процентных пунктов')
     await expect(requirement).toHaveAttribute('data-required', '4')
+
+    await enableInspectedStar(page, 'artisan.herbalist')
+    await expect(card.getByRole('heading')).toHaveText('Травник')
+    await expect(card).toContainText('различаешь травы')
+    await enableInspectedStar(page, 'artisan.herbalist_grass_handful')
+    await expect(card.getByRole('heading')).toHaveText('Горсть травы')
+    await expect(card).toContainText('пять простых трав')
+    await expect(mastery.getByTestId('debug-mastery-level')).toHaveText('5')
 })
 
 test('stealth and theft have separate constellations, practice and chance examples', async ({

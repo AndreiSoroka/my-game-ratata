@@ -1,4 +1,4 @@
-import { workshopFor } from '@my-game-ratata/contracts'
+import { HERBALIST_MERCHANT_ID, workshopFor } from '@my-game-ratata/contracts'
 
 import type { NpcAiRole } from '../ai/types'
 
@@ -88,6 +88,7 @@ export const npcServiceOffers = [
     'repair',
     'study',
     'prayer',
+    'herbalism',
 ] as const
 export type NpcServiceOffer = (typeof npcServiceOffers)[number]
 
@@ -109,5 +110,7 @@ export function npcCanOfferService(
             return actorId === 'npc_scholar_1'
         case 'prayer':
             return actorId === 'npc_cleric_1'
+        case 'herbalism':
+            return actorId === HERBALIST_MERCHANT_ID
     }
 }

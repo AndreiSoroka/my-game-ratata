@@ -1,3 +1,4 @@
+import { HERB_ITEM_IDS } from '@my-game-ratata/contracts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { countInventoryItem } from '../src/game/inventory'
@@ -25,11 +26,14 @@ describe('ordinary resurrection preserves scenario progress', () => {
             .adventureForWorkers()
             .resourceSnapshot(owner.actor.locationId)
             .filter((node) => node.kind === 'herbs')
-        const herbPatch = nodes.find((node) => node.remaining > 0)
-        if (herbPatch === undefined) {
+        const herbPatch = nodes.find(
+            (node) => node.herbKind !== undefined && node.remaining > 0
+        )
+        if (herbPatch?.herbKind === undefined) {
             throw new Error('Missing authored herb source')
         }
         owner.actor.position = { ...herbPatch.position }
+        const sample = HERB_ITEM_IDS[herbPatch.herbKind]
         const herbsBefore = new Map(
             nodes.map((node) => [node.id, node.remaining])
         )
@@ -42,7 +46,7 @@ describe('ordinary resurrection preserves scenario progress', () => {
         )
         owner.send({ type: 'scenario_start', scenarioId: 'gather-once' })
         waitForScenario(() => owner.view().run?.stepIndex === 1, 30_000)
-        const herbs = countInventoryItem(owner.actor.inventory, 'herbs')
+        const herbs = countInventoryItem(owner.actor.inventory, sample)
         expect(herbs).toBeGreaterThan(0)
         const source = room
             .adventureForWorkers()
@@ -78,7 +82,7 @@ describe('ordinary resurrection preserves scenario progress', () => {
             status: 'succeeded',
             failures: 0,
         })
-        expect(countInventoryItem(owner.actor.inventory, 'herbs')).toBe(herbs)
+        expect(countInventoryItem(owner.actor.inventory, sample)).toBe(herbs)
         expect(
             room
                 .adventureForWorkers()

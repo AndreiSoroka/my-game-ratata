@@ -1,4 +1,4 @@
-import type { QuestRewardShare } from '@my-game-ratata/contracts'
+import type { ItemId, QuestRewardShare } from '@my-game-ratata/contracts'
 
 import { type AssetSettlementRequest } from './assetSettlement'
 import type { GameCharacter } from './character'
@@ -6,6 +6,7 @@ import { rewardEligible } from './guildRules'
 import { itemQuantity } from './inventory'
 import type { NpcQuestEnvironment, NpcQuestRecord } from './npcQuestTypes'
 import { promisedItemsUnchanged } from './promisedReward'
+import { availableQuestDeliveryQuantity } from './questDelivery'
 import { planQuestReward } from './questRewards'
 import {
     type AssetWallet,
@@ -143,10 +144,13 @@ function settlementRequest(
 
 function selectDelivery(
     actor: GameCharacter,
-    itemId: string,
+    itemId: ItemId,
     quantity: number,
     selected: Map<string, number>
 ) {
+    if (availableQuestDeliveryQuantity(actor, itemId) < quantity) {
+        return undefined
+    }
     const items: Array<{ instanceId: string; quantity: number }> = []
     let remaining = quantity
     for (const item of actor.inventory) {

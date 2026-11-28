@@ -210,25 +210,10 @@ export class WorldMaps {
         AdventureServiceOptions,
         'resourceNodes' | 'worldObjects'
     > {
-        const anchors = this.navigation(CENTER_LOCATION_ID).grid.cityAnchors
-        const generic = createAdventureResourceNodes().map((node) => {
-            const position =
-                node.locationId === CENTER_LOCATION_ID
-                    ? anchors?.[`resource.${node.kind}`]
-                    : undefined
-            if (
-                node.locationId === CENTER_LOCATION_ID &&
-                anchors !== undefined &&
-                position === undefined
-            ) {
-                throw new Error(
-                    `Generated city resource anchor is missing: ${node.kind}`
-                )
-            }
-            return position === undefined
-                ? node
-                : { ...node, position: { ...position } }
-        })
+        const generic = createAdventureResourceNodes(
+            (id) => this.navigation(id),
+            this.seed
+        )
         return {
             resourceNodes: [
                 ...generic,

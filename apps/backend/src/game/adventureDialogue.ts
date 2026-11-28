@@ -3,6 +3,7 @@ import {
     authoredMessage,
     type AuthoredTextKey,
     type GameEventPayload,
+    HERBALIST_MERCHANT_ID,
     type NpcInteractionService,
     workshopFor,
 } from '@my-game-ratata/contracts'
@@ -20,6 +21,7 @@ import {
 } from './adventureTrading'
 import type { GameCharacter } from './character'
 import { CONVERSATION_REACH } from './conversationSessions'
+import { openHerbalismLesson } from './herbalismDialogue'
 import { interactionRangeText } from './interactionRangeText'
 import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
@@ -62,23 +64,29 @@ export function interactAdventureNpc(
     if (!serviceAvailable(npcId, service, availableWorkerRequests)) {
         return rejectInteraction(state, 'notice.serviceUnavailable')
     }
+    if (service === 'herbalism') {
+        if (!openHerbalismLesson(actor, npc, state, now)) {
+            return rejectInteraction(state, 'notice.herbalismSamples')
+        }
+    } else {
+        state.dialogue =
+            service === 'worker_requests'
+                ? residentDialogue(
+                      npc.id,
+                      npc.nickname,
+                      undefined,
+                      'dialogue.workerRequests'
+                  )
+                : adventureDialogue(
+                      npc.id,
+                      npc.nickname,
+                      trophyProgress(state, actor),
+                      text === undefined ? undefined : { text }
+                  )
+        selectMerchantView(state.dialogue, service)
+    }
     parkCart(actor)
     setNotice(state, null)
-    state.dialogue =
-        service === 'worker_requests'
-            ? residentDialogue(
-                  npc.id,
-                  npc.nickname,
-                  undefined,
-                  'dialogue.workerRequests'
-              )
-            : adventureDialogue(
-                  npc.id,
-                  npc.nickname,
-                  trophyProgress(state, actor),
-                  text === undefined ? undefined : { text }
-              )
-    selectMerchantView(state.dialogue, service)
     refreshTradeDialogue(actor, state.dialogue, state.cityTradeBlockedReason)
     if (actor.controllerKind === 'network_player' && service !== undefined) {
         npc.setMoveInput({ x: 0, y: 0 })
@@ -200,6 +208,8 @@ function serviceAvailable(
             return adventureNpcRoles[npcId]?.quest === true
         case 'worker_requests':
             return availableWorkerRequests
+        case 'herbalism':
+            return npcId === HERBALIST_MERCHANT_ID
         default:
             return true
     }

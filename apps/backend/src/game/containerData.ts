@@ -1,7 +1,7 @@
 import {
     type AuthoredContainerDefinition,
     type ContainerContentsDefinition,
-    ITEM_DEFINITIONS,
+    isConcreteItemId,
 } from '@my-game-ratata/contracts'
 
 interface PropertyObject {
@@ -77,8 +77,7 @@ function validContents(value: unknown): value is ContainerContentsDefinition {
     }
     const entry = value as Record<string, unknown>
     return (
-        typeof entry['itemId'] === 'string' &&
-        Object.hasOwn(ITEM_DEFINITIONS, entry['itemId']) &&
+        isConcreteItemId(entry['itemId']) &&
         typeof entry['quantity'] === 'number' &&
         Number.isInteger(entry['quantity']) &&
         entry['quantity'] > 0 &&

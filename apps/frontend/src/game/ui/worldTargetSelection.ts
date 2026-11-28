@@ -22,6 +22,7 @@ import { itemStackLabel } from '@/entities/items'
 import { abilityUsage } from '@/entities/progression'
 import { characterName, itemName, locationName, tGame, tLocalized } from '@/shared/lib/i18n'
 
+import { herbItemForNode } from '../assets/herbAppearance'
 import { relation } from './combatTargeting'
 import { targetInteractionDistance } from './interactionTargets'
 
@@ -136,7 +137,7 @@ export function worldTargetCandidates(
                         ? tGame('game.world.stump')
                         : node.phase === 'growing'
                           ? tGame('game.world.saplingWorldTargetSelection')
-                          : itemName(node.kind),
+                          : itemName(node.kind === 'herbs' ? herbItemForNode(node) : node.kind),
                 position: node.position,
                 bounds: node.bounds,
             })),

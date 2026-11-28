@@ -23,7 +23,11 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ command: [message: ClientMessage]; open: [] }>()
 const marketContext = inject(marketWindowContext, undefined)
-const shopOpen = computed(() => marketContext?.shopOpen.value ?? false)
+const adventureWindowOpen = computed(
+    () =>
+        marketContext?.shopOpen.value === true ||
+        props.snapshot.adventure?.dialogue?.kind === 'herb_lesson'
+)
 const whisperTarget = ref<string>()
 const openedExchangeId = ref<string>()
 const hiddenExchangeId = ref<string>()
@@ -62,7 +66,7 @@ const hasOpenWindow = computed(
     () =>
         hasQuestWindow.value ||
         Boolean(visibleExchange.value) ||
-        (whisperVisible.value && !shopOpen.value)
+        (whisperVisible.value && !adventureWindowOpen.value)
 )
 watch(
     () => (whisperVisible.value ? whisper.value?.partnerId : undefined),
@@ -241,7 +245,7 @@ defineExpose({ command, hasOpenWindow })
         />
     </div>
     <div
-        v-if="available && whisper && !hasOpenWindow && !shopOpen"
+        v-if="available && whisper && !hasOpenWindow && !adventureWindowOpen"
         ref="hints"
         class="social-hints"
     >
@@ -281,7 +285,7 @@ defineExpose({ command, hasOpenWindow })
     />
     <WhisperWindow
         v-else-if="whisperVisible && whisper"
-        :suspended="shopOpen"
+        :suspended="adventureWindowOpen"
         :conversation="whisper"
         :player-id="player.id"
         @close="closeWhisper"

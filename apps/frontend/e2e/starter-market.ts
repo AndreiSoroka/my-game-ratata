@@ -50,8 +50,7 @@ export async function buyStarterTool(
         tool === 'pickaxe'
             ? ([
                   ['fiber', 8],
-                  ['herbs', 8],
-                  ['brushwood', alsoBuyAxe ? 12 : 5],
+                  ['brushwood', alsoBuyAxe ? 15 : 9],
               ] as const)
             : ([['fiber', 8]] as const)
     for (const [itemId, quantity] of financing)
@@ -75,7 +74,7 @@ export async function buyStarterTool(
 export async function gatherStarterMaterial(
     page: Page,
     resources: readonly AdventureResourceNode[],
-    material: 'fiber' | 'herbs' | 'brushwood',
+    material: 'fiber' | 'brushwood',
     count: number
 ): Promise<void> {
     const candidates = resources.filter(({ kind, remaining }) => kind === material && remaining > 0)

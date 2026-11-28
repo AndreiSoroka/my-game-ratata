@@ -11,7 +11,9 @@ import {
     doorActionForState,
     doorApproachPoints,
     FARM_INTERACTION_RANGE,
+    HERB_ITEM_IDS,
     interactionApproachPoints,
+    ITEM_DEFINITIONS,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from '../game/character'
@@ -182,12 +184,22 @@ function resourceTargets(
                   {
                       kind: 'resource',
                       id: resource.id,
-                      name: resource.kind,
+                      name:
+                          resource.kind === 'herbs'
+                              ? ITEM_DEFINITIONS[
+                                    resource.herbKind === undefined
+                                        ? 'unknown_herb'
+                                        : HERB_ITEM_IDS[resource.herbKind]
+                                ].name
+                              : resource.kind,
                       position: point,
                       interactionRange: 48,
                       command: { type: 'gather', nodeId: resource.id },
                       details: {
                           kind: resource.kind,
+                          ...(resource.herbKind === undefined
+                              ? {}
+                              : { herbKind: resource.herbKind }),
                           phase: resource.phase,
                           remaining: resource.remaining,
                       },

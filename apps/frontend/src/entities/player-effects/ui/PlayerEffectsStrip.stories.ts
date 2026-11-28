@@ -54,4 +54,8 @@ export const AshExhaustion: Story = {
     args: { effects: [{ kind: 'ash-exhaustion', rank: 2, remainingMs: 1_800_000 }] },
 }
 
+export const HerbPoisoning: Story = {
+    args: { effects: [{ kind: 'herb_poison', remainingMs: 8100 }, { kind: 'herb_burden' }] },
+}
+
 export const Empty: Story = { args: { effects: [] } }

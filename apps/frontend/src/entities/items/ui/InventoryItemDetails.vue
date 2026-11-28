@@ -34,7 +34,7 @@ function act(action: InventoryActionKind): void {
         >
             {{ tGame('game.character.plantTree') }}
         </UiButton>
-        <small v-if="(definition.maxStack ?? 1) > 1"
+        <small v-if="item.itemId !== 'unknown_herb' && (definition.maxStack ?? 1) > 1"
             >{{ tGame('game.character.up') }} {{ definition.maxStack }}
             {{ tGame('game.character.inOneSlot') }}</small
         >

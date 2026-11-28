@@ -5,14 +5,13 @@ import type {
 
 import { creditsDefeat } from './damageEvents'
 import { creditOwnerId, nearKill, questDeath } from './guildRules'
-import { itemQuantity } from './inventory'
 import {
     movementFingerprint,
     type NpcQuestEnvironment,
     type NpcQuestRecord,
     questActorAvailable,
 } from './npcQuestTypes'
-import { availableInventoryQuantity } from './rewardReservations'
+import { availableQuestDeliveryQuantity } from './questDelivery'
 
 export function objectiveGoal(objective: QuestObjective): number {
     return objective.kind === 'defeat' || objective.kind === 'deliver'
@@ -30,25 +29,12 @@ export function refreshQuestProgress(
     const group = environment.parties.contractRoster(job.view.instanceId)
     for (const [index, objective] of job.draft.objectives.entries()) {
         if (objective.kind === 'deliver') {
-            const quantities = [...group.members].map((id) => {
-                const actor = environment.getCharacter(id)
-                return (
-                    actor?.inventory.reduce(
-                        (sum, item) =>
-                            sum +
-                            (item.itemId === objective.itemId
-                                ? Math.min(
-                                      itemQuantity(item),
-                                      availableInventoryQuantity(
-                                          actor.inventory,
-                                          item.instanceId
-                                      )
-                                  )
-                                : 0),
-                        0
-                    ) ?? 0
+            const quantities = [...group.members].map((id) =>
+                availableQuestDeliveryQuantity(
+                    environment.getCharacter(id),
+                    objective.itemId
                 )
-            })
+            )
             job.view.progress[index] = Math.min(
                 objective.quantity,
                 Math.max(0, ...quantities)

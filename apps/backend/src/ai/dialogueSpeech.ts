@@ -4,13 +4,50 @@ import type { GameRoom } from '../game/room'
 import { canHearSpeech } from '../game/socialSpeech'
 import { createSpeechEvent } from '../game/speechReceipts'
 import type { NpcAiDiagnostics } from './diagnostics'
-import { speechRadius } from './dialogueResult'
+import { replySpeech, speechRadius } from './dialogueResult'
 import { attributeNpcSpeech } from './memorySpeechAttribution'
 import { reportNpcRequestStatus } from './requestStatus'
 import type { NpcAiActorState } from './runtimeState'
-import type { NpcAiEvent } from './types'
+import type { NpcAiEvent, NpcAiReply } from './types'
 
 type Heard = Extract<NpcAiEvent, { kind: 'message' }>
+
+export function publishNpcReplySpeech(
+    room: GameRoom,
+    companions: CompanionService,
+    diagnostics: NpcAiDiagnostics,
+    state: NpcAiActorState,
+    actor: GameCharacter,
+    event: Heard,
+    reply: NpcAiReply,
+    now: number
+): void {
+    const text = replySpeech(reply)
+    const service = reply.offerService
+    if (text !== null) {
+        speakNpcDialogue(
+            room,
+            companions,
+            diagnostics,
+            state,
+            event,
+            text,
+            now,
+            service === 'herbalism'
+        )
+    } else if (
+        reply.decision !== null ||
+        reply.companionOrder != null ||
+        service != null
+    ) {
+        room.social.npcSpeech.turns.reply(actor, event, '', now)
+    } else {
+        room.social.npcSpeech.fail(event, now)
+    }
+    if (service != null && service !== 'herbalism') {
+        room.social.npcSpeech.offerService(actor, event.senderId, service, now)
+    }
+}
 
 export function speakNpcDialogue(
     room: GameRoom,
@@ -19,12 +56,13 @@ export function speakNpcDialogue(
     state: NpcAiActorState,
     event: Heard,
     text: string,
-    now: number
+    now: number,
+    offerHerbalism = false
 ): void {
     const actor = state.actor
     if (
         actor !== undefined &&
-        handledByDialogueTurn(room, actor, event, text, now)
+        handledByDialogueTurn(room, actor, event, text, now, offerHerbalism)
     ) {
         return
     }
@@ -90,7 +128,8 @@ function handledByDialogueTurn(
     actor: GameCharacter,
     event: Heard,
     text: string,
-    now: number
+    now: number,
+    offerHerbalism: boolean
 ): boolean {
     if (
         room.social.society.warnings.suppressModelReply(actor, event, text, now)
@@ -100,7 +139,13 @@ function handledByDialogueTurn(
     if (event.conversationId === undefined) {
         return false
     }
-    const delivered = room.social.npcSpeech.turns.reply(actor, event, text, now)
+    const delivered = room.social.npcSpeech.turns.reply(
+        actor,
+        event,
+        text,
+        now,
+        offerHerbalism
+    )
     recordDeliveredDialogue(room, actor, event, text, delivered, now)
     return true
 }

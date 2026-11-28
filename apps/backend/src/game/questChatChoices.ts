@@ -18,11 +18,11 @@ import {
     refersToWorker,
     reportsDelivery,
 } from './questChatWords'
+import { availableQuestDeliveryQuantity } from './questDelivery'
 import {
     activeWorkerRequest,
     type QuestTurnInEnvironment,
 } from './questTurnInRules'
-import { availableItemQuantity } from './rewardReservations'
 
 export interface QuestChoice extends QuestChatTitle {
     source: 'job' | 'board'
@@ -169,7 +169,7 @@ export function boardOrderStatus(
     }
     const available = Math.min(
         delivery.quantity,
-        availableItemQuantity(player.inventory, delivery.itemId)
+        availableQuestDeliveryQuantity(player, delivery.itemId)
     )
     const progress = `(${String(available)}/${String(delivery.quantity)})`
     return locale === 'ru'

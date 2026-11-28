@@ -1,5 +1,9 @@
 import type { ItemId, ItemInstanceSnapshot } from '@my-game-ratata/contracts'
-import { ITEM_DEFINITIONS, itemDurability } from '@my-game-ratata/contracts'
+import {
+    isHerbItemId,
+    ITEM_DEFINITIONS,
+    itemDurability,
+} from '@my-game-ratata/contracts'
 
 export interface InventoryItemInstance {
     instanceId: string
@@ -24,7 +28,11 @@ export function createItemInstance(
     if (!Number.isSafeInteger(quantity) || quantity < 1) {
         throw new RangeError('Item quantity must be a positive safe integer')
     }
-    const instanceId = `${itemId}_${String(nextItemInstanceIndex)}`
+    if (itemId === 'unknown_herb') {
+        throw new RangeError('Unknown herb is an observation, not an item')
+    }
+    const prefix = isHerbItemId(itemId) ? 'plant' : itemId
+    const instanceId = `${prefix}_${String(nextItemInstanceIndex)}`
     nextItemInstanceIndex += 1
     const durability = ITEM_DEFINITIONS[itemId].maxDurability
     return {

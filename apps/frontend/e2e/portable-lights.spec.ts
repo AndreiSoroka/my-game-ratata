@@ -1,8 +1,8 @@
-import type { AdventureResourceNode } from '@my-game-ratata/contracts'
-import { expect, type Page, test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
 import { expectEchoReconnect } from './echo-reconnect'
 import { joinSocial, socialMenu } from './social-helpers'
+import { gatherStarterMaterial } from './starter-market'
 import { captureInitialSnapshot, enterBuilding, walkTo } from './world-navigation'
 
 const merchantId = 'npc_merchant_1'
@@ -16,7 +16,13 @@ test('buys, equips, swaps and unequips portable lights through the shop and inve
     await joinSocial(page, 'portable-light-buyer')
     await page.addStyleTag({ content: '.test-panel { display: none !important }' })
 
-    const supplies = await collectSupplies(page, initialSnapshot()?.adventure?.resourceNodes ?? [])
+    const sources = initialSnapshot()?.adventure?.resourceNodes ?? []
+    const supplies = [
+        { itemId: 'fiber', name: 'Волокно', quantity: 8 },
+        { itemId: 'brushwood', name: 'Хворост', quantity: 2 },
+    ] as const
+    for (const { itemId, quantity } of supplies)
+        await gatherStarterMaterial(page, sources, itemId, quantity)
     await enterBuilding(page, 'Лавка')
     await page.waitForFunction(
         (id) => window.__ratataTest!.observe().targets.some((target) => target.id === id),
@@ -87,51 +93,3 @@ test('buys, equips, swaps and unequips portable lights through the shop and inve
     await expect(lightSlot).toHaveAccessibleName('Свет')
     await expect(bag.getByRole('button', { name: 'Фонарь', exact: true })).toBeVisible()
 })
-
-async function collectSupplies(page: Page, sources: readonly AdventureResourceNode[]) {
-    // Each accepted unit sells for at least one gold, even while the city's stock changes.
-    const supplies: { name: string; quantity: number }[] = []
-    let unearned = 13
-    for (const [kind, name, limit] of [
-        ['herbs', 'Лечебные травы', 7],
-        ['fiber', 'Волокно', 6],
-    ] as const) {
-        const source = sources.find((node) => node.kind === kind)
-        const quantity = Math.min(unearned, limit, source?.remaining ?? 0)
-        if (source === undefined || quantity === 0) continue
-        await collectForSale(page, source, quantity)
-        supplies.push({ name, quantity })
-        unearned -= quantity
-    }
-    expect(unearned).toBe(0)
-    return supplies
-}
-
-async function collectForSale(page: Page, node: AdventureResourceNode, quantity: number) {
-    await walkTo(page, node.position, 20)
-    await expect
-        .poll(() =>
-            page.evaluate(
-                (nodeId) =>
-                    window
-                        .__ratataTest!.getState()
-                        .snapshot!.adventure!.resourceNodes.find((entry) => entry.id === nodeId)
-                        ?.remaining ?? 0,
-                node.id
-            )
-        )
-        .toBeGreaterThanOrEqual(quantity)
-    const collected = await page.evaluate(
-        async ({ nodeId, itemId, quantity }) => {
-            const api = window.__ratataTest!
-            const result = await api.act(
-                { type: 'auto_action', action: { kind: 'gather', nodeId } },
-                { until: { type: 'inventory', itemId, atLeast: quantity }, timeoutMs: 15_000 }
-            )
-            api.send({ type: 'cancel_control' })
-            return result.status
-        },
-        { nodeId: node.id, itemId: node.kind, quantity }
-    )
-    expect(collected).toBe('condition_met')
-}

@@ -8,7 +8,9 @@ import { selectedWorldTarget } from './world-target-ui'
 const merchantId = 'npc_merchant_1'
 const miraId = CITY_HERB_COLLECTOR_IDS.find((id) => id !== HERBALIST_MERCHANT_ID)!
 
-test('opens the herbalist sale directly from the interaction menu', async ({ page }) => {
+test('opens the herbalist sale without revealing medicinal herbs to a beginner', async ({
+    page,
+}) => {
     test.setTimeout(90_000)
     await joinSocial(page, 'sell-from-menu')
     await approachMerchant(page, HERBALIST_MERCHANT_ID, 'Дом травницы')
@@ -18,8 +20,7 @@ test('opens the herbalist sale directly from the interaction menu', async ({ pag
     const sell = market.getByRole('tab', { name: 'Продать' })
     await expect(sell).toBeFocused()
     await expect(sell).toHaveAttribute('aria-selected', 'true')
-    await expect(market.getByText('Лечебные травы', { exact: true })).toBeVisible()
-    await expect(market.getByText('Можно продать: 0')).toBeVisible()
+    await expect(market.getByText('Лечебные травы', { exact: true })).toHaveCount(0)
 })
 
 test('opens the market on selling when Mira is asked privately and then returns to the whisper', async ({
@@ -39,7 +40,7 @@ test('opens the market on selling when Mira is asked privately and then returns 
     await expect(sell).toHaveAttribute('aria-selected', 'true')
     await expect(sell).toBeFocused()
     await expect(whisper).toBeHidden()
-    await expect(market.getByText('Лечебные травы', { exact: true })).toBeVisible()
+    await expect(market.getByText('Лечебные травы', { exact: true })).toHaveCount(0)
     await page.keyboard.press('Escape')
     await expect(market).toBeHidden()
     await expect(whisper).toBeVisible()

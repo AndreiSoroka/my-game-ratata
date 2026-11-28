@@ -118,6 +118,10 @@ export const itemMessages = withAuthoredRussian(
         brushwood: 'Brushwood',
         sapling: 'Sapling',
         herbs: 'Medicinal herbs',
+        common_herb: 'Common herb',
+        magical_herb: 'Magical herb',
+        poisonous_herb: 'Poisonous herb',
+        unknown_herb: 'Some kind of herb',
         grain: 'Grain',
         wheat_seed: 'Wheat seeds',
         fiber: 'Fiber',
@@ -149,6 +153,10 @@ export const itemDescriptions = withAuthoredRussian(
         sapling:
             'Plant on clear ground to grow a mature forest tree in 10 minutes. Remove any stump first. Stacks up to 15 per slot.',
         herbs: 'An ingredient for trail food. Stacks up to 9 per slot.',
+        common_herb: 'Ordinary grass. Stacks up to 9 per slot.',
+        magical_herb: 'A herb with magical properties. Stacks up to 9 per slot.',
+        poisonous_herb: 'A poisonous herb. Learn to handle it safely from the herbalist stars.',
+        unknown_herb: 'Zlata can teach you to identify herbs.',
         grain: 'Harvested wheat for baking bread. Stacks up to 9 per slot.',
         wheat_seed:
             'Use one seed to sow a wheat plot. Found in chests and sometimes collected with the harvest. Stacks up to 15 per slot.',

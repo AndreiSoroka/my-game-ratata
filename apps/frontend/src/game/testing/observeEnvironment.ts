@@ -9,8 +9,9 @@ import {
 } from '@my-game-ratata/contracts'
 
 import { graveName } from '@/entities/graves'
-import { tGame } from '@/shared/lib/i18n'
+import { itemName, tGame } from '@/shared/lib/i18n'
 
+import { herbItemForNode } from '../assets/herbAppearance'
 import { gravePrayerPreview } from '../ui/graveInteractions'
 import { type InteractionAction, nearbyInteractionTarget } from '../ui/nearbyInteractionActions'
 import type { AgentTarget, ObservationOptions } from './agentObservation'
@@ -118,12 +119,12 @@ export function environmentTargets(snapshot: WorldSnapshot): TargetDescription[]
             .map((node): TargetDescription => ({
                 id: node.id,
                 kind: 'resource',
-                name: node.kind,
+                name: node.kind === 'herbs' ? itemName(herbItemForNode(node)) : node.kind,
                 position: node.position,
                 ...(node.bounds === undefined ? {} : { bounds: node.bounds }),
                 interactionRange: 48,
                 details: {
-                    material: node.kind,
+                    material: node.kind === 'herbs' ? herbItemForNode(node) : node.kind,
                     remaining: node.remaining,
                     treeProfile: node.treeProfile,
                     treeSize: node.treeSize,

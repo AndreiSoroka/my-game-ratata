@@ -6,6 +6,7 @@ import {
 
 import type { GameCharacter } from './character'
 import type { ExchangeService } from './exchange'
+import { knowsHerbalism } from './herbalism'
 import { speechAvailable } from './socialSpeech'
 
 export function isCityHerbCollector(actor: GameCharacter): boolean {
@@ -35,38 +36,49 @@ export function advanceHerbExchange(
     now: number
 ): void {
     const exchange = exchanges.snapshot(collector.id)
-    if (
-        exchange === null ||
-        getCharacter(exchange.partnerId)?.controllerKind !== 'network_player'
-    ) {
+    const partner =
+        exchange === null ? undefined : getCharacter(exchange.partnerId)
+    if (exchange === null || partner?.controllerKind !== 'network_player') {
         return
     }
-    const { id: exchangeId, revision, other, own } = exchange
+    const { id: exchangeId, revision } = exchange
     if (exchange.status === 'invited' && exchange.incoming) {
         exchanges.handle(
             collector,
             { type: 'exchange_answer', exchangeId, accept: true },
             now
         )
-    } else if (
-        exchange.status === 'active' &&
-        !own.accepted &&
-        own.refusal === undefined &&
-        (other.items.length > 0 || other.gold > 0)
-    ) {
+    } else if (hasPendingOffer(exchange)) {
+        const reason = herbDonationRefusal(partner, exchange)
         exchanges.handle(
             collector,
-            offersHerbs(exchange)
+            reason === undefined
                 ? { type: 'exchange_accept', exchangeId, revision }
-                : {
-                      type: 'exchange_decline',
-                      exchangeId,
-                      revision,
-                      reason: 'Для городского запаса я приму лечебные травы.',
-                  },
+                : { type: 'exchange_decline', exchangeId, revision, reason },
             now
         )
     }
+}
+
+function hasPendingOffer({ status, own, other }: ExchangeSnapshot): boolean {
+    return (
+        status === 'active' &&
+        !own.accepted &&
+        own.refusal === undefined &&
+        (other.items.length > 0 || other.gold > 0)
+    )
+}
+
+function herbDonationRefusal(
+    partner: GameCharacter,
+    exchange: ExchangeSnapshot
+): string | undefined {
+    if (!knowsHerbalism(partner)) {
+        return 'Сначала научись различать травы у Златы.'
+    }
+    return offersHerbs(exchange)
+        ? undefined
+        : 'Для городского запаса я приму лечебные травы.'
 }
 
 function offersHerbs({ own, other }: ExchangeSnapshot): boolean {

@@ -167,13 +167,13 @@ export function applyPrayerGift(
     const lifeEvents: GameEventPayload[] = []
     let meaningful = prayerGiftTrains(target, abilityId)
     if (profile.resource === 'hp') {
-        meaningful =
-            consumeHealingProvenance(target, amount, missing) > 0 && meaningful
+        const useful = consumeHealingProvenance(target, amount, missing)
+        meaningful = useful > 0 && meaningful
         target.hp += amount
         lifeEvents.push(
             ...recordVitalityRecovery(
                 target,
-                amount,
+                useful,
                 now,
                 target === actor,
                 factors
@@ -237,6 +237,10 @@ function reviveGift(
     }
     const meaningful = meaningfulGiftAttempt(actor, target, intent, abilityId)
     const beforeHp = target.hp
+    const untrainable = Math.min(
+        target.abilities.untrainableHpDamage,
+        target.maxHp - beforeHp
+    )
     const parameters =
         resurrection ?? characterResurrectionParameters(actor, abilityId, now)
     const angelic =
@@ -259,7 +263,9 @@ function reviveGift(
     }
     const lifeEvents = recordVitalityRecovery(
         target,
-        target.hp - beforeHp,
+        target.hp -
+            beforeHp -
+            (untrainable - target.abilities.untrainableHpDamage),
         now,
         target === actor,
         factors

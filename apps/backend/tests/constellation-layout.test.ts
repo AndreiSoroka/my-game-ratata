@@ -26,10 +26,10 @@ describe('personal planar skies', () => {
         ).toHaveLength(261)
         expect(skyComponents(historicalCatalogue)).toHaveLength(11)
 
-        expect(expandedConstellationCatalog).toHaveLength(310)
+        expect(expandedConstellationCatalog).toHaveLength(321)
         expect(
             expandedConstellationCatalog.flatMap((node) => node.parents)
-        ).toHaveLength(328)
+        ).toHaveLength(339)
         const components = skyComponents(expandedConstellationCatalog)
         expect(components).toHaveLength(13)
         const zombieIds = expandedConstellationCatalog

@@ -19,6 +19,7 @@ import type { MarketClientMessage, MarketItemId, MarketSide } from './economy'
 import type { FarmClientMessage, FarmPlotSnapshot } from './farming'
 import type { FarmSupplyClientMessage } from './farmSupply'
 import type { FurnaceClientMessage } from './furnace'
+import type { HerbKind } from './herbs'
 import type { ItemId } from './index'
 import type { LocalizedMessage } from './locales'
 import type { LightSourceKind } from './portableLights'
@@ -99,7 +100,11 @@ export interface AdventureDialogueChoice {
 
 export type MerchantServiceView = 'shop' | 'orders' | 'repair'
 export type NpcInteractionService =
-    MerchantServiceView | 'sell' | 'city_affairs' | 'worker_requests'
+    | MerchantServiceView
+    | 'sell'
+    | 'city_affairs'
+    | 'worker_requests'
+    | 'herbalism'
 
 export interface AdventureDialogue {
     initialView?: MerchantServiceView
@@ -107,7 +112,7 @@ export interface AdventureDialogue {
     marketSides?: MarketSide[]
     /** Stable across snapshot reads; changes when this dialogue is spoken again. */
     speechId?: number
-    kind?: 'conversation' | 'sign' | 'quest_board'
+    kind?: 'conversation' | 'sign' | 'quest_board' | 'herb_lesson'
     canTrade: boolean
     tradeBlockedReason?: string
     tradeBlockedReasonMessage?: LocalizedMessage
@@ -180,6 +185,8 @@ export interface AdventureSnapshot {
 export type GatherOperation = 'harvest' | 'clear_stump' | 'cut_sapling'
 
 export interface AdventureResourceNode {
+    /** Identified species, omitted for observers who have not learned Herbalist. */
+    herbKind?: HerbKind
     treeSize?: 'adult' | 'small'
     treeProfile?: TreeProfile
     source?: 'tree' | 'stone' | 'bush' | 'branches'

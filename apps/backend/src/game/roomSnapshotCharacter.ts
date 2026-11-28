@@ -1,8 +1,9 @@
-import type {
-    CharacterInteractions,
-    CharacterRelationship,
-    CharacterSnapshot,
-    PrayerAuraEffectId,
+import {
+    type CharacterInteractions,
+    type CharacterRelationship,
+    type CharacterSnapshot,
+    HERBALIST_MERCHANT_ID,
+    type PrayerAuraEffectId,
 } from '@my-game-ratata/contracts'
 
 import { snapshotAshExhaustion } from './ashExhaustion'
@@ -14,6 +15,8 @@ import {
 } from './combatObservation'
 import { hasAttackRelationship } from './combatTargets'
 import { roadPrayerDashRemainingMs } from './effectiveParameters'
+import { canLearnHerbalism, knowsHerbalism } from './herbalism'
+import { observeHerbItem } from './herbObservation'
 import { recruitableNpc } from './npcRoster'
 import { hasDeclaredHostility } from './personalHostility'
 import { prayerAuraEffects } from './prayerAuras'
@@ -58,7 +61,15 @@ export function projectRoomCharacter(
             character.id === playerId
                 ? (character.control ?? { mode: 'none', targetId: null })
                 : { mode: 'none', targetId: null },
-        inventory: character.id === playerId ? character.inventory : [],
+        inventory:
+            character.id === playerId
+                ? character.inventory.map((item) =>
+                      observeHerbItem(
+                          item,
+                          actor !== undefined && knowsHerbalism(actor)
+                      )
+                  )
+                : [],
         theft: context.theft.snapshot(character.id, playerId, view.now, actor),
     }
 }
@@ -95,6 +106,9 @@ function interactionsFor(
     if (speakingThroughFurniture(actor, view)) {
         interactions.speechReachable = true
     }
+    if (canOfferHerbalismLesson(actor, view.observer)) {
+        interactions.herbalismLesson = true
+    }
     const companion = actor.soul.companion
     if (
         viewerId !== undefined &&
@@ -111,6 +125,17 @@ function interactionsFor(
                   : 'occupied'
     }
     return interactions
+}
+
+function canOfferHerbalismLesson(
+    teacher: GameCharacter,
+    observer: GameCharacter | undefined
+): boolean {
+    return (
+        teacher.id === HERBALIST_MERCHANT_ID &&
+        observer !== undefined &&
+        canLearnHerbalism(observer)
+    )
 }
 
 function speakingThroughFurniture(

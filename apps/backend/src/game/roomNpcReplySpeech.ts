@@ -5,6 +5,7 @@ import {
 
 import type { AdventureService } from './adventure'
 import type { GameCharacter } from './character'
+import { herbalismOffer } from './herbalismDialogue'
 import type { NpcConversationSource, PendingNpcReply } from './npcReplyQueue'
 import type { GameRoom } from './room'
 import { canConverseWithNpc } from './socialSpeech'
@@ -33,7 +34,7 @@ export function createNpcReplyRecipient(
             npc.locationId !== turn.locationId ||
             recipient?.deathSequence !== turn.recipientDeathSequence ||
             (turn.source === 'panel' &&
-                adventure.walletFor(recipientId).dialogue?.npcId !== npc.id) ||
+                !availablePanel(adventure, recipientId, npc.id)) ||
             !canConverseWithNpc(
                 recipient,
                 npc,
@@ -46,6 +47,15 @@ export function createNpcReplyRecipient(
         }
         return recipient
     }
+}
+
+function availablePanel(
+    adventure: AdventureService,
+    recipientId: string,
+    npcId: string
+): boolean {
+    const dialogue = adventure.walletFor(recipientId).dialogue
+    return dialogue?.npcId === npcId && herbalismOffer(dialogue) === undefined
 }
 
 interface ReplyDestination {

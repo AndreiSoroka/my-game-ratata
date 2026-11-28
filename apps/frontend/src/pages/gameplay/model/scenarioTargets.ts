@@ -6,6 +6,7 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { ScenarioVisibleTarget } from '@/entities/scenarios'
+import { herbItemForNode } from '@/game/assets/herbAppearance'
 import { relation } from '@/game/ui/combatTargeting'
 import { characterName, itemName, tGame } from '@/shared/lib/i18n'
 
@@ -85,7 +86,7 @@ function resourceTargets(
         result.push({
             kind: node.kind === 'wood' ? 'tree' : node.kind,
             id: node.id,
-            label: `${itemName(node.kind)} · ${Math.round(node.position.x)}, ${Math.round(node.position.y)}`,
+            label: `${itemName(node.kind === 'herbs' ? herbItemForNode(node) : node.kind)} · ${Math.round(node.position.x)}, ${Math.round(node.position.y)}`,
             locationId: snapshot.location?.id,
         })
     }

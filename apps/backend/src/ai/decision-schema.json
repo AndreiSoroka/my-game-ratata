@@ -18,7 +18,15 @@
     "properties": {
         "offerService": {
             "type": ["string", "null"],
-            "enum": ["shop", "orders", "repair", "study", "prayer", null]
+            "enum": [
+                "shop",
+                "orders",
+                "repair",
+                "study",
+                "prayer",
+                "herbalism",
+                null
+            ]
         },
         "decision": {
             "anyOf": [

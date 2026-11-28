@@ -42,7 +42,7 @@ import { createCombatState } from './combatState'
 import { initializeConstellations } from './constellations'
 import { effectiveMaxHp } from './effectiveResources'
 import { createCharacterConfig } from './heroClasses'
-import { type EquipmentState, type InventoryItemInstance } from './inventory'
+import { type EquipmentState, registerUntrainedBag } from './inventory'
 import { createMartyrState } from './martyr'
 import { resolveFacing, zeroVector } from './math'
 import { createMovementState } from './movementActions'
@@ -123,7 +123,7 @@ export class GameCharacter {
     public energy: number
     public facing: CharacterFacing = 'down'
     public hp: number
-    public inventory: InventoryItemInstance[] = []
+    public inventory = registerUntrainedBag([])
     public lastAttackAt = -Infinity
     public mana: number
     public path: Vector2[] = []

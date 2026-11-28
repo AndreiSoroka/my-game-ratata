@@ -19,6 +19,14 @@ const bags = new WeakMap<
     Map<string, ExchangeItemQuantity[]>
 >()
 const wallets = new WeakMap<AssetWallet, Map<string, number>>()
+const releaseObservers = new WeakMap<InventoryItemInstance[], () => void>()
+
+export function watchInventoryReservationRelease(
+    inventory: InventoryItemInstance[],
+    observer: () => void
+): void {
+    releaseObservers.set(inventory, observer)
+}
 
 export function reservedInventoryQuantity(
     inventory: readonly InventoryItemInstance[],
@@ -123,6 +131,7 @@ export class RewardReservations {
         bags.get(entry.inventory)?.delete(id)
         wallets.get(entry.wallet)?.delete(id)
         this.entries.delete(id)
+        releaseObservers.get(entry.inventory)?.()
         return true
     }
 }

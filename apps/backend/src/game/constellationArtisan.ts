@@ -9,6 +9,11 @@ import {
 import type { ConstellationStar } from './constellationDefinition'
 import type { StarText } from './constellationEnglishText'
 import type { SkyPoint } from './constellationGeometry'
+import {
+    herbalismEnglishText,
+    herbalismStars,
+    herbalismTemplatePositions,
+} from './constellationHerbalism'
 
 export const artisanPath = {
     id: 'artisan' as const,
@@ -136,13 +141,18 @@ const miningStars = branchStars(miner).map((node) =>
           }
         : node
 )
-export const artisanStars = [...branchStars(lumberjack), ...miningStars]
+export const artisanStars = [
+    ...branchStars(lumberjack),
+    ...miningStars,
+    ...herbalismStars,
+]
 
 export const artisanEnglishText: Readonly<Record<string, StarText>> = {
     [root]: [
         'Artisan',
         'You can use a suitable tool in working condition straight from your backpack.',
     ],
+    ...herbalismEnglishText,
     ...Object.fromEntries(
         [...lumberjack, ...miner].map(({ id, english }) => [id, english])
     ),
@@ -150,6 +160,7 @@ export const artisanEnglishText: Readonly<Record<string, StarText>> = {
 
 export const artisanTemplatePositions: Readonly<Record<string, SkyPoint>> = {
     [root]: { x: 0, y: 0 },
+    ...herbalismTemplatePositions,
     [hand]: { x: 200, y: -190 },
     [economy]: { x: 275, y: -450 },
     [oneStrike]: { x: 185, y: -720 },

@@ -22,6 +22,7 @@ import { GameRoom } from '../src/game/room'
 import { canConverseWithNpc } from '../src/game/socialSpeech'
 import { WorldMaps } from '../src/game/worldMaps'
 import { required } from './cityBellAiFixture'
+import { enableHerbalism } from './herbalismTestFixture'
 import { joinScenarioRoom, waitForScenario } from './scenarioRoomHelpers'
 
 let room: GameRoom | undefined
@@ -47,6 +48,7 @@ function setup(initialBellState: CityBellState, merchantId: string) {
     })
     room = game
     const player = joinScenarioRoom(game, 'Лада')
+    enableHerbalism(player.actor)
     const merchant = required(game.getCharacter(merchantId))
     const adventure = game.adventureForWorkers()
     const wallet = adventure.walletFor(player.actor.id)

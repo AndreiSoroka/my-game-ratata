@@ -22,17 +22,21 @@ export {
     itemQuantity,
     snapshotItem,
 } from './inventoryItems'
+export { registerUntrainedBag } from './inventoryStackPolicy'
 export {
     addInventoryItem,
     addInventoryItems,
     canAddInventoryItems,
+    compactHerbInventory,
     consumeInventoryItems,
     countInventoryItem,
     craftInventoryItems,
     type InventoryCosts,
-    transferInventoryItem,
 } from './inventoryStacks'
-export { transferInventoryQuantity } from './inventoryTransfer'
+export {
+    transferInventoryItem,
+    transferInventoryQuantity,
+} from './inventoryTransfer'
 
 export type EquipmentState = Partial<
     Record<EquipmentSlotId, InventoryItemInstance>

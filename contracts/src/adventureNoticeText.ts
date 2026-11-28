@@ -98,6 +98,14 @@ export const adventureNoticeLines = {
         'Эта услуга у собеседника недоступна.',
         'This person does not offer that service.',
     ],
+    'notice.herbalismSamples': [
+        'Собери все четыре вида трав и принеси Злате по одному образцу каждого вида.',
+        'Gather all four kinds of herbs and bring Zlata one of each.',
+    ],
+    'notice.herbalismLearned': [
+        'Злата объяснила, как различать травы. Открыта звезда «Травник».',
+        'Zlata taught you how to identify herbs. The Herbalist star is unlocked.',
+    ],
     'notice.outOfStock': ['Товар закончился.', 'This item is out of stock.'],
     'notice.noMaterials': [
         'Не хватает материалов. Собери ресурсы в мире.',
@@ -195,6 +203,34 @@ export const adventureNoticeLines = {
     'resource.gathered': [
         'Собрано: {material} +1.',
         'Gathered one unit of material.',
+    ],
+    'resource.herbRegrowing': [
+        'Это растение ещё не выросло.',
+        'This plant has not regrown yet.',
+    ],
+    'resource.herbTrainingRequired': [
+        'Злата может научить тебя различать травы для готовки.',
+        'Zlata can teach you which herbs to cook with.',
+    ],
+    'resource.unknownHerbGathered': [
+        'Собрано: какая-то трава.',
+        'Gathered an unknown herb.',
+    ],
+    'resource.herbGathered.healing': [
+        'Собрано: лечебная трава ×{quantity}.',
+        'Gathered medicinal herbs ×{quantity}.',
+    ],
+    'resource.herbGathered.poisonous': [
+        'Собрано: ядовитая трава ×{quantity}.',
+        'Gathered poisonous herbs ×{quantity}.',
+    ],
+    'resource.herbGathered.common': [
+        'Собрано: простая трава ×{quantity}.',
+        'Gathered common herbs ×{quantity}.',
+    ],
+    'resource.herbGathered.magical': [
+        'Собрано: магическая трава ×{quantity}.',
+        'Gathered magical herbs ×{quantity}.',
     ],
     'resource.crafted': ['Готово: {recipe}.', 'Crafting complete.'],
 } as const

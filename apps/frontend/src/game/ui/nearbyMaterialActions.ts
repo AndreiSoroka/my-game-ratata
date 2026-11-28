@@ -24,7 +24,7 @@ export function resourceActions(
                 (node.remaining > 0 || node.phase === 'stump' || node.phase === 'growing') &&
                 interactionDistance(player, node) <= 48
         ),
-        (node) => `${node.kind}:${node.phase ?? 'ready'}`,
+        (node) => `${node.herbKind ?? node.kind}:${node.phase ?? 'ready'}`,
         (node) => interactionDistance(player, node)
     ).flatMap((node) => forestResourceActions(node, snapshot.serverTime))
 }
@@ -56,8 +56,26 @@ export function forestResourceActions(
         ]
     if (node.kind === 'iron_ore')
         return [{ id: `gather:${node.id}`, label: tGame('game.world.mineIronOre'), command }]
+    if (node.kind === 'herbs') {
+        const herbLabels = {
+            healing: tGame('game.world.gatherHealingHerb'),
+            poisonous: tGame('game.world.gatherPoisonousHerb'),
+            common: tGame('game.world.gatherCommonHerb'),
+            magical: tGame('game.world.gatherMagicalHerb'),
+        }
+        const material =
+            node.herbKind === undefined
+                ? tGame('game.world.gatherHerbs')
+                : herbLabels[node.herbKind]
+        return [
+            {
+                id: `gather:${node.id}`,
+                label: tGame('game.world.gatherMaterial', { material }),
+                command,
+            },
+        ]
+    }
     const labels = {
-        herbs: tGame('game.world.gatherHerbs'),
         fiber: tGame('game.world.gatherFiber'),
         scrap: tGame('game.world.gatherMetal'),
         wood: tGame('game.world.gatherTimber'),

@@ -18,6 +18,8 @@ import {
 import { stashChestItem } from './chestStash'
 import { CorpseReturns } from './corpseReturns'
 import type { CorpseWallet } from './corpseWallet'
+import { knowsHerbalism } from './herbalism'
+import { observeHerbItem } from './herbObservation'
 import { snapshotItem, transferInventoryItem } from './inventory'
 import { resetMartyrStreak } from './martyr'
 import { cancelMovementMode } from './movementActions'
@@ -142,7 +144,9 @@ export class ChestContainers {
         const capacity = chestCapacity(chest)
         return {
             chestId: chest.id,
-            items: chest.contents.map(snapshotItem),
+            items: chest.contents.map((item) =>
+                observeHerbItem(snapshotItem(item), knowsHerbalism(actor))
+            ),
             ...(capacity === undefined ? {} : { capacity }),
             ...(chest.kind !== undefined
                 ? {

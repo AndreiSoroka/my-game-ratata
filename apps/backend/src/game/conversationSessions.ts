@@ -1,5 +1,8 @@
+import type { AdventureDialogue } from '@my-game-ratata/contracts'
+
 import type { PlayerAdventure } from './adventureState'
 import type { GameCharacter } from './character'
+import { currentHerbalismOffer, herbalismOffer } from './herbalismDialogue'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
 import { canConverseWithNpc } from './socialSpeech'
@@ -56,13 +59,7 @@ export function reconcileConversations(
             continue
         }
         if (
-            !conversationAvailable(
-                actor,
-                npc,
-                navigationFor,
-                now,
-                dialogue.initialView === undefined
-            ) ||
+            !dialogueAvailable(dialogue, actor, npc, navigationFor, now) ||
             urgentThreat(npc)
         ) {
             state.dialogue = null
@@ -74,6 +71,27 @@ export function reconcileConversations(
         holdForConversation(actor, npc, held)
     }
     return held
+}
+
+function dialogueAvailable(
+    dialogue: AdventureDialogue,
+    actor: GameCharacter,
+    npc: GameCharacter | undefined,
+    navigationFor: (actor: GameCharacter) => NavigationService,
+    now: number
+): npc is GameCharacter {
+    const lesson = herbalismOffer(dialogue)
+    return (
+        (lesson === undefined ||
+            currentHerbalismOffer(lesson, actor, npc, now)) &&
+        conversationAvailable(
+            actor,
+            npc,
+            navigationFor,
+            now,
+            lesson === undefined && dialogue.initialView === undefined
+        )
+    )
 }
 
 function reconcileQuestBoard(

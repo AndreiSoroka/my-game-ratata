@@ -1,7 +1,6 @@
 import type {
     ClientMessage,
     GameEventPayload,
-    MerchantServiceView,
     NpcInteractionService,
 } from '@my-game-ratata/contracts'
 
@@ -9,7 +8,7 @@ import type { NpcAiCoordinator } from '../ai/coordinator'
 import type { AdventureService } from './adventure'
 import { conversationalNpcService, resolveAdventureNpc } from './adventureNpc'
 import type { GameCharacter } from './character'
-import { recruitableNpc } from './npcRoster'
+import { type NpcServiceOffer, recruitableNpc } from './npcRoster'
 import type { GameRoom } from './room'
 import {
     type NpcHeardSpeech,
@@ -43,14 +42,14 @@ export class RoomNpcContacts {
         now: number
     ): boolean {
         switch (message.type) {
-            case 'interact':
-                return this.open(
-                    actor,
-                    message.targetId,
-                    now,
-                    undefined,
-                    message.service
+            case 'interact': {
+                const { service, targetId } = message
+                return (
+                    (service === 'herbalism' &&
+                        this.room.social.exchanges.isBusy(actor.id)) ||
+                    this.open(actor, targetId, now, undefined, service)
                 )
+            }
             case 'companion_request':
                 return message.request === 'talk'
                     ? this.open(actor, message.targetId, now, message.text)
@@ -146,7 +145,7 @@ export class RoomNpcContacts {
     public offerService(
         npc: GameCharacter,
         requesterId: string,
-        service: MerchantServiceView | 'study' | 'prayer',
+        service: Exclude<NpcServiceOffer, 'herbalism'>,
         now: number
     ): void {
         const actor = this.room.getCharacter(requesterId)

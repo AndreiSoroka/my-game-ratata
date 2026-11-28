@@ -4,6 +4,8 @@ import type { AdventureService } from './adventure'
 import type { GameCharacter } from './character'
 import { canObserveRoomCharacter } from './characterSight'
 import type { CompanionService } from './companions'
+import { knowsHerbalism } from './herbalism'
+import { observeHerbItem } from './herbObservation'
 import { visibleBuildingPoint } from './mapBuildings'
 import { recruitableNpc } from './npcRoster'
 import type { GameRoom } from './room'
@@ -70,12 +72,14 @@ export function createRoomScenarioService(
 export function createScenarioEnvironment(world: () => WorldLocations) {
     return (actor: GameCharacter, ownHarvestOnly = false) => {
         const inventory = world().get(actor.locationId).inventory
-        return ownHarvestOnly
-            ? { chests: [], items: inventory.snapshotHarvestDrops(actor.id) }
-            : {
-                  chests: inventory.snapshotChests(),
-                  items: inventory.snapshotItems(),
-              }
+        const identified = knowsHerbalism(actor)
+        const items = ownHarvestOnly
+            ? inventory.snapshotHarvestDrops(actor.id)
+            : inventory.snapshotItems()
+        return {
+            chests: ownHarvestOnly ? [] : inventory.snapshotChests(),
+            items: items.map((item) => observeHerbItem(item, identified)),
+        }
     }
 }
 

@@ -8,6 +8,8 @@ import {
 import type { GameCharacter } from './character'
 import { canObserveRoomCharacter, usesStealthSight } from './characterSight'
 import type { CombatObserver } from './combatObservation'
+import { knowsHerbalism } from './herbalism'
+import { observedHerbItemId } from './herbObservation'
 import { visibilityRadius } from './queries'
 import { projectWorldSound } from './worldSound'
 
@@ -53,6 +55,12 @@ function projectObservedDetails(
     visible: GameEventPayload,
     view: CombatObserver
 ): GameEventPayload | undefined {
+    if (visible.itemId !== undefined) {
+        visible.itemId = observedHerbItemId(
+            visible.itemId,
+            view.observer !== undefined && knowsHerbalism(view.observer)
+        )
+    }
     if (!eventActorVisible(source, view)) {
         const speaker =
             source.kind === 'chat'

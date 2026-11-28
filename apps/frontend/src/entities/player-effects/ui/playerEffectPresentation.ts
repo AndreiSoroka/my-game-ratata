@@ -56,6 +56,20 @@ const presentation: Record<
         path: 'M2 1h8v2H9v2H8v1H7v1h1v1h1v2h1v1H2v-1h1V8h1V7h1V6H4V5H3V3H2z M4 3v1h1v1h2V4h1V3z M5 8v1H4v1h4V9H7V8z',
         tone: 'warning',
     },
+    herb_poison: {
+        get label() {
+            return tGame('game.world.herbPoison')
+        },
+        path: 'M5 1h2v2h1v2h1v2h1v3H9v1H3v-1H2V7h1V5h1V3h1z M4 7v2h1V7z M7 7v2h1V7z M5 10h2V9H5z',
+        tone: 'warning',
+    },
+    herb_burden: {
+        get label() {
+            return tGame('game.world.herbBurden')
+        },
+        path: 'M4 1h4v2H7v1h2v1h1v5H9v1H3v-1H2V5h1V4h2V3H4z M4 6v3h4V6H7v2H5V6z',
+        tone: 'warning',
+    },
     'defensive-stance': {
         get label() {
             return tGame('game.world.defensiveStance')

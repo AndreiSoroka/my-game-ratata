@@ -9,6 +9,7 @@ import type { GameCharacter } from './character'
 import { findStandingApproach } from './characterSpacing'
 import { isCityHerbCollector } from './cityHerbExchange'
 import { CONVERSATION_REACH } from './conversationSessions'
+import { herbalismOffer } from './herbalismDialogue'
 import type { GameRoom } from './room'
 import {
     MerchantDialogue,
@@ -144,6 +145,12 @@ export class RoomMerchantVisits {
         shopper: GameCharacter,
         now: number
     ): void {
+        if (
+            herbalismOffer(this.adventure.walletFor(shopper.id).dialogue) !==
+            undefined
+        ) {
+            return
+        }
         this.offers.set(shopper.id, {
             merchantId: merchant.id,
             until: now + offerDuration,

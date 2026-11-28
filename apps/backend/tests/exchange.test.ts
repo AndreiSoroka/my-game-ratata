@@ -10,6 +10,7 @@ import { createItemInstance, itemQuantity } from '../src/game/inventoryItems'
 import { RewardReservations } from '../src/game/rewardReservations'
 import type { WorldCart } from '../src/game/worldCart'
 import { exchangeFixture } from './exchangeFixture'
+import { enableHerbalism } from './herbalismTestFixture'
 
 it('parks each cart only when its carrier chooses to enter the exchange', () => {
     const f = exchangeFixture()
@@ -152,8 +153,9 @@ it('leaves everything untouched when the gift does not fit', () => {
     expect(f.service.snapshot(f.a.id)?.own.accepted).toBe(false)
 })
 
-it('transfers a free part of a reserved stack and keeps reserved identity', () => {
+it('splits a free part of a reserved herb stack for a novice and keeps reserved identity', () => {
     const f = exchangeFixture()
+    enableHerbalism(f.a)
     const herbs = createItemInstance('herbs', 8)
     f.a.inventory.push(herbs)
     const reservations = new RewardReservations()
@@ -174,7 +176,7 @@ it('transfers a free part of a reserved stack and keeps reserved identity', () =
     expect(f.a.inventory[0]?.instanceId).toBe(herbs.instanceId)
     expect(itemQuantity(f.a.inventory[0] ?? herbs)).toBe(3)
     expect(f.b.inventory[0]?.instanceId).not.toBe(herbs.instanceId)
-    expect(itemQuantity(f.b.inventory[0] ?? herbs)).toBe(5)
+    expect(f.b.inventory.map(itemQuantity)).toEqual([1, 1, 1, 1, 1])
     expect(reservations.valid('quest')).toBe(true)
 })
 

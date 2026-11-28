@@ -3,7 +3,11 @@ import type {
     ResurrectionResources,
 } from '@my-game-ratata/contracts'
 
-import { activeBarrier, clearAbilityEffects } from './abilityState'
+import {
+    activeBarrier,
+    clearAbilityEffects,
+    consumeHealingProvenance,
+} from './abilityState'
 import type { GameCharacter } from './character'
 import { regen } from './characterState'
 import { refreshCombatState } from './combatState'
@@ -167,7 +171,11 @@ export function regenerateCharacter(
     )
     const events = recordVitalityRecovery(
         character,
-        character.hp - beforeHp,
+        consumeHealingProvenance(
+            character,
+            character.hp - beforeHp,
+            character.maxHp - beforeHp
+        ),
         now
     )
     events.push(...repairRestingUndead(character, moving, now, deltaMs))

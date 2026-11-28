@@ -14,6 +14,7 @@ import {
 } from '../src/game/speechReceipts'
 import { WhisperService } from '../src/game/whispers'
 import { cityActor, cityBellFixture } from './cityBellFixture'
+import { enableHerbalism } from './herbalismTestFixture'
 
 describe('city service authority', () => {
     it.each(['silent', 'prepared'] as const)(
@@ -176,6 +177,7 @@ describe('city service availability', () => {
 
     it('leaves conversations, self-crafting, ordinary work and order cancellation available', () => {
         const f = cityBellFixture()
+        enableHerbalism(f.actor)
         const recipe = f.snapshot().recipes.find((entry) => entry.id === 'food')
         if (recipe === undefined) {
             throw new Error('Missing shared food recipe')

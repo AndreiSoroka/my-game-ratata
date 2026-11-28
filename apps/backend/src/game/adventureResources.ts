@@ -1,6 +1,5 @@
 import {
     type AdventureClientMessage,
-    type AdventureMaterial,
     type AdventureRecipeId,
     type AdventureResourceNode,
     authoredMessage,
@@ -11,9 +10,9 @@ import {
     type WorldObjectBounds,
 } from '@my-game-ratata/contracts'
 
+import { craftAdventureRecipe } from './adventureCrafting'
 import {
     adventureMaterialLabels,
-    adventureRecipes,
     createAdventureResourceNodes,
 } from './adventureResourceData'
 import {
@@ -39,18 +38,13 @@ import {
     type HarvestDrops,
     inspectGather,
 } from './harvestWork'
+import { canGatherNode, gatherHerb, refreshHerbPlants } from './herbHarvest'
 import { interactionRangeText } from './interactionRangeText'
-import {
-    addInventoryItems,
-    countInventoryItem,
-    craftInventoryItems,
-    createItemInstance,
-} from './inventory'
+import { addInventoryItems, createItemInstance } from './inventory'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
 import { canPerformSkillAction } from './skillProgression'
-import { parkCart } from './worldCart'
 
 const resourceInteractionRange = 48
 
@@ -58,6 +52,7 @@ export class AdventureResources {
     private readonly nodes: AdventureResourceNode[]
     private readonly farms: AdventureFarming
     private readonly harvesting: HarvestResources
+    private readonly random: () => number
 
     public constructor(
         nodes?: AdventureResourceNode[],
@@ -76,6 +71,7 @@ export class AdventureResources {
             ]
         )
         this.harvesting = new HarvestResources(this.nodes, drops)
+        this.random = drops?.random ?? Math.random
         this.farms = new AdventureFarming(undefined, farmRandom)
     }
 
@@ -87,6 +83,7 @@ export class AdventureResources {
             locationId: string
         ) => readonly WorldObjectBounds[] = () => []
     ): void {
+        refreshHerbPlants(this.nodes, now)
         this.harvesting.update(now, navigationFor, characters, occupants)
     }
 
@@ -163,25 +160,19 @@ export class AdventureResources {
         if (node === undefined || operation !== 'harvest') {
             return []
         }
-        if (genericResourceUnavailable(actor, node, now, navigation)) {
-            setNotice(
+        if (!materialGatherReady(actor, state, node, now, navigation)) {
+            return []
+        }
+        if (node.herbKind !== undefined) {
+            return gatherHerb(
+                actor,
                 state,
-                `Для сбора нужен ресурс ${interactionRangeText(resourceInteractionRange, navigation?.grid.tileWidth)} в твоей локации.`,
-                authoredMessage('resource.nearby')
+                node,
+                node.herbKind,
+                now,
+                this.random
             )
-            return []
         }
-
-        if (node.remaining <= 0) {
-            setAuthoredNotice(state, 'resource.depleted')
-            return []
-        }
-
-        if (now < state.gatherAllowedAt) {
-            setAuthoredNotice(state, 'notice.waitToGather')
-            return []
-        }
-
         if (
             !addInventoryItems(actor.inventory, [createItemInstance(node.kind)])
         ) {
@@ -222,7 +213,7 @@ export class AdventureResources {
         }
         if (
             operation !== 'harvest' ||
-            node.remaining <= 0 ||
+            !canGatherNode(node, now) ||
             actor.locationId !== node.locationId
         ) {
             return { status: 'stop' }
@@ -253,45 +244,36 @@ export class AdventureResources {
         recipeId: AdventureRecipeId,
         now = Date.now()
     ): GameEventPayload[] {
-        const recipe = adventureRecipes.find(({ id }) => id === recipeId)
-
-        if (
-            !canPerformSkillAction(actor, now) ||
-            actor.tags.has('state.retired') ||
-            recipe === undefined
-        ) {
-            setAuthoredNotice(state, 'notice.cannotCraft')
-            return []
-        }
-
-        const costs = Object.entries(recipe.cost) as Array<
-            [AdventureMaterial, number]
-        >
-
-        if (
-            costs.some(
-                ([kind, amount]) =>
-                    countInventoryItem(actor.inventory, kind) < amount
-            )
-        ) {
-            setAuthoredNotice(state, 'notice.noMaterials')
-            return []
-        }
-
-        const output = createItemInstance(recipe.itemId)
-        if (!craftInventoryItems(actor.inventory, recipe.cost, [output])) {
-            setAuthoredNotice(state, 'notice.noCraftingSpace')
-            return []
-        }
-
-        parkCart(actor)
-        resetMartyrStreak(actor)
-        this.onCraft?.(actor, recipe.id, output.instanceId)
-        setAuthoredNotice(state, 'resource.crafted', { recipe: recipe.label })
-        return [
-            { actorId: actor.id, itemId: recipe.itemId, kind: 'item_pickup' },
-        ]
+        return craftAdventureRecipe(actor, state, recipeId, now, this.onCraft)
     }
+}
+
+function materialGatherReady(
+    actor: GameCharacter,
+    state: PlayerAdventure,
+    node: AdventureResourceNode,
+    now: number,
+    navigation: NavigationService | undefined
+): boolean {
+    if (genericResourceUnavailable(actor, node, now, navigation)) {
+        setNotice(
+            state,
+            `Для сбора нужен ресурс ${interactionRangeText(resourceInteractionRange, navigation?.grid.tileWidth)} в твоей локации.`,
+            authoredMessage('resource.nearby')
+        )
+    } else if (!canGatherNode(node, now)) {
+        setAuthoredNotice(
+            state,
+            node.herbKind === undefined
+                ? 'resource.depleted'
+                : 'resource.herbRegrowing'
+        )
+    } else if (now < state.gatherAllowedAt) {
+        setAuthoredNotice(state, 'notice.waitToGather')
+    } else {
+        return true
+    }
+    return false
 }
 
 function genericResourceUnavailable(

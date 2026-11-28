@@ -5,6 +5,7 @@ import {
 } from '../game/companionSafety'
 import { isConversationOnly, npcCanOfferService } from '../game/npcRoster'
 import type { GameRoom } from '../game/room'
+import { canOfferHerbalismInConversation } from '../game/roomHerbalism'
 import type { NpcAiActorState } from './runtimeState'
 import type { NpcReplyProblem } from './turnInformation'
 import type { NpcAiReply } from './types'
@@ -17,7 +18,7 @@ export function npcRoleProblem(
     now: number
 ): NpcReplyProblem | undefined {
     return (
-        serviceOfferProblem(room, state, actor, reply) ??
+        serviceOfferProblem(room, state, actor, reply, now) ??
         physicalRoleProblem(room, state, actor, reply, now)
     )
 }
@@ -26,7 +27,8 @@ function serviceOfferProblem(
     room: GameRoom,
     state: NpcAiActorState,
     actor: GameCharacter,
-    reply: NpcAiReply
+    reply: NpcAiReply,
+    now: number
 ): NpcReplyProblem | undefined {
     if (
         reply.offerService != null &&
@@ -35,7 +37,14 @@ function serviceOfferProblem(
             state.dialogue.system === true ||
             !npcCanOfferService(actor.id, reply.offerService) ||
             room.getCharacter(state.dialogue.senderId)?.controllerKind !==
-                'network_player')
+                'network_player' ||
+            (reply.offerService === 'herbalism' &&
+                !canOfferHerbalismInConversation(
+                    room,
+                    actor,
+                    state.dialogue,
+                    now
+                )))
     ) {
         return problem(
             'service_unavailable',

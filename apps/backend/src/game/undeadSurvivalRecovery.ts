@@ -1,5 +1,6 @@
 import type { GameEventPayload } from '@my-game-ratata/contracts'
 
+import { consumeHealingProvenance } from './abilityState'
 import type { GameCharacter } from './character'
 import { effectiveMaxEnergy } from './effectiveResources'
 import { recordResourceSpend, restoreEnergy } from './resourcePractice'
@@ -120,10 +121,11 @@ function mend(
     amount: number,
     now: number
 ): GameEventPayload[] {
-    actor.hp += amount
-    actor.abilities.untrainableHpDamage = Math.min(
-        actor.abilities.untrainableHpDamage,
-        Math.max(0, actor.maxHp - actor.hp)
+    const useful = consumeHealingProvenance(
+        actor,
+        amount,
+        actor.maxHp - actor.hp
     )
-    return recordVitalityRecovery(actor, amount, now)
+    actor.hp += amount
+    return recordVitalityRecovery(actor, useful, now)
 }

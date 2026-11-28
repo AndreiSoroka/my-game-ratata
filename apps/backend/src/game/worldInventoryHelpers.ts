@@ -1,5 +1,6 @@
 import type { ItemId, Vector2 } from '@my-game-ratata/contracts'
 
+import { consumeHealingProvenance } from './abilityState'
 import type { GameCharacter } from './character'
 import { constellationModifiers } from './constellationModifiers'
 import { createItemInstance, type InventoryItemInstance } from './inventory'
@@ -62,11 +63,20 @@ export function heal(player: GameCharacter, amount: number): number {
     return Math.round(player.hp - before)
 }
 
-export function healFood(player: GameCharacter, baseHealing: number): number {
-    return heal(
+export function healFood(player: GameCharacter, baseHealing: number) {
+    const before = player.hp
+    const restored = heal(
         player,
         baseHealing + constellationModifiers(player).foodHealingBonus
     )
+    return {
+        restored,
+        useful: consumeHealingProvenance(
+            player,
+            player.hp - before,
+            player.maxHp - before
+        ),
+    }
 }
 
 function maybeAddChestItem(

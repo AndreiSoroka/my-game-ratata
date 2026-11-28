@@ -15,6 +15,7 @@ import {
 } from './cityHerbExchange'
 import { ExchangeService } from './exchange'
 import type { ExchangeSettlement } from './exchangeState'
+import { closeHerbalismLesson } from './herbalismDialogue'
 import {
     considersItems,
     NpcExchangeDiscussion,
@@ -189,6 +190,8 @@ function createExchangeService(
             }
         },
         onInvite: (actorId, partnerId, _id, now) => {
+            closeHerbalismLesson(adventure.walletFor(actorId))
+            closeHerbalismLesson(adventure.walletFor(partnerId))
             const partner = room.getCharacter(partnerId)
             if (partner !== undefined && collectsHerbs(partner)) {
                 return

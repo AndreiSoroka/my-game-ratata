@@ -2,6 +2,7 @@ import {
     canLearnDiscipline,
     type CharacterSnapshot,
     COMPANION_REQUEST_RANGE,
+    HERBALIST_MERCHANT_ID,
     type PartySnapshot,
     PERSONAL_HOSTILITY_RANGE,
     prayerAbilityIds,
@@ -28,6 +29,15 @@ export function characterActions(
     if (distance > 48) return requests
     return [
         ...merchantServiceActions(target),
+        ...(target.id === HERBALIST_MERCHANT_ID && target.interactions?.herbalismLesson
+            ? [
+                  {
+                      id: `herbalism:${target.id}`,
+                      label: tGame('game.world.explainHerbs'),
+                      command: { type: 'interact', targetId: target.id, service: 'herbalism' },
+                  } satisfies InteractionAction,
+              ]
+            : []),
         ...requests,
         ...teacherActions(target, player),
         ...prayerLearningActions(target, player),

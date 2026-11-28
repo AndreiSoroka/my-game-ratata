@@ -1,3 +1,5 @@
+import { HERBALIST_MERCHANT_ID } from '@my-game-ratata/contracts'
+
 import { loadNpcAiConfig } from '../src/ai/config'
 import type { NpcAiProvider } from '../src/ai/types'
 import { startBackend } from '../src/startBackend'
@@ -60,6 +62,7 @@ const browserFixture: NpcAiProvider = {
                                 'я хочу отправится в подземелье, пойдем со мной'))
             )
         const english = context.speechLanguage === 'en'
+        const offersHerbalism = isHerbalismQuestion(context)
         const hasMessage = context.events.some(
             (event) => event.kind === 'message'
         )
@@ -77,9 +80,29 @@ const browserFixture: NpcAiProvider = {
             waitMs: 0,
             taskAcceptance: follows ? 'accept' : 'none',
             companionOrder: follows ? 'follow' : null,
-            speech: !publishBoardDelivery || hasMessage ? speech : null,
+            ...(offersHerbalism ? { offerService: 'herbalism' as const } : {}),
+            speech: offersHerbalism
+                ? 'Могу объяснить травы.'
+                : !publishBoardDelivery || hasMessage
+                  ? speech
+                  : null,
         })
     },
+}
+
+function isHerbalismQuestion(
+    context: Parameters<NpcAiProvider['decide']>[0]
+): boolean {
+    return (
+        context.actorId === HERBALIST_MERCHANT_ID &&
+        context.commandCapabilities?.serviceOffers?.includes('herbalism') ===
+            true &&
+        context.events.some(
+            (event) =>
+                event.kind === 'message' &&
+                event.text === 'Объясни, пожалуйста, как различать травы.'
+        )
+    )
 }
 
 await startBackend(async () => {

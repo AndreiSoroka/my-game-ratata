@@ -1,16 +1,24 @@
 import { expect, it } from 'vitest'
 
 import { ExchangeService } from '../src/game/exchange'
-import { createItemInstance } from '../src/game/inventory'
+import {
+    addInventoryItems,
+    countInventoryItem,
+    createItemInstance,
+} from '../src/game/inventory'
 import { conversationContracts } from '../src/game/questConversation'
 import { QuestTurnInService } from '../src/game/questTurnIn'
 import { WhisperService } from '../src/game/whispers'
+import { enableHerbalism } from './herbalismTestFixture'
 import { npcQuestFixture } from './npcQuestFixture'
 
-function fixture(quantities = [3]) {
+function fixture(quantities = [3], trained = true) {
     const f = npcQuestFixture()
+    if (trained) {
+        enableHerbalism(f.player)
+    }
     const herbs = createItemInstance('herbs', 3)
-    f.player.inventory.push(herbs)
+    expect(addInventoryItems(f.player.inventory, [herbs])).toBe(true)
     const instanceId = f.accept(
         f.draft({
             objectives: quantities.map((quantity) => ({
@@ -53,6 +61,45 @@ function fixture(quantities = [3]) {
     return { ...f, environment, herbs, instanceId, turnIn, prompt }
 }
 
+it('keeps a typed herb delivery at zero until the player learns to identify the samples', () => {
+    const f = fixture([3], false)
+    expect(f.player.inventory).toHaveLength(3)
+    expect(f.service.snapshot(f.player.id, 20).quests?.[0]).toMatchObject({
+        status: 'active',
+        progress: [0],
+    })
+    expect(f.turnIn.heard(f.player, f.issuer, 'Хочу сдать квест', 30)).toBe(
+        true
+    )
+    const view = f.prompt()
+    expect(view).toMatchObject({
+        canConfirm: false,
+        missingItems: [{ itemId: 'herbs', required: 3, available: 0 }],
+    })
+    expect(f.turnIn.confirm(f.player, view.id, true, 31).accepted).toBe(false)
+    expect(
+        f.service.handle(
+            f.player,
+            { type: 'npc_quest_turn_in', instanceId: f.instanceId },
+            31
+        ).accepted
+    ).toBe(false)
+    expect(countInventoryItem(f.player.inventory, 'herbs')).toBe(3)
+    expect(f.adventure.walletFor(f.player.id).gold).toBe(0)
+
+    enableHerbalism(f.player)
+    f.service.update(32)
+    expect(f.service.snapshot(f.player.id, 32).quests?.[0]).toMatchObject({
+        status: 'ready',
+        progress: [3],
+    })
+    const ready = f.prompt(32)
+    expect(ready.canConfirm).toBe(true)
+    expect(ready.missingItems).toBeUndefined()
+    expect(f.turnIn.confirm(f.player, ready.id, true, 33).accepted).toBe(true)
+    expect(countInventoryItem(f.player.inventory, 'herbs')).toBe(0)
+})
+
 it('opens ready terms, pays only on the owning player click and replays without a second transfer', () => {
     const f = fixture()
     expect(f.turnIn.heard(f.player, f.issuer, 'квест готов', 30)).toBe(true)
@@ -72,9 +119,7 @@ it('opens ready terms, pays only on the owning player click and replays without 
     expect(f.adventure.snapshot(f.player.id).gold).toBe(10)
     expect(f.adventure.questFunding.wallet(f.issuer.locationId)?.gold).toBe(290)
     expect(f.player.inventory).toHaveLength(0)
-    expect(
-        f.issuer.inventory.find((item) => item.itemId === 'herbs')?.quantity
-    ).toBe(3)
+    expect(countInventoryItem(f.issuer.inventory, 'herbs')).toBe(3)
     expect(
         conversationContracts(f.environment, f.issuer.id, f.player.id, 33)[0]
             ?.status

@@ -1,4 +1,11 @@
 export const worldActionMessages = {
+    gatherHealingHerb: ['лечебные травы', 'medicinal herbs'],
+    gatherPoisonousHerb: ['ядовитую траву', 'poisonous herbs'],
+    gatherCommonHerb: ['простую траву', 'common herbs'],
+    gatherMagicalHerb: ['магическую траву', 'magical herbs'],
+    explainHerbs: ['Объяснить травы', 'Explain herbs'],
+    herbPoison: ['Отравление', 'Poisoned'],
+    herbBurden: ['Ядовитые травы в сумке', 'Poisonous herbs in bag'],
     furnace: ['Печь', 'Furnace'],
     furnaceOpen: ['Открыть', 'Open'],
     furnaceInput: ['Сырьё', 'Material'],

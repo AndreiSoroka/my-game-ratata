@@ -11,6 +11,7 @@ import { parseClientMessage } from '../src/game/messages'
 import { GameRoom } from '../src/game/room'
 import { chestHero, joinChestRoom } from './chestTestHelpers'
 import { graveNavigation, roomLifeFixture } from './graveTestHelpers'
+import { enableHerbalism } from './herbalismTestFixture'
 
 afterEach(() => {
     vi.restoreAllMocks()
@@ -206,6 +207,7 @@ it('insets an edge grave while preserving the corpse, possessions and delayed bi
         locationId: f.hero.locationId,
         spawnPosition: deathPosition,
     })
+    enableHerbalism(viewer)
     inventory.openChestById(viewer, `corpse:${f.hero.id}:1`, now + 90_002)
     inventory.containers.handle(
         viewer,

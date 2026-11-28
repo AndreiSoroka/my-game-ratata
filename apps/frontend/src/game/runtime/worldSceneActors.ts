@@ -19,9 +19,16 @@ import {
     vec,
 } from 'excalibur'
 
-import { gameLocale, tGame } from '@/shared/lib/i18n'
+import { gameLocale, itemName, tGame } from '@/shared/lib/i18n'
 
+import { herbItemForNode } from '../assets/herbAppearance'
 import { FarmViews } from './farmViews'
+
+interface ResourceBundle {
+    actor: Actor
+    label: Label
+    herbItem?: ItemId
+}
 
 interface ItemBundle {
     actor: Actor
@@ -44,7 +51,7 @@ export interface WorldSceneImages {
 
 export class WorldSceneActors {
     private readonly farmViews: FarmViews
-    private readonly resources = new Map<string, { actor: Actor; label: Label }>()
+    private readonly resources = new Map<string, ResourceBundle>()
     private resourceLocale: GameLocale | undefined
     private readonly chestActors = new Map<string, ChestBundle>()
     private readonly engine: Engine
@@ -86,7 +93,6 @@ export class WorldSceneActors {
         const localeChanged = this.resourceLocale !== gameLocale.value
         this.resourceLocale = gameLocale.value
         const colors = {
-            herbs: '#77b34d',
             fiber: '#ceb378',
             wood: '#825138',
             grain: '#e8c26c',
@@ -98,25 +104,34 @@ export class WorldSceneActors {
         }
         for (const node of active) {
             const resource = this.resources.get(node.id)
+            const herbItem = node.kind === 'herbs' ? herbItemForNode(node) : undefined
+            const labelText = () =>
+                herbItem === undefined ? tGame(`game.canvas.${node.kind}`) : itemName(herbItem)
             if (resource) {
-                if (localeChanged) resource.label.text = tGame(`game.canvas.${node.kind}`)
+                if (herbItem !== undefined && resource.herbItem !== herbItem) {
+                    this.applyItemGraphic(resource.actor, herbItem)
+                    resource.herbItem = herbItem
+                    resource.label.text = labelText()
+                } else if (localeChanged) resource.label.text = labelText()
                 continue
             }
             const actor = new Actor({
                 pos: vec(node.position.x, node.position.y),
                 z: node.position.y,
             })
-            actor.graphics.use(
-                new Rectangle({ width: 9, height: 7, color: Color.fromHex(colors[node.kind]) })
-            )
+            if (node.kind === 'herbs') this.applyItemGraphic(actor, herbItemForNode(node))
+            else
+                actor.graphics.use(
+                    new Rectangle({ width: 9, height: 7, color: Color.fromHex(colors[node.kind]) })
+                )
             const label = new Label({
-                text: tGame(`game.canvas.${node.kind}`),
-                pos: vec(-12, -12),
+                text: labelText(),
+                pos: vec(-12, node.kind === 'herbs' ? -17 : -12),
                 font: new Font({ size: 7, color: Color.White }),
             })
             actor.addChild(label)
             this.engine.add(actor)
-            this.resources.set(node.id, { actor, label })
+            this.resources.set(node.id, { actor, label, herbItem })
         }
     }
 

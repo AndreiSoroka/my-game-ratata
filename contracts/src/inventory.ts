@@ -1,3 +1,4 @@
+import { HERB_ITEM_DEFINITIONS } from './herbs'
 import type { ItemInstanceSnapshot } from './index'
 import { PORTABLE_LIGHT_ITEMS } from './portableLights'
 import { TROPHY_ITEM_DEFINITIONS } from './questTrophies'
@@ -13,6 +14,9 @@ export const itemIds = [
     'lich_heart',
     'bone',
     'herbs',
+    'poisonous_herb',
+    'common_herb',
+    'magical_herb',
     'fiber',
     'scrap',
     'iron_ore',
@@ -30,7 +34,15 @@ export const itemIds = [
     'zombie_heart',
 ] as const
 
-export type ItemId = (typeof itemIds)[number]
+export type ItemId = (typeof itemIds)[number] | 'unknown_herb'
+
+const concreteItemIds = new Set<string>(itemIds)
+
+export function isConcreteItemId(
+    value: unknown
+): value is (typeof itemIds)[number] {
+    return typeof value === 'string' && concreteItemIds.has(value)
+}
 
 export const equipmentSlotIds = ['weapon', 'boots', 'light'] as const
 export type EquipmentSlotId = (typeof equipmentSlotIds)[number]
@@ -79,6 +91,7 @@ export interface ItemDefinition {
 }
 
 export const ITEM_DEFINITIONS: Record<ItemId, ItemDefinition> = {
+    ...HERB_ITEM_DEFINITIONS,
     ...PORTABLE_LIGHT_ITEMS,
     ...TROPHY_ITEM_DEFINITIONS,
     lich_heart: {
@@ -153,12 +166,6 @@ export const ITEM_DEFINITIONS: Record<ItemId, ItemDefinition> = {
         price: 3,
         description:
             'Посади на свободной земле, чтобы за 10 минут вырастить взрослое лесное дерево. Пень сначала нужно убрать. До 15 саженцев в ячейке.',
-    },
-    herbs: {
-        id: 'herbs',
-        name: 'Лечебные травы',
-        maxStack: 9,
-        description: 'Материал для походной еды. До 9 единиц в ячейке.',
     },
     grain: {
         id: 'grain',
@@ -280,41 +287,5 @@ export function itemRepairPrice(item: ItemCondition): number {
                 (definition.maxDurability - current)) /
                 definition.maxDurability
         )
-    )
-}
-
-/** Predicts whether the entire item fits; the server still validates transfers. */
-export function canAcceptInventoryItem(
-    inventory: readonly ItemInstanceSnapshot[],
-    item: ItemInstanceSnapshot,
-    capacity = INVENTORY_CAPACITY
-): boolean {
-    const quantity = item.quantity ?? 1
-    const maxStack = ITEM_DEFINITIONS[item.itemId].maxStack ?? 1
-    if (
-        !Number.isSafeInteger(quantity) ||
-        quantity <= 0 ||
-        inventory.length > capacity
-    ) {
-        return false
-    }
-    let space = (capacity - inventory.length) * maxStack
-    for (const existing of inventory) {
-        if (!validStack(existing)) {
-            return false
-        }
-        if (existing.itemId === item.itemId) {
-            space += maxStack - (existing.quantity ?? 1)
-        }
-    }
-    return quantity <= space
-}
-
-function validStack(item: ItemInstanceSnapshot): boolean {
-    const amount = item.quantity ?? 1
-    return (
-        Number.isSafeInteger(amount) &&
-        amount > 0 &&
-        amount <= (ITEM_DEFINITIONS[item.itemId].maxStack ?? 1)
     )
 }

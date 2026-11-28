@@ -2,6 +2,7 @@ import type { ClientMessage } from '@my-game-ratata/contracts'
 
 import type { NpcAiCoordinator } from '../ai/coordinator'
 import type { GameCharacter } from './character'
+import { closeHerbalismLesson } from './herbalismDialogue'
 import { interactionRangeText } from './interactionRangeText'
 import type { GameRoom } from './room'
 import { type NearbySpeechObserver, sayNearby } from './roomNearbySpeech'
@@ -34,6 +35,7 @@ export function handleSocialSpeech(
                     : `Шёпот слышен ${interactionRangeText(WHISPER_RANGE, room.navigationFor(actor).grid.tileWidth)}. Стены и закрытые двери заглушают речь.`
             )
         } else if (message.type === 'whisper_open') {
+            closeHerbalismLesson(room.adventureForWorkers().walletFor(actor.id))
             room.social.npcSpeech.turns.close(
                 actor.id,
                 'whisper',

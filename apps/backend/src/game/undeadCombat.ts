@@ -290,7 +290,7 @@ function restoreFracturedBone(
         state.lastActionId = attack.actionId
     }
     state.heals.push({ at: now, amount })
-    consumeHealingProvenance(actor, amount, missing)
+    const useful = consumeHealingProvenance(actor, amount, missing)
     actor.hp += amount
     recordMartyrRecovery(actor, actor.id)
     return [
@@ -301,7 +301,7 @@ function restoreFracturedBone(
             amount,
             text: 'hp',
         },
-        ...recordVitalityRecovery(actor, amount, now, true),
+        ...recordVitalityRecovery(actor, useful, now, true),
     ]
 }
 

@@ -11,6 +11,8 @@ export type PlayerEffectKind =
     | 'barrier'
     | 'chains'
     | 'ash-exhaustion'
+    | 'herb_poison'
+    | 'herb_burden'
     | 'defensive-stance'
     | 'blade-combo'
     | 'sneaking'
@@ -30,7 +32,7 @@ export interface PlayerEffect {
 
 export interface PlayerEffectsSnapshot extends Pick<
     CharacterSnapshot,
-    'alive' | 'ashExhaustion' | 'combat' | 'prayerAuraEffects'
+    'alive' | 'ashExhaustion' | 'combat' | 'herbPoison' | 'prayerAuraEffects'
 > {
     abilities?: Pick<NonNullable<CharacterSnapshot['abilities']>, 'barrier' | 'rootedUntil'>
     cooldowns: Pick<CharacterSnapshot['cooldowns'], 'stunMsLeft'>
@@ -60,11 +62,13 @@ function livingEffects(
     character: PlayerEffectsSnapshot,
     serverTime: number | undefined
 ): PlayerEffect[] {
-    const { abilities, ashExhaustion, combat, cooldowns, movement, prayerAuraEffects } = character
+    const { abilities, ashExhaustion, combat, cooldowns, herbPoison, movement, prayerAuraEffects } =
+        character
     const effects: PlayerEffect[] = []
     appendTimed(effects, 'stun', cooldowns.stunMsLeft)
     appendTimed(effects, 'barrier', remainingUntil(abilities?.barrier?.expiresAt, serverTime))
     appendTimed(effects, 'chains', remainingUntil(abilities?.rootedUntil, serverTime))
+    appendHerbPoisonEffects(effects, herbPoison, serverTime)
     const exhaustionRemaining = remainingUntil(ashExhaustion?.expiresAt, serverTime)
     if (ashExhaustion && exhaustionRemaining > 0) {
         effects.push({
@@ -79,6 +83,15 @@ function livingEffects(
     appendMovementEffects(effects, movement)
     for (const kind of prayerAuraEffects ?? []) effects.push({ kind })
     return effects
+}
+
+function appendHerbPoisonEffects(
+    effects: PlayerEffect[],
+    poison: PlayerEffectsSnapshot['herbPoison'],
+    serverTime: number | undefined
+): void {
+    appendTimed(effects, 'herb_poison', remainingUntil(poison?.expiresAt, serverTime))
+    if (poison?.burden === true) effects.push({ kind: 'herb_burden' })
 }
 
 function appendMovementEffects(

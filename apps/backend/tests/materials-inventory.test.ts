@@ -19,6 +19,7 @@ import {
 } from '../src/game/inventory'
 import { NavigationService } from '../src/game/navigation'
 import { WorldInventory } from '../src/game/worldInventory'
+import { enableHerbalism } from './herbalismTestFixture'
 
 afterEach(() => {
     vi.restoreAllMocks()
@@ -306,6 +307,7 @@ function fixture(
         spawnPosition: plot.position,
         locationId: plot.locationId,
     })
+    enableHerbalism(actor)
     const node: AdventureResourceNode = {
         id: 'node',
         locationId: plot.locationId,

@@ -1,13 +1,30 @@
 import {
     type MarketClientMessage,
+    type MarketItemId,
     type MarketRow,
     quoteMarketTradeBreakdown,
 } from '@my-game-ratata/contracts'
 
 import type { PlayerAdventure } from './adventureState'
+import type { GameCharacter } from './character'
 import type { MarketResult } from './cityEconomy'
+import { knowsHerbalism } from './herbalism'
 import type { QuestFunding } from './questFunding'
 import { availableGold } from './rewardReservations'
+import { canPerformSkillAction } from './skillProgression'
+
+export function marketTradeRefusal(
+    actor: GameCharacter,
+    itemId: MarketItemId,
+    now: number
+): string | undefined {
+    if (!canPerformSkillAction(actor, now)) {
+        return 'Сейчас торговля недоступна.'
+    }
+    return itemId === 'herbs' && !knowsHerbalism(actor)
+        ? 'Сначала научись различать травы у Златы.'
+        : undefined
+}
 
 export function rejected(error: string): MarketResult {
     return { accepted: false, error }

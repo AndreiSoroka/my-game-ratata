@@ -1,6 +1,6 @@
 import {
     getWorldLocationDefinition,
-    ITEM_DEFINITIONS,
+    isConcreteItemId,
     type QuestDraft,
     type QuestObjective,
 } from '@my-game-ratata/contracts'
@@ -41,8 +41,7 @@ function point(value: unknown): boolean {
 
 function delivery(value: Record<string, unknown>): boolean {
     return (
-        typeof value['itemId'] === 'string' &&
-        Object.hasOwn(ITEM_DEFINITIONS, value['itemId']) &&
+        isConcreteItemId(value['itemId']) &&
         quantity(value['quantity']) &&
         boundedString(value['recipientId'], 120)
     )

@@ -41,7 +41,9 @@ export type * from './cityState'
 export * from './craftOrders'
 export * from './economy'
 export * from './farmSupply'
+export { HERB_ITEM_IDS, HERB_KINDS, type HerbKind, isHerbItemId } from './herbs'
 export * from './inventory'
+export { canAcceptInventoryItem } from './inventoryCapacity'
 export * from './portableLights'
 import type {
     EquipmentActionKind,
@@ -198,6 +200,7 @@ export interface CharacterSnapshot extends CharacterInventorySnapshot {
         rank: import('./ash').AshExhaustionRank
         expiresAt: number
     }
+    herbPoison?: { expiresAt?: number; burden?: true }
     soul?: SoulSnapshot
     progression?: ProgressionSnapshot
     heroClass?: HeroClass | null

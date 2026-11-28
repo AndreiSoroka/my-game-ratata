@@ -1,6 +1,7 @@
 import {
     INVENTORY_CAPACITY,
-    ITEM_DEFINITIONS,
+    isConcreteItemId,
+    isHerbItemId,
     type ItemId,
 } from '@my-game-ratata/contracts'
 
@@ -9,6 +10,7 @@ import {
     type InventoryItemInstance,
     itemQuantity,
 } from './inventoryItems'
+import { allowHerbStacks, inventoryStackSize } from './inventoryStackPolicy'
 import {
     validCondition,
     validInventory,
@@ -17,9 +19,29 @@ import {
 import {
     availableInventoryQuantity,
     reservedInventoryQuantity,
+    watchInventoryReservationRelease,
 } from './rewardReservations'
 
 export type InventoryCosts = Partial<Record<ItemId, number>>
+
+export function compactHerbInventory(inventory: InventoryItemInstance[]): void {
+    allowHerbStacks(inventory)
+    watchInventoryReservationRelease(inventory, () =>
+        compactHerbInventory(inventory)
+    )
+    const plan: InventoryItemInstance[] = []
+    for (const item of inventory) {
+        if (
+            !isHerbItemId(item.itemId) ||
+            reservedInventoryQuantity(inventory, item.instanceId) > 0
+        ) {
+            plan.push({ ...item })
+            continue
+        }
+        appendStack(plan, item, Infinity, inventory)
+    }
+    commit(inventory, plan)
+}
 
 export function countInventoryItem(
     inventory: readonly InventoryItemInstance[],
@@ -44,9 +66,10 @@ export function canAddInventoryItems(
 export function addInventoryItems(
     inventory: InventoryItemInstance[],
     items: readonly InventoryItemInstance[],
-    capacity = INVENTORY_CAPACITY
+    capacity = INVENTORY_CAPACITY,
+    destination: readonly InventoryItemInstance[] = inventory
 ): boolean {
-    const plan = planAddition(inventory, items, capacity)
+    const plan = planAddition(inventory, items, capacity, destination)
     if (plan === undefined) {
         return false
     }
@@ -90,7 +113,7 @@ export function craftInventoryItems(
     const plan =
         consumed === undefined
             ? undefined
-            : planAddition(consumed, outputs, INVENTORY_CAPACITY)
+            : planAddition(consumed, outputs, INVENTORY_CAPACITY, inventory)
     if (plan === undefined) {
         return false
     }
@@ -98,33 +121,11 @@ export function craftInventoryItems(
     return true
 }
 
-export function transferInventoryItem(
-    source: InventoryItemInstance[],
-    destination: InventoryItemInstance[],
-    instanceId: string,
-    capacity = INVENTORY_CAPACITY,
-    allowReserved = false
-): InventoryItemInstance | undefined {
-    if (source === destination) {
-        return undefined
-    }
-    const index = source.findIndex((item) => item.instanceId === instanceId)
-    const item = source[index]
-    if (
-        item === undefined ||
-        (!allowReserved && reservedInventoryQuantity(source, instanceId) > 0) ||
-        !addInventoryItems(destination, [item], capacity)
-    ) {
-        return undefined
-    }
-    source.splice(index, 1)
-    return item
-}
-
 function planAddition(
     inventory: readonly InventoryItemInstance[],
     items: readonly InventoryItemInstance[],
-    capacity: number
+    capacity: number,
+    destination: readonly InventoryItemInstance[] = inventory
 ): InventoryItemInstance[] | undefined {
     if (
         !(capacity === Infinity || Number.isSafeInteger(capacity)) ||
@@ -139,13 +140,12 @@ function planAddition(
         if (
             !validQuantity(item) ||
             !validCondition(item) ||
-            !Object.hasOwn(ITEM_DEFINITIONS, item.itemId) ||
             ids.has(item.instanceId)
         ) {
             return undefined
         }
         ids.add(item.instanceId)
-        if (!appendStack(plan, item, capacity)) {
+        if (!appendStack(plan, item, capacity, destination)) {
             return undefined
         }
     }
@@ -155,13 +155,22 @@ function planAddition(
 function appendStack(
     plan: InventoryItemInstance[],
     item: InventoryItemInstance,
-    capacity: number
+    capacity: number,
+    destination: readonly InventoryItemInstance[]
 ): boolean {
-    const maxStack = ITEM_DEFINITIONS[item.itemId].maxStack ?? 1
+    const herb = isHerbItemId(item.itemId)
+    const maxStack = inventoryStackSize(item.itemId, destination)
     let remaining = itemQuantity(item)
     if (maxStack > 1) {
         for (const existing of plan) {
-            if (existing.itemId !== item.itemId) {
+            if (
+                existing.itemId !== item.itemId ||
+                (herb &&
+                    reservedInventoryQuantity(
+                        destination,
+                        existing.instanceId
+                    ) > 0)
+            ) {
                 continue
             }
             const amount = Math.min(
@@ -204,7 +213,7 @@ function planConsumption(
     for (const [rawItemId, quantity] of Object.entries(costs)) {
         const itemId = rawItemId as ItemId
         if (
-            !Object.hasOwn(ITEM_DEFINITIONS, itemId) ||
+            !isConcreteItemId(itemId) ||
             !Number.isSafeInteger(quantity) ||
             quantity < 0 ||
             plan.reduce(

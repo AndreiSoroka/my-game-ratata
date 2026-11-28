@@ -111,7 +111,9 @@ const pendingNpcReplies = computed(() => {
 const bubbles = computed(() => {
     void frame.value
     const conversation =
-        dialogue.value?.kind === 'sign' || dialogue.value?.kind === 'quest_board'
+        dialogue.value?.kind === 'sign' ||
+        dialogue.value?.kind === 'quest_board' ||
+        dialogue.value?.kind === 'herb_lesson'
             ? undefined
             : dialogue.value
     const entries = ambient.value.filter((entry) => entry.id !== conversation?.npcId)

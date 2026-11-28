@@ -90,17 +90,17 @@ describe('one in-memory map source for the whole region', () => {
             expect(
                 navigation.grid.cityAnchors?.['resource.scrap']
             ).toBeUndefined()
-            for (const kind of ['herbs', 'fiber']) {
-                const node = nodes.find(
-                    (entry) => entry.id === `${CENTER_LOCATION_ID}-${kind}`
-                )
-                assert(node !== undefined)
-                expect(node.position).toEqual(
-                    navigation.grid.cityAnchors?.[`resource.${kind}`]
-                )
+            const fiber = nodes.find((entry) => entry.kind === 'fiber')
+            expect(fiber?.position).toEqual(
+                navigation.grid.cityAnchors?.['resource.fiber']
+            )
+            const plants = nodes.filter((entry) => entry.kind === 'herbs')
+            expect(plants).toHaveLength(9)
+            for (const plant of plants) {
+                expect(plant.id).toMatch(/^plant:[a-f0-9]{20}$/u)
                 expect(
                     navigation.isSolidTile(
-                        navigation.worldToTile(node.position)
+                        navigation.worldToTile(plant.position)
                     )
                 ).toBe(false)
             }

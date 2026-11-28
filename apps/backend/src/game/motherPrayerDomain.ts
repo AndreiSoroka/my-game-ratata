@@ -79,13 +79,11 @@ function healDomainRecipient(
     if (amount <= 0) {
         return []
     }
-    const useful =
-        target.trainingTarget === undefined &&
-        consumeHealingProvenance(target, amount, missing) > 0
+    const trainable = consumeHealingProvenance(target, amount, missing)
     target.hp += amount
     const events: GameEventPayload[] = recordVitalityRecovery(
         target,
-        amount,
+        trainable,
         context.now,
         target === actor,
         target === actor ? plan.factors : undefined
@@ -99,7 +97,7 @@ function healDomainRecipient(
         abilityId: cast.abilityId,
         text: 'hp',
     })
-    if (!useful) {
+    if (target.trainingTarget !== undefined || trainable <= 0) {
         return events
     }
     if (target !== actor) {

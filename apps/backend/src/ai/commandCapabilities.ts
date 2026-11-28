@@ -7,6 +7,7 @@ import {
     npcServiceOffers,
 } from '../game/npcRoster'
 import type { GameRoom } from '../game/room'
+import { canOfferHerbalismInConversation } from '../game/roomHerbalism'
 import { npcAssistanceContext } from './dialogueOrders'
 import { hasTaskContext } from './dialogueResult'
 import { npcFollowInitiative } from './npcFollowInitiative'
@@ -57,8 +58,16 @@ export function npcCommandCapabilities(
         state.config.role,
         state.config.mode
     )
-    const serviceOffers = npcServiceOffers.filter((service) =>
-        npcCanOfferService(actor.id, service)
+    const serviceOffers = npcServiceOffers.filter(
+        (service) =>
+            npcCanOfferService(actor.id, service) &&
+            (service !== 'herbalism' ||
+                canOfferHerbalismInConversation(
+                    room,
+                    actor,
+                    state.dialogue,
+                    now
+                ))
     )
     return {
         canFight: !dialogueOnly && canUseCombat(actor),

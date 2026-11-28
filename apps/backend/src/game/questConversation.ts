@@ -15,7 +15,7 @@ import { adventureNpcRoles, adventureQuest } from './adventureContent'
 import type { GameCharacter } from './character'
 import type { NpcQuestService } from './npcQuests'
 import type { PartyService } from './parties'
-import { availableItemQuantity } from './rewardReservations'
+import { availableQuestDeliveryQuantity } from './questDelivery'
 
 export interface QuestConversationEnvironment {
     adventure: AdventureService
@@ -167,7 +167,7 @@ function storyContract(
     const instanceId = `story:${recipient.id}:${quest.id}`
     const itemId = quest.requiredItemId ?? adventureQuest.requiredItemId
     const complete = quest.status === 'completed'
-    const quantity = availableItemQuantity(recipient.inventory, itemId)
+    const quantity = availableQuestDeliveryQuantity(recipient, itemId)
     return {
         id: quest.id,
         instanceId,

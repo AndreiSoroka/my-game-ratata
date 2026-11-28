@@ -7,6 +7,7 @@ import {
     type ChestContainerSnapshot,
     type ClientMessage,
     INVENTORY_CAPACITY,
+    ITEM_DEFINITIONS,
 } from '@my-game-ratata/contracts'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 
@@ -64,7 +65,17 @@ const placeableItemIds = computed(() => {
     const placeable =
         capacity === undefined
             ? bagItems.value
-            : bagItems.value.filter((item) => canAcceptInventoryItem(items, item, capacity))
+            : bagItems.value.filter(
+                  (item) =>
+                      canAcceptInventoryItem(items, item, capacity, false) ||
+                      (item.itemId === 'unknown_herb' &&
+                          items.some(
+                              (stack) =>
+                                  stack.itemId === 'unknown_herb' &&
+                                  (stack.quantity ?? 1) <
+                                      (ITEM_DEFINITIONS.unknown_herb.maxStack ?? 1)
+                          ))
+              )
     return new Set(placeable.map((item) => item.instanceId))
 })
 const bagCapacityHint = computed(() => {

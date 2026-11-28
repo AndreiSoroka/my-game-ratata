@@ -18,7 +18,7 @@ import {
     questTransferReachable,
 } from './npcQuestTypes'
 import type { PartyService } from './parties'
-import { availableItemQuantity } from './rewardReservations'
+import { availableQuestDeliveryQuantity } from './questDelivery'
 import { canHearSpeech } from './socialSpeech'
 import type { WhisperService } from './whispers'
 
@@ -133,7 +133,7 @@ function missingDeliveries(
         }
     }
     return [...required].flatMap(([itemId, quantity]) => {
-        const available = availableItemQuantity(player.inventory, itemId)
+        const available = availableQuestDeliveryQuantity(player, itemId)
         return available < quantity
             ? [{ itemId, required: quantity, available }]
             : []

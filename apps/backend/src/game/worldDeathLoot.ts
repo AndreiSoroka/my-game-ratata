@@ -214,7 +214,7 @@ export class WorldDeathLoot {
         } else if (allowAshRemains && canLeaveAshRemains(target)) {
             this.recordAshRemains(chest, target, target.reviveUntil)
         }
-        target.inventory = []
+        target.inventory.length = 0
         target.equipment = {}
         if (!chestHasLoot(chest)) {
             return []

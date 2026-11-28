@@ -9,11 +9,16 @@ import {
     snapshotControl,
 } from '../src/game/characterControl'
 import { advanceRevive, beginRevive } from '../src/game/characterLife'
-import { createItemInstance } from '../src/game/inventory'
+import {
+    countInventoryItem,
+    createItemInstance,
+    itemQuantity,
+} from '../src/game/inventory'
 import { parseClientMessage } from '../src/game/messages'
 import { advanceRoomLives } from '../src/game/roomLifecycle'
 import { WorldInventory } from '../src/game/worldInventory'
 import { chestHero, chestNavigation, now } from './chestTestHelpers'
+import { enableHerbalism } from './herbalismTestFixture'
 
 function fixture(mortal = true) {
     const actor = new GameCharacter({
@@ -25,6 +30,7 @@ function fixture(mortal = true) {
         faction: 'peaceful',
         spawnPosition: { x: 100, y: 100 },
     })
+    enableHerbalism(actor)
     const item = createItemInstance('herbs', 8)
     const weapon = createItemInstance('old_sword')
     actor.inventory.push(item)
@@ -96,9 +102,15 @@ describe('protected mortal possessions', () => {
         f.world.openChestById(f.viewer, f.corpse().id, now + 60_000)
         expect(
             f.world.containers.snapshot(f.viewer, now + 60_000)
-        ).toMatchObject({ gold: 37, items: [f.item, f.weapon] })
+        ).toMatchObject({
+            gold: 37,
+            items: [{ ...f.item, itemId: 'unknown_herb' }, f.weapon],
+        })
         f.takeAll()
-        expect(f.viewer.inventory).toEqual([f.item, f.weapon])
+        expect(f.viewer.inventory).toHaveLength(9)
+        expect(f.viewer.inventory).toContainEqual(f.weapon)
+        expect(countInventoryItem(f.viewer.inventory, 'herbs')).toBe(8)
+        expect(f.viewer.inventory.map(itemQuantity)).toEqual(Array(9).fill(1))
         expect(f.wallet.snapshot(f.viewer.id).gold).toBe(37)
         expect(f.wallet.snapshot(f.actor.id).gold).toBe(0)
         expect(

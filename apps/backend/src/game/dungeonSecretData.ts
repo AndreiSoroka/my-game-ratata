@@ -1,6 +1,7 @@
 import {
     type DungeonRevealCell,
     type DungeonRevealSnapshot,
+    isConcreteItemId,
     ITEM_DEFINITIONS,
     type ItemId,
     type Vector2,
@@ -148,12 +149,10 @@ function isMapPoint(value: unknown, map: TiledMap): value is Vector2 {
 function isSecretItem(value: unknown): value is SecretItem {
     return (
         isRecord(value) &&
-        typeof value['itemId'] === 'string' &&
-        Object.hasOwn(ITEM_DEFINITIONS, value['itemId']) &&
+        isConcreteItemId(value['itemId']) &&
         isNonnegativeInteger(value['quantity']) &&
         value['quantity'] > 0 &&
-        value['quantity'] <=
-            (ITEM_DEFINITIONS[value['itemId'] as ItemId].maxStack ?? 1)
+        value['quantity'] <= (ITEM_DEFINITIONS[value['itemId']].maxStack ?? 1)
     )
 }
 

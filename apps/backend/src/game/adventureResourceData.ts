@@ -1,10 +1,16 @@
+import { randomUUID } from 'node:crypto'
+
 import {
     type AdventureMaterial,
     type AdventureRecipe,
     type AdventureResourceNode,
     authoredMessage,
+    CENTER_LOCATION_ID,
     WORLD_LOCATION_DEFINITIONS,
 } from '@my-game-ratata/contracts'
+
+import { placeHerbPlants } from './herbPlacement'
+import { loadNavigationService, type NavigationService } from './navigation'
 
 const recipes: AdventureRecipe[] = [
     {
@@ -68,24 +74,38 @@ export const adventureMaterialLabels: Record<AdventureMaterial, string> = {
     brushwood: 'хворост',
 }
 
-export function createAdventureResourceNodes(): AdventureResourceNode[] {
-    const nodes: AdventureResourceNode[] = []
-    const points: Array<{ kind: AdventureMaterial; x: number; y: number }> = [
-        { kind: 'herbs', x: 664, y: 712 },
-        { kind: 'fiber', x: 648, y: 728 },
-    ]
+const authoredPlantSeed = randomUUID()
+let authoredNodes: AdventureResourceNode[] | undefined
 
-    for (const { id: locationId } of WORLD_LOCATION_DEFINITIONS) {
-        for (const { kind, x, y } of points) {
-            nodes.push({
-                id: `${locationId}-${kind}`,
-                kind,
-                locationId,
-                position: { x, y },
-                remaining: 8,
-            })
-        }
+export function createAdventureResourceNodes(
+    navigationFor?: (locationId: string) => NavigationService,
+    seed: string = authoredPlantSeed
+): AdventureResourceNode[] {
+    if (navigationFor !== undefined) {
+        return buildResourceNodes(navigationFor, seed)
     }
+    authoredNodes ??= buildResourceNodes(loadNavigationService, seed)
+    return structuredClone(authoredNodes)
+}
 
-    return nodes
+function buildResourceNodes(
+    navigationFor: (locationId: string) => NavigationService,
+    seed: string
+): AdventureResourceNode[] {
+    return WORLD_LOCATION_DEFINITIONS.flatMap(({ id: locationId }) => {
+        const navigation = navigationFor(locationId)
+        const position = (locationId === CENTER_LOCATION_ID
+            ? navigation.grid.cityAnchors?.['resource.fiber']
+            : undefined) ?? { x: 648, y: 728 }
+        return [
+            ...placeHerbPlants(locationId, navigation, seed, position),
+            {
+                id: `${locationId}-fiber`,
+                kind: 'fiber' as const,
+                locationId,
+                position: { ...position },
+                remaining: 8,
+            },
+        ]
+    })
 }

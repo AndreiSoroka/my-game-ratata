@@ -11,6 +11,7 @@ import { retireCharacter } from '../src/game/characterLife'
 import { createItemInstance, inventoryCapacity } from '../src/game/inventory'
 import { NavigationService } from '../src/game/navigation'
 import { WorldInventory } from '../src/game/worldInventory'
+import { enableHerbalism } from './herbalismTestFixture'
 
 describe('adventure quest and dialogue', () => {
     it('credits only the final attacker and deduplicates death events', () => {
@@ -211,6 +212,7 @@ describe('adventure gathering and crafting', () => {
             resourceNodes: [node],
         })
         const player = character('hero')
+        enableHerbalism(player)
         gather(service, player, node.id)
         gather(service, player, node.id)
         expect(
@@ -254,6 +256,7 @@ describe('adventure gathering and crafting', () => {
             resourceNodes: nodes,
         })
         const player = character('hero')
+        enableHerbalism(player)
 
         for (const node of nodes) {
             for (let unit = 0; unit < node.remaining; unit += 1) {
@@ -298,6 +301,7 @@ describe('adventure gathering and crafting', () => {
             resourceNodes: [node],
         })
         const player = character('hero')
+        enableHerbalism(player)
         for (let index = 0; index < 6; index += 1) {
             gather(service, player, node.id)
             now += 800

@@ -1,4 +1,8 @@
-import type { CharacterVisualId, CreatureType } from '@my-game-ratata/contracts'
+import {
+    authoredRussian,
+    type CharacterVisualId,
+    type CreatureType,
+} from '@my-game-ratata/contracts'
 
 import type { TileCoordinate } from './navigation'
 
@@ -96,8 +100,7 @@ export const cityResidents: CityResident[] = [
         nickname: 'Травница Злата',
         tile: { x: 56, y: 60 },
         visualId: 'female_mage',
-        greeting:
-            'Я Злата. Травы ищи у площади, а лекарский сад — рядом с моим домом. В походе еда и помощь клерика важнее тяжёлого кошелька.',
+        greeting: authoredRussian('resident.herbalist'),
         personality:
             'Заботливая травница бережёт жителей и предпочитает свой тихий дом.',
     },

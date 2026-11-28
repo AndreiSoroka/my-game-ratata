@@ -94,6 +94,19 @@ test('PlayerEffectDetails Default frames the title, rank and duration at 320px',
     await expect(detail).toHaveScreenshot('player-effect-details-default.png')
 })
 
+test('PlayerEffectsStrip separates the herb poisoning timer from carrying poisonous herbs', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.goto(uiStoryUrl(`${entity}--herb-poisoning`))
+    const strip = page.locator(stripSelector)
+    await expect(strip.getByRole('button', { name: 'Отравление · 9 с' })).toBeVisible()
+    await expect(strip.getByRole('button', { name: 'Ядовитые травы в сумке' })).toBeVisible()
+    await readyUiStory(page)
+    await expectUiFits(strip, 320)
+    await expect(strip).toHaveScreenshot('player-effects-strip-herb-poisoning.png')
+})
+
 test('PlayerEffectDetails frames an untimed status without an empty timer at 320px', async ({
     page,
 }) => {

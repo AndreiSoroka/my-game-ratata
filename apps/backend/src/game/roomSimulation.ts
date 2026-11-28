@@ -3,11 +3,14 @@ import type { GameEventPayload, WorldSnapshot } from '@my-game-ratata/contracts'
 import type { OnProjectileRelease } from './abilityContext'
 import { expireAshExhaustion } from './ashExhaustion'
 import type { GameCharacter } from './character'
+import { resolveRespawnDelayMs } from './characterDamage'
 import { resolvePendingAttackHit } from './combat'
 import { takeSparkInterruptions } from './combatInterruption'
 import type { CompanionService } from './companions'
 import type { CharacterController } from './controllers'
 import { recordMovementNoise, recordProjectileNoise } from './hearing'
+import { harvestHerbsWhileWalking } from './herbAutoHarvest'
+import { advanceHerbPoison } from './herbPoison'
 import { idleSideStep } from './idleNpcSpacing'
 import { advanceMagicChannel } from './magicAbilities'
 import { magicChannelFor } from './magicState'
@@ -168,6 +171,10 @@ function advanceWorldCharacter(
     >[0]['onMotionResolved']
 ): void {
     const { now, deltaMs, world, onEvents } = context
+    const poison = advanceHerbPoison(character, now, deltaMs)
+    if (poison.length > 0) {
+        onEvents(poison)
+    }
     const intent = characterMovementIntent(character, now, deltaMs)
     const before = { ...character.position }
     const navigation = world.get(character.locationId).navigation
@@ -188,6 +195,14 @@ function advanceWorldCharacter(
         ...(onMotionResolved === undefined ? {} : { onMotionResolved }),
         navigation,
         onEvents,
+        onOrdinaryWalk: (origin) =>
+            harvestHerbsWhileWalking(
+                context.room,
+                character,
+                navigation,
+                origin,
+                now
+            ),
         ...(onEnergyRegen === undefined ? {} : { onEnergyRegen }),
         onNoise: (noise) =>
             recordMovementNoise(
@@ -286,6 +301,4 @@ function resolveWorldAttack(
     onEvents([...hitEvents, ...lootEvents])
 }
 
-export function resolveRespawnDelayMs(target: GameCharacter): number {
-    return target.controllerKind === 'network_player' ? 5000 : 15000
-}
+export { resolveRespawnDelayMs } from './characterDamage'

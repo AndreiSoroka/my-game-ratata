@@ -28,7 +28,12 @@ import {
 
 import type { PlayerAdventure } from './adventureState'
 import type { GameCharacter } from './character'
-import { marketCapacity, prepareTrade, rejected } from './cityMarketRules'
+import {
+    marketCapacity,
+    marketTradeRefusal,
+    prepareTrade,
+    rejected,
+} from './cityMarketRules'
 import { cityWarehouseAccess } from './cityWarehouse'
 import {
     addInventoryItems,
@@ -37,7 +42,6 @@ import {
     type InventoryItemInstance,
 } from './inventory'
 import { QuestFunding } from './questFunding'
-import { canPerformSkillAction } from './skillProgression'
 
 export interface MarketResult {
     accepted: boolean
@@ -220,8 +224,9 @@ export class CityEconomyService {
         message: Extract<MarketClientMessage, { type: 'market_trade' }>,
         now: number
     ): MarketResult {
-        if (!canPerformSkillAction(actor, now)) {
-            return rejected('Сейчас торговля недоступна.')
+        const refusal = marketTradeRefusal(actor, message.itemId, now)
+        if (refusal !== undefined) {
+            return rejected(refusal)
         }
         const city = this.cities.get(actor.locationId)
         const row = this.snapshot(actor.locationId, now)?.rows.find(

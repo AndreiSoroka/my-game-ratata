@@ -19,6 +19,7 @@ import {
 import { minimumConstellationLevel } from './constellationRequirements'
 import { observedConstellationCardEffectRows } from './constellationResultDisclosure'
 import { hasStar } from './constellations'
+import { hasHerbPracticeForStar } from './herbalism'
 import {
     type CachedConstellationLayout,
     readCachedConstellationLayout,
@@ -113,7 +114,8 @@ function observeNode(
         !learned &&
         (actor.progression.masteries[node.constellationId].level < minimum ||
             (node.constellationId === 'artisan' &&
-                !hasArtisanPractice(actor, node.id, minimum)))
+                (!hasArtisanPractice(actor, node.id, minimum) ||
+                    !hasHerbPracticeForStar(actor, node.id))))
     const english = learned ? constellationEnglishText[node.id] : undefined
     return {
         id: constellationWireId(node.id),

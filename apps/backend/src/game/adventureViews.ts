@@ -1,5 +1,6 @@
 import {
     type AdventureClientMessage,
+    type AdventureDialogue,
     type AdventureSnapshot,
     authoredMessage,
     type FurnaceSnapshot,
@@ -19,6 +20,8 @@ import { type AdventureActionResult, repairSnapshot } from './adventureTrading'
 import type { GameCharacter } from './character'
 import type { CityEconomyService } from './cityEconomy'
 import type { CityWorldState } from './cityWorldState'
+import { knowsHerbalism } from './herbalism'
+import { observeHerbResource } from './herbObservation'
 import { countInventoryItem } from './inventory'
 import { materialSnapshot } from './materialInventory'
 import type { NavigationService } from './navigation'
@@ -51,6 +54,7 @@ export function adventureSnapshot(context: {
         now,
     } = context
     const player = actor?.id === playerId ? actor : undefined
+    const identified = player !== undefined && knowsHerbalism(player)
     const progress = trophyProgress(state, player)
 
     const workshop =
@@ -62,15 +66,12 @@ export function adventureSnapshot(context: {
                   now
               )
     const cityState = cities.snapshot(locationId)
+    const market = economy.snapshot(locationId, now)
     return structuredClone({
         ...(cityState === undefined ? {} : { cityState }),
         craftOrders: economy.customerOrders.snapshot(playerId),
         ...(workshop === undefined ? {} : { workshop }),
-        ...marketView(
-            economy.snapshot(locationId, now),
-            state.dialogue?.npcId,
-            state.dialogue?.canTrade === true ? player : undefined
-        ),
+        ...marketView(market, state.dialogue, player, identified),
         ...(actor === undefined ? {} : { repairs: repairSnapshot(actor) }),
         dialogue: trophyDialogue(state.dialogue, progress),
         worldObjects: worldObjects.snapshot(locationId, furnaceStatus),
@@ -79,9 +80,7 @@ export function adventureSnapshot(context: {
         ...(state.lastQuestRewardReceiptId === undefined
             ? {}
             : { lastQuestRewardReceiptId: state.lastQuestRewardReceiptId }),
-        materials: materialSnapshot(player),
-        recipes: adventureRecipes,
-        resourceNodes: resources.snapshot(locationId),
+        ...resourceView(resources, player, locationId, identified),
         notice: state.notice,
         ...(state.noticeMessage === undefined
             ? {}
@@ -91,9 +90,7 @@ export function adventureSnapshot(context: {
         shop: adventureShop.map((offer) => ({
             ...offer,
             price:
-                economy
-                    .snapshot(locationId, now)
-                    ?.rows.find((row) => row.itemId === offer.itemId)
+                market?.rows.find((row) => row.itemId === offer.itemId)
                     ?.buyPrice ?? offer.price,
         })),
         trophies: progress.trophies,
@@ -101,16 +98,41 @@ export function adventureSnapshot(context: {
     })
 }
 
+function resourceView(
+    resources: AdventureResources,
+    player: GameCharacter | undefined,
+    locationId: string,
+    identified: boolean
+): Pick<AdventureSnapshot, 'materials' | 'recipes' | 'resourceNodes'> {
+    const materials = materialSnapshot(player)
+    if (!identified) {
+        materials.herbs = 0
+    }
+    return {
+        materials,
+        recipes: identified
+            ? adventureRecipes
+            : adventureRecipes.filter(({ id }) => id !== 'food'),
+        resourceNodes: resources
+            .snapshot(locationId)
+            .map((node) => observeHerbResource(node, identified)),
+    }
+}
+
 function marketView(
     snapshot: MarketSnapshot | undefined,
-    merchantId: string | undefined,
-    player: GameCharacter | undefined
+    dialogue: AdventureDialogue | null,
+    player: GameCharacter | undefined,
+    identified: boolean
 ): Pick<AdventureSnapshot, 'market' | 'marketInventory'> {
     if (snapshot === undefined) {
         return {}
     }
-    const rows = snapshot.rows.filter(({ itemId }) =>
-        npcMarketItemAllowed(merchantId, itemId)
+    const merchantId = dialogue?.npcId
+    const rows = snapshot.rows.filter(
+        ({ itemId }) =>
+            (identified || itemId !== 'herbs') &&
+            npcMarketItemAllowed(merchantId, itemId)
     )
     const market = {
         ...snapshot,
@@ -119,7 +141,7 @@ function marketView(
                 ? rows.map((row) => ({ ...row, buyPrice: null }))
                 : rows,
     }
-    if (player === undefined) {
+    if (player === undefined || dialogue?.canTrade !== true) {
         return { market }
     }
     return {

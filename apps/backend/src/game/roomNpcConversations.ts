@@ -10,6 +10,7 @@ import {
 } from './npcReplyQueue'
 import type { GameRoom } from './room'
 import { RoomConversationDepartures } from './roomConversationDepartures'
+import { offerHerbalismInConversation } from './roomHerbalism'
 import {
     createNpcReplyPublisher,
     createNpcReplyRecipient,
@@ -207,7 +208,8 @@ export class RoomNpcConversations {
         npc: GameCharacter,
         event: NpcHeardSpeech,
         text: string,
-        now: number
+        now: number,
+        offerHerbalism = false
     ): boolean {
         if (
             event.conversationId === undefined ||
@@ -224,7 +226,7 @@ export class RoomNpcConversations {
         if (turn !== undefined && recipient !== undefined) {
             this.pending.remove(recipient.id, turn)
             if (text !== '') {
-                return this.publishReply(
+                const delivered = this.publishReply(
                     npc,
                     recipient,
                     turn.source,
@@ -232,6 +234,10 @@ export class RoomNpcConversations {
                     now,
                     event.language ?? this.room.localeFor(recipient.id)
                 )
+                if (delivered && offerHerbalism) {
+                    offerHerbalismInConversation(this.room, npc, recipient, now)
+                }
+                return delivered
             }
         }
         return false

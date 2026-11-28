@@ -72,6 +72,8 @@ export interface CharacterInteractions {
     speechReachable?: true
     /** Which companion actions this viewer can request. */
     companionRequests?: 'available' | 'occupied' | 'own'
+    /** The observer has gathered and carries all four lesson samples. */
+    herbalismLesson?: true
 }
 
 export type WhisperClientMessage =
