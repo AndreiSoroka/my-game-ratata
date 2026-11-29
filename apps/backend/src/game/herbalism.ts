@@ -12,7 +12,7 @@ import {
     herbPracticeThresholds,
     herbStarBranches,
 } from './constellationHerbalism'
-import { countInventoryItem } from './inventory'
+import { compactHerbInventory, countInventoryItem } from './inventory'
 import { canReceiveMastery } from './skillProgression'
 
 export function knowsHerbalism(actor: GameCharacter): boolean {
@@ -35,10 +35,15 @@ export function learnHerbalism(actor: GameCharacter): boolean {
     if (!canLearnHerbalism(actor)) {
         return false
     }
+    grantHerbalism(actor)
+    return true
+}
+
+export function grantHerbalism(actor: GameCharacter): void {
     const { opened } = actor.progression.constellations
     opened.add(ARTISAN_STARS.root)
     opened.add(HERBALIST_STAR)
-    return true
+    compactHerbInventory(actor.inventory)
 }
 
 export function recordHerbHarvest(actor: GameCharacter, kind: HerbKind): void {

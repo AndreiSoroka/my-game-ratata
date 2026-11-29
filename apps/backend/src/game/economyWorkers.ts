@@ -42,6 +42,7 @@ export class EconomyWorkerController implements CharacterController {
         }
         this.nextDecisionAt = now + workerDecisionMs
         if (this.interrupted(actor, room, now)) {
+            this.supplier?.cancelHerbDetour(actor)
             if (this.job !== 'farmer') {
                 stopFieldWorkEnergyWait(actor, this.job, now)
             }

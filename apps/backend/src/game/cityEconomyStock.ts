@@ -114,10 +114,6 @@ export interface CityState {
 
 export type CitySupplyJob = 'herbalist' | FieldSupplierJob
 
-export function fieldWorkerStockTarget(capacity: number): number {
-    return Math.ceil(capacity * 0.8)
-}
-
 export function depositStockSupplies(
     source: InventoryItemInstance[],
     city: CityState,

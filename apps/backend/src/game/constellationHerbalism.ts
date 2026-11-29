@@ -4,6 +4,7 @@ import type { ConstellationStar } from './constellationDefinition'
 import type { SkyPoint } from './constellationGeometry'
 
 export const HERBALIST_STAR = 'artisan.herbalist'
+export const HEALING_PAIR_STAR = 'artisan.herbalist_healing_pair'
 export const herbPracticeThresholds = [4, 8, 16, 28] as const
 
 const herbalist = {
@@ -60,7 +61,7 @@ const branches = {
     ],
     healing: [
         {
-            id: 'artisan.herbalist_healing_pair',
+            id: HEALING_PAIR_STAR,
             name: 'Лечебная пара',
             description: 'Ты получаешь две лечебные травы с вероятностью 80%.',
             english: [

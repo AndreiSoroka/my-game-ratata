@@ -11,7 +11,6 @@ import {
 import type { PlayerAdventure } from './adventureState'
 import type { GameCharacter } from './character'
 import { canLearnHerbalism, learnHerbalism } from './herbalism'
-import { compactHerbInventory } from './inventory'
 import { setAuthoredNotice, setNotice } from './notices'
 
 const lessonDurationMs = 30_000
@@ -125,7 +124,6 @@ export function chooseHerbalismLesson(
     } else if (choiceId === offer.declineId) {
         setNotice(state, null)
     } else if (learnHerbalism(actor)) {
-        compactHerbInventory(actor.inventory)
         setAuthoredNotice(state, 'notice.herbalismLearned')
     } else {
         setAuthoredNotice(state, 'notice.herbalismSamples')

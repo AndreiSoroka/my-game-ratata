@@ -46,7 +46,7 @@ import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
 import { canPerformSkillAction } from './skillProgression'
 
-const resourceInteractionRange = 48
+export const resourceInteractionRange = 48
 
 export class AdventureResources {
     private readonly nodes: AdventureResourceNode[]

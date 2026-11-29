@@ -27,7 +27,8 @@ const retryDelay = 5_000
 const locationOrder = new Map(
     WORLD_LOCATION_DEFINITIONS.map(({ id }, index) => [id, index])
 )
-type WorksiteOutcome = 'working' | 'depleted' | 'no_source' | 'bag_full'
+type WorksiteOutcome =
+    'working' | 'travel' | 'depleted' | 'no_source' | 'bag_full'
 
 const worksiteText = {
     wood: {
@@ -106,7 +107,7 @@ export class WorkerFieldWorksite {
             now
         )
         if (!this.approach(actor, room, live, now)) {
-            return 'working'
+            return actor.hasPath() ? 'travel' : 'working'
         }
         return this.strike(actor, room, live, now)
     }

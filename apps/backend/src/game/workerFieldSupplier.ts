@@ -1,36 +1,35 @@
-import {
-    type AdventureResourceNode,
-    CENTER_LOCATION_ID,
-    WORLD_LOCATION_DEFINITIONS,
-} from '@my-game-ratata/contracts'
+import type { AdventureResourceNode } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
-import { fieldWorkerStockTarget } from './cityEconomyStock'
 import { availableItemQuantity } from './rewardReservations'
 import type { GameRoom } from './room'
 import { recordWorkerActivity, recordWorkerResult } from './workerActivityState'
 import { WorkerFieldRest } from './workerFieldRest'
 import { WorkerFieldWorksite } from './workerFieldWorksite'
 import { gatherWorkerBrushwood, pickUpWorkerMaterial } from './workerForaging'
+import {
+    hasMedicinalWorkerCargo,
+    WorkerHerbDelivery,
+} from './workerHerbDelivery'
+import { WorkerHerbForaging } from './workerHerbForaging'
 import { approachCharacter, stop, WorkerFieldRoute } from './workerNavigation'
 import {
     type FieldSupplierJob,
+    type FieldSupplyDemand,
+    fieldSupplyDemand,
     fieldSupplyItems,
-    type FieldWorkMaterial,
     supplyMerchantId,
 } from './workerSupplies'
-
-interface FieldSupplyDemand {
-    cityId: string
-    material: FieldWorkMaterial | undefined
-}
 
 export class WorkerFieldSupplier {
     private readonly worksite: WorkerFieldWorksite
     private readonly route = new WorkerFieldRoute()
     private readonly rest = new WorkerFieldRest()
+    private readonly herbForaging = new WorkerHerbForaging()
     private returning = false
     private gatheredBrushwood = false
+    private deliveringHerbs = false
+    private readonly herbDelivery = new WorkerHerbDelivery()
 
     public constructor(private readonly job: FieldSupplierJob) {
         this.worksite = new WorkerFieldWorksite(job)
@@ -44,6 +43,10 @@ export class WorkerFieldSupplier {
         this.worksite.clearWorksite()
     }
 
+    public cancelHerbDetour(actor: GameCharacter): void {
+        this.herbForaging.cancel(actor)
+    }
+
     public update(
         actor: GameCharacter,
         room: GameRoom,
@@ -54,6 +57,9 @@ export class WorkerFieldSupplier {
             actor.isActionLocked(now) ||
             now < room.adventureForWorkers().workAvailableAt(actor)
         ) {
+            return
+        }
+        if (this.herbForaging.advance(actor, room, now)) {
             return
         }
         const demand = fieldSupplyDemand(actor, room, this.job, now)
@@ -86,12 +92,19 @@ export class WorkerFieldSupplier {
         now: number,
         demand: FieldSupplyDemand
     ): void {
+        const hadWorksite = this.selected !== undefined
         const progress = this.worksite.gather(actor, room, now, demand.material)
-        if (progress === 'working') {
+        if (progress === 'working' || progress === 'travel') {
             this.rest.resume()
+            if (progress === 'travel') {
+                this.collectHerbsEnRoute(actor, room, now)
+            }
             return
         }
-        this.returning = progress === 'depleted' || this.hasCargo(actor)
+        this.returning =
+            progress === 'depleted' ||
+            this.hasCargo(actor) ||
+            (hadWorksite && hasMedicinalWorkerCargo(actor))
         if (
             !this.returning &&
             progress === 'no_source' &&
@@ -101,12 +114,25 @@ export class WorkerFieldSupplier {
         }
     }
 
+    private collectHerbsEnRoute(
+        actor: GameCharacter,
+        room: GameRoom,
+        now: number
+    ): void {
+        if (this.job === 'lumberjack' && actor.id === 'npc_lumberjack_1') {
+            this.herbForaging.consider(actor, room, now)
+        }
+    }
+
     private advanceDelivery(
         actor: GameCharacter,
         room: GameRoom,
         now: number,
         demand: FieldSupplyDemand
     ): boolean {
+        if (this.deliveringHerbs) {
+            return this.advanceHerbDelivery(actor, room, demand.cityId, now)
+        }
         this.pickUpCargo(actor, room, now)
         const cargo = this.hasCargo(actor)
         this.returning ||= this.selected === undefined && cargo
@@ -117,11 +143,29 @@ export class WorkerFieldSupplier {
             return true
         }
         this.clearWorksite()
-        if (!cargo) {
-            this.finishTrip()
-            return false
+        if (cargo) {
+            this.deliver(actor, room, demand.cityId, now)
+            return true
         }
-        this.deliver(actor, room, demand.cityId, now)
+        if (hasMedicinalWorkerCargo(actor)) {
+            this.deliveringHerbs = true
+            return this.advanceHerbDelivery(actor, room, demand.cityId, now)
+        }
+        this.finishTrip()
+        return false
+    }
+
+    private advanceHerbDelivery(
+        actor: GameCharacter,
+        room: GameRoom,
+        cityId: string,
+        now: number
+    ): true {
+        if (!this.herbDelivery.advance(actor, room, cityId, now)) {
+            this.finishTrip()
+        } else if (actor.locationId !== cityId) {
+            this.collectHerbsEnRoute(actor, room, now)
+        }
         return true
     }
 
@@ -199,9 +243,11 @@ export class WorkerFieldSupplier {
         )
         if (actor.locationId !== merchant.locationId) {
             this.route.advance(actor, room, merchant, 36, now)
+            this.collectHerbsEnRoute(actor, room, now)
             return
         }
         if (!approachCharacter(actor, room, merchant, true)) {
+            this.collectHerbsEnRoute(actor, room, now)
             return
         }
         const result = room
@@ -214,7 +260,11 @@ export class WorkerFieldSupplier {
             )
         recordWorkerResult(actor, 'worker_delivery', result, now)
         if (result.accepted) {
-            this.finishTrip()
+            if (hasMedicinalWorkerCargo(actor)) {
+                this.deliveringHerbs = true
+            } else {
+                this.finishTrip()
+            }
         }
     }
 
@@ -245,32 +295,8 @@ export class WorkerFieldSupplier {
     private finishTrip(): void {
         this.returning = false
         this.gatheredBrushwood = false
-    }
-}
-
-function fieldSupplyDemand(
-    actor: GameCharacter,
-    room: GameRoom,
-    job: FieldSupplierJob,
-    now: number
-): FieldSupplyDemand | undefined {
-    const cityId =
-        WORLD_LOCATION_DEFINITIONS.find((location) =>
-            actor.tags.has(`worker.city.${location.id}`)
-        )?.id ?? CENTER_LOCATION_ID
-    const rows = room.adventureForWorkers().economy.snapshot(cityId, now)?.rows
-    const material = fieldSupplyItems[job][0]
-    const stock = rows?.find((row) => row.itemId === material)
-    if (stock === undefined) {
-        return undefined
-    }
-    if (stock.stock < fieldWorkerStockTarget(stock.capacity)) {
-        return { cityId, material }
-    }
-    const ore = rows?.find((row) => row.itemId === 'iron_ore')
-    return {
-        cityId,
-        material: job === 'miner' && ore?.stock === 0 ? 'iron_ore' : undefined,
+        this.deliveringHerbs = false
+        this.herbDelivery.reset()
     }
 }
 

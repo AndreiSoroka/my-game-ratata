@@ -1,8 +1,16 @@
+import {
+    CENTER_LOCATION_ID,
+    HERBALIST_MERCHANT_ID,
+    WORLD_LOCATION_DEFINITIONS,
+} from '@my-game-ratata/contracts'
+
 import { resolveAdventureNpc } from './adventureNpc'
 import type { AdventureActionResult } from './adventureTrading'
 import type { GameCharacter } from './character'
 import type { CityEconomyService } from './cityEconomy'
 import type { NavigationService } from './navigation'
+import type { GameRoom } from './room'
+import { handOverMedicinalHerbs } from './workerHerbDelivery'
 
 export const supplyMerchantId = 'npc_merchant_1'
 export const fieldSupplyItems = {
@@ -11,6 +19,37 @@ export const fieldSupplyItems = {
 } as const
 export type FieldSupplierJob = keyof typeof fieldSupplyItems
 export type FieldWorkMaterial = 'wood' | 'stone' | 'iron_ore'
+
+export interface FieldSupplyDemand {
+    cityId: string
+    material: FieldWorkMaterial | undefined
+}
+
+export function fieldSupplyDemand(
+    actor: GameCharacter,
+    room: GameRoom,
+    job: FieldSupplierJob,
+    now: number
+): FieldSupplyDemand | undefined {
+    const cityId =
+        WORLD_LOCATION_DEFINITIONS.find((location) =>
+            actor.tags.has(`worker.city.${location.id}`)
+        )?.id ?? CENTER_LOCATION_ID
+    const rows = room.adventureForWorkers().economy.snapshot(cityId, now)?.rows
+    const material = fieldSupplyItems[job][0]
+    const stock = rows?.find((row) => row.itemId === material)
+    if (stock === undefined) {
+        return undefined
+    }
+    if (stock.stock < Math.ceil(stock.capacity * 0.8)) {
+        return { cityId, material }
+    }
+    const ore = rows?.find((row) => row.itemId === 'iron_ore')
+    return {
+        cityId,
+        material: job === 'miner' && ore?.stock === 0 ? 'iron_ore' : undefined,
+    }
+}
 
 export function createWorkerDelivery(
     economy: () => CityEconomyService,
@@ -21,14 +60,18 @@ export function createWorkerDelivery(
         merchant: GameCharacter | undefined,
         navigation: NavigationService,
         now: number
-    ) =>
-        allowed(actor)
-            ? deliverFieldSupplies(economy(), actor, merchant, navigation, now)
-            : {
-                  accepted: false,
-                  error: 'Работа приостановлена до завершения обращения за помощью.',
-                  events: [],
-              }
+    ) => {
+        if (!allowed(actor)) {
+            return {
+                accepted: false,
+                error: 'Работа приостановлена до завершения обращения за помощью.',
+                events: [],
+            }
+        }
+        return merchant?.id === HERBALIST_MERCHANT_ID
+            ? handOverMedicinalHerbs(actor, merchant, navigation, now)
+            : deliverFieldSupplies(economy(), actor, merchant, navigation, now)
+    }
 }
 
 function deliverFieldSupplies(

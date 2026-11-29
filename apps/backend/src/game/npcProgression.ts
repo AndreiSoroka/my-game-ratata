@@ -1,5 +1,10 @@
 import type { GameCharacter } from './character'
+import {
+    HEALING_PAIR_STAR,
+    herbPracticeThresholds,
+} from './constellationHerbalism'
 import { syncAbilityConstellations } from './constellations'
+import { grantHerbalism } from './herbalism'
 
 /** Authored starting capabilities, applied once by the character spawns. */
 export function initializeNpcProgression(actor: GameCharacter): void {
@@ -16,6 +21,11 @@ export function initializeNpcProgression(actor: GameCharacter): void {
         masteries.blade.level = 1
         masteries.arrow.level = 1
         constellations.opened.add('blade.root')
+    }
+    if (actor.id === 'npc_lumberjack_1') {
+        grantHerbalism(actor)
+        actor.progression.herbPractice.healing = herbPracticeThresholds[0]
+        constellations.opened.add(HEALING_PAIR_STAR)
     }
     syncAbilityConstellations(actor)
 }

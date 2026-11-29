@@ -2,6 +2,7 @@ import {
     type AdventureClientMessage,
     type AdventureResourceNode,
     CENTER_LOCATION_ID,
+    HERBALIST_MERCHANT_ID,
     type MarketItemId,
     type MarketRow,
     quoteMarketTrade,
@@ -19,7 +20,8 @@ import {
     equipDirect,
 } from '../src/game/inventory'
 import { advanceCharacter } from '../src/game/movement'
-import { NavigationService } from '../src/game/navigation'
+import { NavigationService, type TileCoordinate } from '../src/game/navigation'
+import { findVisibleTarget } from '../src/game/queries'
 import type { GameRoom } from '../src/game/room'
 import { registerFieldWorkerEquipment } from '../src/game/workerEquipment'
 import type { FieldSupplierJob } from '../src/game/workerSupplies'
@@ -33,15 +35,17 @@ export function economyWorkerFixture(
         plantable = false,
         job = 'lumberjack',
         harvestRandom,
+        walls = [],
     }: {
         merchantPresent?: boolean
         plantable?: boolean
         job?: FieldSupplierJob
         harvestRandom?: () => number
+        walls?: readonly TileCoordinate[]
     } = {}
 ) {
     let now = 0
-    const navigation = workerEconomyNavigation(plantable)
+    const navigation = workerEconomyNavigation(plantable, walls)
     const inventory = new WorldInventory(navigation)
     const service = workerAdventure(
         resourceNodes,
@@ -60,19 +64,22 @@ export function economyWorkerFixture(
     registerFieldWorkerEquipment(worker)
     const merchant = cityActor('npc_merchant_1', { x: 24, y: 72 })
     const smith = cityActor('npc_smith_1', { x: 72, y: 24 })
+    const herbalist = cityActor(HERBALIST_MERCHANT_ID, { x: 24, y: 136 })
     const controller = new EconomyWorkerController(job)
     const deliveries = vi.spyOn(service, 'deliverWorkerSupplies')
     const characters = merchantPresent
-        ? [worker, merchant, smith]
-        : [worker, smith]
+        ? [worker, merchant, smith, herbalist]
+        : [worker, smith, herbalist]
     const commands: AdventureClientMessage[] = []
     const room = {
+        social: { exchanges: { isBusy: () => false } },
         adventureForWorkers: () => service,
         navigationFor: () => navigation,
         charactersFor: () => characters,
         getCharacter: (id: string) =>
             characters.find((actor) => actor.id === id),
-        findVisibleTarget: () => undefined,
+        findVisibleTarget: (actor: GameCharacter, radius: number, at: number) =>
+            findVisibleTarget(characters, navigation, actor, radius, at),
         scenarioEnvironment: (actor: GameCharacter, ownDrops = false) => ({
             items: ownDrops
                 ? inventory.snapshotHarvestDrops(actor.id)
@@ -112,6 +119,9 @@ export function economyWorkerFixture(
         worker,
         merchant,
         smith,
+        herbalist,
+        characters,
+        room,
         service,
         deliveries,
         commands,
@@ -135,16 +145,27 @@ export function economyWorkerFixture(
     }
 }
 
-function workerEconomyNavigation(plantable: boolean): NavigationService {
+function workerEconomyNavigation(
+    plantable: boolean,
+    walls: readonly TileCoordinate[]
+): NavigationService {
+    const width = 24
+    const height = 24
+    const solid = Array<boolean>(width * height).fill(false)
+    for (const { x, y } of walls) {
+        solid[y * width + x] = true
+    }
     return new NavigationService({
         id: CENTER_LOCATION_ID,
-        width: 24,
-        height: 24,
+        width,
+        height,
         tileWidth: 16,
         tileHeight: 16,
         solidLayerNames: [],
-        solid: Array<boolean>(24 * 24).fill(false),
-        ...(plantable ? { plantable: Array<boolean>(24 * 24).fill(true) } : {}),
+        solid,
+        ...(plantable
+            ? { plantable: Array<boolean>(width * height).fill(true) }
+            : {}),
         cityAnchors: {
             'service.shop': { x: 56, y: 200 },
             'service.guild': { x: 56, y: 280 },
