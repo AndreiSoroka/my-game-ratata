@@ -115,6 +115,7 @@ function resourceView(
             : adventureRecipes.filter(({ id }) => id !== 'food'),
         resourceNodes: resources
             .snapshot(locationId)
+            .filter((node) => node.herbKind === undefined || node.remaining > 0)
             .map((node) => observeHerbResource(node, identified)),
     }
 }

@@ -150,11 +150,14 @@ async function gatherSample(page: Page, plant: AdventureResourceNode, count: num
                 }
             )
             api.stop()
-            return outcome.status
+            return {
+                status: outcome.status,
+                plantStillVisible: api.observe().targets.some((target) => target.id === nodeId),
+            }
         },
         { nodeId: plant.id, quantity: count }
     )
-    expect(result).toBe('condition_met')
+    expect(result).toEqual({ status: 'condition_met', plantStillVisible: false })
 }
 
 async function travel(page: Page, direction: WorldDirection) {
