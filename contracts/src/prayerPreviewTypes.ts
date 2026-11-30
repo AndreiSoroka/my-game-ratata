@@ -3,7 +3,7 @@ import type {
     PrayerCostSnapshot,
     PrayerMode,
 } from './abilities'
-import type { WorldGraveSnapshot } from './graves'
+import type { WorldCombatTarget, WorldGraveSnapshot } from './graves'
 import type { CharacterSnapshot } from './index'
 import type { PartyMemberSnapshot } from './party'
 import type { DeityPrayerProfile } from './prayer'
@@ -12,6 +12,7 @@ export interface PrayerPreviewOptions {
     abilityId?: PrayerActionId
     triage?: boolean
     automatic?: boolean
+    preferredGrave?: WorldCombatTarget
     partyMembers?: ReadonlyArray<Pick<PartyMemberSnapshot, 'id' | 'hpPercent'>>
     canReach?: (target: CharacterSnapshot) => boolean
     canAid?: (target: CharacterSnapshot) => boolean

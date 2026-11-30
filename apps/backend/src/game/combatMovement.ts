@@ -1,6 +1,7 @@
 import type { Vector2 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
+import { hasMovementAxis } from './stopCorrection'
 
 export function canWalkDuringPrayer(actor: GameCharacter): boolean {
     const cast = actor.abilities.casting
@@ -21,6 +22,13 @@ export function movementInputLocked(actor: GameCharacter): boolean {
         actor.alive &&
         (actor.combat.defensiveStance ||
             actor.abilities.casting?.mother?.lastLight === true)
+    )
+}
+
+export function manualMovementPreemptsAttack(actor: GameCharacter): boolean {
+    return (
+        actor.config.basicAttackKind === 'melee' &&
+        hasMovementAxis(actor.getMoveInput())
     )
 }
 

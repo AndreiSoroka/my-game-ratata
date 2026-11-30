@@ -1,6 +1,16 @@
-import type { CharacterSnapshot, HeroClass } from '@my-game-ratata/contracts'
+import '../../../assets/app.css'
+import './gameplayOverlay.css'
+
+import {
+    CENTER_LOCATION_ID,
+    type CharacterSnapshot,
+    type HeroClass,
+    type PartySnapshot,
+} from '@my-game-ratata/contracts'
 import type { Meta, StoryObj } from '@storybook/web-components-vite'
 import { h } from 'vue'
+
+import { PartyPanel } from '@/entities/parties'
 
 import { renderVueStory } from '../../../game/stories/renderVueStory'
 import {
@@ -11,25 +21,37 @@ import {
     playerStatusFixture,
     wantedStatusFixture,
 } from '../../../game/testing/playerStatusFixture'
+import type { TargetStatusData } from '../model/targetStatus'
 import GamePlayerStatus from './GamePlayerStatus.vue'
 
-type StoryArgs = { character: CharacterSnapshot; serverTime?: number }
+type StoryArgs = {
+    character: CharacterSnapshot
+    serverTime?: number
+    targetStatus?: TargetStatusData
+    party?: PartySnapshot
+}
 const meta = {
     title: 'Game/Player HUD',
     args: { character: playerStatusFixture() },
-    argTypes: { character: { control: 'object' }, serverTime: { control: 'number' } },
+    argTypes: {
+        character: { control: 'object' },
+        serverTime: { control: 'number' },
+        targetStatus: { control: 'object' },
+        party: { control: 'object' },
+    },
     render: (args) => statusStory(args),
 } satisfies Meta<StoryArgs>
 export default meta
 type Story = StoryObj<StoryArgs>
 
 /** Mount in a real game host so ResizeObserver publishes the HUD's occupied space. */
-function statusStory(props: { character: CharacterSnapshot; serverTime?: number }): HTMLElement {
+function statusStory({ party, ...props }: StoryArgs): HTMLElement {
     const host = renderVueStory(
         {
             render: () =>
                 h('section', { class: 'game-screen', style: 'position:relative;height:100dvh' }, [
                     h(GamePlayerStatus, props),
+                    party && h(PartyPanel, { party, class: 'gameplay-party-panel' }),
                 ]),
         },
         {}
@@ -42,6 +64,48 @@ function statusStory(props: { character: CharacterSnapshot; serverTime?: number 
 export const Default: Story = {}
 export const Normal: Story = {
     render: () => statusStory({ character: playerStatusFixture() }),
+}
+export const TargetSelected: Story = {
+    args: {
+        character: wantedStatusFixture(),
+        serverTime: 1_000,
+        party: {
+            partyId: 'target-hud-party',
+            leaderId: 'bran',
+            members: [
+                { id: 'bran', nickname: 'Ветеран Бран' },
+                { id: 'vera', nickname: 'Вера' },
+                { id: 'ignat', nickname: 'Игнат' },
+                { id: 'mira', nickname: 'Мира' },
+            ].map((member) => ({
+                ...member,
+                hpPercent: 100,
+                alive: true,
+                online: true,
+                locationId: CENTER_LOCATION_ID,
+            })),
+            invitations: [],
+            jobs: [],
+            activeJobs: [],
+            notice: null,
+        },
+        targetStatus: {
+            key: 'character:skeleton',
+            name: 'Скелет',
+            source: 'manual',
+            health: { kind: 'percent', percent: 68 },
+        },
+    },
+}
+export const TargetExactHealth: Story = {
+    args: {
+        targetStatus: {
+            key: 'character:ally',
+            name: LONG_PLAYER_NAME,
+            source: 'manual',
+            health: { kind: 'exact', current: 18, max: 30 },
+        },
+    },
 }
 export const SegmentedResources: Story = {
     render: () =>

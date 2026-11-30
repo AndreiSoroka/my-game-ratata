@@ -24,6 +24,7 @@ import {
     isInAttackGeometry,
     isInZones,
 } from './combatGeometry'
+import { manualMovementPreemptsAttack } from './combatMovement'
 import { canUseCombat } from './combatPermission'
 import { canAttackCharacter, hasAttackRelationship } from './combatTargets'
 import { companionProfiles } from './companionProfiles'
@@ -211,6 +212,23 @@ export function allowedMode(
     return mode === 'attack'
         ? canAttackCharacter(actor, target, now) && canUseCombat(actor)
         : !canTargetByFaction(actor, target, now)
+}
+
+export function canBeginTargetControl(
+    actor: GameCharacter,
+    target: GameCharacter | undefined,
+    mode: CharacterControlSnapshot['mode'],
+    context: Pick<AbilityContext, 'navigation' | 'now'>
+): target is GameCharacter {
+    return (
+        availableActor(actor, context.now) &&
+        target !== undefined &&
+        availableActor(target) &&
+        actor.id !== target.id &&
+        (mode !== 'attack' || !manualMovementPreemptsAttack(actor)) &&
+        visibleTarget(actor, target, context) &&
+        allowedMode(actor, target, mode, context.now)
+    )
 }
 
 function legalRevivalTarget(

@@ -2,9 +2,10 @@ import { mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 
 import { characterFixture, worldFixture } from '../../../game/testing/characterFixture'
+import { graveFixture } from '../../../game/testing/graveFixture'
 import GameplayOverlay from './GameplayOverlay.vue'
 
-it('prioritizes Tab and Q for prayers while letting E and clicks change combat focus', async () => {
+it('prioritizes a manually selected ally or grave for the next prayer', async () => {
     const player = characterFixture('self', {
         heroClass: 'cleric',
         health: { kind: 'exact', current: 5, max: 24 },
@@ -18,12 +19,13 @@ it('prioritizes Tab and Q for prayers while letting E and clicks change combat f
         relationship: 'hostile',
     })
     const characters = [player, friend, enemy]
+    const grave = graveFixture({ position: { x: 0, y: -24 } })
     const sendCommand = vi.fn<() => void>()
     const wrapper = mount(GameplayOverlay, {
         props: {
             player,
             characters,
-            snapshot: worldFixture(characters),
+            snapshot: { ...worldFixture(characters), graves: [grave] },
             blocked: false,
             nearbyTargetKey: `character:${enemy.id}`,
             game: {
@@ -60,7 +62,7 @@ it('prioritizes Tab and Q for prayers while letting E and clicks change combat f
         cast(friend.id)
         wrapper.vm.select(friend.id)
         await wrapper.vm.$nextTick()
-        cast()
+        cast(friend.id)
         press('KeyQ')
         await wrapper.vm.$nextTick()
         cast(player.id)
@@ -80,7 +82,16 @@ it('prioritizes Tab and Q for prayers while letting E and clicks change combat f
             [{ type: 'set_prayer_focus', targetId: null }],
         ])
         expect(wrapper.findAll('.hotbar-slot')[1]!.classes()).toContain('active')
-        wrapper.vm.selectKey(undefined)
+        wrapper.vm.selectGrave(grave.id)
+        await wrapper.vm.$nextTick()
+        expect(sendCommand).toHaveBeenLastCalledWith({
+            type: 'set_prayer_focus',
+            target: { kind: 'grave', id: grave.id },
+        })
+        expect(wrapper.findAll('.hotbar-slot')[1]!.classes()).toContain('active')
+        press('KeyQ')
+        await wrapper.vm.$nextTick()
+        press('KeyQ')
         await wrapper.vm.$nextTick()
         press('Escape')
         expect(sendCommand).toHaveBeenLastCalledWith({ type: 'cancel_control' })

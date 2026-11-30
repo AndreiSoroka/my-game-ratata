@@ -8,6 +8,7 @@ import {
 } from '../src/game/characterControl'
 import { abilityHero } from './abilityTestHelpers'
 import { autoActionFixture } from './autoActionTestFixture'
+import { gravePrayerFixture } from './gravePrayerTestHelpers'
 
 const triage = {
     kind: 'prayer',
@@ -17,7 +18,7 @@ const triage = {
 
 function finishCast(fixture: ReturnType<typeof autoActionFixture>): number {
     const cast = fixture.actor.abilities.casting
-    if (cast?.mode !== 'prayer') {
+    if (cast?.mode !== 'prayer' && cast?.mode !== 'purify_grave') {
         throw new Error('Expected a Mother prayer channel')
     }
     fixture.completePrayer(cast.completesAt)
@@ -134,6 +135,59 @@ describe('adaptive Mother prayer control', () => {
     })
 })
 
+it('applies a grave focus to the next cast and resumes helping when the grave is purified', () => {
+    const f = autoActionFixture()
+    const grave = {
+        id: 'grave-behind',
+        locationId: f.actor.locationId,
+        position: { x: 84, y: 100 },
+    }
+    const graves = gravePrayerFixture()
+    graves.service.register(grave, [], 1000, 30_000)
+    const graveContext = graves.context(1000)
+    if (graveContext.graves === undefined) {
+        throw new Error('Expected grave rules')
+    }
+    f.context.graves = graveContext.graves
+    f.actor.facing = 'right'
+    f.target.hp -= 1
+    f.actor.hp -= 1
+    const preference = { kind: 'grave', id: grave.id } as const
+    expect(
+        f.enable({
+            ...triage,
+            targeting: { mode: 'triage', preferredTargetId: f.target.id },
+        })
+    ).toBe(true)
+    f.tick(1000)
+    setCharacterControl(
+        f.actor,
+        { type: 'set_prayer_focus', target: preference },
+        f.world,
+        1001
+    )
+    expect(f.actor.abilities.casting).toMatchObject({
+        intent: { mode: 'restore', targetId: f.target.id },
+    })
+    let now = finishCast(f)
+    f.tick(now)
+    expect(f.actor.abilities.casting).toMatchObject({
+        intent: { mode: 'purify_grave', target: preference },
+    })
+    now = finishCast(f)
+    expect(f.events).toContainEqual(
+        expect.objectContaining({
+            kind: 'grave_purification_progress',
+            target: preference,
+        })
+    )
+    graves.service.purify(grave.id, now)
+    f.tick(now)
+    expect(f.actor.abilities.casting).toMatchObject({
+        intent: { mode: 'restore', targetId: f.actor.id },
+    })
+})
+
 describe('adaptive prayer request validation', () => {
     it('keeps waiting when a repeat for the default prayer is sent with an explicit ability id', () => {
         const f = autoActionFixture()
@@ -198,6 +252,30 @@ describe('adaptive prayer request validation', () => {
         ).toBeUndefined()
         expect(
             parseControlCommand({ type: 'set_prayer_focus', targetId: '' })
+        ).toBeUndefined()
+        const grave = { kind: 'grave', id: 'behind' } as const
+        const preferredGrave = { mode: 'triage', preferredGrave: grave }
+        const focusCommand = { type: 'set_prayer_focus', target: grave }
+        expect(
+            parseAbilityCommand({ ...command, targeting: preferredGrave })
+        ).toMatchObject({
+            targeting: preferredGrave,
+        })
+        expect(parseControlCommand(focusCommand)).toEqual(focusCommand)
+        expect(
+            parseAbilityCommand({
+                ...command,
+                targeting: { ...preferredGrave, preferredTargetId: 'ally' },
+            })
+        ).toBeUndefined()
+        expect(
+            parseControlCommand({ ...focusCommand, targetId: null })
+        ).toBeUndefined()
+        expect(
+            parseControlCommand({
+                ...focusCommand,
+                target: { ...grave, kind: 'chest' },
+            })
         ).toBeUndefined()
     })
 })

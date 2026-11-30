@@ -7,30 +7,39 @@ import {
     type PrayerActionId,
     type PrayerPreview,
     type PrayerTargeting,
+    type WorldCombatTarget,
 } from '@my-game-ratata/contracts'
 
 import type { HotbarProps } from './hotbarActions'
 
 type AutoPrayer = Extract<CharacterAutoAction, { kind: 'prayer' }>
 
-export function usesPrayerTriage(abilityId: AbilityId, props: HotbarProps): boolean {
-    return isPrayerAction(abilityId) && isMotherPrayer(abilityId) && props.grave === undefined
+export function usesPrayerTriage(abilityId: AbilityId): boolean {
+    return isPrayerAction(abilityId) && isMotherPrayer(abilityId)
 }
 
-export function prayerTriageTargeting(preferredTargetId?: string): PrayerTargeting {
-    return {
-        mode: 'triage',
-        ...(preferredTargetId === undefined ? {} : { preferredTargetId }),
-    }
+export function prayerTriageTargeting(
+    preferredTargetId?: string,
+    preferredGrave?: WorldCombatTarget
+): PrayerTargeting {
+    return preferredGrave
+        ? { mode: 'triage', preferredGrave: { ...preferredGrave } }
+        : preferredTargetId === undefined
+          ? { mode: 'triage' }
+          : { mode: 'triage', preferredTargetId }
 }
 
 export function hotbarPrayerAction(
     abilityId: PrayerActionId,
-    { grave, prayerFocusId }: HotbarProps,
+    { prayerFocusId, prayerFocusGrave }: HotbarProps,
     intent: PrayerPreview['intent']
 ): AutoPrayer | undefined {
-    if (isMotherPrayer(abilityId) && !grave)
-        return { kind: 'prayer', abilityId, targeting: prayerTriageTargeting(prayerFocusId) }
+    if (isMotherPrayer(abilityId))
+        return {
+            kind: 'prayer',
+            abilityId,
+            targeting: prayerTriageTargeting(prayerFocusId, prayerFocusGrave),
+        }
     return intent ? { kind: 'prayer', abilityId, intent } : undefined
 }
 

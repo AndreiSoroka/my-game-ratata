@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import type { CharacterSnapshot, WorldSnapshot } from '@my-game-ratata/contracts'
 
+import type { TargetStatusData } from '../model/targetStatus'
 import GameMenuButton from './GameMenuButton.vue'
 import GamePlayerStatus from './GamePlayerStatus.vue'
 
 defineProps<{
     snapshot: WorldSnapshot | undefined
     player: CharacterSnapshot | undefined
+    targetStatus?: TargetStatusData | undefined
 }>()
 const emit = defineEmits<{ openMenu: [] }>()
 </script>
@@ -18,6 +20,7 @@ const emit = defineEmits<{ openMenu: [] }>()
         :key="player.id"
         :character="player"
         :server-time="snapshot?.serverTime"
+        :target-status="targetStatus"
     />
     <slot />
     <GameMenuButton v-if="!snapshot || !player" class="startup-menu" @open="emit('openMenu')" />

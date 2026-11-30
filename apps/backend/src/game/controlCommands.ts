@@ -6,7 +6,10 @@ import type {
 
 import { parseAbilityCommand } from './abilityCommands'
 import { isAshRiteMessage } from './ashRiteCommands'
-import { parseCombatReference } from './combatTargetParsing'
+import {
+    parseCombatReference,
+    parseWorldCombatTarget,
+} from './combatTargetParsing'
 import { parseGatherAction, parsePlantAction } from './forestCommands'
 import { validAbilityTargetId } from './prayerIntentParsing'
 export function parseControlCommand(
@@ -26,6 +29,12 @@ export function parseControlCommand(
     }
     if (record['type'] === 'set_prayer_focus') {
         const targetId = record['targetId']
+        if (record['target'] !== undefined) {
+            const target = parseWorldCombatTarget(record['target'])
+            return target !== undefined && targetId === undefined
+                ? { type: 'set_prayer_focus', target }
+                : undefined
+        }
         return targetId === null || validAbilityTargetId(targetId)
             ? { type: 'set_prayer_focus', targetId }
             : undefined

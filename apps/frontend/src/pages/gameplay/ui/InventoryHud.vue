@@ -7,6 +7,7 @@ import type {
     WorldSnapshot,
 } from '@my-game-ratata/contracts'
 
+import type { TargetStatusData } from '../model/targetStatus'
 import GameHud from './GameHud.vue'
 import InventoryOverlay from './InventoryOverlay.vue'
 
@@ -14,6 +15,7 @@ defineProps<{
     snapshot: WorldSnapshot | undefined
     player: CharacterSnapshot | undefined
     inventoryOpen: boolean
+    targetStatus?: TargetStatusData | undefined
 }>()
 defineSlots<{ surface?: () => unknown }>()
 const emit = defineEmits<{
@@ -27,7 +29,12 @@ const emit = defineEmits<{
 </script>
 
 <template>
-    <GameHud :snapshot="snapshot" :player="player" @open-menu="emit('openMenu')">
+    <GameHud
+        :snapshot="snapshot"
+        :player="player"
+        :target-status="targetStatus"
+        @open-menu="emit('openMenu')"
+    >
         <template #surface><slot name="surface" /></template>
         <InventoryOverlay
             v-if="inventoryOpen && player"

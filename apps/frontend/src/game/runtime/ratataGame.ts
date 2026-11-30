@@ -11,7 +11,7 @@ import {
 import { gameLocale } from '@/shared/lib/i18n'
 
 import type { UiSoundId } from '../assets/soundCatalog'
-import { focusWorldInput } from '../ui/keyboardOwnership'
+import { focusWorldInput, worldKeyboardOwned } from '../ui/keyboardOwnership'
 import type { WorldSelectionTarget } from '../ui/worldTargetSelection'
 import type { BuildingEntrance } from './buildingEntrances'
 import type { TargetHighlight } from './interactionTargetViews'
@@ -107,6 +107,7 @@ export class RatataGame {
                 this.connected = status === 'Connected'
                 if (status !== 'Connected') {
                     this.chat.stopActivity()
+                    this.movement.prepareCommand({ type: 'release_input' })
                     this.world.stop()
                 }
                 options.onStatus(status)
@@ -228,8 +229,15 @@ export class RatataGame {
         this.audioSnapshotValid = true
         const player = snapshot.characters.find((character) => character.id === this.localPlayerId)
         if (!player?.alive) this.chat.cancel()
-        if (this.movement.observe(player)) this.releaseInputs()
         this.world.observe(runtimeMapRequest(snapshot, this.initialMap))
+        const canResume = () =>
+            this.isMapReady &&
+            document.hasFocus() &&
+            !document.hidden &&
+            !this.chat.isActive &&
+            !worldKeyboardOwned()
+        if (this.movement.observe(player, { locationId: snapshot.location?.id, canResume }))
+            this.releaseInputs()
         if (this.isMapReady) updateRuntimeScene(this.view, snapshot, this.localPlayerId, reference)
         this.options.onSnapshot(snapshot, this.localPlayerId)
         if (this.isMapReady) observeRuntimeAudio(this.view, snapshot, this.localPlayerId)

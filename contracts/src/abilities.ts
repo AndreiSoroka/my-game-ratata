@@ -79,10 +79,13 @@ export type PrayerIntent =
           target: import('./graves').WorldCombatTarget
           targetId?: never
       }
-export interface PrayerTargeting {
-    mode: 'triage'
-    preferredTargetId?: string
-}
+export type PrayerTargeting = { mode: 'triage' } & (
+    | { preferredTargetId?: string; preferredGrave?: never }
+    | {
+          preferredTargetId?: never
+          preferredGrave: import('./graves').WorldCombatTarget
+      }
+)
 export interface PrayerPreview {
     abilityId?: PrayerActionId
     intent: PrayerIntent | null

@@ -78,6 +78,43 @@ function damageEvents(attacker: Player, target: Player) {
     )
 }
 
+it('lets held movement cancel melee windup without refunding the swing or rearming the approach', () => {
+    const attacker = joinScenarioRoom(room, 'Blade', 'vanguard')
+    const target = joinScenarioRoom(room, 'Target')
+    attacker.actor.position = { x: 100, y: 100 }
+    target.actor.position = { x: 108, y: 100 }
+    const startingEnergy = attacker.actor.energy
+    attacker.actor.config.resources.energyRegenIdle = 0
+    attacker.actor.config.resources.energyRegenMove = 0
+    attacker.send({
+        type: 'set_personal_hostility',
+        targetId: target.actor.id,
+        hostile: true,
+    })
+    const command = {
+        type: 'auto_action',
+        action: { kind: 'attack', targetId: target.actor.id },
+    } as const
+    attacker.send(command)
+    vi.advanceTimersByTime(50)
+    const pending = required(attacker.actor.pendingAttack)
+    expect(pending.hitAt).toBeGreaterThan(room.gameplayNow())
+    const paidEnergy = attacker.actor.energy
+    const readyAt = attacker.actor.combat.readyAt
+    expect(paidEnergy).toBeLessThan(startingEnergy)
+
+    attacker.send({ type: 'move_input', axis: { x: -1, y: 0 } })
+    attacker.send(command)
+    expect(attacker.actor.pendingAttack).toBeUndefined()
+    expect(attacker.actor.getMoveInput()).toEqual({ x: -1, y: 0 })
+    expect(attacker.actor.combat.readyAt).toEqual(readyAt)
+    vi.advanceTimersByTime(100)
+    expect(room.gameplayNow()).toBeLessThan(readyAt)
+    expect(attacker.actor.position.x).toBeLessThan(100)
+    expect(damageEvents(attacker, target)).toHaveLength(0)
+    expect(attacker.actor.energy).toBe(paidEnergy)
+})
+
 it(
     'rejects a return during melee windup and resolves the paid hit once',
     { timeout: 30_000 },

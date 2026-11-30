@@ -2,6 +2,7 @@ import { PURSUIT_RULES, type Vector2 } from '@my-game-ratata/contracts'
 
 import { advanceAshSkeleton } from './ashSkeletonController'
 import { type GameCharacter } from './character'
+import { findAttackApproachPath } from './characterSpacing'
 import { isTargetInAttackRange } from './combat'
 import { lastHeardCombatNoise, lastHeardPoint } from './hearing'
 import { distance } from './math'
@@ -128,7 +129,12 @@ export class Mob1Controller implements CharacterController {
         })
 
         if (
-            isTargetInAttackRange(character, target, navigation.grid.tileWidth)
+            isTargetInAttackRange(
+                character,
+                target,
+                navigation.grid.tileWidth
+            ) &&
+            navigation.hasLineOfSight(character.position, target.position)
         ) {
             if (!shouldFleeTarget) {
                 character.clearPath()
@@ -247,9 +253,7 @@ export class Mob1Controller implements CharacterController {
             return
         }
 
-        character.setPath(
-            navigation.findPathWorld(character.position, target.position)
-        )
+        character.setPath(findAttackApproachPath(character, target, navigation))
         this.lastPlanAt = now
     }
 

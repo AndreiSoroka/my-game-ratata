@@ -1,5 +1,6 @@
 import {
     ABILITY_DEFINITIONS,
+    type MotherPrayerCandidate,
     type PrayerActionId,
     type PrayerIntent,
     type Vector2,
@@ -15,10 +16,7 @@ import { canPurifyGrave } from './gravePrayer'
 import { distance } from './math'
 import { prayerTargetNearby, validPrayerIntent } from './prayerContext'
 
-export interface MotherPrayerTarget {
-    kind: 'restore' | 'revive' | 'harm' | 'ward' | 'purify_grave'
-    id: string
-}
+export type MotherPrayerTarget = MotherPrayerCandidate
 export interface MotherTargetSelection {
     ordered: MotherPrayerTarget[]
     chosen: MotherPrayerTarget | undefined
@@ -102,7 +100,10 @@ export function selectMotherPrayerTargets(
         action,
         options.priority
     ).filter(
-        (target) => options.automatic !== true || target.kind !== 'purify_grave'
+        (target) =>
+            target.kind !== 'purify_grave' ||
+            (options.priority !== true && options.automatic !== true) ||
+            (intent.mode === 'purify_grave' && intent.target.id === target.id)
     )
     const chosen = targetForIntent(intent, candidates)
     if (intent.mode !== 'devotion' && chosen === undefined) {

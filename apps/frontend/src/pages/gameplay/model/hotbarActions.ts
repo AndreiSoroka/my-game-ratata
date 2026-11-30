@@ -10,6 +10,7 @@ import {
     type PartyMemberSnapshot,
     type PrayerActionId,
     type PrayerPreview,
+    type WorldCombatTarget,
     type WorldGraveSnapshot,
 } from '@my-game-ratata/contracts'
 import type { ComputedRef, Ref } from 'vue'
@@ -35,6 +36,7 @@ export interface HotbarProps {
     player: CharacterSnapshot
     target?: CharacterSnapshot
     prayerFocusId?: string
+    prayerFocusGrave?: WorldCombatTarget
     partyMembers?: readonly PartyMemberSnapshot[]
     grave?: WorldGraveSnapshot
     approachGrave?: boolean
@@ -52,7 +54,7 @@ export interface HotbarEmit {
     (event: 'cancel'): void
     (event: 'plant'): void
     (event: 'previewChange', preview: PrayerPreviewHighlight | undefined): void
-    (event: 'restoreAttackSelection', key: string): void
+    (event: 'restoreAttackSelection', key: string, manual?: boolean): void
 }
 export function bindingUnavailable(
     binding: HotbarBinding | null,
@@ -80,7 +82,7 @@ export function objectTargetUnavailable(
         binding.kind !== 'item' &&
         (binding.kind === 'attack'
             ? !props.hasHostileAttackTarget?.()
-            : !usesPrayerTriage(binding.id, props) &&
+            : !usesPrayerTriage(binding.id) &&
               !isManualMagic(binding.id) &&
               binding.id !== 'defensive_stance')
         ? tGame('game.world.useForTarget')

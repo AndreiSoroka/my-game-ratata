@@ -6,6 +6,26 @@ import { joinSocial } from './social-helpers'
 import { selectedWorldTarget } from './world-target-ui'
 
 const library = 'map-2-2:door:novogorod.library'
+const chapel = 'map-2-2:door:novogorod.chapel'
+
+test('shows the chapel entrance name in English', async ({ page }) => {
+    test.setTimeout(60_000)
+    await page.goto('/?test=1')
+    await page.getByLabel('Язык интерфейса').selectOption('en')
+    await page.waitForFunction(() => Boolean(window.__ratataTest))
+    await page.evaluate(() => window.__ratataTest!.join('Chapel Label', 'vanguard'))
+    const door = await page.waitForFunction(
+        (id) =>
+            window
+                .__ratataTest!.getState()
+                .snapshot?.adventure?.worldObjects?.find((object) => object.id === id),
+        chapel
+    )
+    const { position, bounds } = (await door.jsonValue())!
+    await walk(page, { x: position.x, y: bounds.y + bounds.height + 10 })
+    await selectDoor(page, chapel)
+    await expect(page.getByRole('button', { name: /^F Chapel of Memory\b/ })).toBeVisible()
+})
 
 test('opens a shared city door from either side and blocks motion while closed', async ({
     page,

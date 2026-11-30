@@ -2,7 +2,6 @@ import { writeFile } from 'node:fs/promises'
 
 import {
     type CharacterSnapshot,
-    type ClientMessage,
     type GameEventPayload,
     type ResourceSnapshot,
     type ServerMessage,
@@ -50,16 +49,20 @@ export function capturePurificationTargets(page: Page): string[] {
     const targets: string[] = []
     page.on('websocket', (socket) => {
         if (new URL(socket.url()).pathname !== '/ws') return
-        socket.on('framesent', (frame) => {
+        let playerId: string | undefined
+        socket.on('framereceived', (frame) => {
             if (typeof frame.payload !== 'string') return
-            const command = JSON.parse(frame.payload) as ClientMessage
+            const message = JSON.parse(frame.payload) as ServerMessage
+            if (message.type === 'world_init') playerId = message.playerId
             if (
-                command.type === 'use_ability' &&
-                command.abilityId === 'pray' &&
-                'intent' in command &&
-                command.intent.mode === 'purify_grave'
+                message.type === 'event' &&
+                message.event.actorId === playerId &&
+                message.event.kind === 'cast' &&
+                message.event.abilityId === 'pray' &&
+                message.event.phase === 'started' &&
+                message.event.target?.kind === 'grave'
             )
-                targets.push(command.intent.target.id)
+                targets.push(message.event.target.id)
         })
     })
     return targets

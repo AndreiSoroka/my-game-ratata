@@ -9,6 +9,7 @@ import { cancelCharacterControl } from './characterControl'
 import { enqueueCharacterRoute } from './characterRoute'
 import { isChestCommand } from './chestCommands'
 import { cancelSniperAim, cancelSniperAimForMovement } from './combatArchery'
+import { cancelBasicMeleeWindup } from './combatInterruption'
 import { canWalkDuringPrayer } from './combatMovement'
 import { cancelMagicChannel, cancelMagicForMovement } from './magicState'
 import type { NavigationService } from './navigation'
@@ -16,6 +17,7 @@ import { cancelPrayerCast, cancelPrayerForMovement } from './prayerCancellation'
 import { faceNearestTarget } from './queries'
 import { broadcastChat, type RoomSocket } from './roomMessaging'
 import { routeCommandFeedback } from './routeCommandFeedback'
+import { hasMovementAxis } from './stopCorrection'
 import type { WorldInventory } from './worldInventory'
 
 interface PlayerMessageContext {
@@ -128,6 +130,7 @@ function applyRouteMessage(
         }
     )
     if (result.accepted) {
+        cancelBasicMeleeWindup(player, now)
         if (!canWalkDuringPrayer(player)) {
             events.push(...cancelPrayerCast(player, now))
         }
@@ -153,7 +156,8 @@ function applyMovementInput(
         ...cancelMagicForMovement(player, message.axis, now),
         ...cancelSniperAimForMovement(player, message.axis, now),
     ])
-    if (message.axis.x !== 0 || message.axis.y !== 0) {
+    if (hasMovementAxis(message.axis)) {
+        cancelBasicMeleeWindup(player, now)
         cancelCharacterControl(player)
     }
     player.setMoveInput(message.axis, context.now)

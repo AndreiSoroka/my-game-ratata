@@ -44,7 +44,7 @@ test.describe('shared gameplay controls', () => {
             await page.keyboard.press('Digit1')
             await expectPrivateBarrier(page)
             await expectDisclosedBarrier(hud, mobile)
-            await expectSelfSelection(page, hud)
+            await expectSelfSelection(page, hud, mobile)
             await expect(slots.nth(0).locator('.hotbar-cooldown')).toBeVisible()
             await page.keyboard.press('Shift+Digit4')
             await page.keyboard.press('ArrowDown')
@@ -167,10 +167,18 @@ test('basic attack replaces self-selection with the nearest declared enemy', asy
         'data-selected-target-key',
         `character:${resident}`
     )
+    const targetPanel = page.getByRole('region', { name: 'Выбранная цель' })
+    await expect(targetPanel).toHaveAttribute('data-target-key', `character:${resident}`)
+    await expect(targetPanel).toHaveAttribute('data-selection-source', 'attack')
+    await expect(targetPanel.getByRole('progressbar')).not.toHaveAttribute(
+        'aria-valuetext',
+        /\d+\/\d+/
+    )
     await expect
         .poll(async () => healthPercent((await snapshot())!.health), { timeout: 10_000 })
         .toBeLessThan(healthPercent(before.health))
     await page.keyboard.press('Escape')
+    await expect(targetPanel).toHaveCount(0)
 })
 
 /** Retain a position the server initially disclosed before the moving camera narrows interest. */
@@ -258,8 +266,11 @@ async function expectDisclosedBarrier(hud: Locator, mobile: boolean): Promise<vo
     await expect(barrier).toBeVisible()
     await expect(barrier).toHaveAttribute('aria-expanded', 'false')
     await expect(detail).toHaveCount(0)
+    await barrier.press('Enter')
+    await expect(barrier).toHaveAttribute('aria-expanded', 'true')
+    await expect(detail).toContainText('Магический барьер')
 
-    const frameBounds = (await hud.locator('.hud-frame').boundingBox())!
+    const frameBounds = (await hud.locator('.game-player-status__vitals').boundingBox())!
     const stripBounds = (await strip.boundingBox())!
     const stripRight = stripBounds.x + stripBounds.width
     if (mobile) {
@@ -269,22 +280,30 @@ async function expectDisclosedBarrier(hud: Locator, mobile: boolean): Promise<vo
         expect(stripRight).toBeLessThanOrEqual(frameBounds.x)
         expect(stripBounds.y).toBeCloseTo(frameBounds.y, 1)
     }
-
-    await barrier.press('Enter')
-    await expect(barrier).toHaveAttribute('aria-expanded', 'true')
-    await expect(detail).toHaveCount(1)
-    await expect(detail).toContainText('Магический барьер')
 }
 
-async function expectSelfSelection(page: Page, hud: Locator): Promise<void> {
+async function expectSelfSelection(page: Page, hud: Locator, mobile: boolean): Promise<void> {
     const selfId = await page.evaluate(() => window.__ratataTest!.getState().localPlayerId)
     const selected = selectedWorldTarget(page)
+    const target = hud.getByRole('region', { name: 'Выбранная цель' })
+    const playerFrame = hud.locator('.game-player-status__vitals')
     await page.locator('canvas[data-game-canvas=true]').focus()
+    await expect(target).toHaveCount(0)
     await page.keyboard.press('KeyQ')
-    await expect(selected).toHaveAttribute('data-selected-target-key', `character:${selfId}`)
     await expect(hud.locator('[data-player-effect-detail="barrier"]')).toBeVisible()
+    await expect(selected).toHaveAttribute('data-selected-target-key', `character:${selfId}`)
+    await expect(target).toHaveAttribute('data-target-key', `character:${selfId}`)
+    await expect(target).toHaveAttribute('data-selection-source', 'manual')
+    const targetBox = (await target.boundingBox())!
+    const playerBox = (await playerFrame.boundingBox())!
+    if (mobile) {
+        expect(targetBox.y).toBeGreaterThanOrEqual(playerBox.y + playerBox.height)
+    } else {
+        expect(targetBox.x + targetBox.width).toBeLessThanOrEqual(playerBox.x)
+    }
     await page.keyboard.press('KeyQ')
     await expect(selected).toHaveCount(0)
+    await expect(target).toHaveCount(0)
 }
 
 async function expectPrivateBarrier(page: Page): Promise<void> {

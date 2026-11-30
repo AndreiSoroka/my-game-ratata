@@ -163,7 +163,7 @@ function castPriorityPrayer(
         actor,
         context,
         abilityId,
-        targeting.preferredTargetId,
+        targeting,
         { automatic }
     )
     return automatic && intent.mode === 'devotion'

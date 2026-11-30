@@ -54,6 +54,8 @@
 
 .game-screen {
     --game-hud-top: max(14px, env(safe-area-inset-top, 0px));
+    --game-party-panel-width: 220px;
+    --game-party-panel-left: 14px;
     --game-social-notices-top: var(--game-hud-top);
     --game-social-notices-bottom: calc(
         var(--game-social-notices-top) + var(--ratata-social-notices-height, 0px)
@@ -113,5 +115,12 @@
     .game-screen {
         --game-social-notices-top: var(--ratata-player-status-bottom, 240px);
         --game-social-hints-top: calc(var(--game-social-notices-bottom) + 8px);
+    }
+}
+
+@media (max-width: 740px) {
+    .game-screen {
+        --game-party-panel-width: 164px;
+        --game-party-panel-left: 8px;
     }
 }

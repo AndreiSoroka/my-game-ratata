@@ -72,7 +72,12 @@ export interface CharacterControlSnapshot {
 
 export type CharacterControlCommand =
     | { type: 'auto_action'; action: CharacterAutoAction | null }
-    | { type: 'set_prayer_focus'; targetId: string | null }
+    | { type: 'set_prayer_focus'; targetId: string | null; target?: never }
+    | {
+          type: 'set_prayer_focus'
+          target: import('./graves').WorldCombatTarget
+          targetId?: never
+      }
     | { type: 'auto_attack'; targetId: string | null }
     | { type: 'follow'; targetId: string | null }
     | { type: 'cancel_control' }

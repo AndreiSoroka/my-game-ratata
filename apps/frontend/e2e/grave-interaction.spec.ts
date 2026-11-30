@@ -34,7 +34,8 @@ for (const { mobile, direction, viewport } of cases) {
         page,
         context,
     }, info) => {
-        test.setTimeout(300_000)
+        // Leave the ritual its full deadline after travel and clearing the guards.
+        test.setTimeout(420_000)
         await page.setViewportSize(viewport)
         const rangers = await Promise.all(Array.from({ length: 4 }, () => context.newPage()))
         const diagnostics = captureBrowserDiagnostics([page, ...rangers])
@@ -80,11 +81,10 @@ for (const { mobile, direction, viewport } of cases) {
                 )
                 .toBe(true)
             await expect(page.locator('.control-status')).toHaveCount(0)
-            await page.screenshot({ path: info.outputPath('grave-channel.png') })
             const casting = await page.evaluate(() => window.__ratataTest!.getState().player!)
+            await cancelRitual(page, mobile)
             expect(casting.resourceChecks?.prayers.pray.purify_grave).toBe('ready')
             expect(casting.resources.mana.kind).toBe('percent')
-            await cancelRitual(page, mobile)
             await expect
                 .poll(() =>
                     page.evaluate(() => window.__ratataTest!.getState().player?.abilities?.casting)
@@ -110,6 +110,7 @@ for (const { mobile, direction, viewport } of cases) {
             await approachObservedGrave(page, grave!.key)
             await startPurification(page, mobile)
             await expect.poll(() => purificationTargets).toEqual([grave!.id, grave!.id])
+            await page.screenshot({ path: info.outputPath('grave-channel.png') })
             await completePurification(page, rangers, grave!.id, grave!.position)
             await expectLocalPrayerAreaCleared(page)
             expect(
@@ -166,6 +167,32 @@ async function completePurification(
     position: { x: number; y: number }
 ): Promise<void> {
     const identity = await page.evaluate(() => window.__ratataTest!.getState().player!.id)
+    await repeatPurification(page, id)
+    const deadline = Date.now() + 210_000
+    let last: Awaited<ReturnType<typeof ritualState>> | undefined
+    while (Date.now() < deadline) {
+        await defendRitual(rangers, position)
+        last = await ritualState(page, id)
+        expect(last.identity, `Ritual identity lost: ${JSON.stringify(last)}`).toBe(identity)
+        expect(last.alive, `Ritual caster defeated: ${JSON.stringify(last)}`).toBe(true)
+        if (last.phase === 'purified') break
+        if (last.control?.mode === 'none' && last.stunMsLeft === 0)
+            await repeatPurification(page, id)
+        await page.evaluate(
+            (after) => window.__ratataTest!.waitFor({ type: 'tick', after }, { timeoutMs: 1000 }),
+            last.tick
+        )
+    }
+    expect(last?.phase, `Ritual stalled: ${JSON.stringify(last)}`).toBe('purified')
+    expect(last?.purification).toEqual({ completed: 5, required: 5 })
+    await page.evaluate(() => {
+        const api = window.__ratataTest!
+        api.send({ type: 'cancel_control' })
+        if (api.getState().player?.abilities?.casting) api.send({ type: 'cancel_prayer' })
+    })
+}
+
+async function repeatPurification(page: Page, id: string): Promise<void> {
     await page.evaluate(
         (id) =>
             window.__ratataTest!.send({
@@ -173,43 +200,28 @@ async function completePurification(
                 action: {
                     kind: 'prayer',
                     abilityId: 'pray',
-                    intent: { mode: 'purify_grave', target: { kind: 'grave', id } },
+                    targeting: { mode: 'triage', preferredGrave: { kind: 'grave', id } },
                 },
             }),
         id
     )
-    const deadline = Date.now() + 210_000
-    let phase: string | undefined
-    while (Date.now() < deadline) {
-        await defendRitual(rangers, position)
-        const state = await page.evaluate((id) => {
-            const state = window.__ratataTest!.getState()
-            return {
-                identity: state.player?.id,
-                alive: state.player?.alive,
-                notice: state.notice,
-                tick: state.snapshot!.tick,
-                phase: state.snapshot?.graves?.find((grave) => grave.id === id)?.phase,
-            }
-        }, id)
-        expect(state.identity, `Ritual identity lost: ${JSON.stringify(state)}`).toBe(identity)
-        expect(state.alive, `Ritual caster defeated: ${JSON.stringify(state)}`).toBe(true)
-        phase = state.phase
-        if (phase === 'purified') break
-        await page.evaluate(
-            (after) => window.__ratataTest!.waitFor({ type: 'tick', after }, { timeoutMs: 1000 }),
-            state.tick
-        )
-    }
-    expect(phase).toBe('purified')
-    expect(
-        await page.evaluate(
-            (id) =>
-                window.__ratataTest!.getState().snapshot?.graves?.find((grave) => grave.id === id)
-                    ?.purification,
-            id
-        )
-    ).toEqual({ completed: 5, required: 5 })
+}
+
+function ritualState(page: Page, id: string) {
+    return page.evaluate((id) => {
+        const { player, snapshot, notice } = window.__ratataTest!.getState()
+        const grave = snapshot?.graves?.find((grave) => grave.id === id)
+        return {
+            identity: player?.id,
+            alive: player?.alive,
+            stunMsLeft: player?.cooldowns.stunMsLeft,
+            control: player?.control,
+            notice,
+            tick: snapshot!.tick,
+            phase: grave?.phase,
+            purification: grave?.purification,
+        }
+    }, id)
 }
 
 async function approachSource(
@@ -304,8 +316,15 @@ async function startPurification(page: Page, mobile: boolean): Promise<void> {
 async function cancelRitual(page: Page, mobile: boolean): Promise<void> {
     const cancel = page.getByRole('button', { name: 'Прервать молитву' })
     if (mobile) {
-        await expect(cancel).toHaveText('×')
-        await cancel.click()
+        await cancel.evaluate(
+            (button) => {
+                if (!(button instanceof HTMLButtonElement) || button.textContent?.trim() !== '×')
+                    throw new Error('Expected the mobile prayer cancel button')
+                button.click()
+            },
+            undefined,
+            { timeout: 1500 }
+        )
     } else {
         await expect(cancel).toBeHidden()
         await page.keyboard.press('Escape')

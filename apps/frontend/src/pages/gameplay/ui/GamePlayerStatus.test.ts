@@ -13,6 +13,61 @@ import {
 import GamePlayerStatus from './GamePlayerStatus.vue'
 
 describe('production player status', () => {
+    it('shows the selected target and only the HP data supplied for that selection', async () => {
+        const wrapper = mount(GamePlayerStatus, {
+            props: {
+                character: playerStatusFixture(),
+                targetStatus: {
+                    key: 'character:skeleton',
+                    name: 'Скелет',
+                    source: 'manual',
+                    health: { kind: 'percent', percent: 42 },
+                },
+            },
+        })
+        const target = () => wrapper.get('[aria-label="Выбранная цель"]')
+        const bar = () => target().get('[role="progressbar"]')
+        expect(target().classes()).toContain('hud-frame')
+        expect(target().get('h2').text()).toBe('Скелет')
+        expect(target().find('[aria-label="Выбрано вручную"]').exists()).toBe(true)
+        expect(bar().attributes('aria-valuenow')).toBe('42')
+        expect(bar().attributes('aria-valuetext')).toBeUndefined()
+        expect(bar().text()).toBe('')
+
+        await wrapper.setProps({
+            targetStatus: {
+                key: 'grave:marker',
+                name: 'Разрушенная могила',
+                source: 'manual',
+                health: { kind: 'exact', current: 0, max: 100 },
+            },
+        })
+        expect(target().get('h2').text()).toBe('Разрушенная могила')
+        expect(bar().attributes('aria-valuenow')).toBe('0')
+        expect(bar().attributes('aria-valuetext')).toBe('0/100')
+
+        await wrapper.setProps({
+            targetStatus: {
+                key: 'character:skeleton',
+                name: 'Скелет',
+                source: 'attack',
+                health: { kind: 'percent', percent: 30 },
+            },
+        })
+        expect(target().find('[aria-label="Выбрано вручную"]').exists()).toBe(false)
+        expect(bar().attributes('aria-valuetext')).toBeUndefined()
+
+        await wrapper.setProps({
+            targetStatus: { key: 'world:door', name: 'Часовня памяти', source: 'manual' },
+        })
+        expect(target().get('h2').text()).toBe('Часовня памяти')
+        expect(target().find('[role="progressbar"]').exists()).toBe(false)
+
+        await wrapper.setProps({ targetStatus: undefined })
+        expect(wrapper.find('[aria-label="Выбранная цель"]').exists()).toBe(false)
+        wrapper.unmount()
+    })
+
     it('shows the full nickname and accessible identity in one compact HUD frame', () => {
         expect(LONG_PLAYER_NAME).toHaveLength(24)
         const wrapper = mount(GamePlayerStatus, {

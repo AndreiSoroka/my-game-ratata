@@ -55,6 +55,10 @@ export const worldActionMessages = {
         'C — красться · Пробел — рывок · 1–4 — действия',
         'C to sneak · Space to dash · 1–4 for actions',
     ],
+    targetControlsHint: [
+        'Q себя · Tab союзники и объекты · E враги · Shift+Tab/E назад · F действие',
+        'Q self · Tab allies and objects · E enemies · Shift+Tab/E reverse · F interact',
+    ],
     dash: ['Рывок', 'Dash'],
     dashCooldown: ['Рывок: {seconds} с', 'Dash: {seconds} s'],
     dashCost: ['Рывок: {energy} EN', 'Dash: {energy} EN'],

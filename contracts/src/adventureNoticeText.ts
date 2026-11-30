@@ -5,6 +5,11 @@ export const adventureNoticeLines = {
     'world.pond': ['Вода у берега', 'Water at the shore'],
     'world.bell': ['Колокол памяти', 'Bell of Memory'],
     'world.door': ['Дверь', 'Door'],
+    'world.herbalistHouse': ['Дом травницы', 'Herbalist’s House'],
+    'world.bakerHouse': ['Дом пекаря', 'Baker’s House'],
+    'world.cartographerHouse': ['Дом картографа', 'Cartographer’s House'],
+    'world.weaverHouse': ['Дом ткача', 'Weaver’s House'],
+    'world.farmBarn': ['Фермерский амбар', 'Farm Barn'],
     'world.furnace': ['Печь', 'Furnace'],
     'world.locationArrival': ['Локация: {location}', 'Location: {locationEn}'],
     'world.dungeonFloorArrival': [

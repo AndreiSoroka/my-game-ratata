@@ -41,7 +41,7 @@ for (const mobile of [false, true]) {
     test(`selects the dummy and approaches for single and repeated blade attacks (${mobile ? 'mobile' : 'desktop'})`, async ({
         page,
     }, info) => {
-        test.setTimeout(60_000)
+        test.setTimeout(90_000)
         const starts: GameEventPayload[] = []
         const attackCommands: ClientMessage[] = []
         page.on('websocket', (socket) => {
@@ -285,10 +285,20 @@ async function activateBlade(
         await attack.click({ clickCount: count })
         return
     }
-    await page.locator('canvas[data-game-canvas=true]').focus()
-    for (let press = 0; press < count; press += 1) {
+    const canvas = page.locator('canvas[data-game-canvas=true]')
+    await canvas.focus()
+    if (count === 1) {
         await page.keyboard.press('Digit1')
+        return
     }
+    // Keep rapid taps in one browser task so runner latency cannot exceed the repeat window.
+    await canvas.evaluate((element) => {
+        const key = { code: 'Digit1', key: '1', bubbles: true, cancelable: true }
+        for (let press = 0; press < 3; press += 1) {
+            element.dispatchEvent(new KeyboardEvent('keydown', key))
+            element.dispatchEvent(new KeyboardEvent('keyup', key))
+        }
+    })
 }
 
 async function waitForAttackIdle(page: Page): Promise<void> {

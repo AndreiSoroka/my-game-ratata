@@ -128,24 +128,55 @@ it('adds the closest affordable undead to basic self-healing despite an enemy fo
     })
 })
 
-it('keeps explicitly selected graves and excludes incidental graves from woven repetition', () => {
+it('prioritizes a manual grave and otherwise keeps woven purification behind help and Kara', () => {
     const player = cleric()
+    player.facing = 'up'
     const grave = graveFixture()
+    const farther = graveFixture({ id: 'farther', position: { x: 0, y: 40 } })
     const options = { abilityId: 'pray_woven' as const, graves: [grave] }
     expect(previewPrayerFromSnapshots(player, [], grave.id, options).intent).toEqual({
         mode: 'purify_grave',
         target: { kind: 'grave', id: grave.id },
     })
-    const estimate = (automatic: boolean) =>
-        previewPrayerFromSnapshots(player, [], grave.id, { ...options, triage: true, automatic })
-    expect(estimate(false)).toMatchObject({
-        intent: { mode: 'restore', targetId: player.id },
-        targetCount: 2,
+    const enemy = characterFixture('skeleton', {
+        archetype: 'skeleton',
+        creatureType: 'undead',
+        faction: 'monsters',
+        position: { x: 20, y: 0 },
     })
-    expect(estimate(true)).toMatchObject({
-        intent: { mode: 'restore', targetId: player.id },
-        targetCount: 1,
-    })
+    const estimate = (automatic: boolean, preferredGrave?: string, available = true) =>
+        previewPrayerFromSnapshots(player, [enemy], enemy.id, {
+            ...options,
+            graves: [farther, grave],
+            triage: true,
+            automatic,
+            ...(preferredGrave && { preferredGrave: { kind: 'grave', id: preferredGrave } }),
+            canReachGrave: () => available,
+        })
+    for (const automatic of [false, true]) {
+        player.health = { kind: 'exact', current: 16, max: 32 }
+        enemy.alive = true
+        expect(estimate(automatic, farther.id).intent).toEqual({
+            mode: 'purify_grave',
+            target: { kind: 'grave', id: farther.id },
+        })
+        expect(estimate(automatic, farther.id, false).intent).toEqual({
+            mode: 'restore',
+            targetId: player.id,
+        })
+        expect(estimate(automatic)).toMatchObject({
+            intent: { mode: 'restore', targetId: player.id },
+            targetCount: 2,
+            harmfulTargetIds: [enemy.id],
+        })
+        player.health = { kind: 'exact', current: 32, max: 32 }
+        expect(estimate(automatic).intent).toEqual({ mode: 'harm' })
+        enemy.alive = false
+        expect(estimate(automatic)).toMatchObject({
+            intent: { mode: 'purify_grave', target: { kind: 'grave', id: grave.id } },
+            targetCount: 1,
+        })
+    }
 })
 
 it('shows Kara during a pinned ordinary grave purification', () => {

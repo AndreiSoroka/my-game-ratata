@@ -31,6 +31,7 @@ it('moves visual focus with the temporary target and gives the explicit choice p
     })
     try {
         expect(wrapper.vm.selectedKey).toBeUndefined()
+        expect(wrapper.vm.targetStatus).toBeUndefined()
         expect(setCombatTarget).toHaveBeenLastCalledWith(
             expect.objectContaining({ key: `character:${first.id}` })
         )
@@ -375,7 +376,7 @@ it.each(['route', 'action'] as const)(
         }
     }
 )
-it('retains a dead ally for resurrection and releases controls on stun and blur', async () => {
+it('retains a dead ally and keeps held movement keys through stun until blur', async () => {
     const player = characterFixture('self')
     const friend = characterFixture('friend', {
         alive: false,
@@ -400,11 +401,10 @@ it('retains a dead ally for resurrection and releases controls on stun and blur'
         wrapper.vm.select(friend.id)
         await wrapper.setProps({ characters: [player, { ...friend }] })
         expect(wrapper.vm.selectedId).toBe(friend.id)
+        send.mockClear()
         await wrapper.setProps({
             player: { ...player, cooldowns: { ...player.cooldowns, stunMsLeft: 900 } },
         })
-        expect(send).toHaveBeenLastCalledWith({ type: 'release_input' })
-        send.mockClear()
         window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyQ' }))
         expect(send).not.toHaveBeenCalled()
         window.dispatchEvent(new Event('blur'))

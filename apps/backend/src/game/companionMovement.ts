@@ -7,7 +7,10 @@ import {
 
 import type { CompanionWorld } from './agentDecisions'
 import type { GameCharacter } from './character'
-import { findStandingApproach } from './characterSpacing'
+import {
+    findAttackApproachPath,
+    findStandingApproach,
+} from './characterSpacing'
 import { isTargetInAttackRange } from './combat'
 import { sightForCompanion, tryCompanionShot } from './companionAbilities'
 import {
@@ -194,16 +197,14 @@ function engage(
     world: CompanionWorld,
     now: number
 ): GameEventPayload[] | undefined {
+    const navigation = world.navigationFor(character)
     character.updateFacing({
         x: target.position.x - character.position.x,
         y: target.position.y - character.position.y,
     })
     if (
-        isTargetInAttackRange(
-            character,
-            target,
-            world.navigationFor(character).grid.tileWidth
-        )
+        isTargetInAttackRange(character, target, navigation.grid.tileWidth) &&
+        navigation.hasLineOfSight(character.position, target.position)
     ) {
         character.setMoveInput({ x: 0, y: 0 })
         character.clearPath()
@@ -217,7 +218,10 @@ function engage(
     if (state.profile.stationary || state.order === 'guard') {
         return undefined
     }
-    planCompanionPath(character, target.position, state, world, now)
+    if (!character.hasPath() || now - state.lastPlanAt >= 300) {
+        character.setPath(findAttackApproachPath(character, target, navigation))
+        state.lastPlanAt = now
+    }
     return []
 }
 

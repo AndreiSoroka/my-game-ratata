@@ -47,6 +47,7 @@ export interface PendingAttackHit {
     abilityId?: AttackAbilityId | SpellSkillId | 'ash_exhaustion' | undefined
     rawDamage?: number | undefined
     maxRange?: number | undefined
+    closeContactRadius?: number | undefined
     target?: WorldCombatTarget | undefined
     targetId?: string | undefined
     canStun: boolean

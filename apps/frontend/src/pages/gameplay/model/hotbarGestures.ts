@@ -7,12 +7,23 @@ import { isTriagePrayer, prayerTriageTargeting } from './hotbarPrayer'
 
 const repeatWindowMs = 300
 type AttackAction = Extract<CharacterAutoAction, { kind: 'attack'; once?: never }>
+interface AttackRetarget {
+    key: string
+    previous: AttackAction
+    lost: boolean
+    manual: boolean
+    previousManualKeys: readonly string[]
+}
+export interface AttackSelectionRecovery {
+    targetKey: string | undefined
+    manual?: true
+}
 
 interface GestureState {
     previous?: { index: number; at: number; action: CharacterAutoAction }
     optimistic?: CharacterAutoAction
     expectedSelection?: { key: string | undefined }
-    retarget?: { key: string; previous: AttackAction; lost: boolean }
+    retarget?: AttackRetarget
     pendingAttack?: { targetKey: string; combatId: string | undefined }
     activeIndex?: number
     lastFood?: { index: number; at: number }
@@ -52,7 +63,7 @@ export function createGestures(
         state.activeIndex ??
         bindings().findIndex((binding) => bindingMatchesAction(binding, action()))
     const { confirmRetarget, ...attackRecovery } = createAttackRecovery(state, serverRepeat, emit)
-    const repeat = createRepeatGesture(state, emit, { action, activeIndex, reset, props })
+    const repeatControls = createRepeatGesture(state, emit, { action, activeIndex, reset, props })
     return {
         reset,
         resetSelection,
@@ -63,9 +74,8 @@ export function createGestures(
             confirmRetarget(repeat)
             acknowledge(state, props.player, repeat)
         },
-        syncPrayerFocus(targetId: string | undefined): void {
-            if (triageAbility())
-                emit('command', { type: 'set_prayer_focus', targetId: targetId ?? null })
+        syncPrayerFocus(targetId: string | undefined, graveId: string | undefined): void {
+            if (triageAbility()) emitPrayerFocus(emit, targetId, graveId)
         },
         keepAttackSelection(key: string | undefined): void {
             state.expectedSelection = { key }
@@ -93,8 +103,17 @@ export function createGestures(
         remember: (index: number, next: CharacterAutoAction) => {
             state.previous = { index, at: performance.now(), action: next }
         },
-        repeat,
+        ...repeatControls,
     }
+}
+
+function emitPrayerFocus(emit: HotbarEmit, targetId?: string, graveId?: string): void {
+    emit(
+        'command',
+        graveId === undefined
+            ? { type: 'set_prayer_focus', targetId: targetId ?? null }
+            : { type: 'set_prayer_focus', target: { kind: 'grave', id: graveId } }
+    )
 }
 
 function createAttackRecovery(
@@ -107,18 +126,18 @@ function createAttackRecovery(
             const retarget = state.retarget
             if (!retarget || attackTargetKey(repeat) !== retarget.key) return
             state.retarget = undefined
-            if (retarget.lost) emit('restoreAttackSelection', retarget.key)
+            if (retarget.lost) emit('restoreAttackSelection', retarget.key, retarget.manual)
         },
-        loseAttackRetarget(key: string): { targetKey: string | undefined } | undefined {
+        loseAttackRetarget(key: string): AttackSelectionRecovery | undefined {
             const retarget = state.retarget
             const repeat = serverRepeat()
             const actualKey = attackTargetKey(repeat)
             if (retarget?.key !== key || actualKey === key) return undefined
             retarget.lost = true
             state.optimistic = repeat === undefined ? retarget.previous : undefined
-            return { targetKey: actualKey ?? attackTargetKey(retarget.previous) }
+            return recoverAttackSelection(retarget, actualKey)
         },
-        rejectAttackRetarget(key: string): { targetKey: string | undefined } | undefined {
+        rejectAttackRetarget(key: string): AttackSelectionRecovery | undefined {
             const retarget = state.retarget
             if (retarget?.key !== key) {
                 if (attackTargetKey(state.optimistic) === key) state.optimistic = undefined
@@ -126,10 +145,19 @@ function createAttackRecovery(
             }
             state.retarget = undefined
             state.optimistic = undefined
-            return {
-                targetKey: attackTargetKey(serverRepeat()) ?? attackTargetKey(retarget.previous),
-            }
+            return recoverAttackSelection(retarget, attackTargetKey(serverRepeat()))
         },
+    }
+}
+
+function recoverAttackSelection(
+    retarget: AttackRetarget,
+    actualKey: string | undefined
+): AttackSelectionRecovery {
+    const targetKey = actualKey ?? attackTargetKey(retarget.previous)
+    return {
+        targetKey,
+        ...(targetKey && retarget.previousManualKeys.includes(targetKey) && { manual: true }),
     }
 }
 
@@ -150,31 +178,48 @@ function createRepeatGesture(
         state.previous = undefined
         emit('command', { type: 'auto_action', action: next })
     }
-    return (index: number, binding: HotbarBinding, attack?: AttackAction | null): boolean => {
+    function retarget(
+        attack: AttackAction,
+        active: CharacterAutoAction | undefined,
+        manual?: { previous: boolean }
+    ): boolean {
+        const key = attackTargetKey(attack)
+        if (!key || active?.kind !== 'attack' || active.once === true) return false
+        const previousKey = attackTargetKey(active)
+        if (key !== previousKey) {
+            const manualKeys = state.retarget?.previousManualKeys ?? []
+            state.retarget = {
+                key,
+                previous: active,
+                lost: false,
+                manual: manual !== undefined,
+                previousManualKeys:
+                    manual?.previous && previousKey ? [...manualKeys, previousKey] : manualKeys,
+            }
+            showRepeat(controls.activeIndex(), attack)
+        }
+        return true
+    }
+    function repeat(index: number, binding: HotbarBinding, attack?: AttackAction | null): boolean {
         const active = controls.action()
         if (active) {
             if (bindingMatchesAction(binding, active)) {
-                const key = attackTargetKey(attack ?? undefined)
-                if (
-                    attack &&
-                    key &&
-                    active.kind === 'attack' &&
-                    active.once !== true &&
-                    key !== attackTargetKey(active)
-                ) {
-                    state.retarget = { key, previous: active, lost: false }
-                    showRepeat(controls.activeIndex(), attack)
-                }
+                if (attack) retarget(attack, active)
                 return true
             }
             emit('command', { type: 'auto_action', action: null })
             controls.reset()
             return false
         }
-        const next = repeatAction(state, index, binding, controls.props.prayerFocusId, attack)
+        const next = repeatAction(state, index, binding, controls.props, attack)
         if (!next) return false
         showRepeat(index, next)
         return true
+    }
+    return {
+        repeat,
+        retargetAttack: (targetId: string, previous: boolean) =>
+            retarget({ kind: 'attack', targetId }, controls.action(), { previous }),
     }
 }
 
@@ -182,7 +227,7 @@ function repeatAction(
     state: GestureState,
     index: number,
     binding: HotbarBinding,
-    prayerFocusId: string | undefined,
+    props: HotbarProps,
     attack?: AttackAction | null
 ): CharacterAutoAction | undefined {
     const previous = state.previous
@@ -193,7 +238,7 @@ function repeatAction(
         attack === null
     )
         return undefined
-    return attack ?? plainAction(previous.action, prayerFocusId)
+    return attack ?? plainAction(previous.action, props)
 }
 function attackTargetKey(action: CharacterAutoAction | undefined): string | undefined {
     if (action?.kind !== 'attack') return undefined
@@ -250,10 +295,10 @@ function sameRepeat(
 /** Vue wraps local gesture state; commands stay plain serializable messages. */
 function plainAction(
     action: CharacterAutoAction,
-    prayerFocusId: string | undefined
+    { prayerFocusId, prayerFocusGrave }: HotbarProps
 ): CharacterAutoAction {
     if (isTriagePrayer(action))
-        return { ...action, targeting: prayerTriageTargeting(prayerFocusId) }
+        return { ...action, targeting: prayerTriageTargeting(prayerFocusId, prayerFocusGrave) }
     if (action.kind === 'prayer')
         return {
             kind: 'prayer',

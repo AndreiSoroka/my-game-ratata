@@ -7,6 +7,7 @@ import type {
 import {
     allowedMode,
     availableActor as available,
+    canBeginTargetControl,
     reachedTarget,
     visibleTarget,
 } from './autoActionTargets'
@@ -24,6 +25,7 @@ import {
     clearCharacterRoute,
     snapshotCharacterRoute,
 } from './characterRoute'
+import { findAttackApproachPath } from './characterSpacing'
 import type { ControlWorld } from './controlWorld'
 import { findActorPath } from './doorNavigation'
 import {
@@ -90,44 +92,30 @@ export function setCharacterControl(
         )
     }
     if (command.type === 'set_prayer_focus') {
-        setAutoPrayerFocus(actor, command.targetId)
+        setAutoPrayerFocus(actor, command)
         return true
     }
     if (command.type === 'cancel_control' || command.targetId === null) {
         cancelCharacterControl(actor)
         return true
     }
-    return setTargetControl(
-        actor,
-        { ...command, targetId: command.targetId },
-        world,
-        now
-    )
+    return setTargetControl(actor, command.targetId, command.type, world, now)
 }
 function setTargetControl(
     actor: GameCharacter,
-    command: Extract<
-        CharacterControlCommand,
-        { type: 'auto_attack' | 'follow' }
-    > & { targetId: string },
+    targetId: string,
+    type: 'auto_attack' | 'follow',
     world: ControlWorld,
     now: number
 ): boolean {
-    const target = world.getCharacter(command.targetId)
+    const target = world.getCharacter(targetId)
     const navigation = world.navigationFor(actor)
-    const mode = command.type === 'auto_attack' ? 'attack' : 'follow'
-    if (
-        !available(actor, now) ||
-        target === undefined ||
-        !available(target) ||
-        actor.id === target.id ||
-        !visibleTarget(actor, target, { navigation, now }) ||
-        !allowedMode(actor, target, mode, now)
-    ) {
+    const mode = type === 'auto_attack' ? 'attack' : 'follow'
+    if (!canBeginTargetControl(actor, target, mode, { navigation, now })) {
         return false
     }
     if (mode === 'attack') {
-        prepareComboTarget(actor, command.targetId)
+        prepareComboTarget(actor, targetId)
     }
     cancelCharacterControl(actor)
     actor.clearPath()
@@ -209,7 +197,14 @@ function advanceTargetControl(
             world.requestAttack(actor, now, target.id)
         }
     } else {
-        plan(actor, target.position, state, navigation, now)
+        plan(
+            actor,
+            target.position,
+            state,
+            navigation,
+            now,
+            state.mode === 'attack'
+        )
     }
     return true
 }
@@ -294,11 +289,16 @@ function plan(
     point: Vector2,
     state: ControlState,
     navigation: NavigationService,
-    now: number
+    now: number,
+    attacking = false
 ): void {
     if (now - state.lastPlanAt < 300) {
         return
     }
     state.lastPlanAt = now
-    actor.setPath(findActorPath(navigation, actor, point))
+    actor.setPath(
+        attacking
+            ? findAttackApproachPath(actor, { position: point }, navigation)
+            : findActorPath(navigation, actor, point)
+    )
 }

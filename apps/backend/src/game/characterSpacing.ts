@@ -2,9 +2,10 @@ import type { Vector2 } from '@my-game-ratata/contracts'
 
 import type { CompanionWorld } from './agentDecisions'
 import type { GameCharacter } from './character'
+import { buildAttackZones, isInZones } from './combatGeometry'
 import { available } from './crimeRules'
 import { findActorPath } from './doorNavigation'
-import { distance, normalize } from './math'
+import { distance, normalize, resolveFacing } from './math'
 import type { NavigationService } from './navigation'
 
 export const characterClearance = 16
@@ -82,7 +83,7 @@ export function findStandingApproach(
     const path = pathToStandingPlace(
         actor,
         target.position,
-        range,
+        [characterClearance + 1, stepAsideDistance, range - 1],
         navigation,
         canStand
     )
@@ -91,18 +92,53 @@ export function findStandingApproach(
         : { kind: 'approaching', path }
 }
 
+/** A nearby attack position uses the same reach and sight as a real swing. */
+export function findAttackApproachPath(
+    actor: GameCharacter,
+    target: Pick<GameCharacter, 'position'>,
+    navigation: NavigationService
+): Vector2[] {
+    if (actor.config.basicAttackKind !== 'melee') {
+        return findActorPath(navigation, actor, target.position)
+    }
+    const tileSize = navigation.grid.tileWidth
+    const path = pathToStandingPlace(
+        actor,
+        target.position,
+        [tileSize * 0.75, tileSize * 0.5],
+        navigation,
+        (point) =>
+            distance(point, target.position) > tileSize / 4 &&
+            !navigation.isSolidTile(navigation.worldToTile(point)) &&
+            navigation.hasLineOfSight(point, target.position) &&
+            isInZones(
+                target,
+                buildAttackZones(
+                    actor,
+                    tileSize,
+                    point,
+                    resolveFacing(
+                        {
+                            x: target.position.x - point.x,
+                            y: target.position.y - point.y,
+                        },
+                        actor.facing
+                    )
+                )
+            )
+    )
+    // Sharing a tile is valid when there is no reachable place beside the target.
+    return path ?? findActorPath(navigation, actor, target.position)
+}
+
 function pathToStandingPlace(
     actor: GameCharacter,
     center: Vector2,
-    range: number,
+    radii: readonly number[],
     navigation: NavigationService,
     canStand: (point: Vector2) => boolean
 ): Vector2[] | undefined {
-    const candidates = [
-        characterClearance + 1,
-        stepAsideDistance,
-        range - 1,
-    ].flatMap((radius) =>
+    const candidates = radii.flatMap((radius) =>
         standingDirections.map((direction) => offset(center, direction, radius))
     )
     candidates.sort(

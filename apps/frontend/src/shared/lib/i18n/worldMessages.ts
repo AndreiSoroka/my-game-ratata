@@ -4,6 +4,8 @@ export const worldMessages = {
     ...cartMessages,
     playerEffects: ['Эффекты игрока', 'Player effects'],
     playerVitals: ['Ресурсы игрока', 'Player vitals'],
+    targetVitals: ['Выбранная цель', 'Selected target'],
+    manualTarget: ['Выбрано вручную', 'Manually selected'],
     acceptInvitation: ['Принять приглашение', 'Accept invitation'],
     actionCooldown: ['Восстановление: {seconds} с', 'Cooldown: {seconds} s'],
     activeEffects: ['Активные эффекты', 'Active effects'],

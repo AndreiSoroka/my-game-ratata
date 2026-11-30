@@ -4,8 +4,10 @@ import {
     isMotherPrayer,
     type PrayerAbilityId,
     type PrayerActionId,
+    type PrayerIntent,
     type PrayerMode,
     prayerSchoolId,
+    type PrayerTargeting,
 } from './abilities'
 import {
     type CreatureType,
@@ -31,6 +33,47 @@ export const ROAD_PRAYER_RULES = {
     dashDiscountDurationMs: 8_000,
     bardAreaMultiplier: 2,
 } as const
+
+export interface MotherPrayerCandidate {
+    kind: Exclude<PrayerMode, 'devotion'>
+    id: string
+}
+
+/** Callers supply eligible candidates in their support and distance order. */
+export function chooseMotherPrayerPriority(
+    candidates: readonly MotherPrayerCandidate[],
+    targeting: PrayerTargeting,
+    options: { canHarm: boolean; automatic: boolean }
+): PrayerIntent {
+    const preferred = candidates.find((candidate) =>
+        candidate.kind === 'purify_grave'
+            ? candidate.id === targeting.preferredGrave?.id
+            : isPrayerHelp(candidate) &&
+              candidate.id === targeting.preferredTargetId
+    )
+    const target =
+        preferred ??
+        candidates.find(isPrayerHelp) ??
+        (options.canHarm
+            ? candidates.find(({ kind }) => kind === 'harm')
+            : undefined) ??
+        candidates.find(({ kind }) => kind === 'purify_grave') ??
+        (options.automatic
+            ? undefined
+            : candidates.find(({ kind }) => kind === 'ward'))
+    return target === undefined ? { mode: 'devotion' } : priorityIntent(target)
+}
+
+function isPrayerHelp({ kind }: MotherPrayerCandidate): boolean {
+    return kind === 'restore' || kind === 'revive'
+}
+
+function priorityIntent({ kind, id }: MotherPrayerCandidate): PrayerIntent {
+    if (kind === 'purify_grave') {
+        return { mode: kind, target: { kind: 'grave', id } }
+    }
+    return kind === 'harm' ? { mode: kind } : { mode: kind, targetId: id }
+}
 
 export function prayerManaCost(
     mode: PrayerMode,

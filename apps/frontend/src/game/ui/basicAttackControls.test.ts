@@ -107,7 +107,7 @@ it.each(['enemy', 'dummy'])(
     }
 )
 
-it('replaces a manually selected farther enemy and queues the single attack during cooldown', async () => {
+it('preserves a manually selected farther enemy and queues the single attack during cooldown', async () => {
     const player = characterFixture('self', {
         cooldowns: { attackMsLeft: 200, respawnMsLeft: 0, stunMsLeft: 0 },
     })
@@ -120,10 +120,11 @@ it('replaces a manually selected farther enemy and queues the single attack duri
         send.mockClear()
         pressCombatKey('Digit1')
         await wrapper.vm.$nextTick()
-        expect(wrapper.vm.selectedId).toBe(near.id)
-        expect(highlight).toHaveBeenLastCalledWith(expect.objectContaining({ id: near.id }))
-        expect(send.mock.calls).toEqual([[oneAttack(near.id)]])
-        expect(attacks()).toEqual([oneAttack(near.id)])
+        expect(wrapper.vm.selectedId).toBe(far.id)
+        expect(wrapper.vm.targetStatus?.source).toBe('manual')
+        expect(highlight).toHaveBeenLastCalledWith(expect.objectContaining({ id: far.id }))
+        expect(send.mock.calls).toEqual([[oneAttack(far.id)]])
+        expect(attacks()).toEqual([oneAttack(far.id)])
     } finally {
         wrapper.unmount()
     }
@@ -156,6 +157,7 @@ it.each(['self', 'friend', 'grave', 'object'] as const)(
             expect(button.attributes('aria-disabled')).toBe('false')
             await clickWithPointer(button.element)
             expect(wrapper.vm.selectedId).toBe(enemy.id)
+            expect(wrapper.vm.targetStatus?.source).toBe('attack')
             expect(send.mock.calls).toEqual([[{ type: 'attack', targetId: enemy.id }]])
         } finally {
             wrapper.unmount()
@@ -218,6 +220,25 @@ it('keeps focus on a chosen training dummy when no real hostile qualifies', asyn
         pressCombatKey('Digit1')
         expect(wrapper.vm.selectedId).toBe(chosen.id)
         expect(attacks()).toEqual([oneAttack(chosen.id)])
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it('keeps an automatically acquired dummy across three presses before the hotbar renders', async () => {
+    const dummy = characterFixture('dummy', {
+        trainingTarget: { areaId: 'yard' },
+        position: { x: 48, y: 0 },
+    })
+    const { attacks, wrapper } = mountCombatOverlay(characterFixture('self'), [dummy])
+    try {
+        pressCombatKey('Digit1')
+        pressCombatKey('Digit1')
+        pressCombatKey('Digit1')
+        expect(attacks()).toEqual([oneAttack(dummy.id), repeatingAttack(dummy.id)])
+        await wrapper.vm.$nextTick()
+        expect(wrapper.vm.selectedId).toBe(dummy.id)
+        expect(wrapper.get('[aria-label="Автоповтор"]').text()).toBe('↻')
     } finally {
         wrapper.unmount()
     }
@@ -312,6 +333,41 @@ it('switches an active repeat to a nearer target with one command and no extra a
         await wrapper.setProps({ player: repeatingPlayer(player, second.id) })
         pressCombatKey('Digit1')
         expect(send.mock.calls).toEqual([[repeatingAttack(second.id)]])
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it('retargets an active repeat to a manually selected enemy and preserves manual focus on rejection', async () => {
+    const previous = hostileAt('manual', 64)
+    const requested = hostileAt('requested', 32)
+    const player = repeatingPlayer(characterFixture('self'), previous.id)
+    const { send, wrapper } = mountCombatOverlay(player, [previous, requested])
+    try {
+        expect(wrapper.vm.select(previous.id)).toBe(true)
+        await wrapper.vm.$nextTick()
+        await wrapper.setProps({ player: repeatingPlayer(player, previous.id) })
+        send.mockClear()
+        expect(wrapper.vm.select(requested.id)).toBe(true)
+        await wrapper.vm.$nextTick()
+        expect(send).toHaveBeenCalledExactlyOnceWith(repeatingAttack(requested.id))
+        expect(wrapper.vm.targetStatus).toMatchObject({
+            key: `character:${requested.id}`,
+            source: 'manual',
+        })
+        wrapper.vm.receive({
+            kind: 'notice',
+            actorId: player.id,
+            ...authoredPhrase('combat.actionTargetUnavailable', {
+                requestedTargetId: requested.id,
+            }),
+        })
+        await wrapper.vm.$nextTick()
+        expect(wrapper.vm.targetStatus).toMatchObject({
+            key: `character:${previous.id}`,
+            source: 'manual',
+        })
+        expect(wrapper.get('[aria-label="Автоповтор"]').text()).toBe('↻')
     } finally {
         wrapper.unmount()
     }

@@ -7,6 +7,7 @@ import {
     type AuthoredTextKey,
     type DoorState,
     type LocalizedMessage,
+    worldLandmarkNameMessage,
     type WorldObjectBounds,
     type WorldObjectKind,
     worldSignMessages,
@@ -170,6 +171,11 @@ const objectNames: Readonly<Partial<Record<string, AuthoredTextKey>>> = {
     'Вода у берега': 'world.pond',
     'Колокол памяти': 'world.bell',
     'Дверь дома': 'world.door',
+    'Дом травницы': 'world.herbalistHouse',
+    'Дом пекаря': 'world.bakerHouse',
+    'Дом картографа': 'world.cartographerHouse',
+    'Дом ткача': 'world.weaverHouse',
+    'Фермерский амбар': 'world.farmBarn',
     Печь: 'world.furnace',
 }
 
@@ -183,10 +189,8 @@ function worldObjectPresentation(
         return { nameMessage: authoredMessage('world.questBoard') }
     }
     if (object.type !== 'sign') {
-        const key = Object.hasOwn(objectNames, name)
-            ? objectNames[name]
-            : undefined
-        return key === undefined ? {} : { nameMessage: authoredMessage(key) }
+        const nameMessage = worldObjectNameMessage(object.type, name)
+        return nameMessage === undefined ? {} : { nameMessage }
     }
     const nameKey = propertyValue(object, 'nameMessageKey')
     const textKey = propertyValue(object, 'textMessageKey')
@@ -199,6 +203,14 @@ function worldObjectPresentation(
         return { nameMessage: { key: nameKey }, textMessage: { key: textKey } }
     }
     return worldSignPresentation(locationId, name, text)
+}
+
+function worldObjectNameMessage(type: string, name: string) {
+    const key = Object.hasOwn(objectNames, name) ? objectNames[name] : undefined
+    if (key !== undefined) {
+        return authoredMessage(key)
+    }
+    return type === 'door' ? worldLandmarkNameMessage(name) : undefined
 }
 
 export function readWorldContainers(

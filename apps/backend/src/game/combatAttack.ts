@@ -35,7 +35,7 @@ import {
     effectiveAttackEnergyCost,
     effectiveAttackPhases,
 } from './effectiveParameters'
-import { moveToward } from './math'
+import { distance, moveToward } from './math'
 import { recordPaidResources } from './resourcePractice'
 
 export function attemptAttack(context: AttackContext): GameEventPayload[] {
@@ -66,6 +66,10 @@ export function attemptAttack(context: AttackContext): GameEventPayload[] {
                 resourceSpends: recordPaidResources(actor, before),
                 targetId: context.targetId,
                 target: context.target,
+                closeContactRadius: closeContactRadius(
+                    context,
+                    context.targets.find(({ id }) => id === context.targetId)
+                ),
                 canStun: spend.canStun,
                 weaponAttack: true,
                 delivery: 'melee_physical',
@@ -168,6 +172,10 @@ function payAbilityAttack(
             resourceSpends: recordPaidResources(actor, before),
             targetId: context.targetId,
             target: context.target,
+            closeContactRadius:
+                id === 'skeleton_strike'
+                    ? closeContactRadius(context, selected)
+                    : undefined,
             ...(arrow === undefined ? {} : { arrow }),
             ...(sparkPath === undefined ? {} : { sparkPath }),
             abilityId: id,
@@ -192,6 +200,18 @@ function payAbilityAttack(
         event.durationMs = definition.windupMs
     }
     return event
+}
+
+function closeContactRadius(
+    { actor, targetId, tileSize }: AttackContext,
+    target: GameCharacter | undefined
+): number | undefined {
+    const radius = tileSize / 4
+    return targetId !== undefined &&
+        target !== undefined &&
+        distance(actor.position, target.position) <= radius
+        ? radius
+        : undefined
 }
 
 function startSparkPath(

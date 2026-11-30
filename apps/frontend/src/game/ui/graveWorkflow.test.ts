@@ -139,7 +139,7 @@ describe('grave selection and hotbar', () => {
             wrapper.unmount()
         }
     })
-    it('ordinary prayer pins an available nearby grave and keeps explicit selection stable', async () => {
+    it('uses adaptive prayer for nearby graves and passes an explicit grave as a preference', async () => {
         const { wrapper, grave, sendCommand } = fixture(true)
         try {
             await wrapper.setProps({ nearbyTargetKey: `grave:${grave.id}` })
@@ -147,7 +147,7 @@ describe('grave selection and hotbar', () => {
             expect(sendCommand).toHaveBeenLastCalledWith({
                 type: 'use_ability',
                 abilityId: 'pray',
-                intent: { mode: 'purify_grave', target: { kind: 'grave', id: grave.id } },
+                targeting: { mode: 'triage' },
             })
             wrapper.vm.selectGrave(grave.id)
             await flushPromises()
@@ -155,7 +155,7 @@ describe('grave selection and hotbar', () => {
             expect(sendCommand).toHaveBeenLastCalledWith({
                 type: 'use_ability',
                 abilityId: 'pray',
-                intent: { mode: 'purify_grave', target: { kind: 'grave', id: grave.id } },
+                targeting: { mode: 'triage', preferredGrave: { kind: 'grave', id: grave.id } },
             })
         } finally {
             wrapper.unmount()

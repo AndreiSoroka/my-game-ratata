@@ -27,7 +27,7 @@ describe('mob controller behavior', () => {
         )
 
         expect(skeleton.remainingPath()).toEqual([])
-        expect(requestAttack).toHaveBeenCalledWith(skeleton, now)
+        expect(requestAttack).toHaveBeenCalledWith(skeleton, now, player.id)
     })
 
     it('makes slime flee at low hp when the target is not in melee range', () => {

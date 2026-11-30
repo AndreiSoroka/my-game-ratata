@@ -4,6 +4,7 @@ import {
     type ClientMessage,
     type PartyMemberSnapshot,
     type ProjectilePath,
+    type WorldCombatTarget,
     type WorldGraveSnapshot,
 } from '@my-game-ratata/contracts'
 import { computed, nextTick, ref, watch } from 'vue'
@@ -29,6 +30,7 @@ const props = defineProps<{
     player: CharacterSnapshot
     target?: CharacterSnapshot
     prayerFocusId?: string
+    prayerFocusGrave?: WorldCombatTarget
     partyMembers?: readonly PartyMemberSnapshot[]
     grave?: WorldGraveSnapshot
     approachGrave?: boolean
@@ -48,7 +50,7 @@ const emit = defineEmits<{
     plant: []
     previewChange: [preview: PrayerPreviewHighlight | undefined]
     shotPreviewChange: [path: ProjectilePath | undefined]
-    restoreAttackSelection: [key: string]
+    restoreAttackSelection: [key: string, manual?: boolean]
 }>()
 const {
     bindings,
@@ -69,6 +71,7 @@ const {
     renewsTarget,
     hasPendingAttack,
     keepAttackSelection,
+    retargetAttack,
     loseAttackRetarget,
     rejectAttackRetarget,
 } = useHotbarActions(props, emit)
@@ -174,6 +177,7 @@ defineExpose({
     renewsTarget,
     hasPendingAttack,
     keepAttackSelection,
+    retargetAttack,
     loseAttackRetarget,
     rejectAttackRetarget,
 })

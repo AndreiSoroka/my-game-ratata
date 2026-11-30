@@ -55,7 +55,7 @@ export function requestNpcAttack(
     target: GameCharacter,
     world: NpcAbilityWorld,
     now: number,
-    explicitTarget = false
+    explicitTarget = actor.archetype === 'skeleton'
 ): void {
     if (actorRefusesCombat(actor)) {
         return

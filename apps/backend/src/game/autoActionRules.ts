@@ -6,7 +6,7 @@ import {
     type PrayerTargeting,
 } from '@my-game-ratata/contracts'
 
-type CombatAction = Exclude<
+export type CombatAction = Exclude<
     CharacterAutoAction,
     { kind: 'gather' | 'plant_tree' }
 >
@@ -133,7 +133,7 @@ function priorityPrayerStatus(
         actor,
         context,
         action.abilityId,
-        action.targeting.preferredTargetId,
+        action.targeting,
         { automatic: true }
     )
     if (intent.mode === 'devotion') {

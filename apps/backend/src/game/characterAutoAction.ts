@@ -2,20 +2,25 @@ import type {
     AbilityClientMessage,
     AutoActionWaiting,
     CharacterAutoAction,
+    CharacterControlCommand,
     CharacterControlSnapshot,
 } from '@my-game-ratata/contracts'
 
 import { handleAbilityCommand } from './abilityCommands'
 import type { AbilityContext } from './abilityContext'
+import { sameCombatAction } from './autoActionIdentity'
 import {
     autoActionStatus,
     autoTargetId,
     canRunAutoAction,
+    type CombatAction,
     isRepeatedAttack,
 } from './autoActionRules'
 import { autoWorldTarget } from './autoActionWorldTargets'
 import type { GameCharacter } from './character'
 import type { ControlWorld } from './characterControl'
+import { findAttackApproachPath } from './characterSpacing'
+import { manualMovementPreemptsAttack } from './combatMovement'
 import { findActorPath } from './doorNavigation'
 import {
     advanceForestAction,
@@ -24,11 +29,6 @@ import {
     setForestAction,
     snapshotForestAction,
 } from './forestAutoAction'
-
-type CombatAction = Exclude<
-    CharacterAutoAction,
-    { kind: 'gather' | 'plant_tree' }
->
 
 interface AutomaticActionState {
     action: CombatAction
@@ -59,17 +59,18 @@ export function clearAutoAction(actor: GameCharacter): boolean {
 }
 export function setAutoPrayerFocus(
     actor: GameCharacter,
-    targetId: string | null
+    command: Extract<CharacterControlCommand, { type: 'set_prayer_focus' }>
 ): void {
     const action = actions.get(actor)?.action
     if (action === undefined || !('targeting' in action)) {
         return
     }
-    if (targetId === null) {
-        delete action.targeting.preferredTargetId
-    } else {
-        action.targeting.preferredTargetId = targetId
-    }
+    action.targeting =
+        command.target !== undefined
+            ? { mode: 'triage', preferredGrave: command.target }
+            : command.targetId === null
+              ? { mode: 'triage' }
+              : { mode: 'triage', preferredTargetId: command.targetId }
 }
 function replaceCombatAction(
     actor: GameCharacter,
@@ -116,56 +117,6 @@ function startAutoAction(actor: GameCharacter, action: CombatAction): void {
     })
     actor.clearPath()
     actor.setMoveInput({ x: 0, y: 0 })
-}
-
-function sameCombatAction(current: CombatAction, next: CombatAction): boolean {
-    switch (current.kind) {
-        case 'attack':
-            return (
-                next.kind === 'attack' &&
-                current.once === next.once &&
-                sameActionTarget(current, next)
-            )
-        case 'ability':
-            return (
-                next.kind === 'ability' &&
-                current.abilityId === next.abilityId &&
-                sameActionTarget(current, next)
-            )
-        case 'prayer':
-            return next.kind === 'prayer' && samePrayerAction(current, next)
-    }
-}
-
-type PrayerAction = Extract<CombatAction, { kind: 'prayer' }>
-function samePrayerAction(current: PrayerAction, next: PrayerAction): boolean {
-    if ((current.abilityId ?? 'pray') !== (next.abilityId ?? 'pray')) {
-        return false
-    }
-    if ('targeting' in current) {
-        return (
-            'targeting' in next &&
-            current.targeting.preferredTargetId ===
-                next.targeting.preferredTargetId
-        )
-    }
-    return (
-        'intent' in next &&
-        current.intent.mode === next.intent.mode &&
-        sameActionTarget(current.intent, next.intent)
-    )
-}
-
-type ActionTarget = Pick<
-    Extract<CombatAction, { kind: 'ability' }>,
-    'targetId' | 'target'
->
-function sameActionTarget(current: ActionTarget, next: ActionTarget): boolean {
-    return (
-        current.targetId === next.targetId &&
-        current.target?.kind === next.target?.kind &&
-        current.target?.id === next.target?.id
-    )
 }
 
 export function advanceAutoAction(
@@ -270,7 +221,10 @@ function approach(
         return true
     }
     state.lastPlanAt = now
-    const path = findActorPath(context.navigation, actor, target.position)
+    const path =
+        reference === undefined && state.action.kind === 'attack'
+            ? findAttackApproachPath(actor, target, context.navigation)
+            : findActorPath(context.navigation, actor, target.position)
     actor.setPath(path)
     if (
         path.length === 0 &&
@@ -301,5 +255,8 @@ export function replaceAutoAction(
         cancel()
         return action === null || setForestAction(actor, action, world, now)
     }
-    return replaceCombatAction(actor, action, world, now, cancel)
+    return (
+        (action.kind !== 'attack' || !manualMovementPreemptsAttack(actor)) &&
+        replaceCombatAction(actor, action, world, now, cancel)
+    )
 }

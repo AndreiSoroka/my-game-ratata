@@ -141,7 +141,11 @@ function characterContacts(
                 attack.targetId === undefined ||
                 target.id === attack.targetId) &&
             legalContactTarget(context, attack, target, area) &&
-            isInAttackGeometry(target.position, geometry)
+            (isInAttackGeometry(target.position, geometry) ||
+                (attack.closeContactRadius !== undefined &&
+                    target.id === attack.targetId &&
+                    distance(actor.position, target.position) <=
+                        attack.closeContactRadius))
     )
     candidates.sort(
         (a, b) => distance(origin, a.position) - distance(origin, b.position)

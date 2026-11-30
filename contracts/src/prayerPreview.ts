@@ -96,6 +96,9 @@ function previewManaCost(
     targetCount: number
 ): number {
     if (mode === 'devotion') {
+        if (context.options.automatic === true && isTriagePreview(context)) {
+            return 0
+        }
         return context.parameters.hasAuras === true ||
             (context.parameters.cost?.healingManaFraction ?? 0) > 0
             ? context.parameters.manaCost

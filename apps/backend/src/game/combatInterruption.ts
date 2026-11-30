@@ -2,8 +2,41 @@ import type { GameEventPayload } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import type { PendingAttackHit } from './characterState'
+import { movementInputLocked } from './combatMovement'
 
 const interruptedCasts = new WeakMap<GameCharacter, GameEventPayload[]>()
+
+/** Moving before contact spends the committed swing and releases its movement lock. */
+export function cancelBasicMeleeWindup(
+    actor: GameCharacter,
+    now: number
+): void {
+    const { pendingAttack: attack } = actor
+    const action = actor.combat.action
+    if (
+        attack?.origin !== 'basic' ||
+        attack.delivery !== 'melee_physical' ||
+        attack.abilityId !== undefined ||
+        attack.hitAt <= now ||
+        action === undefined ||
+        action.id !== attack.actionId ||
+        actor.stunUntil > now ||
+        movementInputLocked(actor)
+    ) {
+        return
+    }
+    actor.clearPendingAttackHit()
+    delete actor.combat.action
+    actor.attackZones = []
+    actor.attackZoneUntil = 0
+    if (actor.actionLockUntil === action.movementAt) {
+        actor.actionLockUntil = now
+    }
+    if (actor.animationAction === 'attack') {
+        actor.animationUntil = now
+        actor.setAnimation('idle', now)
+    }
+}
 
 export function sparkPhaseEvent(
     actor: GameCharacter,

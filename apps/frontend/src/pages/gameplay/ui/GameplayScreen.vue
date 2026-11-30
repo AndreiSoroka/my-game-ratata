@@ -117,6 +117,7 @@ function interact(command: ClientMessage): void {
                 <InventoryHud
                     :snapshot="snapshot"
                     :player="localCharacter"
+                    :target-status="gameplay?.targetStatus"
                     :inventory-open="inventoryOpen"
                     @open-menu="gameMenu.show"
                     @close-inventory="dismissInventory"

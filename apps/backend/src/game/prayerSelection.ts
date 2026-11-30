@@ -1,5 +1,6 @@
 import {
     ASH_RULES,
+    chooseMotherPrayerPriority,
     isMotherPrayer,
     type MotherPrayerActionId,
     type PrayerActionId,
@@ -7,6 +8,7 @@ import {
     prayerManaCost,
     type PrayerParametersSnapshot,
     type PrayerPreview,
+    type PrayerTargeting,
 } from '@my-game-ratata/contracts'
 
 import type { AbilityContext } from './abilityContext'
@@ -35,28 +37,18 @@ export function resolveMotherPrayerPriority(
     actor: GameCharacter,
     context: AbilityContext,
     abilityId: MotherPrayerActionId,
-    preferredTargetId?: string,
+    targeting: PrayerTargeting,
     options: { automatic?: boolean } = {}
 ): PrayerIntent {
-    const candidates = motherPrayerCandidates(actor, context, abilityId, true)
-    const help = candidates.filter(
-        (target) => target.kind === 'revive' || target.kind === 'restore'
+    return chooseMotherPrayerPriority(
+        motherPrayerCandidates(actor, context, abilityId, true),
+        targeting,
+        { canHarm: canUseCombat(actor), automatic: options.automatic === true }
     )
-    const preferred = help.find((target) => target.id === preferredTargetId)
-    const target = preferred ?? help[0]
-    if (target?.kind === 'restore' || target?.kind === 'revive') {
-        return { mode: target.kind, targetId: target.id }
-    }
-    if (
-        canUseCombat(actor) &&
-        candidates.some((target) => target.kind === 'harm')
-    ) {
-        return { mode: 'harm' }
-    }
-    const ward = candidates.find((target) => target.kind === 'ward')
-    return options.automatic === true || ward === undefined
-        ? { mode: 'devotion' }
-        : { mode: 'ward', targetId: ward.id }
+}
+
+function graveIntent(id: string): PrayerIntent {
+    return { mode: 'purify_grave', target: { kind: 'grave', id } }
 }
 
 export function resolvePrayerIntent(
@@ -80,10 +72,7 @@ export function resolvePrayerIntent(
         return target === undefined
             ? { mode: 'devotion' }
             : target.kind === 'purify_grave'
-              ? {
-                    mode: 'purify_grave',
-                    target: { kind: 'grave', id: target.id },
-                }
+              ? graveIntent(target.id)
               : { mode: target.kind, targetId: target.id }
     }
     const ordered = [...context.characters].sort((a, b) => {
@@ -218,7 +207,7 @@ function selectedPrayerIntent(
     abilityId: PrayerActionId
 ): PrayerIntent | undefined {
     if (isMotherPrayer(abilityId) && canPurifyGrave(actor, targetId, context)) {
-        return { mode: 'purify_grave', target: { kind: 'grave', id: targetId } }
+        return graveIntent(targetId)
     }
     if (isMotherPrayer(abilityId)) {
         const target = motherPrayerCandidates(actor, context, abilityId).find(

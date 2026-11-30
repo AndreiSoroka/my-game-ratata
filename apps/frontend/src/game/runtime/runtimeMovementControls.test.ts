@@ -62,6 +62,76 @@ describe('shared movement commands', () => {
         controls.keyDown(key('KeyC'))
         expect(send).toHaveBeenLastCalledWith({ type: 'movement_mode', mode: 'sneaking' })
     })
+})
+
+describe('stunned movement', () => {
+    it('suspends held movement during stun and resumes the remaining direction', () => {
+        const sent = vi.fn<(command: ClientMessage) => void>()
+        const controls = new RuntimeMovementControls((command) =>
+            sent(controls.prepareCommand(command))
+        )
+        const hero = characterFixture('hero')
+        controls.move('KeyW')
+        controls.observe({
+            ...hero,
+            cooldowns: { ...hero.cooldowns, stunMsLeft: 100 },
+        })
+        sent.mockClear()
+        expect(controls.manualAxis).toEqual({ x: 0, y: 0 })
+        controls.move('KeyD')
+        controls.keyUp('KeyW')
+        expect(sent).not.toHaveBeenCalled()
+        controls.observe(hero)
+        expect(sent).toHaveBeenCalledExactlyOnceWith({
+            type: 'move_input',
+            axis: { x: 1, y: 0 },
+        })
+    })
+    it.each(['release', 'focus loss', 'death'])(
+        'discards pre-stun movement after %s',
+        (interruption) => {
+            const sent = vi.fn<(command: ClientMessage) => void>()
+            const controls = new RuntimeMovementControls((command) =>
+                sent(controls.prepareCommand(command))
+            )
+            const hero = characterFixture('hero')
+            controls.move('KeyW')
+            controls.observe({
+                ...hero,
+                cooldowns: { ...hero.cooldowns, stunMsLeft: 100 },
+            })
+            sent.mockClear()
+            if (interruption === 'release') controls.prepareCommand({ type: 'release_input' })
+            if (interruption === 'death') controls.observe({ ...hero, alive: false })
+            controls.observe(hero, { canResume: () => interruption !== 'focus loss' })
+            expect(sent).not.toHaveBeenCalled()
+        }
+    )
+
+    it.each(['location', 'identity'] as const)(
+        'discards pre-stun movement when the %s changes before recovery',
+        (change) => {
+            const sent = vi.fn<(command: ClientMessage) => void>()
+            const controls = new RuntimeMovementControls((command) =>
+                sent(controls.prepareCommand(command))
+            )
+            const hero = characterFixture('hero')
+            const original = { locationId: 'map-2-2' }
+            controls.observe(hero, original)
+            controls.move('KeyW')
+            const stunned = { ...hero, cooldowns: { ...hero.cooldowns, stunMsLeft: 100 } }
+            controls.observe(stunned, original)
+            sent.mockClear()
+            const next = { locationId: change === 'location' ? 'map-2-3' : original.locationId }
+            const current = { ...stunned, id: change === 'identity' ? 'next-hero' : hero.id }
+            controls.observe(current, next)
+            controls.observe({ ...current, cooldowns: hero.cooldowns }, next)
+            expect(sent).not.toHaveBeenCalled()
+        }
+    )
+})
+
+describe('movement modes', () => {
     it('cancels committed movement on release and preserves a selected sneak mode', () => {
         const send = vi.fn<(command: ClientMessage) => void>()
         const controls = new RuntimeMovementControls(send)

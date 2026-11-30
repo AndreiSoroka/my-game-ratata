@@ -109,6 +109,21 @@ const landmarks = {
     },
 } satisfies Record<string, Content>
 
+const landmarkNameKeys = new Map(
+    Object.entries(landmarks).map(([id, { name }]) => [
+        name[0],
+        `authored.sign.${id}.name`,
+    ])
+)
+
+/** Building entrances and signs use the same authored name for each landmark. */
+export function worldLandmarkNameMessage(
+    name: string
+): LocalizedMessage | undefined {
+    const key = landmarkNameKeys.get(name)
+    return key === undefined ? undefined : { key }
+}
+
 const legacyText = {
     city: [
         'Савва торгует к югу от площади, Арен учит магии на северо-востоке.',

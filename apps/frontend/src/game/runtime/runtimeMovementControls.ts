@@ -13,6 +13,16 @@ interface StopPresentation {
     cancelStop: () => void
 }
 
+interface MovementObservation {
+    locationId?: string | undefined
+    canResume?: () => boolean
+}
+
+interface MovementScope {
+    playerId: string | undefined
+    locationId: string | undefined
+}
+
 const replacementMovementCommands = new Set<ClientMessage['type']>([
     'move_to',
     'release_input',
@@ -27,7 +37,9 @@ export class RuntimeMovementControls {
     private lastAxis: Vector2 = { x: 0, y: 0 }
     private stopRequestId = 0
     private sneaking = false
-    private disrupted = false
+    private dead = false
+    private stunned = false
+    private scope: MovementScope | undefined
     private walkingPrayer = false
 
     public constructor(private readonly send: (command: ClientMessage) => void) {}
@@ -49,13 +61,38 @@ export class RuntimeMovementControls {
         return true
     }
 
-    public observe(player: CharacterSnapshot | undefined): boolean {
-        const disrupted = player !== undefined && (!player.alive || player.cooldowns.stunMsLeft > 0)
-        const started = disrupted && !this.disrupted
-        this.disrupted = disrupted
+    public observe(
+        player: CharacterSnapshot | undefined,
+        observation?: MovementObservation
+    ): boolean {
+        const dead = player?.alive === false
+        const died = dead && !this.dead
+        this.dead = dead
+        this.observeStun(player, observation)
         this.walkingPrayer = player?.abilities?.casting?.walkWhileCasting === true
-        if (player?.movement?.dashing || disrupted || this.walkingPrayer) this.sneaking = false
-        return started
+        if (player?.movement?.dashing || dead || this.stunned || this.walkingPrayer)
+            this.sneaking = false
+        return died
+    }
+
+    private observeScope(playerId: string | undefined, locationId: string | undefined): void {
+        const previous = this.scope
+        if (previous?.playerId === playerId && previous?.locationId === locationId) return
+        if (previous && this.stunned) this.pressedKeys.clear()
+        this.scope = { playerId, locationId }
+    }
+
+    private observeStun(
+        player: CharacterSnapshot | undefined,
+        { locationId, canResume }: MovementObservation = {}
+    ): void {
+        this.observeScope(player?.id, locationId)
+        const stunned = player?.alive === true && player.cooldowns.stunMsLeft > 0
+        if (stunned === this.stunned) return
+        this.stunned = stunned
+        if (stunned) this.lastAxis = { x: 0, y: 0 }
+        else if (player?.alive && (canResume?.() ?? true)) this.flush()
+        else this.pressedKeys.clear()
     }
 
     public acceptMode(mode: MovementMode): void {
@@ -63,6 +100,7 @@ export class RuntimeMovementControls {
     }
 
     public move(code: string): void {
+        if (this.dead) return
         this.pressedKeys.add(code)
         this.flush()
     }
@@ -112,6 +150,7 @@ export class RuntimeMovementControls {
     }
 
     private flush(): void {
+        if (this.stunned || this.dead) return
         const axis = axisFromKeys(this.pressedKeys)
         if (axis.x !== this.lastAxis.x || axis.y !== this.lastAxis.y)
             this.send({ axis, type: 'move_input' })

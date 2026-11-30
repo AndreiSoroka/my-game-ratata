@@ -9,7 +9,6 @@ import {
     type LearnAbilityId,
     type MotherPrayerActionId,
     type PrayerActionId,
-    type PrayerTargeting,
 } from '@my-game-ratata/contracts'
 
 import { parseAshRite } from './ashRiteCommands'
@@ -76,18 +75,26 @@ function parseTargetedPrayer(
         return undefined
     }
     const targeting = value as Record<string, unknown>
-    const preferredTargetId = targeting['preferredTargetId']
-    if (
-        targeting['mode'] !== 'triage' ||
-        (preferredTargetId !== undefined && !validId(preferredTargetId))
-    ) {
+    if (targeting['mode'] !== 'triage') {
         return undefined
     }
-    const selection: PrayerTargeting = { mode: 'triage' }
-    if (preferredTargetId !== undefined) {
-        selection.preferredTargetId = preferredTargetId
+    const preference = parseCombatReference({
+        targetId: targeting['preferredTargetId'],
+        target: targeting['preferredGrave'],
+    })
+    if (preference === undefined) {
+        return undefined
     }
-    return { type: 'use_ability', abilityId, targeting: selection }
+    return {
+        type: 'use_ability',
+        abilityId,
+        targeting:
+            preference.target !== undefined
+                ? { mode: 'triage', preferredGrave: preference.target }
+                : preference.targetId !== undefined
+                  ? { mode: 'triage', preferredTargetId: preference.targetId }
+                  : { mode: 'triage' },
+    }
 }
 
 function parseLearnAbility(

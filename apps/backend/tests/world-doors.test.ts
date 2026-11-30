@@ -1,8 +1,10 @@
 import {
+    authoredMessages,
     CENTER_LOCATION_ID,
     type DoorAction,
     type GameEventPayload,
     type Vector2,
+    WORLD_LOCATION_DEFINITIONS,
 } from '@my-game-ratata/contracts'
 import { expect, it } from 'vitest'
 
@@ -13,13 +15,40 @@ import { findActorPath } from '../src/game/doorNavigation'
 import { parseClientMessage } from '../src/game/messages'
 import { advanceCharacter } from '../src/game/movement'
 import { NavigationService } from '../src/game/navigation'
-import type { WorldObjectDefinition } from '../src/game/worldObjectData'
+import {
+    loadWorldObjects,
+    type WorldObjectDefinition,
+} from '../src/game/worldObjectData'
 
 const doorway = { x: 48, y: 32, width: 16, height: 16 }
 const locked = { ...doorway, x: 80 }
 const outdoors = { x: 56, y: 56 }
 const indoors = { x: 56, y: 24 }
 const now = 10_000
+
+it('provides English names for the building entrances on authored maps', () => {
+    const mapIds = [...WORLD_LOCATION_DEFINITIONS.map(({ id }) => id), 'map1']
+    const names = mapIds
+        .flatMap(loadWorldObjects)
+        .filter(({ kind }) => kind === 'door')
+        .map(({ name, nameMessage }) => ({
+            name,
+            english:
+                nameMessage === undefined
+                    ? undefined
+                    : authoredMessages.en[nameMessage.key],
+        }))
+    expect(names).toContainEqual({
+        name: 'Часовня памяти',
+        english: 'Chapel of Memory',
+    })
+    expect(
+        names.filter(
+            ({ english }) =>
+                english === undefined || /\p{Script=Cyrillic}/u.test(english)
+        )
+    ).toEqual([])
+})
 
 function actor(
     id: string,

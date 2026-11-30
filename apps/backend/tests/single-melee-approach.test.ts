@@ -5,6 +5,7 @@ import {
     snapshotControl,
 } from '../src/game/characterControl'
 import { grantRetaliation } from '../src/game/crimeRelations'
+import { distance } from '../src/game/math'
 import { parseClientMessage } from '../src/game/messages'
 import type { GameRoom } from '../src/game/room'
 import { handleRoomControl } from '../src/game/roomControl'
@@ -74,6 +75,12 @@ it('approaches, waits for cooldown and commits one ordinary swing at low energy'
         waiting: 'range',
     })
     expect(f.actor.hasPath()).toBe(true)
+    const destination = f.actor.path.at(-1)
+    if (destination === undefined) {
+        throw new Error('Expected a melee approach destination')
+    }
+    expect(distance(destination, f.target.position)).toBeGreaterThan(4)
+    expect(distance(destination, f.target.position)).toBeLessThan(14.4)
     expect(f.events).toEqual([])
 
     f.target.position.x = 112

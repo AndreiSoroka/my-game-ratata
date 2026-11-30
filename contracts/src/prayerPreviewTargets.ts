@@ -1,5 +1,4 @@
 import { isMotherPrayer, type PrayerIntent } from './abilities'
-import { healthPercent } from './health'
 import type { CharacterSnapshot } from './index'
 import { affordableMotherPreview } from './prayerPreviewBudget'
 import {
@@ -9,6 +8,11 @@ import {
     nearbyGraves,
 } from './prayerPreviewEligibility'
 import { previewTargetLimit } from './prayerPreviewParameters'
+import {
+    type TriageGift,
+    triageGifts,
+    triageIntent,
+} from './prayerPreviewTriage'
 import type { PreviewContext, PreviewTarget } from './prayerPreviewTypes'
 export type { PrayerPreviewOptions, PreviewContext } from './prayerPreviewTypes'
 
@@ -58,57 +62,6 @@ function forcedSelfIntent(
         ? { mode: 'restore', targetId: context.player.id }
         : selected
 }
-type TriageGift = PreviewTarget & { mode: 'restore' | 'revive' }
-
-function triageGifts(context: PreviewContext): TriageGift[] {
-    const partyHp = new Map(
-        context.options.partyMembers?.map((member) => [
-            member.id,
-            member.hpPercent,
-        ])
-    )
-    const party = (target: CharacterSnapshot): boolean =>
-        target.id === context.player.id || partyHp.has(target.id)
-    const hp = (target: CharacterSnapshot): number =>
-        partyHp.get(target.id) ?? healthPercent(target.health)
-    const nearest = (a: CharacterSnapshot, b: CharacterSnapshot): number =>
-        distanceOrder(context, a, b)
-    const fallen = context.all
-        .filter((target) => eligibleGift(context, target, 'revive'))
-        .sort(nearest)
-    const wounded = context.all
-        .filter((target) => eligibleGift(context, target, 'restore'))
-        .sort((a, b) => {
-            const delta = hp(a) - hp(b)
-            return delta === 0 ? nearest(a, b) : delta
-        })
-    const orderedGifts = (inParty: boolean): TriageGift[] => [
-        ...fallen
-            .filter((target) => party(target) === inParty)
-            .map((target) => ({ id: target.id, mode: 'revive' as const })),
-        ...wounded
-            .filter((target) => party(target) === inParty)
-            .map((target) => ({ id: target.id, mode: 'restore' as const })),
-    ]
-    return [...orderedGifts(true), ...orderedGifts(false)]
-}
-
-function triageIntent(
-    context: PreviewContext,
-    undead: readonly CharacterSnapshot[],
-    gifts: readonly TriageGift[],
-    preferredId?: string
-): PrayerIntent | undefined {
-    const gift = gifts.find((target) => target.id === preferredId) ?? gifts[0]
-    if (gift !== undefined) {
-        return { mode: gift.mode, targetId: gift.id }
-    }
-    if (context.parameters.harm && undead.length > 0) {
-        return { mode: 'harm' }
-    }
-    const ward = context.options.automatic === true ? undefined : undead[0]
-    return ward === undefined ? undefined : { mode: 'ward', targetId: ward.id }
-}
 function chooseIntent(
     context: PreviewContext,
     harmed: CharacterSnapshot[],
@@ -143,7 +96,7 @@ function chooseIntent(
         distanceOrder(context, a, b)
     )[0]
     if (grave !== undefined) {
-        return { mode: 'purify_grave', target: { kind: 'grave', id: grave.id } }
+        return graveIntent(grave.id)
     }
     return undefined
 }
@@ -156,7 +109,7 @@ function selectedIntent(
         (candidate) => candidate.id === selectedId
     )
     if (grave !== undefined) {
-        return { mode: 'purify_grave', target: { kind: 'grave', id: grave.id } }
+        return graveIntent(grave.id)
     }
     const target = context.all.find((candidate) => candidate.id === selectedId)
     if (target === undefined) {
@@ -174,6 +127,10 @@ function selectedIntent(
               targetId: selectedId,
           }
         : undefined
+}
+
+function graveIntent(id: string): PrayerIntent {
+    return { mode: 'purify_grave', target: { kind: 'grave', id } }
 }
 
 /** A bounded visible preview; authoritative affordability and eligibility are rechecked on the server. */
@@ -287,7 +244,7 @@ function addAdditionalTargets(
     for (const target of harmed) {
         add(target.id, context.parameters.harm ? 'harm' : 'ward')
     }
-    if (triage === undefined || context.options.automatic !== true) {
+    if (triage === undefined && context.options.automatic !== true) {
         for (const target of nearbyGraves(context)) {
             add(target.id, 'purify_grave')
         }

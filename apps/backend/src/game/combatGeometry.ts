@@ -15,14 +15,16 @@ export function buildAttackZones(
         GameCharacter,
         'archetype' | 'config' | 'position' | 'facing' | 'id' | 'progression'
     >,
-    tileSize: number
+    tileSize: number,
+    position = actor.position,
+    facing = actor.facing
 ): AttackZone[] {
     return effectiveOrdinaryAttackZones(actor).map((zone) => {
-        const rotated = rotateZone(zone, actor.facing)
-        const minX = actor.position.x + rotated.minX * tileSize
-        const minY = actor.position.y + rotated.minY * tileSize
-        const maxX = actor.position.x + rotated.maxX * tileSize
-        const maxY = actor.position.y + rotated.maxY * tileSize
+        const rotated = rotateZone(zone, facing)
+        const minX = position.x + rotated.minX * tileSize
+        const minY = position.y + rotated.minY * tileSize
+        const maxX = position.x + rotated.maxX * tileSize
+        const maxY = position.y + rotated.maxY * tileSize
 
         return {
             maxX: Math.max(minX, maxX),
