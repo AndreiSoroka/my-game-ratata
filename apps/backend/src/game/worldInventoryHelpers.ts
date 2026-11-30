@@ -1,5 +1,6 @@
 import {
     clothingItemIds,
+    type GameEventPayload,
     type ItemId,
     type Vector2,
 } from '@my-game-ratata/contracts'
@@ -7,7 +8,14 @@ import {
 import { consumeHealingProvenance } from './abilityState'
 import type { GameCharacter } from './character'
 import { constellationModifiers } from './constellationModifiers'
-import { createItemInstance, type InventoryItemInstance } from './inventory'
+import {
+    createItemInstance,
+    type InventoryItemInstance,
+    removeInventoryItem,
+} from './inventory'
+import { resetMartyrStreak } from './martyr'
+import { parkCart } from './worldCart'
+import { withWorldSound } from './worldSound'
 
 export function generateChestContents(
     starter = false,
@@ -55,6 +63,29 @@ export function dropPosition(origin: Vector2, index: number): Vector2 {
         x: origin.x + Math.cos(angle) * radius,
         y: origin.y + Math.sin(angle) * radius,
     }
+}
+
+export function dropInventoryItem(
+    player: GameCharacter,
+    itemInstanceId: string,
+    locationId: string,
+    drop: (item: InventoryItemInstance, origin: Vector2) => Vector2
+): GameEventPayload[] {
+    const item = removeInventoryItem(player.inventory, itemInstanceId)
+    if (item === undefined) {
+        return []
+    }
+    parkCart(player)
+    resetMartyrStreak(player)
+    const position = drop(item, player.position)
+    return [
+        withWorldSound(
+            { actorId: player.id, itemId: item.itemId, kind: 'item_drop' },
+            'drop',
+            locationId,
+            position
+        ),
+    ]
 }
 
 export function isPointInZones(

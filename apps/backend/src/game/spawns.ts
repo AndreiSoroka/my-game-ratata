@@ -12,7 +12,11 @@ import {
     Mob1Controller,
     NetworkPlayerController,
 } from './controllers'
-import { createItemInstance, equipDirect } from './inventory'
+import {
+    createItemInstance,
+    equipDirect,
+    type InventoryItemInstance,
+} from './inventory'
 import { citySpawnPosition } from './mapCityAnchors'
 import type { NavigationService, TileCoordinate } from './navigation'
 import { initializeNpcProgression } from './npcProgression'
@@ -28,7 +32,8 @@ export function createSkeleton(
     spawnTile?: TileCoordinate,
     respawnPolicy: 'automatic' | 'none' = 'automatic',
     mortal = false,
-    revivable = true
+    revivable = true,
+    weapon: InventoryItemInstance | null = createItemInstance('old_sword')
 ): SpawnedCharacter {
     const skeleton = new Character({
         archetype: 'skeleton',
@@ -48,7 +53,9 @@ export function createSkeleton(
         ),
     })
 
-    equipDirect(skeleton.equipment, createItemInstance('old_sword'))
+    if (weapon !== null) {
+        equipDirect(skeleton.equipment, weapon)
+    }
 
     return {
         character: skeleton,

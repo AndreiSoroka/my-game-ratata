@@ -5,6 +5,7 @@ import type {
 
 import { snapshotAbilities } from './abilityState'
 import type { GameCharacter } from './character'
+import { displayVisualId } from './characterAppearance'
 import { snapshotControl } from './characterControl'
 import { shouldRetireCharacter } from './characterLife'
 import { constellationModifiers } from './constellationModifiers'
@@ -87,11 +88,7 @@ export function createCharacterSnapshot(
         stats: effectiveCharacterStats(character),
         tags: snapshotTags(character, now),
         velocity: character.velocity,
-        visualId:
-            character.visualId === 'skeleton' &&
-            character.equipment.weapon === undefined
-                ? 'skeleton_swordless'
-                : character.visualId,
+        visualId: displayVisualId(character),
     }
 }
 

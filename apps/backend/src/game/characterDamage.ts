@@ -4,6 +4,7 @@ import { clearAshExhaustion } from './ashExhaustion'
 import { markAshExhaustionCastDamaged } from './ashExhaustionCast'
 import { cancelAshTame } from './ashTaming'
 import type { GameCharacter } from './character'
+import { rememberDeathVisual } from './characterAppearance'
 import { notifyCharacterDeath } from './characterDeathObservers'
 import { clearCombatTransient } from './combatState'
 import { rememberCorpseAllegiance } from './corpseReturnTrophy'
@@ -36,6 +37,7 @@ export function applyCharacterDamage(
         resetMartyrStreak(character)
         clearResourcePractice(character)
         rememberCorpseAllegiance(character)
+        rememberDeathVisual(character)
         character.deathSequence += 1
         character.alive = false
         clearAshExhaustion(character)

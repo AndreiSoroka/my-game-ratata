@@ -6,6 +6,7 @@ import type { CharacterController } from './controllers'
 import type { NavigationService } from './navigation'
 import { resolveNpcIdentitySeed } from './npcIdentityProfiles'
 import { resolveNpcSpeechSeed } from './npcSpeechProfiles'
+import { bindBoneSkeletonSpawns } from './roomBoneSkeletons'
 import { bindCityActivationSpawns } from './roomCityActivationSpawns'
 import { bindDungeonSecretGuards } from './roomDungeonSecrets'
 import type { RoomLife } from './roomLife'
@@ -79,6 +80,7 @@ export function initializeRoomCharacters(environment: SpawnEnvironment): void {
         character.lifeStartedAt = spawnedAt
         character.animationStartedAt = spawnedAt
     }
+    bindBoneSkeletonSpawns(world, environment)
     bindDungeonSecretGuards(world, environment)
     bindCityActivationSpawns({ ...environment, speechSeed, identitySeed })
     environment.life.registerGraves(graves, environment.now())

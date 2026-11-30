@@ -7,6 +7,7 @@ import {
     type WorldItemSnapshot,
 } from '@my-game-ratata/contracts'
 
+import { type RaiseBoneSkeletons, resolveBoneDrop } from './boneSkeletonSpawns'
 import type { GameCharacter } from './character'
 import { ChestContainers } from './chestContainers'
 import {
@@ -32,19 +33,23 @@ import { parkCart } from './worldCart'
 import { isFixedLootContainer, type WorldChest } from './worldChest'
 import { snapshotWorldContainers } from './worldContainerSnapshot'
 import { WorldDeathLoot } from './worldDeathLoot'
-import { dropPosition, healFood } from './worldInventoryHelpers'
+import {
+    dropInventoryItem,
+    dropPosition,
+    healFood,
+} from './worldInventoryHelpers'
 import {
     looseItemLanding,
     type LooseWorldItem,
     pickupWorldItem,
     snapshotLooseItem,
 } from './worldPickup'
-import { withWorldSound } from './worldSound'
 
 export class WorldInventory {
     public readonly carts: LocationCarts
     public readonly containers: ChestContainers
     public readonly deathLoot: WorldDeathLoot
+    public raiseBoneSkeletons?: RaiseBoneSkeletons
     private readonly chests: Map<string, WorldChest>
     private readonly looseItems = new Map<string, LooseWorldItem>()
     private nextLooseItemIndex = 1
@@ -83,7 +88,12 @@ export class WorldInventory {
             case 'equip':
                 return this.equipInventoryItem(player, itemInstanceId, now)
             case 'drop':
-                return this.dropInventoryItem(player, itemInstanceId)
+                return dropInventoryItem(
+                    player,
+                    itemInstanceId,
+                    this.locationId,
+                    this.dropItemNear
+                )
             case 'stash':
                 return this.stashInventoryItem(player, itemInstanceId)
         }
@@ -260,30 +270,6 @@ export class WorldInventory {
         return [{ actorId: player.id, itemId: item.itemId, kind: 'item_equip' }]
     }
 
-    private dropInventoryItem(
-        player: GameCharacter,
-        itemInstanceId: string
-    ): GameEventPayload[] {
-        const item = removeInventoryItem(player.inventory, itemInstanceId)
-
-        if (item === undefined) {
-            return []
-        }
-
-        parkCart(player)
-        resetMartyrStreak(player)
-        const position = this.dropItemNear(item, player.position)
-
-        return [
-            withWorldSound(
-                { actorId: player.id, itemId: item.itemId, kind: 'item_drop' },
-                'drop',
-                this.locationId,
-                position
-            ),
-        ]
-    }
-
     private stashInventoryItem(
         player: GameCharacter,
         itemInstanceId: string
@@ -305,11 +291,11 @@ export class WorldInventory {
         )
     }
 
-    public dropItemNear(
+    public readonly dropItemNear = (
         item: InventoryItemInstance,
         origin: Vector2,
         harvestedBy?: string
-    ): Vector2 {
+    ): Vector2 => {
         const position = dropPosition(origin, this.nextLooseItemIndex)
         return this.dropAtReachablePosition(item, position, origin, harvestedBy)
     }
@@ -323,7 +309,14 @@ export class WorldInventory {
         const landed = looseItemLanding(this.navigation, position, origin)
         const id = `${this.locationId}:world_item_${String(this.nextLooseItemIndex)}`
         this.nextLooseItemIndex += 1
-        this.looseItems.set(id, { id, item, position: landed, harvestedBy })
+        const looseItem = { id, item, position: landed, harvestedBy }
+        this.looseItems.set(id, looseItem)
+        resolveBoneDrop(
+            looseItem,
+            this.looseItems,
+            this.navigation,
+            this.raiseBoneSkeletons
+        )
         return landed
     }
 }

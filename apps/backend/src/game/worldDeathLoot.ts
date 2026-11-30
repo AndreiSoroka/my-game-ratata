@@ -9,6 +9,7 @@ import {
 
 import { ashSummoner } from './ashSkeletonState'
 import type { GameCharacter } from './character'
+import { displayVisualId } from './characterAppearance'
 import { canAbandonLife, shouldRetireCharacter } from './characterLife'
 import { chestHasLoot, type WorldChest } from './chestInteraction'
 import { CorpseReturns } from './corpseReturns'
@@ -200,7 +201,7 @@ export class WorldDeathLoot {
             position: { ...target.position },
             corpse: {
                 characterId: target.id,
-                visualId: target.visualId,
+                visualId: displayVisualId(target),
                 facing: target.facing,
             },
         }

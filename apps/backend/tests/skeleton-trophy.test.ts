@@ -48,16 +48,30 @@ describe('skeleton proof in finite shared corpse loot', () => {
     it('adds one bone beside the real sword and ignores repeated death receipts', () => {
         const f = fixture()
         f.die(1000)
-        const contents = f.corpses.get('corpse:skeleton:1')?.contents
+        const corpse = f.corpses.get('corpse:skeleton:1')
+        const contents = corpse?.contents
         expect(contents?.map((item) => item.itemId)).toEqual([
             'old_sword',
             'bone',
         ])
         expect(contents?.[0]).toBe(f.sword)
         expect(f.actor.equipment).toEqual({})
+        expect(f.actor.snapshot(1000).visualId).toBe('skeleton')
+        expect(corpse?.corpse?.visualId).toBe('skeleton')
         expect(f.loot.resolve(f.deaths, () => f.actor)).toEqual([])
         expect(f.corpses.size).toBe(1)
         expect(contents).toHaveLength(2)
+    })
+
+    it('keeps the swordless appearance when a skeleton dies without its weapon', () => {
+        const f = fixture()
+        delete f.actor.equipment.weapon
+        f.die(1000)
+
+        expect(f.actor.snapshot(1000).visualId).toBe('skeleton_swordless')
+        expect(f.corpses.get('corpse:skeleton:1')?.corpse?.visualId).toBe(
+            'skeleton_swordless'
+        )
     })
 
     it('restores the same skeleton and weapon after one minute, then provides a fresh bone in its next death', () => {
@@ -217,6 +231,7 @@ it('discards the linked bone after a legal earlier revival and keeps the previou
     expect(f.inventory.containers.snapshot(f.player, f.diedAt + 3)).toBeNull()
     expect(f.actor.hp).toBe(3)
     expect(f.actor.equipment).toEqual({})
+    expect(f.actor.snapshot(f.diedAt + 3).visualId).toBe('skeleton_swordless')
     expect(f.balances.get(f.actor.id)).toBe(20)
     expect(f.player.inventory).toEqual([f.sword])
 })
