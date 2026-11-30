@@ -322,20 +322,24 @@ export function addDungeonTower(
     }
     recordProp(ctx, x - 1, y - 2, 3, 3, tiles, 'dungeon tower')
     return objectLayer(22, 'Dungeon passages', [
-        passage(
-            70000,
-            {
-                id: `${definition.id}:entrance`,
-                name: 'Вход в подземелье',
-                destinationLocationId: definition.id,
-                destinationPassageId: `${definition.id}:exit`,
-                direction: 'down',
-            },
-            x,
-            y,
-            y + 1
-        ),
+        createDungeonTowerPassage(definition, x, y, 70000),
     ])
+}
+
+export function createDungeonTowerPassage(definition, x, y, id) {
+    return passage(
+        id,
+        {
+            id: `${definition.id}:entrance`,
+            name: 'Вход в подземелье',
+            destinationLocationId: definition.id,
+            destinationPassageId: `${definition.id}:exit`,
+            direction: 'down',
+        },
+        x,
+        y,
+        y + 1
+    )
 }
 
 function createRooms(profile, roll, size, totalRooms, needsSecondLanding) {
@@ -566,7 +570,7 @@ function wallGids({ width, height, at, solid }) {
     return walls
 }
 
-export function generateDungeonMap(definition, seed, regionName) {
+export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
     const {
         id,
         size,
@@ -574,14 +578,18 @@ export function generateDungeonMap(definition, seed, regionName) {
         floor: floorNumber = 1,
         floorCount,
     } = definition
-    const stream = `${seed}:${dungeonId}:${floorNumber}`
+    const stream = `${fixedLayout === undefined ? seed : 'fixed'}:${dungeonId}:${floorNumber}`
     const roll = seededRoll(`${stream}:layout`)
     const profile = profiles[size]
     const links = floorLinks(definition)
     const roomCount = 1 + seededRoll(`${stream}:rooms`)(profile.maximumRooms)
-    const rooms = createRooms(profile, roll, size, roomCount, links.length > 1)
-    const width = profile.columns * profile.cellWidth + 6
-    const height = profile.rows * profile.cellHeight + 6 + secretReserveRows
+    const rooms =
+        fixedLayout?.rooms ??
+        createRooms(profile, roll, size, roomCount, links.length > 1)
+    const width = fixedLayout?.width ?? profile.columns * profile.cellWidth + 6
+    const height =
+        fixedLayout?.height ??
+        profile.rows * profile.cellHeight + 6 + secretReserveRows
     const at = (x, y) => y * width + x
     const solid = Array(width * height).fill(1)
     const floor = Array(solid.length).fill(0)
@@ -705,34 +713,47 @@ export function generateDungeonMap(definition, seed, regionName) {
     const passages = entrances.map(({ link, x, y, arrivalY }, index) =>
         passage(10 + index, link, x + 0.5, y, arrivalY)
     )
-    const secrets = createSecretLayerObjects({
-        id,
-        grid,
-        floor,
-        walls,
-        surfaces,
-        stoneSurface,
-        floorVariantCount: floorVariants.length,
-        roll: seededRoll(`${stream}:secret`),
-        floorGid: (choice) => originalTile(...floorVariants[choice]),
-        wallGids,
-        point,
-        prop,
-    })
-    const fatZombies = fatZombieSpawnPoints({
-        floor: floorNumber,
-        size,
-        rooms,
-        grid,
-        passages: entrances.map(({ x, arrivalY }) => ({
-            x: tileCenter(x + 0.5),
-            y: tileCenter(arrivalY),
-        })),
-        skeletons: spawns,
-        secretEntry: secrets[0],
-        tileSize,
-        roll: seededRoll(`${stream}:fat-zombie-spawns`),
-    }).map(({ x, y }, index) =>
+    const secrets =
+        fixedLayout === undefined || fixedLayout.secret !== undefined
+            ? createSecretLayerObjects({
+                  id,
+                  grid,
+                  floor,
+                  walls,
+                  surfaces,
+                  stoneSurface,
+                  floorVariantCount: floorVariants.length,
+                  roll: seededRoll(`${stream}:secret`),
+                  ...(fixedLayout?.secret === undefined
+                      ? {}
+                      : {
+                            layout: fixedLayout.secret,
+                            rewardRoll: seededRoll(`${seed}:${id}:loot`),
+                        }),
+                  floorGid: (choice) => originalTile(...floorVariants[choice]),
+                  wallGids,
+                  point,
+                  prop,
+              })
+            : []
+    const fatZombiePositions =
+        fixedLayout === undefined
+            ? fatZombieSpawnPoints({
+                  floor: floorNumber,
+                  size,
+                  rooms,
+                  grid,
+                  passages: entrances.map(({ x, arrivalY }) => ({
+                      x: tileCenter(x + 0.5),
+                      y: tileCenter(arrivalY),
+                  })),
+                  skeletons: spawns,
+                  secretEntry: secrets[0],
+                  tileSize,
+                  roll: seededRoll(`${stream}:fat-zombie-spawns`),
+              })
+            : []
+    const fatZombies = fatZombiePositions.map(({ x, y }, index) =>
         point(70 + index, 'Жирный зомби', 'fat_zombie', x, y)
     )
     const tileLayer = (
@@ -804,7 +825,9 @@ export function generateDungeonMap(definition, seed, regionName) {
             prop('dungeonFloor', 'int', floorNumber),
             prop('dungeonFloorCount', 'int', floorCount),
             prop('dangerLevel', 'int', definition.dangerLevel),
-            prop('generationSeed', 'string', String(seed)),
+            ...(fixedLayout === undefined
+                ? [prop('generationSeed', 'string', String(seed))]
+                : []),
             prop('generationVersion', 'int', 2),
         ],
         renderorder: 'right-down',

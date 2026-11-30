@@ -4,6 +4,7 @@ import {
     type CharacterVisualId,
     type CityBellState,
     type CreatureType,
+    DEBUG_MERCHANT_ID,
     type HeroClass,
     type PrayerAbilityId,
     type Vector2,
@@ -110,6 +111,15 @@ const definitions: SupportDefinition[] = [
     },
 ]
 
+const debugMerchant: SupportDefinition = {
+    creatureType: 'humanoid',
+    id: DEBUG_MERCHANT_ID,
+    anchorId: 'service.debug-merchant',
+    nickname: 'Мегаторговец',
+    visualId: 'male_player_2',
+    tile: { x: 11, y: 6 },
+}
+
 export function createSupportNpcs(
     navigation: NavigationService,
     companions: CompanionService,
@@ -194,13 +204,14 @@ function supportController(
 
 interface SupportSpawnOptions {
     onlyIds?: readonly string[]
+    debugMerchant?: boolean
     spawnedAt?: number
     cityState?: (locationId: string) => CityBellState | undefined
 }
 function eligibleDefinitions(
     options: SupportSpawnOptions
 ): SupportDefinition[] {
-    return definitions.filter((definition) => {
+    const eligible = definitions.filter((definition) => {
         if (
             options.onlyIds !== undefined &&
             !options.onlyIds.includes(definition.id)
@@ -214,6 +225,9 @@ function eligibleDefinitions(
                 : options.cityState?.(required.locationId)
         return actual === undefined || actual === required?.state
     })
+    return options.debugMerchant === true
+        ? [...eligible, debugMerchant]
+        : eligible
 }
 
 /** Authored public service homes, not live actor positions. */

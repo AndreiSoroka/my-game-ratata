@@ -15,6 +15,7 @@ import { WorldObjects } from './worldObjects'
 
 export interface AdventureServiceOptions {
     farmRandom?: () => number
+    herbRegrowMs?: number
     harvestDrops?: HarvestDrops
     openContainer?: (
         actor: GameCharacter,
@@ -25,6 +26,7 @@ export interface AdventureServiceOptions {
     navigationForLocation?: (id: string) => NavigationService
     resourceNodes?: AdventureResourceNode[]
     worldObjects?: WorldObjectDefinition[]
+    debugMerchant?: boolean
 }
 
 export function createAdventureEnvironment(
@@ -38,7 +40,8 @@ export function createAdventureEnvironment(
             (actor, recipeId, instanceId) =>
                 economy().recordCraftOutput(actor, recipeId, instanceId),
             options.harvestDrops,
-            options.farmRandom
+            options.farmRandom,
+            options.herbRegrowMs
         ),
         new WorldObjects(
             options.worldObjects,

@@ -3,29 +3,32 @@ import {
     type AdventureTradeItemId,
     authoredMessage,
     authoredRussian,
+    DEBUG_MERCHANT_ID,
     type GameEventPayload,
     HERBALIST_MERCHANT_ID,
     ITEM_DEFINITIONS,
-    itemDurability,
-    itemRepairPrice,
+    itemIds,
+    MARKET_MAX_TRADE_QUANTITY,
     type MarketClientMessage,
-    type RepairSnapshot,
+    type MarketRow,
+    type MarketSnapshot,
+    quoteMarketTrade,
 } from '@my-game-ratata/contracts'
 
 import { adventureNpcRoles, npcMarketItemAllowed } from './adventureContent'
 import { resolveAdventureNpc } from './adventureNpc'
+import { repairAdventureItems } from './adventureRepairs'
 import type { PlayerAdventure } from './adventureState'
 import type { GameCharacter } from './character'
 import type { CityEconomyService } from './cityEconomy'
 import { cityTradeRefusal } from './crimeRules'
-import type { InventoryItemInstance } from './inventory'
-import { repairItem } from './itemDurability'
+import { addInventoryItems, createItemInstance } from './inventory'
 import { resetMartyrStreak } from './martyr'
 import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
-import { availableGold } from './rewardReservations'
-import { isIssuedFieldWorkerEquipment } from './workerEquipment'
 import { parkCart } from './worldCart'
+
+export { repairSnapshot } from './adventureRepairs'
 
 export interface AdventureActionResult {
     accepted: boolean
@@ -35,7 +38,23 @@ export interface AdventureActionResult {
 
 const marketRestriction: Readonly<Record<string, string>> = {
     [HERBALIST_MERCHANT_ID]: 'Травница покупает только лечебные травы.',
+    [DEBUG_MERCHANT_ID]: 'Мегаторговец только выдаёт вещи.',
 }
+
+const debugMarketRows: MarketRow[] = itemIds.map((itemId) => ({
+    itemId,
+    label: ITEM_DEFINITIONS[itemId].name,
+    stock: MARKET_MAX_TRADE_QUANTITY,
+    capacity: MARKET_MAX_TRADE_QUANTITY,
+    target: MARKET_MAX_TRADE_QUANTITY,
+    basePrice: 0,
+    fixedPrice: true,
+    buyPrice: 0,
+    sellPrice: null,
+    consumptionPer10Minutes: 0,
+    deliveredLast10Minutes: 0,
+    consumedLast10Minutes: 0,
+}))
 
 function marketItemRefusal(
     npcId: string,
@@ -79,41 +98,6 @@ function tradeRefusalMessage(text: string) {
     }
     return undefined
 }
-export function repairSnapshot(
-    actor: GameCharacter,
-    npcId = 'npc_smith_1'
-): RepairSnapshot {
-    const equipped = new Set(
-        Object.values(actor.equipment).map((item) => item.instanceId)
-    )
-    const items: RepairSnapshot['items'] = []
-    for (const item of [
-        ...actor.inventory,
-        ...Object.values(actor.equipment),
-    ]) {
-        const definition = ITEM_DEFINITIONS[item.itemId]
-        if (
-            definition.maxDurability === undefined ||
-            itemRepairPrice(item) === 0
-        ) {
-            continue
-        }
-        items.push({
-            instanceId: item.instanceId,
-            itemId: item.itemId,
-            label: definition.name,
-            durability: itemDurability(item) ?? definition.maxDurability,
-            maxDurability: definition.maxDurability,
-            price: repairCharge(actor, item),
-            equipped: equipped.has(item.instanceId),
-        })
-    }
-    return {
-        npcId,
-        items,
-        total: items.reduce((sum, item) => sum + item.price, 0),
-    }
-}
 /** Identity-scoped receipts prevent replay from charging or transferring twice. */
 export class AdventureTrading {
     private readonly receipts = new Map<
@@ -124,9 +108,37 @@ export class AdventureTrading {
         private readonly economy: CityEconomyService,
         private readonly cityRefusal: (
             actor: GameCharacter
-        ) => string | undefined = () => undefined
+        ) => string | undefined = () => undefined,
+        private readonly debugMerchant = false
     ) {}
     private nextLegacyTrade = 1
+
+    public isDebugMerchant(npcId: string | undefined): boolean {
+        return this.debugMerchant && npcId === DEBUG_MERCHANT_ID
+    }
+
+    private canTrade(npcId: string): boolean {
+        return npcId === DEBUG_MERCHANT_ID
+            ? this.debugMerchant
+            : adventureNpcRoles[npcId]?.trade === true
+    }
+
+    public snapshot(
+        locationId: string,
+        npcId: string | undefined,
+        now: number
+    ): MarketSnapshot | undefined {
+        return this.isDebugMerchant(npcId)
+            ? {
+                  cityId: locationId,
+                  cityName: 'Мегаторговец',
+                  source: 'debug',
+                  revision: 0,
+                  rows: debugMarketRows,
+              }
+            : this.economy.snapshot(locationId, now)
+    }
+
     public legacy(
         actor: GameCharacter,
         state: PlayerAdventure,
@@ -135,9 +147,11 @@ export class AdventureTrading {
         navigation: NavigationService | undefined,
         now: number
     ): GameEventPayload[] {
-        const price = this.economy
-            .snapshot(actor.locationId, now)
-            ?.rows.find((row) => row.itemId === itemId)?.buyPrice
+        const price = this.snapshot(
+            actor.locationId,
+            state.dialogue?.npcId,
+            now
+        )?.rows.find((row) => row.itemId === itemId)?.buyPrice
         if (price === undefined || price === null) {
             setAuthoredNotice(state, 'notice.outOfStock')
             return []
@@ -217,7 +231,10 @@ export class AdventureTrading {
         navigation: NavigationService | undefined,
         now: number
     ): AdventureActionResult {
-        const refusal = this.cityRefusal(actor) ?? cityTradeRefusal(actor)
+        const debugMerchant = this.isDebugMerchant(message.npcId)
+        const refusal =
+            (debugMerchant ? undefined : this.cityRefusal(actor)) ??
+            cityTradeRefusal(actor)
         if (refusal !== undefined) {
             return rejected(refusal)
         }
@@ -231,76 +248,67 @@ export class AdventureTrading {
         if (npc === undefined) {
             return rejected('Подойди к живому мастеру или торговцу.')
         }
-        const role = adventureNpcRoles[npc.id]
         if (message.type === 'repair_items') {
-            if (role?.repair !== true) {
+            if (adventureNpcRoles[npc.id]?.repair !== true) {
                 return rejected('Этот собеседник не ремонтирует вещи.')
             }
-            return repair(actor, state, message)
+            return {
+                ...repairAdventureItems(actor, state, message),
+                events: [],
+            }
         }
-        if (role?.trade !== true) {
+        if (!this.canTrade(npc.id)) {
             return rejected('Этот собеседник не торгует.')
         }
         const restriction = marketItemRefusal(npc.id, message)
         if (restriction !== undefined) {
             return rejected(restriction)
         }
-        const outcome = this.economy.trade(actor, state, message, now)
+        const outcome = debugMerchant
+            ? takeDebugItem(actor, message)
+            : this.economy.trade(actor, state, message, now)
         return {
             ...outcome,
-            events:
-                outcome.accepted && message.side === 'buy'
-                    ? [
-                          {
-                              kind: 'item_pickup',
-                              actorId: actor.id,
-                              itemId: message.itemId,
-                          },
-                      ]
-                    : [],
+            events: purchaseEvents(actor, message, outcome.accepted),
         }
     }
 }
-function repair(
+
+function purchaseEvents(
     actor: GameCharacter,
-    state: PlayerAdventure,
-    message: Extract<MarketClientMessage, { type: 'repair_items' }>
-): AdventureActionResult {
-    const ids = new Set(message.instanceIds)
-    if (ids.size === 0 || ids.size !== message.instanceIds.length) {
-        return rejected('Выбери повреждённые вещи для ремонта.')
-    }
-    const owned = [...actor.inventory, ...Object.values(actor.equipment)]
-    const selected = owned.filter((item) => ids.has(item.instanceId))
-    if (
-        selected.length !== ids.size ||
-        selected.some((item) => itemRepairPrice(item) <= 0)
-    ) {
-        return rejected(
-            'Одна из выбранных вещей больше не нуждается в ремонте или отсутствует.'
-        )
-    }
-    const total = selected.reduce(
-        (sum, item) => sum + repairCharge(actor, item),
-        0
-    )
-    if (total !== message.expectedTotal) {
-        return rejected('Стоимость ремонта изменилась. Проверь предложение.')
-    }
-    if (availableGold(state) < total) {
-        return rejected('Недостаточно золотых для ремонта.')
-    }
-    resetMartyrStreak(actor)
-    state.gold -= total
-    for (const item of selected) {
-        repairItem(item)
-    }
-    return { accepted: true, error: null, events: [] }
+    { side, itemId }: Extract<MarketClientMessage, { type: 'market_trade' }>,
+    accepted: boolean
+): GameEventPayload[] {
+    return accepted && side === 'buy'
+        ? [{ kind: 'item_pickup', actorId: actor.id, itemId }]
+        : []
 }
 
-function repairCharge(actor: GameCharacter, item: InventoryItemInstance) {
-    return isIssuedFieldWorkerEquipment(actor, item) ? 0 : itemRepairPrice(item)
+function takeDebugItem(
+    actor: GameCharacter,
+    message: Extract<MarketClientMessage, { type: 'market_trade' }>
+) {
+    const row = debugMarketRows.find(({ itemId }) => itemId === message.itemId)
+    if (
+        row === undefined ||
+        quoteMarketTrade(row, message.side, message.quantity) === null
+    ) {
+        return rejected('Товар или количество недоступны.')
+    }
+    if (message.expectedTotal !== row.buyPrice) {
+        return rejected('Цена изменилась. Проверь новое предложение.')
+    }
+    if (
+        !addInventoryItems(actor.inventory, [
+            createItemInstance(message.itemId, message.quantity),
+        ])
+    ) {
+        return rejected('В рюкзаке нет места.')
+    }
+    resetMartyrStreak(actor)
+    return { accepted: true, error: null }
 }
+
 function rejected(error: string): AdventureActionResult {
     return { accepted: false, error, events: [] }
 }

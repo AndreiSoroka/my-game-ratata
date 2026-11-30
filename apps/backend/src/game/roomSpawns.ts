@@ -1,9 +1,13 @@
-import type { GraveSourceDefinition } from '@my-game-ratata/contracts'
+import {
+    type GraveSourceDefinition,
+    HERBALIST_MERCHANT_ID,
+} from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import type { CityWorldState } from './cityWorldState'
 import type { CompanionService } from './companions'
 import type { CharacterController } from './controllers'
+import { debugSurfaceSkeletonTiles } from './debugWorldData'
 import type { NavigationService } from './navigation'
 import { spawnNecromancer } from './necromancerSpawn'
 import {
@@ -14,13 +18,20 @@ import {
     initializeNpcSpeechProfiles,
     resolveNpcSpeechSeed,
 } from './npcSpeechProfiles'
-import { registerRoomCharacter } from './roomCharacterRegistration'
-import { createFriendlyGirl } from './spawns'
+import {
+    type CharacterRegistrationEnvironment,
+    registerRoomCharacter,
+} from './roomCharacterRegistration'
+import { createFriendlyGirl, createSkeleton } from './spawns'
 import { createSupportNpcs } from './supportNpcs'
 import { createTrainingTargets } from './trainingTargets'
 import { createEconomyWorkers } from './workerSpawns'
-import { centerLocationId, type WorldLocations } from './worldLocations'
-import { createLocationEnemies } from './worldSpawns'
+import {
+    centerLocationId,
+    type LocationState,
+    type WorldLocations,
+} from './worldLocations'
+import { createLocationEnemies, type LocationEnemy } from './worldSpawns'
 
 export interface GraveRegistration {
     source: GraveSourceDefinition
@@ -37,67 +48,76 @@ export function spawnRoomCharacters(
     npcSpeechSeed?: string,
     npcIdentitySeed?: string,
     cities?: CityWorldState,
-    worldSeed?: string
+    worldSeed?: string,
+    debug = false
 ): GraveRegistration[] {
     const speechSeed = resolveNpcSpeechSeed(npcSpeechSeed)
     const identitySeed = resolveNpcIdentitySeed(npcIdentitySeed)
-    const graves: GraveRegistration[] = []
-    for (const [locationId, location] of world.locations) {
-        const suffix = locationId === centerLocationId ? '' : `_${locationId}`
-        const enemies = createLocationEnemies(
-            location.navigation,
-            location.description,
-            worldSeed
-        )
-        const necromancer = spawnNecromancer(location)
-        for (const source of location.navigation.grid.encounters?.graves ??
-            []) {
-            graves.push({
-                source,
-                initialChildren: enemies
-                    .filter((enemy) => enemy.graveSourceId === source.id)
-                    .map(({ character }) => character.id),
-                ...(necromancer === undefined ? {} : { reserveRevival: true }),
-            })
-        }
-        for (const { character, controller } of [
-            ...(locationId === centerLocationId
-                ? [createFriendlyGirl(location.navigation, suffix)]
-                : []),
-            ...(necromancer === undefined
-                ? []
-                : [necromancer, ...necromancer.skeletons]),
-            ...enemies,
-        ]) {
-            registerRoomCharacter(
-                { character, controller },
-                { characters, controllers, companions },
-                locationId
-            )
-        }
-        for (const { character, controller } of createTrainingTargets(
-            location.navigation
-        )) {
-            registerRoomCharacter(
-                { character, controller },
-                { characters, controllers, companions },
-                character.locationId,
-                false
-            )
-        }
-    }
-    for (const { character, controller } of [
+    const registration = { characters, controllers, companions }
+    const graves = [...world.locations.values()].flatMap((location) =>
+        spawnLocationCharacters(location, registration, worldSeed, debug)
+    )
+    for (const entry of [
         ...createSupportNpcs(navigation, companions, {
             cityState: (id) => cities?.snapshot(id)?.bellState,
+            ...(debug
+                ? {
+                      debugMerchant: true,
+                      onlyIds: [
+                          'npc_merchant_1',
+                          'npc_cleric_1',
+                          HERBALIST_MERCHANT_ID,
+                      ],
+                  }
+                : {}),
         }),
-        ...createEconomyWorkers(navigation),
+        ...(debug ? [] : createEconomyWorkers(navigation)),
     ]) {
-        registerRoomCharacter(
-            { character, controller },
-            { characters, controllers, companions }
-        )
+        registerRoomCharacter(entry, registration)
     }
     initializeNpcSpeechProfiles(characters.values(), speechSeed)
     initializeNpcIdentityProfiles(characters.values(), identitySeed)
+    return graves
+}
+
+function spawnLocationCharacters(
+    location: LocationState,
+    registration: CharacterRegistrationEnvironment,
+    worldSeed: string | undefined,
+    debug: boolean
+): GraveRegistration[] {
+    const { navigation, description } = location
+    const isCenter = description.id === centerLocationId
+    const debugSurface = debug && isCenter
+    const enemies: LocationEnemy[] = debugSurface
+        ? debugSurfaceSkeletonTiles.map((tile, index) =>
+              createSkeleton(navigation, `_debug_${String(index + 1)}`, tile)
+          )
+        : createLocationEnemies(navigation, description, worldSeed)
+    const necromancer = spawnNecromancer(location, debugSurface)
+    const graves = (navigation.grid.encounters?.graves ?? []).map((source) => ({
+        source,
+        initialChildren: enemies
+            .filter((enemy) => enemy.graveSourceId === source.id)
+            .map(({ character }) => character.id),
+        ...(necromancer === undefined ? {} : { reserveRevival: true }),
+    }))
+    for (const entry of [
+        ...(isCenter ? [createFriendlyGirl(navigation)] : []),
+        ...(necromancer === undefined
+            ? []
+            : [necromancer, ...necromancer.skeletons]),
+        ...enemies,
+    ]) {
+        registerRoomCharacter(entry, registration, description.id)
+    }
+    for (const entry of createTrainingTargets(navigation)) {
+        registerRoomCharacter(
+            entry,
+            registration,
+            entry.character.locationId,
+            false
+        )
+    }
     return graves
 }

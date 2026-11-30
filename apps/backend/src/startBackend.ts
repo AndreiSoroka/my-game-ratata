@@ -1,22 +1,27 @@
 import { isIP } from 'node:net'
 
-import { CENTER_LOCATION_ID } from '@my-game-ratata/contracts'
+import {
+    CENTER_LOCATION_ID,
+    type WorldEmptyMode,
+} from '@my-game-ratata/contracts'
 
 import { knowledgeCorpus } from './ai/knowledgeCorpus'
 import type { ReadyNpcAi } from './ai/startupProbe'
 import { LocalSpeechTranslator } from './game/localSpeechTranslator'
 import { GameRoom } from './game/room'
-import { WorldMaps } from './game/worldMaps'
+import { type WorldMapOptions, WorldMaps } from './game/worldMaps'
 import { GameStartup } from './gameStartup'
 import { createFetchHandler, createWebSocketHandlers } from './server'
 import { ipv4Address, WorldAdmin } from './worldAdmin'
 import { openAdminTerminal } from './worldAdminTerminal'
 
 type Environment = Record<string, string | undefined>
+type WorldProfile = NonNullable<WorldMapOptions['profile']>
 
 export async function startBackend(
-    prepare: (signal: AbortSignal) => Promise<ReadyNpcAi>,
-    env: Environment = Bun.env
+    prepare: ((signal: AbortSignal) => Promise<ReadyNpcAi>) | undefined,
+    env: Environment = Bun.env,
+    profile: WorldProfile = 'standard'
 ): Promise<void> {
     const port = readPort(env, 'PORT', 3000)
     const localPort = readPort(env, 'GAME_LOCAL_ADMIN_PORT', 3001)
@@ -25,25 +30,9 @@ export async function startBackend(
     const publicOrigin = configuredPublicOrigin(env['GAME_ADMIN_ORIGIN'])
     const proxyPeer = trustedProxy(env['GAME_ADMIN_TLS_PROXY_IP'])
     const tls = configuredTls(env)
-    const startup = new GameStartup(prepare, (ready, mode) => {
-        knowledgeCorpus()
-        const worldSeed = env['GAME_WORLD_SEED']
-        const worldMaps = new WorldMaps(
-            worldSeed === undefined ? {} : { seed: worldSeed }
-        )
-        const npcIdentitySeed = env['GAME_NPC_IDENTITY_SEED']
-        const npcSpeechSeed = env['GAME_NPC_SPEECH_SEED']
-        const speechTranslator = LocalSpeechTranslator.create()
-        return new GameRoom(worldMaps.navigation(CENTER_LOCATION_ID), {
-            worldMaps,
-            worldSeed: worldMaps.seed,
-            emptyWorldMode: mode,
-            ...(npcIdentitySeed === undefined ? {} : { npcIdentitySeed }),
-            ...(npcSpeechSeed === undefined ? {} : { npcSpeechSeed }),
-            ...(speechTranslator === undefined ? {} : { speechTranslator }),
-            ai: { config: ready.config, provider: ready.provider },
-        })
-    })
+    const startup = new GameStartup(prepare, (ready, mode) =>
+        createGameRoom(env, profile, mode, ready)
+    )
     const admin = new WorldAdmin({
         localHost,
         localOrigins,
@@ -91,6 +80,38 @@ export async function startBackend(
         console.error('Game room initialization failed', error)
         process.exitCode = 1
         stop()
+    })
+}
+
+function createGameRoom(
+    env: Environment,
+    profile: WorldProfile,
+    emptyWorldMode: WorldEmptyMode,
+    ready: ReadyNpcAi | undefined
+): GameRoom {
+    const debug = profile === 'debug'
+    if (!debug) {
+        knowledgeCorpus()
+    }
+    const seed = debug
+        ? (env['GAME_DEBUG_LOOT_SEED'] ?? 'ratata-debug')
+        : env['GAME_WORLD_SEED']
+    const worldMaps = new WorldMaps({
+        profile,
+        ...(seed === undefined ? {} : { seed }),
+    })
+    const npcIdentitySeed = env['GAME_NPC_IDENTITY_SEED']
+    const npcSpeechSeed = env['GAME_NPC_SPEECH_SEED']
+    const speechTranslator = debug ? undefined : LocalSpeechTranslator.create()
+    return new GameRoom(worldMaps.navigation(CENTER_LOCATION_ID), {
+        worldMaps,
+        emptyWorldMode,
+        ...(npcIdentitySeed === undefined ? {} : { npcIdentitySeed }),
+        ...(npcSpeechSeed === undefined ? {} : { npcSpeechSeed }),
+        ...(speechTranslator === undefined ? {} : { speechTranslator }),
+        ...(ready === undefined
+            ? {}
+            : { ai: { config: ready.config, provider: ready.provider } }),
     })
 }
 

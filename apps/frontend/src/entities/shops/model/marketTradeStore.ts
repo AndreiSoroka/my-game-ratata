@@ -1,6 +1,6 @@
 import {
     type AdventureSnapshot,
-    type MarketItemId,
+    type MarketCatalogItemId,
     type MarketSide,
     type MarketSnapshot,
     quoteMarketTradeBreakdown,
@@ -28,7 +28,10 @@ export function createMarketTradeStore(
         }))
     )
 
-    function canTrade(itemId: MarketItemId, expectedTotal: number | null): expectedTotal is number {
+    function canTrade(
+        itemId: MarketCatalogItemId,
+        expectedTotal: number | null
+    ): expectedTotal is number {
         return (
             !isBlocked() &&
             quantityValid.value &&
@@ -40,7 +43,7 @@ export function createMarketTradeStore(
     }
 
     function selectTrade(
-        itemId: MarketItemId,
+        itemId: MarketCatalogItemId,
         expectedTotal: number | null
     ): MarketTradeSelection | undefined {
         if (!canTrade(itemId, expectedTotal)) return undefined

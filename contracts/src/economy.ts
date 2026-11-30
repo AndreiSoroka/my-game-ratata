@@ -1,4 +1,4 @@
-import { clothingItemIds, type ItemId } from './inventory'
+import { clothingItemIds, type ItemId, type itemIds } from './inventory'
 
 export const marketItemIds = [
     'wood',
@@ -21,15 +21,18 @@ export const marketItemIds = [
     'lantern',
 ] as const
 export type MarketItemId = (typeof marketItemIds)[number]
+export type MarketCatalogItemId = (typeof itemIds)[number]
+export const DEBUG_MERCHANT_ID = 'npc_debug_merchant'
 export type MarketSide = 'buy' | 'sell'
 export const MARKET_TAX_RATE_PERCENT = 20
+export const MARKET_MAX_TRADE_QUANTITY = 100
 
 export type MarketClientMessage =
     | {
           type: 'market_trade'
           npcId: string
           side: MarketSide
-          itemId: MarketItemId
+          itemId: MarketCatalogItemId
           quantity: number
           expectedTotal: number
           requestId: string
@@ -43,7 +46,7 @@ export type MarketClientMessage =
       }
 
 export interface MarketRow {
-    itemId: MarketItemId
+    itemId: MarketCatalogItemId
     label: string
     stock: number
     target: number
@@ -63,6 +66,7 @@ export interface MarketRow {
 export interface MarketSnapshot {
     cityId: string
     cityName: string
+    source?: 'debug'
     revision: number
     rows: MarketRow[]
 }
@@ -140,7 +144,7 @@ function marketTradeSubtotal(
     if (
         !Number.isSafeInteger(quantity) ||
         quantity <= 0 ||
-        quantity > 100 ||
+        quantity > MARKET_MAX_TRADE_QUANTITY ||
         (side === 'buy'
             ? quantity > row.stock
             : row.stock + quantity > row.capacity)

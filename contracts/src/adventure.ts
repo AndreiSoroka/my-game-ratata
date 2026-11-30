@@ -15,7 +15,11 @@ export type {
 
 import type { CityStateSnapshot } from './cityState'
 import type { CraftOrderClientMessage } from './craftOrders'
-import type { MarketClientMessage, MarketItemId, MarketSide } from './economy'
+import type {
+    MarketCatalogItemId,
+    MarketClientMessage,
+    MarketSide,
+} from './economy'
 import type { FarmClientMessage, FarmPlotSnapshot } from './farming'
 import type { FarmSupplyClientMessage } from './farmSupply'
 import type { FurnaceClientMessage } from './furnace'
@@ -160,7 +164,7 @@ export interface AdventureSnapshot {
     craftOrders?: Array<import('./craftOrders').CraftOrderSnapshot>
     market?: import('./economy').MarketSnapshot
     marketInventory?: Partial<
-        Record<MarketItemId, { owned: number; sellable: number }>
+        Record<MarketCatalogItemId, { owned: number; sellable: number }>
     >
     repairs?: import('./economy').RepairSnapshot
     worldObjects?: WorldObjectSnapshot[]

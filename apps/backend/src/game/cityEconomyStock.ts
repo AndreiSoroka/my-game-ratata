@@ -175,7 +175,7 @@ export function recordWarehouseDelivery(
 export function transferQuantity(
     source: InventoryItemInstance[],
     destination: InventoryItemInstance[],
-    itemId: MarketItemId,
+    itemId: ItemId,
     quantity: number,
     capacity?: number
 ): boolean {

@@ -59,9 +59,10 @@ export class WorldInventory {
         private readonly locationId = navigation.grid.id,
         wallet?: CorpseWallet,
         random: () => number = Math.random,
-        dungeon = false
+        dungeon = false,
+        chests = createWorldChests(navigation, locationId, random, dungeon)
     ) {
-        this.chests = createWorldChests(navigation, locationId, random, dungeon)
+        this.chests = chests
         this.deathLoot = new WorldDeathLoot(locationId, this.chests, wallet)
         this.containers = new ChestContainers(
             this.chests,

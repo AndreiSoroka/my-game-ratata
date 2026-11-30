@@ -34,12 +34,17 @@ export function createAdventureCommandServices(context: {
     objects: () => WorldObjects
     stateFor: (id: string) => PlayerAdventure
     tradeRefusal: (actor: GameCharacter) => string | undefined
+    debugMerchant?: boolean | undefined
 }): AdventureCommandServices {
     const { economy, farmSupply, objects, stateFor, tradeRefusal } = context
     return {
         farmSupply,
         furnace: new FurnaceService(objects, economy, stateFor),
-        trading: new AdventureTrading(economy, tradeRefusal),
+        trading: new AdventureTrading(
+            economy,
+            tradeRefusal,
+            context.debugMerchant
+        ),
         orderCommands: new CraftOrderCommands(
             economy.customerOrders,
             tradeRefusal

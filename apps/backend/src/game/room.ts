@@ -91,6 +91,7 @@ export class GameRoom {
             theft: this.theft,
             ai: () => this.npcAi,
             tick: () => this.loop.tick,
+            worldMaps: options.worldMaps,
         })
         this.adventure = session.adventure
         this.scenarios = session.scenarios
@@ -315,8 +316,7 @@ export class GameRoom {
             theft: this.theft,
             nicknames: this.playerIdsByNickname,
             life: this.life,
-            onEvents: (events: GameEventPayload[]) =>
-                this.publishEvents(events),
+            onEvents: this.publishEvents.bind(this),
             parties: this.parties,
             room: this,
             snapshot: this.snapshot,

@@ -411,6 +411,32 @@ reloads it even at the same location. Static tilesets and images remain under
 `/game/map`. If loading fails, use **Повторить загрузку карты**. World state,
 contracts, Bell state and characters remain in memory and reset on restart.
 
+## Debug world on the local network
+
+```sh
+bun run debug:build
+bun run debug:start
+```
+
+Open `http://localhost:4173` on the host or `http://<host-ip>:4173` from a
+device on the same network. The browser uses port 4173 and the game server uses
+port 3000. The debug server runs with scripted NPCs and resets the shared world
+on restart. The standard build and startup commands select the regular world.
+
+The 25×25 surface has signs for a fenced skeleton fight, Savva's refuge,
+Zlata's herb garden, the Bell, the merchants and three cave entrances. The
+debug-only Mega Merchant sells every inventory item for zero gold, including
+bones and the three slime hearts for Mira's Bell delivery. Whisper to Mira to
+accept and turn in «Сердца для колокола памяти». The regular shop opens after
+the Bell rings. The four kinds of plants regrow in ten seconds.
+Each cave has a sign by its final floor's hidden wall. Attack the wall to open
+the secret and find its guarded chest.
+
+Set `GAME_DEBUG_LOOT_SEED` on `bun run debug:start` to reproduce the additional
+chest items. The default is `ratata-debug`. The seed only affects those items.
+After building, run `bun run debug:test` for headless Chromium playthroughs.
+Set `RATATA_DEBUG_TEST_HOST` to the host's LAN IP to exercise that address.
+
 ## Agent test interface
 
 Open `http://localhost:4173/?test=1`. This opt-in mode works in the production build and exposes a compact panel and `window.__ratataTest`. It has no teleport, damage or inventory bypass. Commands go through the same validated WebSocket protocol as ordinary play.

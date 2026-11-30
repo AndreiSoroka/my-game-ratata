@@ -95,6 +95,7 @@ export class AdventureService {
             objects: () => this.worldObjects,
             stateFor: (id) => this.stateFor(id),
             tradeRefusal: (actor) => this.cities.tradeRefusal(actor.locationId),
+            debugMerchant: options.debugMerchant,
         })
     }
 
@@ -173,6 +174,7 @@ export class AdventureService {
             locationId,
             actor,
             economy: this.economy,
+            trading: this.commandServices.trading,
             resources: this.resources,
             worldObjects: this.worldObjects,
             furnaceStatus: (id) => this.furnace.snapshot(id),

@@ -2,6 +2,8 @@ import type { AttackAbilityId, Vector2 } from '@my-game-ratata/contracts'
 import { expect, it, vi } from 'vitest'
 
 import { handleAbilityCommand } from '../src/game/abilityCommands'
+import { GameCharacter } from '../src/game/character'
+import { chestOpenRefusal } from '../src/game/chestInteraction'
 import {
     attemptAbilityAttack,
     attemptAttack,
@@ -269,6 +271,46 @@ it('хранит открытые проходы в мире, создавшем
     expect(first.navigation.isSolidTile(tile)).toBe(false)
     expect(second.navigation.isSolidTile(tile)).toBe(true)
     expect(second.secrets?.snapshot).toEqual([])
+})
+
+it('позволяет открыть тестовый сундук из коридора вне поля зрения стражей', () => {
+    const maps = new WorldMaps({ profile: 'debug', seed: 'loot-0' })
+    const world = new WorldLocations(
+        maps.navigation('map-2-2'),
+        undefined,
+        maps
+    )
+    const approach = { x: 280, y: 168 }
+    const finalFloors = maps.dungeons.filter(
+        ({ floor, floorCount }) => floor === floorCount
+    )
+    expect(finalFloors).toHaveLength(3)
+    for (const { id } of finalFloors) {
+        const { navigation, secrets } = world.get(id)
+        const secret = secrets?.closedWall
+        if (secret?.reward === undefined) {
+            throw new Error('Missing test treasure')
+        }
+        const { chest, guards } = secret.reward
+        const actor = new GameCharacter({
+            id: 'tester',
+            nickname: 'Tester',
+            archetype: 'human',
+            controllerKind: 'network_player',
+            spawnPosition: approach,
+            locationId: id,
+        })
+        expect(secrets?.damage(secret.id, 1)).toBe(true)
+        expect(
+            chestOpenRefusal(actor, chest, navigation, id, 1000)
+        ).toBeUndefined()
+        for (const guard of guards) {
+            expect(navigation.hasLineOfSight(approach, guard)).toBe(false)
+            expect(
+                navigation.findPathWorld(approach, guard).length
+            ).toBeGreaterThan(0)
+        }
+    }
 })
 
 it('слышен только у ближайшей нераскрытой стены через свободный подход', () => {

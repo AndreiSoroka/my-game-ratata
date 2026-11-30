@@ -1,0 +1,66 @@
+import {
+    type AdventureResourceNode,
+    CENTER_LOCATION_ID,
+    getWorldLocationDefinition,
+    HERB_KINDS,
+    type WorldLocationDefinition,
+} from '@my-game-ratata/contracts'
+
+import { createItemInstance } from './inventory'
+import type { NavigationService, TileCoordinate } from './navigation'
+import type { WorldChest } from './worldChest'
+
+export const debugRegionName = 'Полигон'
+export const debugSurfaceSkeletonTiles: readonly TileCoordinate[] = [
+    { x: 3, y: 10 },
+    { x: 5, y: 10 },
+]
+
+export function debugSurfaceDefinition(): WorldLocationDefinition {
+    const city = getWorldLocationDefinition(CENTER_LOCATION_ID)
+    if (city === undefined) {
+        throw new Error('The debug surface requires a city location')
+    }
+    return { ...city, name: debugRegionName, column: 0, row: 0 }
+}
+
+export function debugHerbNodes(
+    navigation: NavigationService
+): AdventureResourceNode[] {
+    const rows = [10, 13, 16, 19]
+    return rows.flatMap((y) =>
+        HERB_KINDS.flatMap((herbKind, index) =>
+            [15 + index, 19 + index].map((x) => ({
+                id: `debug:herb:${String(x)}:${String(y)}`,
+                kind: 'herbs' as const,
+                herbKind,
+                locationId: CENTER_LOCATION_ID,
+                position: navigation.tileToWorld({ x, y }),
+                phase: 'ready' as const,
+                remaining: 1,
+            }))
+        )
+    )
+}
+
+export function debugChests(
+    navigation: NavigationService
+): Map<string, WorldChest> {
+    const refuge = navigation.grid.encounters?.ashRefuge
+    const chests = new Map<string, WorldChest>()
+    if (refuge !== undefined) {
+        chests.set(refuge.chestId, {
+            id: refuge.chestId,
+            kind: 'chest',
+            title: 'Сундук Саввы',
+            position: { ...refuge.chest },
+            contents: [
+                createItemInstance('simple_sword'),
+                createItemInstance('food'),
+                createItemInstance('torch'),
+            ],
+            opened: false,
+        })
+    }
+    return chests
+}

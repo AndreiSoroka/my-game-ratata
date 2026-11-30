@@ -20,16 +20,15 @@ export function createRoomWorld(
     options: GameRoomOptions
 ): WorldLocations {
     const world = new WorldLocations(navigation, adventure, options.worldMaps)
-    if (options.worldMaps !== undefined) {
-        adventure.initializeWorldData(options.worldMaps.adventureData())
-    }
-    const seed = options.worldSeed ?? options.worldMaps?.seed
-    if (seed !== undefined || options.initialBellState !== undefined) {
+    const debug = options.worldMaps?.profile === 'debug'
+    const seed = debug
+        ? 'debug-world'
+        : (options.worldSeed ?? options.worldMaps?.seed)
+    const initialBellState = debug ? 'silent' : options.initialBellState
+    if (seed !== undefined || initialBellState !== undefined) {
         adventure.initializeCities({
             seed: seed ?? 'authored-test-world',
-            ...(options.initialBellState === undefined
-                ? {}
-                : { initialBellState: options.initialBellState }),
+            ...(initialBellState === undefined ? {} : { initialBellState }),
         })
     }
     return world
@@ -58,6 +57,7 @@ export function initializeRoomCharacters(environment: SpawnEnvironment): void {
         adventure,
         options,
     } = environment
+    const debug = options.worldMaps?.profile === 'debug'
     const speechSeed = resolveNpcSpeechSeed(options.npcSpeechSeed)
     const identitySeed = resolveNpcIdentitySeed(options.npcIdentitySeed)
     const graves = spawnRoomCharacters(
@@ -69,7 +69,8 @@ export function initializeRoomCharacters(environment: SpawnEnvironment): void {
         speechSeed,
         identitySeed,
         adventure.cities,
-        options.worldMaps?.seed ?? options.worldSeed
+        debug ? 'debug-world' : (options.worldMaps?.seed ?? options.worldSeed),
+        debug
     )
     const savva = characters.get(SAVVA_ID)
     if (savva !== undefined) {

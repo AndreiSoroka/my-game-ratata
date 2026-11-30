@@ -16,7 +16,11 @@ import {
 } from './adventureContent'
 import { adventureRecipes, type AdventureResources } from './adventureResources'
 import type { PlayerAdventure } from './adventureState'
-import { type AdventureActionResult, repairSnapshot } from './adventureTrading'
+import {
+    type AdventureActionResult,
+    type AdventureTrading,
+    repairSnapshot,
+} from './adventureTrading'
 import type { GameCharacter } from './character'
 import type { CityEconomyService } from './cityEconomy'
 import type { CityWorldState } from './cityWorldState'
@@ -35,6 +39,7 @@ export function adventureSnapshot(context: {
     locationId: string
     actor: GameCharacter | undefined
     economy: CityEconomyService
+    trading: AdventureTrading
     resources: AdventureResources
     worldObjects: WorldObjects
     furnaceStatus: (id: string) => FurnaceSnapshot
@@ -47,6 +52,7 @@ export function adventureSnapshot(context: {
         locationId,
         actor,
         economy,
+        trading,
         resources,
         worldObjects,
         furnaceStatus,
@@ -66,7 +72,7 @@ export function adventureSnapshot(context: {
                   now
               )
     const cityState = cities.snapshot(locationId)
-    const market = economy.snapshot(locationId, now)
+    const market = trading.snapshot(locationId, state.dialogue?.npcId, now)
     return structuredClone({
         ...(cityState === undefined ? {} : { cityState }),
         craftOrders: economy.customerOrders.snapshot(playerId),
@@ -126,8 +132,8 @@ function marketView(
     player: GameCharacter | undefined,
     identified: boolean
 ): Pick<AdventureSnapshot, 'market' | 'marketInventory'> {
-    if (snapshot === undefined) {
-        return {}
+    if (snapshot === undefined || snapshot.source === 'debug') {
+        return snapshot === undefined ? {} : { market: snapshot }
     }
     const merchantId = dialogue?.npcId
     const rows = snapshot.rows.filter(

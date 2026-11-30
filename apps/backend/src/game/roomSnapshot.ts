@@ -32,6 +32,7 @@ export interface SnapshotContext {
     tick: number
     world: WorldLocations
     life?: RoomLife
+    scriptedStory?: boolean
     magicEffects?: (locationId: string, now: number) => MagicEffectSnapshot[]
 }
 

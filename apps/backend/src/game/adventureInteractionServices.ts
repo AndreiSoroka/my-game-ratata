@@ -1,7 +1,8 @@
-import type {
-    AdventureTradeItemId,
-    GameEventPayload,
-    NpcInteractionService,
+import {
+    type AdventureTradeItemId,
+    DEBUG_MERCHANT_ID,
+    type GameEventPayload,
+    type NpcInteractionService,
 } from '@my-game-ratata/contracts'
 
 import type { AdventureService } from './adventure'
@@ -11,6 +12,7 @@ import { type AdventureTrading, refreshTradeDialogue } from './adventureTrading'
 import type { GameCharacter } from './character'
 import type { CityWorldState } from './cityWorldState'
 import type { NavigationService } from './navigation'
+import { setAuthoredNotice } from './notices'
 import {
     extendNpcQuestDialogue,
     workerRequestsAtClerk,
@@ -25,15 +27,7 @@ interface Context {
 }
 
 export function createAdventureInteractions(context: Context) {
-    const refresh = (actor: GameCharacter) => {
-        const state = context.stateFor(actor.id)
-        setCityRefusal(state, context.cities.tradeRefusal(actor.locationId))
-        refreshTradeDialogue(
-            actor,
-            state.dialogue,
-            state.cityTradeBlockedReason
-        )
-    }
+    const refresh = (actor: GameCharacter) => refreshTradeAccess(context, actor)
     const interact = (
         actor: GameCharacter,
         npcId: string,
@@ -44,13 +38,23 @@ export function createAdventureInteractions(context: Context) {
         text?: string
     ) => {
         const state = context.stateFor(actor.id)
+        if (
+            npcId === DEBUG_MERCHANT_ID &&
+            !context.trading().isDebugMerchant(npcId)
+        ) {
+            return {
+                accepted: false,
+                error: setAuthoredNotice(state, 'notice.serviceUnavailable'),
+                events: [],
+            }
+        }
         const requests =
             service === 'worker_requests'
                 ? workerRequestsAtClerk(context.service, actor, npcId).filter(
                       (request) => request.stage === 'waiting'
                   )
                 : undefined
-        setCityRefusal(state, context.cities.tradeRefusal(actor.locationId))
+        setCityRefusal(state, cityRefusal(context, actor, npcId))
         const result = interactAdventureNpc(
             actor,
             npcId,
@@ -62,18 +66,10 @@ export function createAdventureInteractions(context: Context) {
             text,
             requests !== undefined && requests.length > 0
         )
-        if (result.accepted) {
-            if (service !== 'city_affairs') {
-                extendNpcQuestDialogue(
-                    context.service,
-                    actor,
-                    state,
-                    now,
-                    requests
-                )
-            }
-            refresh(actor)
+        if (result.accepted && service !== 'city_affairs') {
+            extendNpcQuestDialogue(context.service, actor, state, now, requests)
         }
+        refresh(actor)
         return result
     }
     return {
@@ -99,6 +95,22 @@ export function createAdventureInteractions(context: Context) {
                 ),
         refresh,
     }
+}
+
+function cityRefusal(
+    context: Context,
+    actor: GameCharacter,
+    npcId: string | undefined
+): string | undefined {
+    return context.trading().isDebugMerchant(npcId)
+        ? undefined
+        : context.cities.tradeRefusal(actor.locationId)
+}
+
+function refreshTradeAccess(context: Context, actor: GameCharacter): void {
+    const state = context.stateFor(actor.id)
+    setCityRefusal(state, cityRefusal(context, actor, state.dialogue?.npcId))
+    refreshTradeDialogue(actor, state.dialogue, state.cityTradeBlockedReason)
 }
 
 function setCityRefusal(

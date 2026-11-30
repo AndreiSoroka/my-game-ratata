@@ -8,6 +8,11 @@ import {
     WORLD_LOCATION_DEFINITIONS,
 } from '../contracts/src/world.ts'
 import {
+    debugDungeonDefinitions,
+    debugDungeonEntrance,
+    generateDebugDungeonMap,
+} from './generate-debug-dungeons.mjs'
+import {
     generateDungeonFloors,
     generateDungeonMap,
     generateDungeonRegion,
@@ -345,6 +350,78 @@ function checkLinks(definition, maps) {
         }
     }
 }
+
+test('debug caves have fixed floors, marked final passages, and seed-dependent treasure only', () => {
+    const definitions = debugDungeonDefinitions(CENTER_LOCATION_ID)
+    assert.deepEqual(
+        definitions.map(({ floorCount }) => floorCount),
+        [1, 2, 3]
+    )
+    for (const [index, definition] of definitions.entries()) {
+        const entrance = debugDungeonEntrance(definition, 4 + index * 8, 3)
+        const floors = generateDungeonFloors(definition)
+        const maps = floors.map((floor) =>
+            generateDebugDungeonMap(floor, 'loot-0', REGION_NAME)
+        )
+        checkLinks(definition, maps)
+        const [exit] = layer(maps[0], 'Dungeon passages').objects
+        assert.equal(
+            property(entrance, 'destinationPassageId'),
+            property(exit, 'id')
+        )
+        assert.equal(
+            property(exit, 'destinationPassageId'),
+            property(entrance, 'id')
+        )
+        for (const [floorIndex, floor] of floors.entries()) {
+            const map = maps[floorIndex]
+            assert.equal(map.width, 25)
+            assert.equal(map.height, 25)
+            assert.equal(layer(map, 'Dungeon rooms').objects.length, 1)
+            assert.deepEqual(
+                map,
+                generateDebugDungeonMap(floor, 'loot-0', REGION_NAME)
+            )
+            const otherLoot = generateDebugDungeonMap(
+                floor,
+                'loot-2',
+                REGION_NAME
+            )
+            if (floorIndex !== maps.length - 1) {
+                assert.equal(layer(map, 'Dungeon secrets'), undefined)
+                assert.deepEqual(map, otherLoot)
+                continue
+            }
+            const secrets = layer(map, 'Dungeon secrets').objects
+            const [secret] = secrets
+            const [sign] = layer(map, 'World interactions').objects
+            assert.equal(secrets.length, 1)
+            assert.equal(sign.name, 'Тут скрытый проход')
+            assert.equal(sign.type, 'sign')
+            assert.equal(
+                cellAt(map, sign.x, sign.y) - cellAt(map, secret.x, secret.y),
+                map.width + 1
+            )
+            const otherSecret = layer(otherLoot, 'Dungeon secrets').objects[0]
+            const chest = JSON.parse(property(secret, 'chest'))
+            assert.notDeepEqual(
+                chest.items,
+                JSON.parse(property(otherSecret, 'chest')).items
+            )
+            for (const definition of [secret, otherSecret]) {
+                const chest = definition.properties.find(
+                    ({ name }) => name === 'chest'
+                )
+                const { x, y } = JSON.parse(chest.value)
+                chest.value = JSON.stringify({ x, y })
+            }
+            assert.deepEqual(map, otherLoot)
+            secret.properties.find(({ name }) => name === 'chest').value =
+                JSON.stringify(chest)
+            assert.equal(checkSecrets(map, secrets), 1)
+        }
+    }
+})
 
 test('secret walls share the closed wall art and open one connected cluster with a single guarded reward', () => {
     const counts = new Set()

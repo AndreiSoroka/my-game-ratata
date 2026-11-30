@@ -22,10 +22,12 @@ export function readDungeonMapData(
         readDungeonPassage(object, map, mapId)
     )
     if (
-        passages.length > 2 ||
         new Set(passages.map(({ id }) => id)).size !== passages.length ||
-        new Set(passages.map(({ direction }) => direction)).size !==
-            passages.length
+        (isDungeonMap(map)
+            ? passages.length > 2 ||
+              new Set(passages.map(({ direction }) => direction)).size !==
+                  passages.length
+            : passages.some(({ direction }) => direction !== 'down'))
     ) {
         throw new Error(`Invalid dungeon passage set on ${mapId}`)
     }
@@ -78,6 +80,12 @@ function allowsFatZombies(map: TiledMap): boolean {
         Number.isInteger(floor) &&
         floor >= 2 &&
         floor <= 5 &&
+        isDungeonMap(map)
+    )
+}
+
+function isDungeonMap(map: TiledMap): boolean {
+    return (
         map.properties?.find(({ name }) => name === 'dungeon')?.value === true
     )
 }

@@ -8,7 +8,7 @@ import {
     type CitySupplyJob,
     depositStockSupplies,
     periodMs,
-    recordStockDelivery,
+    recordWarehouseDelivery,
     replenishStock,
     takeQuantity,
     transferQuantity,
@@ -269,7 +269,7 @@ export class CityEconomyService {
         if (buying) {
             city.revision += 1
         } else {
-            recordStockDelivery(city, message.itemId, message.quantity, now)
+            recordWarehouseDelivery(city, message.itemId, message.quantity, now)
         }
         return { accepted: true, error: null }
     }

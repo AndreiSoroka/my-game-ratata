@@ -1,4 +1,7 @@
 import {
+    DEBUG_MERCHANT_ID,
+    isConcreteItemId,
+    MARKET_MAX_TRADE_QUANTITY,
     type MarketClientMessage,
     marketItemIds,
 } from '@my-game-ratata/contracts'
@@ -77,11 +80,15 @@ type RepairBody = Omit<
 >
 function trade(record: Record<string, unknown>): MarketBody | undefined {
     const { side, quantity } = record
-    const itemId = marketItemIds.find((id) => id === record['itemId'])
+    const requested = record['itemId']
+    const itemId =
+        record['npcId'] === DEBUG_MERCHANT_ID && isConcreteItemId(requested)
+            ? requested
+            : marketItemIds.find((id) => id === requested)
     if (
         itemId === undefined ||
         (side !== 'buy' && side !== 'sell') ||
-        !validCount(quantity, 1, 100)
+        !validCount(quantity, 1, MARKET_MAX_TRADE_QUANTITY)
     ) {
         return undefined
     }

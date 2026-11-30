@@ -52,7 +52,7 @@ export class WorldLocations {
     ) {
         this.serverEpoch = maps?.epoch
         for (const definition of [
-            ...WORLD_LOCATION_DEFINITIONS,
+            ...(maps?.surfaceLocations ?? WORLD_LOCATION_DEFINITIONS),
             ...(maps?.dungeons ?? []),
         ]) {
             this.locations.set(
@@ -69,7 +69,8 @@ export class WorldLocations {
         nextLocationToward(
             from,
             to,
-            (id) => this.locations.get(id)?.navigation.grid.dungeonPassages
+            (id) => this.locations.get(id)?.navigation.grid.dungeonPassages,
+            (id) => this.locations.has(id)
         )
 
     public readonly scoutingLocationId = (locationId: string) =>
@@ -106,7 +107,9 @@ export class WorldLocations {
         current: LocationState,
         direction: Vector2
     ): LocationState | undefined {
-        const next = WORLD_LOCATION_DEFINITIONS.find(
+        const next = (
+            this.maps?.surfaceLocations ?? WORLD_LOCATION_DEFINITIONS
+        ).find(
             (definition) =>
                 definition.column ===
                     current.description.column + direction.x &&

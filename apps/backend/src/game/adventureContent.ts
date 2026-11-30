@@ -8,9 +8,10 @@ import {
     type AuthoredTextKey,
     BASE_STOCK_MERCHANT_IDS,
     type CityBellState,
+    DEBUG_MERCHANT_ID,
     HERBALIST_MERCHANT_ID,
     type LocalizedMessage,
-    type MarketItemId,
+    type MarketCatalogItemId,
     type MarketSide,
     PORTABLE_LIGHT_ITEMS,
     WORKSHOP_DEFINITIONS,
@@ -58,6 +59,7 @@ export const adventureNpcRoles: Record<
         ])
     ),
     [HERBALIST_MERCHANT_ID]: { quest: false, trade: true },
+    [DEBUG_MERCHANT_ID]: { quest: false, trade: true },
     ...Object.fromEntries(
         WORKSHOP_DEFINITIONS.map((workshop) => [
             workshop.npcId,
@@ -73,9 +75,12 @@ export const adventureNpcRoles: Record<
 
 export function npcMarketItemAllowed(
     npcId: string | undefined,
-    itemId: MarketItemId,
+    itemId: MarketCatalogItemId,
     side?: MarketSide
 ): boolean {
+    if (npcId === DEBUG_MERCHANT_ID) {
+        return side !== 'sell'
+    }
     if (npcId === HERBALIST_MERCHANT_ID) {
         return itemId === 'herbs' && side !== 'buy'
     }
@@ -135,6 +140,7 @@ export function adventureDialogue(
     return {
         canTrade: role.trade,
         choices,
+        ...(npcId === DEBUG_MERCHANT_ID ? { marketSides: ['buy'] } : {}),
         npcId,
         npcName,
         ...(override ?? { text: '' }),

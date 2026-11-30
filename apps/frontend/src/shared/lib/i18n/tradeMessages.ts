@@ -38,6 +38,10 @@ export const tradeMessages = {
         'Городской налог {rate}% округляется вверх и удерживается из выручки.',
         'The city deducts {rate}% tax from your sale proceeds, rounded up.',
     ],
+    debugSupply: [
+        'Все предметы бесплатны, запас не ограничен.',
+        'All items are free and always in stock.',
+    ],
     clearItems: ['Очистить', 'Clear'],
     close: ['Закрыть', 'Close'],
     collectPayRemaining: ['Получить · доплатить', 'Collect · pay remaining'],

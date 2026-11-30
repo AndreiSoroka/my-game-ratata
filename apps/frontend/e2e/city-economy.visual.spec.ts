@@ -83,6 +83,20 @@ test('CityMarket shows the sellable stock separately from all items in the bag',
     await expect(market).toHaveScreenshot('city-market-sell-only-320.png')
 })
 
+test('CityMarket presents free supplies without a tax or stock count', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 460 })
+    await page.goto(uiStoryUrl('entities-shops-citymarket--debug-supply'))
+    const market = page.getByRole('region', { name: 'Мегаторговец' })
+    await expect(market.getByRole('tab', { name: 'Купить' })).toBeVisible()
+    await expect(market.getByRole('tab', { name: 'Продать' })).toHaveCount(0)
+    await expect(market.getByText('Кость', { exact: true })).toBeVisible()
+    await expect(market.getByRole('button', { name: 'Купить · 0 ◈' })).toBeEnabled()
+    await expect(market.getByText('Все предметы бесплатны, запас не ограничен.')).toBeVisible()
+    await readyUiStory(page)
+    await expectUiFits(market, 390)
+    await expect(market).toHaveScreenshot('city-market-debug-supply-390.png')
+})
+
 test('RepairWorkshop shows affordable repairs and disables them when blocked', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 460 })
     await page.goto(uiStoryUrl('entities-shops-repairworkshop--default'))

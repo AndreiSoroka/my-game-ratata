@@ -7,6 +7,7 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { CorpseWallet } from './corpseWallet'
+import { debugChests } from './debugWorldData'
 import { DungeonSecrets } from './dungeonSecrets'
 import { loadNavigationService, NavigationService } from './navigation'
 import { WorldInventory } from './worldInventory'
@@ -33,14 +34,15 @@ export function createLocationState(
         id,
         wallet,
         undefined,
-        biome === 'dungeon'
+        biome === 'dungeon',
+        maps?.profile === 'debug' ? debugChests(navigation) : undefined
     )
     return {
         description: {
             ...definition,
-            columns: GRID_SIZE,
-            rows: GRID_SIZE,
-            regionName: REGION_NAME,
+            columns: maps?.surfaceGridSize ?? GRID_SIZE,
+            rows: maps?.surfaceGridSize ?? GRID_SIZE,
+            regionName: maps?.regionName ?? REGION_NAME,
             map: { ...navigation.summary, id },
         },
         inventory,

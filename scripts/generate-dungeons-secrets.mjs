@@ -21,18 +21,18 @@ export function createSecretLayerObjects(options) {
         surfaces,
         stoneSurface,
         roll,
+        rewardRoll = roll,
+        layout,
         point,
         prop,
     } = options
-    if (roll(100) >= 30) return []
-
-    const roomCount = 1 + roll(3)
-    const split = roomCount > 1 && roll(100) < 30 ? 1 + roll(roomCount - 1) : 0
-    const roomSizes = Array.from({ length: roomCount }, () => ({
-        width: 5 + 2 * roll(2),
-        height: 4 + roll(3),
-    }))
-    const secret = placeSecret(grid, walls, roomSizes, split, roll)
+    const secret =
+        layout === undefined
+            ? generateSecret(grid, walls, roll)
+            : fixedSecret(grid, layout)
+    if (secret === undefined) return []
+    const { split, rooms } = secret
+    const roomCount = rooms.length
     const base = { solid: grid.solid, floor, walls, surfaces }
     const newFloors = secret.opened.map((blocked, index) =>
         grid.solid[index] && !blocked
@@ -53,7 +53,7 @@ export function createSecretLayerObjects(options) {
     }
     const opened = stageTiles(secret.opened)
     const primaryId = `${id}:secret`
-    const reward = secretReward(secret.rooms.at(-1), roll)
+    const reward = secretReward(rooms.at(-1), rewardRoll, layout?.reward)
     const object = (index, entry, properties) =>
         point(
             100 + index,
@@ -96,6 +96,26 @@ export function createSecretLayerObjects(options) {
             prop('requires', 'string', JSON.stringify(primaryId)),
         ]),
     ]
+}
+
+function generateSecret(grid, walls, roll) {
+    if (roll(100) >= 30) return undefined
+
+    const roomCount = 1 + roll(3)
+    const split = roomCount > 1 && roll(100) < 30 ? 1 + roll(roomCount - 1) : 0
+    const roomSizes = Array.from({ length: roomCount }, () => ({
+        width: 5 + 2 * roll(2),
+        height: 4 + roll(3),
+    }))
+    return { ...placeSecret(grid, walls, roomSizes, split, roll), split }
+}
+
+function fixedSecret(grid, { entry, rooms, pillars = [] }) {
+    const opened = carveSecret(grid, entry, rooms)
+    for (const { x, y } of pillars) opened[grid.at(x, y)] = 1
+    if (!hasOneSeam(grid, grid.solid, opened, entry))
+        throw new Error('Fixed dungeon secret must have exactly one entrance')
+    return { entry, rooms, opened, split: 0 }
 }
 
 function stageProperties(id, roomCount, patch, prop, reward) {
@@ -204,13 +224,17 @@ function tilePatch(before, after) {
     })
 }
 
-function secretReward(room, roll) {
+function secretReward(room, roll, placement) {
     const x = room.x + Math.floor(room.width / 2)
+    const { chest, guards } = placement ?? {
+        chest: { x, y: room.y + 1 },
+        guards: [-1, 1].map((side) => ({ x: x + side, y: room.y + 2 })),
+    }
+    const worldPoint = ({ x, y }) => ({ x: tileCenter(x), y: tileCenter(y) })
     const extra = ['lantern', 'boots', 'scrap', 'simple_sword']
     return {
         chest: {
-            x: tileCenter(x),
-            y: tileCenter(room.y + 1),
+            ...worldPoint(chest),
             items: ['food', 'torch', extra[roll(extra.length)]].map(
                 (itemId) => ({
                     itemId,
@@ -218,9 +242,6 @@ function secretReward(room, roll) {
                 })
             ),
         },
-        guards: [-1, 1].map((side) => ({
-            x: tileCenter(x + side),
-            y: tileCenter(room.y + 2),
-        })),
+        guards: guards.map(worldPoint),
     }
 }

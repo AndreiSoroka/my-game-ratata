@@ -7,6 +7,7 @@ import {
 import { bindAshSkeleton } from './ashSkeletonState'
 import { GameCharacter } from './character'
 import { chestHasLineOfSight } from './chestInteraction'
+import type { AuthoredEncounters } from './encounterData'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
 import { NecromancerController } from './necromancerController'
@@ -16,39 +17,19 @@ import { createSkeleton, type SpawnedCharacter } from './spawns'
 import type { LocationState } from './worldLocations'
 
 export function spawnNecromancer(
-    location: LocationState
+    location: LocationState,
+    debugSurface = false
 ): (SpawnedCharacter & { skeletons: SpawnedCharacter[] }) | undefined {
     const { navigation, inventory } = location
     const refuge = navigation.grid.encounters?.ashRefuge
     if (
-        location.description.id !== WESTERN_RUINS_LOCATION_ID ||
+        (!debugSurface &&
+            location.description.id !== WESTERN_RUINS_LOCATION_ID) ||
         refuge === undefined
     ) {
         return undefined
     }
-    const chest = inventory.containers.ritualChest(refuge.chestId)
-    const landmarks = (navigation.grid.landmarks ?? []).filter(({ kind }) =>
-        ['ash_headstone', 'ash_grave', 'ash_collapse'].includes(kind)
-    )
-    const road = navigation.tileToWorld({
-        x: Math.floor(navigation.grid.width / 2),
-        y: Math.floor(navigation.grid.height / 2),
-    })
-    if (
-        chest === undefined ||
-        distance(chest.position, refuge.chest) > navigation.grid.tileWidth ||
-        !chestHasLineOfSight(refuge.home, chest.position, navigation) ||
-        new Set(landmarks.map(({ kind }) => kind)).size !== 3 ||
-        navigation.findPathWorld(road, refuge.home).length === 0 ||
-        landmarks.some(
-            ({ position }) =>
-                navigation.findPathWorld(refuge.home, position).length === 0
-        )
-    ) {
-        throw new Error(
-            'Generated Ash refuge must be reachable with a chest and three landmarks'
-        )
-    }
+    const { chest, landmarks } = readReachableRefuge(location, refuge)
     const character = new GameCharacter({
         id: SAVVA_ID,
         nickname: 'Савва',
@@ -81,6 +62,36 @@ export function spawnNecromancer(
             chestId: refuge.chestId,
         }),
     }
+}
+
+function readReachableRefuge(
+    { navigation, inventory }: LocationState,
+    refuge: NonNullable<AuthoredEncounters['ashRefuge']>
+) {
+    const chest = inventory.containers.ritualChest(refuge.chestId)
+    const landmarks = (navigation.grid.landmarks ?? []).filter(({ kind }) =>
+        ['ash_headstone', 'ash_grave', 'ash_collapse'].includes(kind)
+    )
+    const road = navigation.tileToWorld({
+        x: Math.floor(navigation.grid.width / 2),
+        y: Math.floor(navigation.grid.height / 2),
+    })
+    if (
+        chest === undefined ||
+        distance(chest.position, refuge.chest) > navigation.grid.tileWidth ||
+        !chestHasLineOfSight(refuge.home, chest.position, navigation) ||
+        new Set(landmarks.map(({ kind }) => kind)).size !== 3 ||
+        navigation.findPathWorld(road, refuge.home).length === 0 ||
+        landmarks.some(
+            ({ position }) =>
+                navigation.findPathWorld(refuge.home, position).length === 0
+        )
+    ) {
+        throw new Error(
+            'Generated Ash refuge must be reachable with a chest and three landmarks'
+        )
+    }
+    return { chest, landmarks }
 }
 
 function teachSavvaAsh(character: GameCharacter): void {

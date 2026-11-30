@@ -1,6 +1,6 @@
 import {
+    type MarketCatalogItemId,
     type MarketClientMessage,
-    type MarketItemId,
     type MarketRow,
     quoteMarketTradeBreakdown,
 } from '@my-game-ratata/contracts'
@@ -15,7 +15,7 @@ import { canPerformSkillAction } from './skillProgression'
 
 export function marketTradeRefusal(
     actor: GameCharacter,
-    itemId: MarketItemId,
+    itemId: MarketCatalogItemId,
     now: number
 ): string | undefined {
     if (!canPerformSkillAction(actor, now)) {

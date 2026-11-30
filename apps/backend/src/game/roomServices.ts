@@ -19,6 +19,7 @@ import { createRoomTheftRequester } from './roomTheft'
 import { createRoomParties } from './roomWorkerRequests'
 import type { TheftService } from './theft'
 import type { WorldLocations } from './worldLocations'
+import type { WorldMaps } from './worldMaps'
 
 interface Options {
     room: GameRoom
@@ -30,6 +31,7 @@ interface Options {
     theft: TheftService
     ai: () => NpcAiCoordinator | undefined
     tick: () => number
+    worldMaps: WorldMaps | undefined
 }
 
 export interface RoomServices {
@@ -55,9 +57,13 @@ export function createRoomServices(options: Options): RoomServices {
         ai,
         world,
         tick,
+        worldMaps,
     } = options
+    const debugWorld = worldMaps?.profile === 'debug'
     const adventure = new AdventureService({
         ...adventureWorldOptions(world),
+        ...worldMaps?.adventureData(),
+        ...(debugWorld ? { debugMerchant: true, herbRegrowMs: 10_000 } : {}),
         now: room.gameplayNow,
     })
     const scenarios = createRoomScenarioService(
@@ -113,6 +119,7 @@ export function createRoomServices(options: Options): RoomServices {
                 world: world(),
                 life,
                 social,
+                scriptedStory: debugWorld,
                 magicEffects: room.magicEffectsFor,
             }),
             room

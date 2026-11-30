@@ -23,15 +23,14 @@ import {
 import { resetMartyrStreak } from './martyr'
 import { setAuthoredNotice } from './notices'
 
-const herbRegrowMs = 20 * 60_000
-
 export function gatherHerb(
     actor: GameCharacter,
     state: PlayerAdventure,
     node: AdventureResourceNode,
     kind: HerbKind,
     now: number,
-    random: () => number
+    random: () => number,
+    regrowMs = 20 * 60_000
 ): GameEventPayload[] {
     const itemId = HERB_ITEM_IDS[kind]
     const rank = herbRank(actor, kind)
@@ -55,7 +54,7 @@ export function gatherHerb(
     resetMartyrStreak(actor)
     node.remaining = 0
     node.phase = 'depleted'
-    node.readyAt = now + herbRegrowMs
+    node.readyAt = now + regrowMs
     state.gatherAllowedAt = now + 800
     recordHerbHarvest(actor, kind)
     if (knowsHerbalism(actor)) {

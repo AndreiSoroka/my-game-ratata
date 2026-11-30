@@ -2,6 +2,7 @@ import {
     type AdventureSnapshot,
     CLOTHING_ITEMS,
     clothingItemIds,
+    MARKET_MAX_TRADE_QUANTITY,
     type MarketSide,
     type MarketSnapshot,
     quoteMarketTrade,
@@ -116,5 +117,33 @@ export const SellOnly: Story = {
         initialSide: 'sell',
         sides: ['sell'],
         inventory: { wood: { owned: 4, sellable: 2 } },
+    },
+}
+
+export const DebugSupply: Story = {
+    args: {
+        market: {
+            ...meta.args.market,
+            cityName: 'Мегаторговец',
+            source: 'debug',
+            rows: [
+                {
+                    itemId: 'bone',
+                    label: 'Кость',
+                    stock: MARKET_MAX_TRADE_QUANTITY,
+                    target: MARKET_MAX_TRADE_QUANTITY,
+                    capacity: MARKET_MAX_TRADE_QUANTITY,
+                    basePrice: 0,
+                    fixedPrice: true,
+                    consumptionPer10Minutes: 0,
+                    buyPrice: 0,
+                    sellPrice: null,
+                    deliveredLast10Minutes: 0,
+                    consumedLast10Minutes: 0,
+                },
+            ],
+        },
+        gold: 0,
+        sides: ['buy'],
     },
 }

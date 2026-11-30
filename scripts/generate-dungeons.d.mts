@@ -13,6 +13,50 @@ export interface DungeonFloorDefinition extends DungeonDefinition {
     floor: number
 }
 
+interface DungeonTilePoint {
+    x: number
+    y: number
+}
+
+interface DungeonRoomBounds extends DungeonTilePoint {
+    width: number
+    height: number
+}
+
+interface FixedDungeonLayout {
+    width: number
+    height: number
+    rooms: readonly (DungeonRoomBounds & {
+        centerX: number
+        centerY: number
+    })[]
+    secret?: {
+        entry: DungeonTilePoint
+        rooms: readonly DungeonRoomBounds[]
+        pillars?: readonly DungeonTilePoint[]
+        reward?: {
+            chest: DungeonTilePoint
+            guards: readonly DungeonTilePoint[]
+        }
+    }
+}
+
+export const towerTileset: { firstgid: number; source: string }
+
+export function createDungeonTowerPassage(
+    definition: DungeonDefinition,
+    x: number,
+    y: number,
+    id: number
+): {
+    id: number
+    name: string
+    type: string
+    x: number
+    y: number
+    properties: { name: string; type: string; value: unknown }[]
+}
+
 export function generateDungeonRegion(
     seed: string | number,
     surfaceLocations: readonly { id: string; dangerLevel: number }[]
@@ -25,5 +69,6 @@ export function generateDungeonFloors(
 export function generateDungeonMap(
     definition: DungeonDefinition | DungeonFloorDefinition,
     seed: string | number,
-    regionName: string
+    regionName: string,
+    fixedLayout?: FixedDungeonLayout
 ): unknown

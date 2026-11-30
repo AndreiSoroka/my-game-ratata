@@ -38,6 +38,31 @@ export interface TiledMap {
     width: number
 }
 
+export function readTiledMap(value: unknown): TiledMap {
+    if (typeof value !== 'object' || value === null) {
+        throw new Error('Invalid world map')
+    }
+    const map = value as TiledMap
+    if (
+        ![map.width, map.height, map.tilewidth, map.tileheight].every(
+            (number) => Number.isSafeInteger(number) && number > 0
+        ) ||
+        !Array.isArray(map.layers)
+    ) {
+        throw new Error('Invalid world map dimensions or layers')
+    }
+    for (const layer of map.layers) {
+        if (
+            layer.type === 'tilelayer' &&
+            (!Array.isArray(layer.data) ||
+                layer.data.length !== map.width * map.height)
+        ) {
+            throw new Error('Invalid world tile layer')
+        }
+    }
+    return map
+}
+
 export function buildGrid(mapId: string, map: TiledMap): MapGrid {
     const solid = new Array<boolean>(map.width * map.height).fill(false)
     const solidLayerNames: string[] = []

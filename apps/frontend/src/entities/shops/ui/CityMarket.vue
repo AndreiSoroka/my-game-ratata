@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import {
     type AdventureSnapshot,
+    DEBUG_MERCHANT_ID,
+    MARKET_MAX_TRADE_QUANTITY,
     MARKET_TAX_RATE_PERCENT,
     type MarketRow,
     type MarketSide,
@@ -8,7 +10,7 @@ import {
 } from '@my-game-ratata/contracts'
 import { computed, useId, useTemplateRef, watch } from 'vue'
 
-import { clothingDescription, itemName, tGame } from '@/shared/lib/i18n'
+import { characterName, clothingDescription, itemName, tGame } from '@/shared/lib/i18n'
 import { navigationDirection } from '@/shared/lib/input'
 import { itemAssetCatalog } from '@/shared/lib/item-assets'
 import {
@@ -34,6 +36,12 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ trade: [selection: MarketTradeSelection] }>()
 const theme = useDarkPanelTheme()
+const debugSupply = computed(() => props.market.source === 'debug')
+const marketName = computed(() =>
+    debugSupply.value
+        ? characterName(DEBUG_MERCHANT_ID, props.market.cityName)
+        : props.market.cityName
+)
 const defaultSides = ['buy', 'sell'] as const
 const availableSides = computed<readonly MarketSide[]>(() =>
     props.sides?.length ? props.sides : defaultSides
@@ -91,11 +99,11 @@ function trade(row: MarketRow, expectedTotal: number | null): void {
 <template>
     <section
         class="city-market"
-        :aria-label="tGame('game.trade.cityMarket')"
+        :aria-label="debugSupply ? marketName : tGame('game.trade.cityMarket')"
         :style="darkPanelThemeStyle(theme)"
     >
         <header class="city-market__summary">
-            <h3>{{ market.cityName }}</h3>
+            <h3>{{ marketName }}</h3>
             <p>
                 {{ tGame('game.conversation.youHave') }} {{ gold }}
                 {{ tGame('game.conversation.gold') }}
@@ -135,16 +143,21 @@ function trade(row: MarketRow, expectedTotal: number | null): void {
         >
             <p class="city-market__tax-policy">
                 {{
-                    tGame(side === 'buy' ? 'game.trade.cityTaxBuy' : 'game.trade.cityTaxSell', {
-                        rate: MARKET_TAX_RATE_PERCENT,
-                    })
+                    debugSupply
+                        ? tGame('game.trade.debugSupply')
+                        : tGame(
+                              side === 'buy' ? 'game.trade.cityTaxBuy' : 'game.trade.cityTaxSell',
+                              {
+                                  rate: MARKET_TAX_RATE_PERCENT,
+                              }
+                          )
                 }}
             </p>
             <UiNumberInput
                 v-model="quantity"
                 :label="tGame('game.trade.quantity')"
                 :min="1"
-                :max="100"
+                :max="MARKET_MAX_TRADE_QUANTITY"
                 border="border-015"
                 class="market-quantity"
                 @draft-validity="quantityValid = $event"
@@ -169,7 +182,9 @@ function trade(row: MarketRow, expectedTotal: number | null): void {
                                 class="market-row__effect"
                                 >{{ clothingEffects[row.itemId] }}</small
                             >
-                            <small :class="{ 'market-row__empty-stock': row.stock === 0 }"
+                            <small
+                                v-if="!debugSupply"
+                                :class="{ 'market-row__empty-stock': row.stock === 0 }"
                                 >{{ tGame('game.trade.inStock') }} {{ row.stock }}&nbsp;/&nbsp;{{
                                     row.capacity
                                 }}</small
@@ -202,7 +217,7 @@ function trade(row: MarketRow, expectedTotal: number | null): void {
                             :aria-describedby="
                                 side === 'sell'
                                     ? `${instanceId}-${row.itemId}-sellable`
-                                    : quote
+                                    : quote && !debugSupply
                                       ? `${instanceId}-${row.itemId}-tax`
                                       : undefined
                             "
@@ -231,7 +246,7 @@ function trade(row: MarketRow, expectedTotal: number | null): void {
                             <template v-else>{{ tGame('game.trade.quantityRequired') }}</template>
                         </UiButton>
                         <small
-                            v-if="side === 'buy' && quote"
+                            v-if="side === 'buy' && quote && !debugSupply"
                             :id="`${instanceId}-${row.itemId}-tax`"
                             class="market-row__tax market-row__tax--included"
                         >

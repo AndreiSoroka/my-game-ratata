@@ -1,0 +1,86 @@
+import { DEBUG_MERCHANT_ID, type ItemId } from '@my-game-ratata/contracts'
+import { expect, type Page } from '@playwright/test'
+
+import { socialMenu } from './social-helpers'
+import { whisperQuestRequest } from './worker-contract-helpers'
+import { walkTo } from './world-navigation'
+
+const miraId = 'npc_friendly_girl_1'
+const normalMerchantId = 'npc_merchant_1'
+const bellId = 'novogorod:memory-bell'
+
+export async function exerciseDebugBellAndMerchant(page: Page): Promise<void> {
+    const shop = page.getByRole('dialog', { name: /^Товары · /u })
+    const marketRow = (name: string) =>
+        shop.locator('.market-row').filter({ has: page.getByText(name, { exact: true }) })
+    const owned = (itemId: ItemId) =>
+        page.evaluate(
+            (id) =>
+                window
+                    .__ratataTest!.getState()
+                    .player!.inventory.filter((item) => item.itemId === id)
+                    .reduce((count, item) => count + (item.quantity ?? 1), 0),
+            itemId
+        )
+    const bellState = () =>
+        page.evaluate(
+            () => window.__ratataTest!.getState().snapshot?.adventure?.cityState?.bellState
+        )
+    const gold = () =>
+        page.evaluate(() => window.__ratataTest!.getState().snapshot?.adventure?.gold)
+    const closeShop = async () => {
+        await page.keyboard.press('Escape')
+        await page.keyboard.press('Escape')
+        await expect(shop).toBeHidden()
+    }
+
+    await expect.poll(bellState).toBe('silent')
+    await walkTo(page, { x: 56, y: 120 }, 12)
+    await socialMenu(page, normalMerchantId, /^Купить:/u)
+    const normalBuy = marketRow('Яблоко').getByRole('button', { name: /^Купить/u })
+    await expect(normalBuy).toBeDisabled()
+    await expect(shop.locator('.trade-refusal')).toContainText('Колокол')
+    await closeShop()
+
+    await walkTo(page, { x: 184, y: 120 }, 12)
+    await socialMenu(page, DEBUG_MERCHANT_ID, /^Купить:/u)
+    await expect(shop.getByRole('heading', { name: 'Мегаторговец', exact: true })).toBeVisible()
+    await expect(shop.getByRole('tab', { name: 'Продать' })).toHaveCount(0)
+    const beforeGold = await gold()
+    const beforeBones = await owned('bone')
+    await marketRow('Кость').getByRole('button', { name: 'Купить · 0 ◈' }).click()
+    await expect.poll(() => owned('bone')).toBe(beforeBones + 1)
+    await shop.getByRole('spinbutton', { name: 'Количество', exact: true }).fill('3')
+    await marketRow('Слизневое сердце').getByRole('button', { name: 'Купить · 0 ◈' }).click()
+    await expect.poll(() => owned('slime_heart')).toBe(3)
+    expect(await gold()).toBe(beforeGold)
+    await closeShop()
+
+    await walkTo(page, { x: 120, y: 120 }, 12)
+    const questTitle = 'Сердца для колокола памяти'
+    await whisperQuestRequest(page, miraId, `Хочу взять «${questTitle}»`)
+    const offer = page.getByRole('dialog', { name: 'Предложение поручения', exact: true })
+    await expect(offer.getByRole('heading', { name: questTitle })).toBeVisible()
+    await offer.getByRole('button', { name: 'Взять', exact: true }).click()
+    await expect(offer).toBeHidden()
+    await whisperQuestRequest(page, miraId, 'Хочу сдать этот квест')
+    const turnIn = page.getByRole('dialog', { name: 'Сдать поручение', exact: true })
+    await turnIn.getByRole('button', { name: 'Сдать', exact: true }).click()
+    await expect(turnIn).toBeHidden()
+    await expect.poll(() => owned('slime_heart')).toBe(0)
+    await expect.poll(bellState).toBe('prepared')
+    await page.keyboard.press('Escape')
+
+    await walkTo(page, { x: 264, y: 120 }, 8)
+    await page.evaluate(
+        (objectId) => window.__ratataTest!.send({ type: 'world_interact', objectId }),
+        bellId
+    )
+    await expect.poll(bellState).toBe('active')
+
+    await walkTo(page, { x: 56, y: 120 }, 12)
+    await socialMenu(page, normalMerchantId, /^Купить:/u)
+    await expect(normalBuy).toBeEnabled()
+    await expect(shop.locator('.trade-refusal')).toHaveCount(0)
+    await closeShop()
+}

@@ -1,5 +1,4 @@
 import {
-    getWorldLocationDefinition,
     type Vector2,
     WORLD_DIRECTIONS,
     type WorldDirection,
@@ -15,7 +14,6 @@ import { magicBlocksMovement } from './magicState'
 import { circleEntryFraction, distance } from './math'
 import { cancelMovementMode } from './movementActions'
 import type { NavigationService, TileCoordinate } from './navigation'
-import { regionalRoute } from './regionalNavigation'
 
 export function isInsideDungeonPassage(
     position: Vector2,
@@ -131,16 +129,11 @@ export function dungeonPassageDestination(
 export function nextLocationToward(
     fromId: string,
     toId: string,
-    passagesAt: (id: string) => readonly DungeonPassage[] | undefined
+    passagesAt: (id: string) => readonly DungeonPassage[] | undefined,
+    hasLocation: (id: string) => boolean = () => true
 ): string | undefined {
-    if (fromId === toId) {
+    if (fromId === toId || !hasLocation(fromId) || !hasLocation(toId)) {
         return undefined
-    }
-    if (
-        getWorldLocationDefinition(fromId) !== undefined &&
-        getWorldLocationDefinition(toId) !== undefined
-    ) {
-        return regionalRoute(fromId, toId)?.[1]
     }
     const seen = new Set([fromId])
     const pending: Array<{ id: string; first?: string }> = [{ id: fromId }]
@@ -149,7 +142,7 @@ export function nextLocationToward(
             return first
         }
         for (const neighbor of neighboringLocations(id, passagesAt(id))) {
-            if (!seen.has(neighbor)) {
+            if (!seen.has(neighbor) && hasLocation(neighbor)) {
                 seen.add(neighbor)
                 pending.push({ id: neighbor, first: first ?? neighbor })
             }

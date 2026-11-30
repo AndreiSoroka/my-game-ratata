@@ -1,0 +1,234 @@
+import assert from 'node:assert/strict'
+
+import {
+    CENTER_LOCATION_ID,
+    DEBUG_MERCHANT_ID,
+    HERB_KINDS,
+    HERBALIST_MERCHANT_ID,
+} from '@my-game-ratata/contracts'
+import { afterEach, expect, it, vi } from 'vitest'
+
+import { resolveCharacterDamage } from '../src/game/abilityDamage'
+import { AdventureService } from '../src/game/adventure'
+import { GameCharacter } from '../src/game/character'
+import { resolveRespawnDelayMs } from '../src/game/characterDamage'
+import { tickCharacterTimedState } from '../src/game/characterRecovery'
+import { debugSurfaceSkeletonTiles } from '../src/game/debugWorldData'
+import { GameRoom } from '../src/game/room'
+import { SAVVA_ID } from '../src/game/savvaTerritory'
+import { playerSpawn } from '../src/game/spawns'
+import { WorldLocations } from '../src/game/worldLocations'
+import { WorldMaps } from '../src/game/worldMaps'
+
+afterEach(() => vi.unstubAllGlobals())
+
+function fixture(seed = 'surface-setup') {
+    const maps = new WorldMaps({ profile: 'debug', seed })
+    const navigation = maps.navigation(CENTER_LOCATION_ID)
+    return {
+        maps,
+        navigation,
+        world: new WorldLocations(navigation, undefined, maps),
+    }
+}
+
+it('serves a single 25 by 25 surface with three reachable cave entrances', () => {
+    const { maps, navigation, world } = fixture()
+    expect(world.locations.size).toBe(7)
+    expect(world.get().description).toMatchObject({
+        column: 0,
+        row: 0,
+        columns: 1,
+        rows: 1,
+        map: { width: 25, height: 25 },
+    })
+    const start = playerSpawn(navigation, 1)
+    const entrances = navigation.grid.dungeonPassages ?? []
+    expect(entrances).toHaveLength(3)
+    for (const entrance of entrances) {
+        expect(navigation.findPathWorld(start, entrance.position)).not.toEqual(
+            []
+        )
+        expect(
+            world.nextLocationToward(
+                CENTER_LOCATION_ID,
+                entrance.destinationLocationId
+            )
+        ).toBe(entrance.destinationLocationId)
+    }
+    expect(
+        world.nextLocationToward(CENTER_LOCATION_ID, 'map-2-1')
+    ).toBeUndefined()
+    expect(maps.asset(maps.epoch, 'map-2-1')).toBeUndefined()
+})
+
+it('keeps combat behind an operable gate and makes every herb and service reachable', () => {
+    const { maps, navigation } = fixture()
+    const data = maps.adventureData()
+    const start = playerSpawn(navigation, 1)
+    const skeletons = debugSurfaceSkeletonTiles.map((tile) =>
+        navigation.tileToWorld(tile)
+    )
+    const approach = navigation.tileToWorld({ x: 8, y: 16 })
+    expect(navigation.findPathWorld(start, approach).at(-1)).toEqual(approach)
+    const actor = new GameCharacter({
+        id: 'tester',
+        nickname: 'Tester',
+        archetype: 'human',
+        controllerKind: 'network_player',
+        spawnPosition: approach,
+    })
+    const adventure = new AdventureService(data)
+    for (const position of skeletons) {
+        expect(navigation.findPathWorld(start, position)).toEqual([])
+    }
+    expect(
+        adventure.handleResult(
+            actor,
+            {
+                type: 'world_interact',
+                objectId: 'debug:combat-gate',
+                doorAction: 'open',
+            },
+            [],
+            navigation,
+            10_000
+        ).events
+    ).toMatchObject([{ kind: 'door_interact', objectId: 'debug:combat-gate' }])
+    for (const position of skeletons) {
+        expect(navigation.findPathWorld(start, position)).toContainEqual({
+            x: 136,
+            y: 248,
+        })
+    }
+
+    const herbs = data.resourceNodes ?? []
+    expect(herbs).toHaveLength(32)
+    for (const kind of HERB_KINDS) {
+        expect(herbs.filter(({ herbKind }) => herbKind === kind)).toHaveLength(
+            8
+        )
+    }
+    const bell = data.worldObjects?.find(({ kind }) => kind === 'bell')
+    assert(bell !== undefined)
+    const positions = [
+        ...Object.values(navigation.grid.cityAnchors ?? {}),
+        ...herbs.map(({ position }) => position),
+        {
+            x: bell.bounds.x + bell.bounds.width / 2,
+            y: bell.bounds.y + bell.bounds.height / 2,
+        },
+    ]
+    for (const position of positions) {
+        expect(navigation.findPathWorld(start, position).at(-1)).toEqual(
+            position
+        )
+    }
+})
+
+it('spawns the test NPCs and returns the two regular skeletons at the standard respawn deadline', () => {
+    vi.stubGlobal('Bun', { env: {} })
+    const now = 10_000
+    const maps = new WorldMaps({ profile: 'debug', seed: 'surface-setup' })
+    const navigation = maps.navigation(CENTER_LOCATION_ID)
+    const room = new GameRoom(navigation, {
+        worldMaps: maps,
+        worldClock: () => now,
+    })
+    try {
+        for (const id of [
+            DEBUG_MERCHANT_ID,
+            HERBALIST_MERCHANT_ID,
+            SAVVA_ID,
+            'npc_merchant_1',
+        ]) {
+            expect(room.getCharacter(id)).toMatchObject({
+                locationId: CENTER_LOCATION_ID,
+                controllerKind: 'scripted',
+            })
+        }
+        const { characters } = room.snapshot(now)
+        expect(
+            characters.find(({ id }) => id === 'npc_friendly_girl_1')
+        ).toMatchObject({
+            interactions: { aiDialogue: false, whisper: true },
+        })
+        const skeletons = characters
+            .filter(({ archetype }) => archetype === 'skeleton')
+            .flatMap(({ id }) => {
+                const character = room.getCharacter(id)
+                return character?.respawnPolicy === 'automatic'
+                    ? [character]
+                    : []
+            })
+        expect(skeletons.map(({ id }) => id)).toEqual([
+            'mob_skeleton_1_debug_1',
+            'mob_skeleton_1_debug_2',
+        ])
+        const actor = new GameCharacter({
+            id: 'tester',
+            nickname: 'Tester',
+            archetype: 'human',
+            controllerKind: 'network_player',
+            spawnPosition: playerSpawn(navigation, 1),
+        })
+        for (const skeleton of skeletons) {
+            const delay = resolveRespawnDelayMs(skeleton)
+            resolveCharacterDamage({
+                actor,
+                target: skeleton,
+                amount: skeleton.maxHp * 10,
+                damageKind: 'physical',
+                respawnDelayMs: delay,
+                now,
+                random: () => 0.5,
+            })
+            expect(skeleton.respawnAt).toBe(now + delay)
+            tickCharacterTimedState(skeleton, now + delay - 1)
+            expect(skeleton.alive).toBe(false)
+            tickCharacterTimedState(skeleton, now + delay)
+            expect(skeleton.alive).toBe(true)
+            expect(skeleton.position).toEqual(skeleton.spawnPosition)
+        }
+    } finally {
+        room.stop()
+    }
+})
+
+it('keeps surface contents and all placements fixed while the world seed changes cave loot', () => {
+    const first = fixture()
+    const replay = fixture()
+    const different = fixture('second')
+    expect(different.maps.adventureData()).toEqual(first.maps.adventureData())
+    for (const id of first.world.locations.keys()) {
+        expect(first.maps.asset(first.maps.epoch, id)).toEqual(
+            different.maps.asset(different.maps.epoch, id)
+        )
+    }
+    const chest = (world: WorldLocations) =>
+        world.get().inventory.containers.ritualChest('debug:ash-chest')
+    const contents = (world: WorldLocations) =>
+        chest(world)?.contents.map(({ itemId }) => itemId)
+    expect(chest(first.world)?.position).toEqual(
+        chest(different.world)?.position
+    )
+    expect(contents(first.world)).toEqual(contents(replay.world))
+    expect(contents(first.world)).toEqual(contents(different.world))
+    const caveLoot = (maps: WorldMaps) =>
+        maps.dungeons.flatMap(({ id }) =>
+            (maps.secretDefinitions(id) ?? []).map(
+                ({ reward }) => reward?.chest.items
+            )
+        )
+    expect(caveLoot(first.maps)).toEqual(caveLoot(replay.maps))
+    expect(caveLoot(first.maps)).not.toEqual(caveLoot(different.maps))
+    expect(
+        first.world
+            .get()
+            .inventory.snapshotChests()
+            .map(({ id }) => id)
+    ).toEqual(['debug:ash-chest'])
+    for (const { id } of first.maps.dungeons) {
+        expect(first.world.get(id).inventory.snapshotChests()).toEqual([])
+    }
+})

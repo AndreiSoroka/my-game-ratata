@@ -253,7 +253,7 @@ function inventoryTargets(snapshot: WorldSnapshot): TargetDescription[] {
 
 function observeExits(location: NonNullable<WorldSnapshot['location']>): AgentExit[] {
     if (location.biome === 'dungeon') return []
-    const { column, row, map } = location
+    const { column, row, columns, rows, map } = location
     const directions = [
         { direction: 'north', x: 0, y: -1 },
         { direction: 'east', x: 1, y: 0 },
@@ -261,8 +261,11 @@ function observeExits(location: NonNullable<WorldSnapshot['location']>): AgentEx
         { direction: 'west', x: -1, y: 0 },
     ] as const
     return directions.flatMap(({ direction, x, y }) => {
+        const nextColumn = column + x
+        const nextRow = row + y
+        if (nextColumn < 0 || nextColumn >= columns || nextRow < 0 || nextRow >= rows) return []
         const neighbor = WORLD_LOCATION_DEFINITIONS.find(
-            (candidate) => candidate.column === column + x && candidate.row === row + y
+            (candidate) => candidate.column === nextColumn && candidate.row === nextRow
         )
         if (!neighbor) return []
         return [

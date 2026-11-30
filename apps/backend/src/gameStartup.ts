@@ -22,9 +22,10 @@ export class GameStartup<Room extends StartableRoom> {
     private game?: Room
 
     public constructor(
-        private readonly prepare: (signal: AbortSignal) => Promise<ReadyNpcAi>,
+        private readonly prepare:
+            ((signal: AbortSignal) => Promise<ReadyNpcAi>) | undefined,
         private readonly createRoom: (
-            ai: ReadyNpcAi,
+            ai: ReadyNpcAi | undefined,
             mode: WorldEmptyMode
         ) => Room,
         private readonly retry: (signal: AbortSignal) => Promise<void> = (
@@ -69,9 +70,9 @@ export class GameStartup<Room extends StartableRoom> {
         for (;;) {
             signal.throwIfAborted()
             this.status = 'checking'
-            let ready: ReadyNpcAi
+            let ready: ReadyNpcAi | undefined
             try {
-                ready = await this.prepare(signal)
+                ready = await this.prepare?.(signal)
             } catch {
                 signal.throwIfAborted()
                 this.status = 'ai_unavailable'
@@ -84,7 +85,11 @@ export class GameStartup<Room extends StartableRoom> {
             room.start()
             this.game = room
             this.status = 'ready'
-            console.info(`Game room ready with NPC AI via ${ready.name}`)
+            console.info(
+                ready === undefined
+                    ? 'Debug game room ready with scripted NPCs'
+                    : `Game room ready with NPC AI via ${ready.name}`
+            )
             return
         }
     }

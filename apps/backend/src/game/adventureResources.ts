@@ -62,7 +62,8 @@ export class AdventureResources {
             instanceId: string
         ) => void,
         drops?: HarvestDrops,
-        farmRandom?: () => number
+        farmRandom?: () => number,
+        private readonly herbRegrowMs?: number
     ) {
         this.nodes = structuredClone(
             nodes ?? [
@@ -170,7 +171,8 @@ export class AdventureResources {
                 node,
                 node.herbKind,
                 now,
-                this.random
+                this.random,
+                this.herbRegrowMs
             )
         }
         if (

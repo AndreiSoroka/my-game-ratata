@@ -5,6 +5,7 @@ import path from 'node:path'
 import {
     CENTER_LOCATION_ID,
     type DungeonSize,
+    GRID_SIZE,
     ironMineLocation,
     type MapSummary,
     REGION_NAME,
@@ -14,7 +15,13 @@ import {
 } from '@my-game-ratata/contracts'
 
 import {
+    debugDungeonDefinitions,
+    generateDebugDungeonMap,
+} from '../../../../scripts/generate-debug-dungeons.mjs'
+import { generateDebugSurface } from '../../../../scripts/generate-debug-map.mjs'
+import {
     type DungeonDefinition,
+    type DungeonFloorDefinition,
     generateDungeonFloors,
     generateDungeonMap,
     generateDungeonRegion,
@@ -27,13 +34,18 @@ import {
 import { createAdventureResourceNodes } from './adventureResourceData'
 import type { AdventureServiceOptions } from './adventureWorld'
 import {
+    debugHerbNodes,
+    debugRegionName,
+    debugSurfaceDefinition,
+} from './debugWorldData'
+import {
     type DungeonSecretDefinition,
     dungeonSecretLayer,
     readDungeonSecrets,
 } from './dungeonSecretData'
 import { readHarvestSources } from './harvestData'
 import { NavigationService, resolveMapRoot } from './navigation'
-import { buildGrid, type TiledMap } from './navigationGrid'
+import { buildGrid, readTiledMap, type TiledMap } from './navigationGrid'
 import { serverEpoch } from './serverEpoch'
 import { readWorldObjects } from './worldObjectData'
 
@@ -42,6 +54,7 @@ export interface WorldMapOptions {
     epoch?: string
     mapRoot?: string
     cityStyle?: CityLayoutStyle
+    profile?: 'standard' | 'debug'
 }
 
 export interface WorldMapAsset {
@@ -77,6 +90,10 @@ export function resolveWorldSeed(seed?: string): string {
 export class WorldMaps {
     public readonly seed: string
     public readonly epoch: string
+    public readonly profile: NonNullable<WorldMapOptions['profile']>
+    public readonly surfaceLocations: readonly WorldLocationDefinition[]
+    public readonly surfaceGridSize: number
+    public readonly regionName: string
     public readonly dungeons: readonly DungeonLocationDefinition[]
     private readonly entries = new Map<string, Entry>()
     private readonly secrets = new Map<
@@ -90,16 +107,44 @@ export class WorldMaps {
         if (!/^[a-zA-Z0-9_-]{1,100}$/u.test(this.epoch)) {
             throw new Error('Invalid world epoch')
         }
-        const mapRoot = options.mapRoot ?? resolveMapRoot()
+        this.profile = options.profile ?? 'standard'
+        const debug = this.profile === 'debug'
+        const debugSurface = debug ? debugSurfaceDefinition() : undefined
+        this.surfaceLocations =
+            debugSurface === undefined
+                ? WORLD_LOCATION_DEFINITIONS
+                : [debugSurface]
+        this.surfaceGridSize = debug ? 1 : GRID_SIZE
+        this.regionName = debug ? debugRegionName : REGION_NAME
         const dungeons =
-            options.mapRoot === undefined
-                ? generateDungeonRegion(this.seed, WORLD_LOCATION_DEFINITIONS)
-                : []
-        const mine =
-            options.mapRoot === undefined
-                ? ironMineLocation(this.seed)
-                : undefined
-        for (const definition of WORLD_LOCATION_DEFINITIONS) {
+            debugSurface === undefined
+                ? this.addStandardSurface(options)
+                : this.addDebugSurface(debugSurface)
+        const generateFloor = debug
+            ? generateDebugDungeonMap
+            : generateDungeonMap
+        this.dungeons = dungeons
+            .flatMap(generateDungeonFloors)
+            .map((floor) => this.addFloor(floor, generateFloor))
+    }
+
+    private addDebugSurface(definition: WorldLocationDefinition) {
+        const dungeons = debugDungeonDefinitions(definition.id)
+        this.add(
+            definition.id,
+            generateDebugSurface(definition, dungeons, this.regionName)
+        )
+        return dungeons
+    }
+
+    private addStandardSurface(options: WorldMapOptions) {
+        const mapRoot = options.mapRoot ?? resolveMapRoot()
+        const generated = options.mapRoot === undefined
+        const dungeons = generated
+            ? generateDungeonRegion(this.seed, this.surfaceLocations)
+            : []
+        const mine = generated ? ironMineLocation(this.seed) : undefined
+        for (const definition of this.surfaceLocations) {
             const { id } = definition
             const dungeonEntrance = dungeons.find(
                 (dungeon) => dungeon.surfaceLocationId === id
@@ -116,39 +161,39 @@ export class WorldMaps {
                 )
             )
         }
-        this.dungeons = dungeons
-            .flatMap(generateDungeonFloors)
-            .map((dungeon) => {
-                const surface = WORLD_LOCATION_DEFINITIONS.find(
-                    ({ id }) => id === dungeon.surfaceLocationId
-                )
-                if (surface === undefined) {
-                    throw new Error(
-                        `Unknown dungeon surface: ${dungeon.surfaceLocationId}`
-                    )
-                }
-                this.add(
-                    dungeon.id,
-                    generateDungeonMap(dungeon, this.seed, REGION_NAME)
-                )
-                return {
-                    id: dungeon.id,
-                    name: dungeon.name,
-                    biome: 'dungeon',
-                    dungeonSize: dungeon.size,
-                    dungeonId: dungeon.dungeonId,
-                    floor: dungeon.floor,
-                    floorCount: dungeon.floorCount,
-                    column: surface.column,
-                    row: surface.row,
-                    dangerLevel: dungeon.dangerLevel,
-                    surfaceLocationId: surface.id,
-                }
-            })
+        return dungeons
+    }
+
+    private addFloor(
+        dungeon: DungeonFloorDefinition,
+        generate: typeof generateDebugDungeonMap
+    ): DungeonLocationDefinition {
+        const surface = this.surfaceLocations.find(
+            ({ id }) => id === dungeon.surfaceLocationId
+        )
+        if (surface === undefined) {
+            throw new Error(
+                `Unknown dungeon surface: ${dungeon.surfaceLocationId}`
+            )
+        }
+        this.add(dungeon.id, generate(dungeon, this.seed, this.regionName))
+        return {
+            id: dungeon.id,
+            name: dungeon.name,
+            biome: 'dungeon',
+            dungeonSize: dungeon.size,
+            dungeonId: dungeon.dungeonId,
+            floor: dungeon.floor,
+            floorCount: dungeon.floorCount,
+            column: surface.column,
+            row: surface.row,
+            dangerLevel: dungeon.dangerLevel,
+            surfaceLocationId: surface.id,
+        }
     }
 
     private add(id: string, value: unknown): void {
-        const map = readMap(value)
+        const map = readTiledMap(value)
         const secrets = readDungeonSecrets(map, id)
         if (secrets.length > 0) {
             this.secrets.set(id, secrets)
@@ -210,10 +255,13 @@ export class WorldMaps {
         AdventureServiceOptions,
         'resourceNodes' | 'worldObjects'
     > {
-        const generic = createAdventureResourceNodes(
-            (id) => this.navigation(id),
-            this.seed
-        )
+        const generic =
+            this.profile === 'debug'
+                ? debugHerbNodes(this.navigation(CENTER_LOCATION_ID))
+                : createAdventureResourceNodes(
+                      (id) => this.navigation(id),
+                      this.seed
+                  )
         return {
             resourceNodes: [
                 ...generic,
@@ -254,29 +302,4 @@ function surfaceMap(
         })
     }
     return JSON.parse(fs.readFileSync(path.join(mapRoot, `${id}.json`), 'utf8'))
-}
-
-function readMap(value: unknown): TiledMap {
-    if (typeof value !== 'object' || value === null) {
-        throw new Error('Invalid world map')
-    }
-    const map = value as TiledMap
-    if (
-        ![map.width, map.height, map.tilewidth, map.tileheight].every(
-            (number) => Number.isSafeInteger(number) && number > 0
-        ) ||
-        !Array.isArray(map.layers)
-    ) {
-        throw new Error('Invalid world map dimensions or layers')
-    }
-    for (const layer of map.layers) {
-        if (
-            layer.type === 'tilelayer' &&
-            (!Array.isArray(layer.data) ||
-                layer.data.length !== map.width * map.height)
-        ) {
-            throw new Error('Invalid world tile layer')
-        }
-    }
-    return map
 }

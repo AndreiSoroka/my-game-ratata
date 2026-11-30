@@ -3,6 +3,7 @@ export const NPC_ENGLISH_NAMES: Readonly<Record<string, string>> = {
     npc_magic_slime_1: 'Kaplya',
     npc_cleric_1: 'Sister Vera',
     npc_merchant_1: 'Merchant Savva',
+    npc_debug_merchant: 'Supply merchant',
     npc_necromancer_1: 'Savva',
     npc_scholar_1: 'Scholar Aren',
     npc_princess_1: 'Princess Leia',

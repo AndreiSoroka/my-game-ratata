@@ -270,6 +270,12 @@ describe('AI interaction and travel observations', () => {
         expect(observeGame(state).exits.map((exit) => exit.direction)).toEqual(['east', 'south'])
     })
 
+    it('does not advertise regional exits on a standalone surface', () => {
+        const { state } = fixture()
+        state.location = { ...location('map-2-2'), column: 0, row: 0, columns: 1, rows: 1 }
+        expect(observeGame(state).exits).toEqual([])
+    })
+
     it('handles the state before a player joins', () => {
         const { state } = fixture()
         state.connected = false
