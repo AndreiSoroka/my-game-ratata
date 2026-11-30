@@ -8,7 +8,9 @@ import { resolveNpcIdentitySeed } from './npcIdentityProfiles'
 import { resolveNpcSpeechSeed } from './npcSpeechProfiles'
 import { bindCityActivationSpawns } from './roomCityActivationSpawns'
 import { bindDungeonSecretGuards } from './roomDungeonSecrets'
+import type { RoomLife } from './roomLife'
 import { spawnRoomCharacters } from './roomSpawns'
+import { SAVVA_ID } from './savvaTerritory'
 import { WorldLocations } from './worldLocations'
 
 export function createRoomWorld(
@@ -39,12 +41,13 @@ interface SpawnEnvironment {
     characters: Map<string, GameCharacter>
     controllers: Map<string, CharacterController>
     companions: CompanionService
+    life: RoomLife
     options: GameRoomOptions
     onRegistered: () => void
     now: () => number
 }
 
-export function initializeRoomCharacters(environment: SpawnEnvironment) {
+export function initializeRoomCharacters(environment: SpawnEnvironment): void {
     const {
         world,
         navigation,
@@ -67,6 +70,10 @@ export function initializeRoomCharacters(environment: SpawnEnvironment) {
         adventure.cities,
         options.worldMaps?.seed ?? options.worldSeed
     )
+    const savva = characters.get(SAVVA_ID)
+    if (savva !== undefined) {
+        environment.life.sealHeartAtSpawn(savva)
+    }
     const spawnedAt = environment.now()
     for (const character of characters.values()) {
         character.lifeStartedAt = spawnedAt
@@ -74,5 +81,5 @@ export function initializeRoomCharacters(environment: SpawnEnvironment) {
     }
     bindDungeonSecretGuards(world, environment)
     bindCityActivationSpawns({ ...environment, speechSeed, identitySeed })
-    return graves
+    environment.life.registerGraves(graves, environment.now())
 }

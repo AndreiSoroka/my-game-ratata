@@ -135,13 +135,18 @@
                 "некромант западных руин",
                 "некромант савва",
                 "некроманте савве",
+                "сердце лича саввы",
                 "прогнать некроманта"
             ],
             "sources": [
                 "apps/backend/src/game/npcIdentityCatalog.ts",
-                "apps/backend/src/game/necromancerSpawn.ts"
+                "apps/backend/src/game/necromancerSpawn.ts",
+                "apps/backend/src/game/lichReturns.ts"
             ],
-            "checks": ["apps/backend/tests/knowledge-relevance.test.ts"],
+            "checks": [
+                "apps/backend/tests/knowledge-relevance.test.ts",
+                "apps/backend/tests/lich-heart.test.ts"
+            ],
             "facts": {}
         },
         {

@@ -103,18 +103,18 @@ export class GameRoom {
         this.snapshot = session.snapshot
         this.world = createRoomWorld(navigation, this.adventure, options)
         configureRoomQuests(this, this.adventure, this.parties, this.characters)
-        const graves = initializeRoomCharacters({
+        initializeRoomCharacters({
             world: this.world,
             navigation: this.navigation,
             characters: this.characters,
             controllers: this.controllers,
             companions: this.companions,
             adventure: this.adventure,
+            life: this.life,
             options,
             onRegistered: this.refreshPrayerAuraEnvironment,
             now: this.gameplayNow,
         })
-        this.life.registerGraves(graves, this.gameplayNow())
         seedNpcPockets(this.characters.values())
         this.refreshPrayerAuraEnvironment()
         roomScenarios.registerWandererScenarios(

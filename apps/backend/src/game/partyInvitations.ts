@@ -91,3 +91,15 @@ export function inviteToParty(
     )
     return 'Приглашение отправлено на 30 секунд.'
 }
+
+export function cancelPartyInvitation(
+    invitations: Map<string, PartyInvitationSnapshot>,
+    invitationId: string,
+    senderId: string
+): string {
+    if (invitations.get(invitationId)?.fromId !== senderId) {
+        return 'Приглашение недоступно или истекло.'
+    }
+    invitations.delete(invitationId)
+    return 'Приглашение отменено.'
+}

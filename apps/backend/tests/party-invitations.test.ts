@@ -169,6 +169,82 @@ it('an old acceptance never consumes the replacement invitation after the origin
     expect(party.snapshot(friend.id).leaderId).toBe(leader.id)
 })
 
+it('only the sender can cancel an invitation and the cancelled receipt cannot be accepted or affect a replacement', () => {
+    const { party, leader, friend, other, invite, command } = fixture()
+    const invitation = invite(leader, friend)
+    const unrelated = invite(leader, other)
+    const cancel = {
+        type: 'party_cancel',
+        invitationId: invitation.id,
+    } as const
+    command(friend, cancel)
+    command(other, cancel)
+    expect(party.snapshot(friend.id).invitations).toEqual([invitation])
+
+    command(leader, cancel)
+    expect(party.snapshot(leader.id).invitations).toEqual([unrelated])
+    expect(party.snapshot(friend.id).invitations).toEqual([])
+
+    const replacement = invite(leader, friend)
+    command(leader, cancel)
+    command(friend, {
+        type: 'party_answer',
+        invitationId: invitation.id,
+        accept: true,
+    })
+    expect(party.snapshot(friend.id).partyId).toBeNull()
+    expect(party.snapshot(friend.id).invitations).toEqual([replacement])
+})
+
+it.each(['accept', 'cancel'] as const)(
+    'resolves %s first when acceptance and cancellation have the same timestamp',
+    (first) => {
+        const { party, leader, friend, invite, command } = fixture()
+        const invitation = invite(leader, friend)
+        const now = invitation.expiresAt - 1
+        const resolve = {
+            accept: () =>
+                command(
+                    friend,
+                    {
+                        type: 'party_answer',
+                        invitationId: invitation.id,
+                        accept: true,
+                    },
+                    now
+                ),
+            cancel: () =>
+                command(
+                    leader,
+                    { type: 'party_cancel', invitationId: invitation.id },
+                    now
+                ),
+        }
+        resolve[first]()
+        resolve[first === 'accept' ? 'cancel' : 'accept']()
+
+        expect(party.snapshot(leader.id).invitations).toEqual([])
+        expect(party.snapshot(friend.id).invitations).toEqual([])
+        expect(party.sameParty(leader.id, friend.id)).toBe(first === 'accept')
+    }
+)
+
+it('expires before processing cancellation at the exact deadline', () => {
+    const { party, leader, friend, invite, command } = fixture()
+    const invitation = invite(leader, friend)
+    command(
+        leader,
+        { type: 'party_cancel', invitationId: invitation.id },
+        invitation.expiresAt
+    )
+
+    expect(party.snapshot(leader.id).notice).toBe(
+        'Приглашение недоступно или истекло.'
+    )
+    expect(party.snapshot(friend.id).invitations).toEqual([])
+    expect(party.sameParty(leader.id, friend.id)).toBe(false)
+})
+
 it('retains a downed member at zero percent and promotes the next leader without leaking raw HP', () => {
     const { party, players, leader, friend, other, join, command } = fixture()
     join(leader, friend)

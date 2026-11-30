@@ -1,4 +1,8 @@
-import type { CharacterSnapshot, WorldSnapshot } from '@my-game-ratata/contracts'
+import type {
+    CharacterSnapshot,
+    PartyInvitationSnapshot,
+    WorldSnapshot,
+} from '@my-game-ratata/contracts'
 import type { Meta, StoryObj } from '@storybook/web-components-vite'
 
 import { characterFixture, worldFixture } from '@/game/testing/characterFixture'
@@ -41,5 +45,46 @@ export const Invitation: Story = {
                 exchange: exchangeFixture({ status: 'invited', incoming: true }),
             },
         },
+    },
+}
+
+function partyInvitationSnapshot(invitation: PartyInvitationSnapshot): WorldSnapshot {
+    return {
+        ...worldFixture([player]),
+        party: {
+            activeJobs: [],
+            invitations: [invitation],
+            jobs: [],
+            leaderId: null,
+            members: [],
+            notice: null,
+            partyId: null,
+        },
+    }
+}
+
+export const IncomingPartyInvitation: Story = {
+    args: {
+        snapshot: partyInvitationSnapshot({
+            id: 'party-invitation-1',
+            fromId: 'mira',
+            fromName: 'Мира',
+            toId: player.id,
+            toName: player.nickname,
+            expiresAt: 130_000,
+        }),
+    },
+}
+
+export const OutgoingPartyInvitation: Story = {
+    args: {
+        snapshot: partyInvitationSnapshot({
+            id: 'party-invitation-2',
+            fromId: player.id,
+            fromName: player.nickname,
+            toId: 'mira',
+            toName: 'Мира',
+            expiresAt: 130_000,
+        }),
     },
 }

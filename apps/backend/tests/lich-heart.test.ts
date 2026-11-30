@@ -1,16 +1,93 @@
 import {
+    ASH_RULES,
     CHEST_CAPACITY,
+    HERO_REVIVAL_WINDOW_MS,
     masteryTotalExperience,
 } from '@my-game-ratata/contracts'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 
 import { beginRevive } from '../src/game/characterLife'
+import { chestHasLineOfSight } from '../src/game/chestInteraction'
 import { syncAbilityConstellations } from '../src/game/constellations'
 import { createItemInstance } from '../src/game/inventory'
+import { GameRoom } from '../src/game/room'
+import { roomTickMs } from '../src/game/roomLoop'
+import { SAVVA_ID } from '../src/game/savvaTerritory'
 import { required } from './containerTestHelpers'
 import { graveHero, roomLifeFixture } from './graveTestHelpers'
 
 const now = 10_000
+
+it('gives Savva a sealed heart at startup that returns him to his refuge after each death', () => {
+    let worldTime = now
+    const room = new GameRoom(undefined, { worldClock: () => worldTime })
+    const advanceTo = (time: number) => {
+        worldTime = time
+        vi.advanceTimersByTime(roomTickMs)
+    }
+
+    try {
+        vi.useFakeTimers()
+        const savva = required(room.getCharacter(SAVVA_ID))
+        const navigation = room.navigationFor(savva)
+        const refuge = required(navigation.grid.encounters?.ashRefuge)
+        const looter = graveHero('looter')
+        looter.locationId = savva.locationId
+        looter.position = required(
+            navigation
+                .walkableNeighbors(navigation.worldToTile(refuge.chest))
+                .map((tile) => navigation.tileToWorld(tile))
+                .find((point) =>
+                    chestHasLineOfSight(point, refuge.chest, navigation)
+                )
+        )
+        expect(savva).toMatchObject({ alive: true, lichHeartBound: true })
+        const ashLevel = savva.progression.masteries.prayer_grave.level
+        room.start()
+
+        for (const sequence of [1, 2]) {
+            const deathAt = worldTime
+            const returnAt = deathAt + ASH_RULES.heartReturnMs
+            savva.applyDamage(savva.hp, deathAt)
+
+            advanceTo(deathAt + HERO_REVIVAL_WINDOW_MS)
+            expect(room.getCharacter(SAVVA_ID)).toBe(savva)
+            expect(savva).toMatchObject({
+                alive: false,
+                deathSequence: sequence,
+                lichReturnAt: returnAt,
+            })
+            room.chestActions.handle(
+                looter,
+                { type: 'open_chest', chestId: refuge.chestId },
+                worldTime
+            )
+            const loot = required(room.chestActions.snapshot(looter, worldTime))
+            expect(loot.items.map(({ itemId }) => itemId)).not.toContain(
+                'lich_heart'
+            )
+            advanceTo(returnAt - 1)
+            expect(savva.alive).toBe(false)
+
+            advanceTo(returnAt)
+            expect(room.getCharacter(SAVVA_ID)).toBe(savva)
+            expect(savva).toMatchObject({
+                alive: true,
+                lich: true,
+                lichHeartBound: true,
+                lichReturnAt: undefined,
+                locationId: savva.spawnLocationId,
+                position: refuge.home,
+            })
+            expect(savva.progression.masteries.prayer_grave.level).toBe(
+                ashLevel
+            )
+        }
+    } finally {
+        room.stop()
+        vi.useRealTimers()
+    }
+})
 
 function prepare(level = 9) {
     const fixture = roomLifeFixture()
@@ -165,26 +242,37 @@ it('breaks the seal when the exact heart is taken and put back before the next t
     expect(f.events.filter(({ kind }) => kind === 'permadeath')).toHaveLength(1)
 })
 
-it('cancels a scheduled return when a cleric revives the character during the soul window', () => {
-    const f = prepare()
-    const caster = graveHero('cleric')
-    caster.abilities.known.add('pray')
-    caster.progression.masteries.prayer.level = 5
-    syncAbilityConstellations(caster)
-    caster.position = { x: f.hero.position.x + 16, y: f.hero.position.y }
-    f.characters.set(caster.id, caster)
-    f.life.useHeart(f.hero, f.chest.id, f.context(f.hero, now))
-    f.hero.applyDamage(f.hero.hp, now)
-    f.advance(now + 1)
-    expect(
-        beginRevive(caster, f.hero, now + 2, f.context(caster, now + 2))
-    ).toBe(true)
-    f.advance(now + 3_100)
-    f.advance(now + 600_000)
-    expect(f.hero).toMatchObject({
-        alive: true,
-        lich: false,
-        lichHeartBound: true,
-    })
-    expect(f.hero.progression.masteries.prayer_grave.level).toBe(9)
-})
+it.each(['chest', 'sealed'] as const)(
+    'cancels a scheduled return for a %s heart when a cleric revives the character during the soul window',
+    (kind) => {
+        const f = prepare()
+        const caster = graveHero('cleric')
+        caster.abilities.known.add('pray')
+        caster.progression.masteries.prayer.level = 5
+        syncAbilityConstellations(caster)
+        caster.position = { x: f.hero.position.x + 16, y: f.hero.position.y }
+        f.characters.set(caster.id, caster)
+        if (kind === 'sealed') {
+            f.life.sealHeartAtSpawn(f.hero)
+        } else {
+            f.life.useHeart(f.hero, f.chest.id, f.context(f.hero, now))
+        }
+        f.hero.applyDamage(f.hero.hp, now)
+        f.advance(now + 1)
+        expect(
+            beginRevive(caster, f.hero, now + 2, f.context(caster, now + 2))
+        ).toBe(true)
+        f.advance(now + 3_100)
+        f.advance(now + 600_000)
+        expect(f.hero).toMatchObject({
+            alive: true,
+            lich: false,
+            lichHeartBound: true,
+            lichReturnAt: undefined,
+        })
+        expect(f.hero.progression.masteries.prayer_grave.level).toBe(9)
+        expect(
+            f.events.filter(({ abilityId }) => abilityId === 'ash_heart')
+        ).toEqual([])
+    }
+)

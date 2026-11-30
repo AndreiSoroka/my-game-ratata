@@ -91,6 +91,10 @@ export class RoomLife {
         return this.lichReturns.bind(actor, chestId, context)
     }
 
+    public sealHeartAtSpawn(actor: GameCharacter): void {
+        this.lichReturns.sealAtSpawn(actor)
+    }
+
     public advance(
         now: number,
         abilityContextFor: (actor: GameCharacter, at: number) => AbilityContext
