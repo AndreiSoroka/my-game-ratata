@@ -35,6 +35,8 @@ import {
     recordUsefulResourceSpend,
 } from './resourcePractice'
 import { captureMasteryFactors } from './skillProgression'
+import { applySlimeMeleeEffects } from './slimePoison'
+import { creditSlimeHit } from './slimeProgression'
 import {
     finishUndeadCombatContact,
     prepareUndeadCombatContact,
@@ -80,6 +82,12 @@ export function resolveContactBatch(
                 useful.contact.result,
                 context.random ?? Math.random,
                 factors
+            ),
+            ...creditSlimeHit(
+                actor,
+                attack.actionId ??
+                    `${String(actor.deathSequence)}:${String(attack.hitAt)}`,
+                now
             )
         )
     }
@@ -195,6 +203,9 @@ function resolveLandedContact(
         advanceBladeCombo(actor, target, attack, now)
     }
     if (result.trainableDamage > 0) {
+        if (delivery === 'melee_physical') {
+            applySlimeMeleeEffects(actor, target, now)
+        }
         markUndeadContact(actor, target, attack, now)
         events.push(
             ...finishUndeadCombatContact(actor, target, attack, undead, now)

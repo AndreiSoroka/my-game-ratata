@@ -27,6 +27,7 @@ import { confirmResourceSpend, recordResourceSpend } from './resourcePractice'
 import { observeSavvaAssault } from './savvaTerritory'
 import { rewardSkeletonKill } from './skeletonKillReward'
 import { awardMasteries, captureMasteryFactors } from './skillProgression'
+import * as slimeCombat from './slimeCombat'
 import { interruptUndeadWindup } from './undeadCombat'
 import {
     finishUndeadWound,
@@ -124,9 +125,9 @@ function scaleIncomingDamage(
           graveLoanDamageMultiplier(target, damageKind, now)
         : 1
     const physical = damageKind === 'physical'
-    const resistance = physical
-        ? fatZombieBonuses(target).physicalResistance
-        : 0
+    const resistance =
+        slimeCombat.slimeResistance(target, damageKind) +
+        (physical ? fatZombieBonuses(target).physicalResistance : 0)
     const scaled =
         input.amount *
         auraEffects.damageTakenMultiplier *
@@ -181,6 +182,7 @@ function applyHpDamage(
         Math.max(0, target.maxHp - target.hp)
     )
     target.applyDamage(result.hpDamage, now)
+    slimeCombat.recordSlimeCombatDamage(actor, now)
     result.events.push(...cancelMagicChannel(target, now))
     wearHitEquipment(target)
     if (
@@ -298,6 +300,9 @@ function finishDamageDeath(
     target.queueRespawn(now, input.respawnDelayMs)
     events.push(combatDeathEvent(actor, target, hostile))
     if (hostile && !defersDefeatCredit(target)) {
-        events.push(...rewardSkeletonKill(actor, target, now, input.random))
+        events.push(
+            ...rewardSkeletonKill(actor, target, now, input.random),
+            ...slimeCombat.rewardSlimeVictory(actor, target, now)
+        )
     }
 }

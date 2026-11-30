@@ -32,16 +32,20 @@ const fixtureAbilities: Record<HeroClass, AbilityId[]> = {
 }
 export function constellationFixture(
     full = false,
-    heroClass: HeroClass = 'cleric'
+    heroClass: HeroClass = 'cleric',
+    includeSlime = true
 ): ConstellationSnapshot {
+    const catalog = includeSlime
+        ? fullConstellationCatalog
+        : fullConstellationCatalog.filter(({ constellationId }) => constellationId !== 'slime')
     const personal = generateConstellationLayout(
-        fullConstellationCatalog,
+        catalog,
         `storybook-personal-sky-${heroClass}`,
         fixtureHeroPaths[heroClass]
     )
     const opened = new Set(
         full
-            ? fullConstellationCatalog.map((node) => node.id)
+            ? catalog.map((node) => node.id)
             : [
                   `${fixtureHeroPaths[heroClass]}.root`,
                   'life.root',
@@ -52,7 +56,7 @@ export function constellationFixture(
                   ...(heroClass === 'ranger' ? ['arrow.sniper_shot'] : []),
               ]
     )
-    const visible = fullConstellationCatalog.filter(
+    const visible = catalog.filter(
         (node) =>
             node.parents.length === 0 ||
             opened.has(node.id) ||
@@ -65,14 +69,16 @@ export function constellationFixture(
             ...structuredClone(personal.layout),
             centerNodeId: constellationWireId(`${fixtureHeroPaths[heroClass]}.root`),
         },
-        paths: constellationPaths.map((path) => ({
-            id: path.id,
-            color: path.color,
-            unlocked: opened.has(`${path.id}.root`),
-            ...(opened.has(`${path.id}.root`)
-                ? { name: path.name, description: path.description }
-                : {}),
-        })),
+        paths: constellationPaths
+            .filter(({ id }) => includeSlime || id !== 'slime')
+            .map((path) => ({
+                id: path.id,
+                color: path.color,
+                unlocked: opened.has(`${path.id}.root`),
+                ...(opened.has(`${path.id}.root`)
+                    ? { name: path.name, description: path.description }
+                    : {}),
+            })),
         nodes: visible.map((node) => ({
             id: constellationWireId(node.id),
             constellationId: node.constellationId,
@@ -148,7 +154,7 @@ export function developmentCharacterFixture(heroClass: HeroClass = 'cleric'): Ch
             magicChaptersRead: 0,
             magicChaptersTotal: 3,
             resurrectionUnlocked: heroClass === 'cleric',
-            constellations: constellationFixture(false, heroClass),
+            constellations: constellationFixture(false, heroClass, false),
         },
     })
 }

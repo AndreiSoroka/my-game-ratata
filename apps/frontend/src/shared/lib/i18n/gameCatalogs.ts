@@ -94,6 +94,7 @@ export const masteryMessages = withAuthoredRussian(
         undead: 'Undead',
         fat_zombie: 'Heavy Flesh',
         artisan: 'Artisan',
+        slime: 'Slime',
     } satisfies Record<ConstellationId, string>,
     (id) => MASTERY_NAMES[id]
 )

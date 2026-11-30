@@ -61,6 +61,9 @@ function startingConstellation({
     if (archetype === 'skeleton') {
         return 'undead'
     }
+    if (archetype === 'slime') {
+        return 'slime'
+    }
     return heroClass === undefined
         ? 'life'
         : {

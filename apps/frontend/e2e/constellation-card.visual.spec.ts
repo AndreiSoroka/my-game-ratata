@@ -41,3 +41,13 @@ for (const width of [320, 390, 1280]) {
         await expect(card).toHaveText('Неизвестно')
     })
 }
+
+test('the slime card shows progress toward the next herb rank', async ({ page }, info) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(
+        '/iframe.html?id=entities-constellations-constellationstarcard--slime-herb-progress&viewMode=story'
+    )
+    const card = page.getByLabel('Выбранная звезда')
+    await expect(card).toContainText('Лечебные травы · съедено 2 из 4')
+    await card.screenshot({ path: info.outputPath('slime-herb-progress.png') })
+})

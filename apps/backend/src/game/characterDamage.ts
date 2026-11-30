@@ -11,6 +11,7 @@ import { rememberCorpseAllegiance } from './corpseReturnTrophy'
 import { resetMartyrStreak } from './martyr'
 import { zeroVector } from './math'
 import { clearResourcePractice } from './resourcePractice'
+import { recordSlimeCombatDamage } from './slimeCombat'
 import { parkCart } from './worldCart'
 
 export function applyCharacterDamage(
@@ -30,7 +31,12 @@ export function applyCharacterDamage(
         character.interruptWork?.()
     }
 
-    character.hp = Math.max(0, character.hp - amount)
+    const previousHp = character.hp
+    character.hp = Math.max(0, previousHp - amount)
+    if (character.hp < previousHp) {
+        character.combat.hpDamageSequence += 1
+        recordSlimeCombatDamage(character, now)
+    }
 
     if (character.hp <= 0) {
         parkCart(character)

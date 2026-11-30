@@ -26,6 +26,7 @@ import {
     consumeResourceRecovery,
     restoreEnergy,
 } from './resourcePractice'
+import { slimeRecoveryRate } from './slimeCombat'
 import {
     repairRestingUndead,
     undeadEnergyRecoveryMultiplier,
@@ -161,12 +162,14 @@ export function regenerateCharacter(
     )
     const beforeHp = character.hp
     const bonuses = fatZombieBonuses(character)
+    const slimeBonus = slimeRecoveryRate(character, now, deltaMs)
     character.hp = regen(
         character.hp,
         character.maxHp,
-        moving
-            ? character.config.hpRegenMovePerSec + bonuses.movingHpRegen
-            : character.config.hpRegenIdlePerSec + bonuses.idleHpRegen,
+        slimeBonus +
+            (moving
+                ? character.config.hpRegenMovePerSec + bonuses.movingHpRegen
+                : character.config.hpRegenIdlePerSec + bonuses.idleHpRegen),
         deltaMs
     )
     const events = recordVitalityRecovery(

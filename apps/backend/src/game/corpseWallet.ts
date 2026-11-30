@@ -7,6 +7,22 @@ export interface CorpseWallet {
     creditLootGold(actorId: string, amount: number): boolean
 }
 
+export function transferCorpseGold(
+    wallet: CorpseWallet | undefined,
+    victimId: string,
+    recipientId: string,
+    settledGold: number | undefined
+): boolean {
+    const gold = settledGold ?? wallet?.drainGold(victimId) ?? 0
+    if (gold === 0 || wallet?.creditLootGold(recipientId, gold) === true) {
+        return true
+    }
+    if (settledGold === undefined) {
+        wallet?.creditLootGold(victimId, gold)
+    }
+    return false
+}
+
 export function drainWallet(state: PlayerAdventure): number {
     const amount = state.gold
     state.gold = 0

@@ -116,6 +116,22 @@ test('Artisan shows logging, mining and herbalism with their own practice', asyn
     await expect(mastery.getByTestId('debug-mastery-level')).toHaveText('5')
 })
 
+test('Slime atlas lists separate combat and feeding stars', async ({ page }) => {
+    await openAtlas(page, 'slime-development', 'vanguard')
+    const graph = page.getByRole('group', { name: 'Созвездия развития' })
+    await expect(graph.locator('[data-node-id^="slime."]')).toHaveCount(21)
+    await selectBuildStar(page, 'slime.magical4')
+    const card = page.getByTestId('selected-star-card')
+    await expect(card.getByRole('heading')).toHaveText('Рассеивание магии IV')
+    await expect(card).toContainText('Получаемый тайный урон снижается на 50%')
+    const conditions = page.getByTestId('debug-unlock-conditions')
+    await conditions.locator(':scope > summary').click()
+    await expect(conditions).toContainText('Съедено не менее 16')
+    await selectBuildStar(page, 'slime.heavy_push')
+    await expect(card.getByRole('heading')).toHaveText('Тяжёлый толчок')
+    await expect(conditions).toContainText('с опасностью 4 или выше')
+})
+
 test('stealth and theft have separate constellations, practice and chance examples', async ({
     page,
 }) => {

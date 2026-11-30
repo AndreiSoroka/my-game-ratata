@@ -39,6 +39,7 @@ export function createConstellationState(): CharacterConstellations {
             undead: 0,
             fat_zombie: 0,
             artisan: 0,
+            slime: 0,
         },
         evidence: {},
         receipts: new Set(),

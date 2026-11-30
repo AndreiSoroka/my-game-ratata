@@ -31,7 +31,7 @@ describe('private identity-owned constellation sky', () => {
         ['arcanist', 'magic'],
         ['cleric', 'prayer'],
         ['ranger', 'arrow'],
-        [undefined, 'life'],
+        [undefined, 'slime'],
     ] as const)(
         'centers %s on %s without granting an unearned root',
         (heroClass, path) => {
@@ -49,7 +49,7 @@ describe('private identity-owned constellation sky', () => {
                 snapshot.nodes.find(
                     (node) => node.id === snapshot.layout?.centerNodeId
                 )?.unlocked
-            ).toBe(heroClass !== undefined)
+            ).toBe(true)
         }
     )
 

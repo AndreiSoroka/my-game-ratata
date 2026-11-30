@@ -261,7 +261,7 @@ it('leaves carried belongings but does not mint a quest trophy for a friendly de
     const { events } = resolveCharacterDamage({
         actor,
         target,
-        amount: target.hp,
+        amount: target.hp * 2,
         now: 1000,
         damageKind: 'physical',
         respawnDelayMs: 15_000,

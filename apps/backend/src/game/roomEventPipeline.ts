@@ -12,6 +12,7 @@ import type { RoomSocket } from './roomMessaging'
 import { connectionsInLocation } from './roomQueries'
 import type { RoomSocial } from './roomSocial'
 import { rewardSkeletonKill } from './skeletonKillReward'
+import { rewardSlimeVictory } from './slimeCombat'
 import type { RoomSpeechTranslations } from './speechTranslation'
 import type { WorldLocations } from './worldLocations'
 
@@ -101,7 +102,10 @@ export class RoomEventPipeline {
         this.parties.observe(events, find)
         const killer = find(defeat.event.actorId ?? '')
         if (killer !== undefined && defeat.hostile) {
-            this.publish(rewardSkeletonKill(killer, actor, now))
+            this.publish([
+                ...rewardSkeletonKill(killer, actor, now),
+                ...rewardSlimeVictory(killer, actor, now),
+            ])
         }
     }
 

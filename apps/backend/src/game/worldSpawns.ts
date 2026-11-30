@@ -10,6 +10,7 @@ import { createDungeonFatZombies } from './dungeonFatZombies'
 import { createDungeonSkeletons } from './dungeonSkeletons'
 import { graveChildTile, slimeHabitatTile } from './encounterPlacement'
 import type { NavigationService } from './navigation'
+import { initializeSlimeStars } from './slimeProgression'
 import { createSkeleton, createSlime, type SpawnedCharacter } from './spawns'
 
 const encounterTiles = [
@@ -91,14 +92,5 @@ export function applyEncounterDifficulty(
     location: WorldLocationDefinition
 ): void {
     character.tags.add(`danger.${String(location.dangerLevel)}`)
-    if (character.archetype === 'skeleton') {
-        return
-    }
-    const difficulty = encounterDifficulty(location.dangerLevel)
-    character.config.combat.maxHp = Math.ceil(
-        character.config.combat.maxHp * difficulty.hpMultiplier
-    )
-    character.maxHp = character.config.combat.maxHp
-    character.hp = character.maxHp
-    character.config.combat.damageMultiplier = difficulty.damageMultiplier
+    initializeSlimeStars(character, location.dangerLevel)
 }

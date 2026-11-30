@@ -19,6 +19,7 @@ import {
 } from './inventory'
 import { snapshotMovement } from './movementActions'
 import { snapshotProgression } from './progressionObservation'
+import { snapshotSlimeFeeding } from './slimeFeeding'
 
 export function createCharacterSnapshot(
     character: GameCharacter,
@@ -29,6 +30,7 @@ export function createCharacterSnapshot(
     const herbPoison = includePrivate
         ? snapshotHerbPoison(character, now)
         : undefined
+    const feeding = snapshotSlimeFeeding(character, now)
     const equipment = snapshotEquipment(character.equipment)
     if (!includePrivate) {
         delete equipment.light
@@ -56,6 +58,7 @@ export function createCharacterSnapshot(
         faction: character.faction,
         health: { kind: 'exact', current: character.hp, max: character.maxHp },
         ...(herbPoison === undefined ? {} : { herbPoison }),
+        ...(feeding === undefined ? {} : { feeding }),
         heroClass: character.heroClass ?? null,
         level: character.level,
         xp: character.xp,

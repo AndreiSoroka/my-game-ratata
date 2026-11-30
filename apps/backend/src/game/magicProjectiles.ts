@@ -28,6 +28,7 @@ import {
     type ResourceSpendReceipt,
 } from './resourcePractice'
 import { awardMasteries, type captureMasteryFactors } from './skillProgression'
+import { creditSlimeHit } from './slimeProgression'
 
 export interface ProjectileFlight {
     id: string
@@ -149,7 +150,10 @@ function explode(
         })
     )
     if (firstHostile !== undefined) {
-        contacts.push(...rewardSpell(projectile, firstHostile, now))
+        contacts.push(
+            ...rewardSpell(projectile, firstHostile, now),
+            ...creditSlimeHit(projectile.actor, id, now)
+        )
     }
     contacts.push(
         ...damageWallInArea(context, projectile.actor, position, radius, amount)

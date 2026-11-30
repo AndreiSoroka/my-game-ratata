@@ -6,6 +6,7 @@ import { EconomyWorkerController } from './economyWorkers'
 import { canYieldWhileIdle } from './idleNpcSpacing'
 import type { GameRoom } from './room'
 import type { SimulationContext } from './roomSimulation'
+import { slimeFeedingFor } from './slimeFeeding'
 import { pauseWorkerActivity } from './workerActivityState'
 
 export function advanceControllers(
@@ -25,7 +26,7 @@ export function advanceControllers(
             controller.update(character, room, now, conversations.has(id))
             continue
         }
-        if (context.companions.prepareSafety(character, room, now)) {
+        if (prepareSafetyOrMeal(context, character)) {
             room.scenarios.defer(id, now)
             continue
         }
@@ -64,7 +65,7 @@ export function advanceControllers(
             pauseWorkerActivity(character, 'control', now)
             continue
         }
-        if (advanceSocialController(character, room, now)) {
+        if (advanceIdleController(character, room, now)) {
             continue
         }
         room.scenarios.advancePolicy(character, controller, room, now)
@@ -73,7 +74,15 @@ export function advanceControllers(
     return yielding
 }
 
-function advanceSocialController(
+function prepareSafetyOrMeal(
+    { companions, room, now }: SimulationContext,
+    actor: GameCharacter
+): boolean {
+    const eating = slimeFeedingFor(room)?.hold(actor, now) === true
+    return companions.prepareSafety(actor, room, now) || eating
+}
+
+function advanceIdleController(
     actor: GameCharacter,
     room: GameRoom,
     now: number
@@ -85,7 +94,10 @@ function advanceSocialController(
         pauseWorkerActivity(actor, 'conversation', now)
         return true
     }
-    return false
+    return (
+        actor.id === 'npc_magic_slime_1' &&
+        slimeFeedingFor(room)?.seek(actor, now) === true
+    )
 }
 
 function scenarioOwnsTick(

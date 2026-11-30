@@ -26,9 +26,11 @@ interface LifeContext {
     beforeRetire?: (
         character: GameCharacter,
         now: number,
-        abandoned: boolean
+        reason: RetirementReason
     ) => (() => void) | undefined
 }
+
+export type RetirementReason = 'natural' | 'abandoned' | 'eaten'
 
 export function advanceRoomLives(context: LifeContext): void {
     const { characters, now, onEvents } = context
@@ -58,21 +60,15 @@ export function advanceRoomLives(context: LifeContext): void {
 export function finalizeRoomLife(
     context: LifeContext,
     character: GameCharacter,
-    abandoned = false
+    reason: RetirementReason = 'natural'
 ): boolean {
     if (
         context.characters.get(character.id) !== character ||
-        !(abandoned
-            ? canAbandonLife(character)
-            : shouldRetireCharacter(character, context.now))
+        !canFinalize(character, context.now, reason)
     ) {
         return false
     }
-    const afterRetire = context.beforeRetire?.(
-        character,
-        context.now,
-        abandoned
-    )
+    const afterRetire = context.beforeRetire?.(character, context.now, reason)
     const event = retireCharacter(character)
     afterRetire?.()
     context.onEvents([event])
@@ -90,4 +86,23 @@ export function finalizeRoomLife(
         context.nicknames.delete(nickname)
     }
     return true
+}
+
+function canFinalize(
+    character: GameCharacter,
+    now: number,
+    reason: RetirementReason
+): boolean {
+    switch (reason) {
+        case 'abandoned':
+            return canAbandonLife(character)
+        case 'eaten':
+            return (
+                !character.alive &&
+                character.deathSequence > 0 &&
+                !character.tags.has('state.retired')
+            )
+        case 'natural':
+            return shouldRetireCharacter(character, now)
+    }
 }

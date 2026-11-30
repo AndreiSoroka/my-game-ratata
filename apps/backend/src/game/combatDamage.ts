@@ -20,6 +20,7 @@ import {
     rollCharacterCheck,
 } from './prayerAuras'
 import { hasEquippedSword } from './skillProgression'
+import { slimeBonuses } from './slimeProgression'
 import { boneStrikeStunBonus } from './undeadCombat'
 export function resolveRawAttackDamage(
     actor: GameCharacter,
@@ -52,12 +53,7 @@ export function resolveRawAttackDamage(
         amount *= actor.config.combat.critMultiplier
     }
     return {
-        amount: Math.max(
-            0,
-            amount *
-                (attack.damageMultiplier * attackBonus(actor, attack) +
-                    (attack.comboBonus ?? 0))
-        ),
+        amount: Math.max(0, applyAttackBonuses(actor, attack, amount)),
         critical,
         hitQuality: combatHitQuality(
             roll,
@@ -67,6 +63,22 @@ export function resolveRawAttackDamage(
             attack.underpowered === true
         ),
     }
+}
+function applyAttackBonuses(
+    actor: GameCharacter,
+    attack: PendingAttackHit,
+    amount: number
+): number {
+    const slimeMultiplier =
+        attack.abilityId === undefined
+            ? slimeBonuses(actor).damageMultiplier
+            : 1
+    return (
+        amount *
+        slimeMultiplier *
+        (attack.damageMultiplier * attackBonus(actor, attack) +
+            (attack.comboBonus ?? 0))
+    )
 }
 /** Compatibility/read-only roll; contact resolution rounds once after target mitigation. */
 export function resolveAttackDamage(

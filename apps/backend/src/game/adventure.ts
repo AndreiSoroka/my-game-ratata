@@ -86,9 +86,7 @@ export class AdventureService {
             undefined,
             this.questFunding
         )
-        this.farmSupply = new CityFarmSupply(this.economy, (locationId, now) =>
-            this.farmSnapshot(locationId, now)
-        )
+        this.farmSupply = new CityFarmSupply(this.economy, this.farmSnapshot)
         this.commandServices = createAdventureCommandServices({
             economy: this.economy,
             farmSupply: this.farmSupply,
@@ -121,6 +119,9 @@ export class AdventureService {
         (actor) => this.stateFor(actor.id)
     )
     public readonly resourceSnapshot = this.forest.resourceSnapshot
+    public get slimeHerbs() {
+        return this.resources.slimeHerbs
+    }
     public readonly selectResourceSnapshot = this.forest.selectResourceSnapshot
     public readonly inspectGather = this.forest.inspectGather
     public readonly previewPlant = this.forest.previewPlant

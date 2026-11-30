@@ -2,7 +2,6 @@ import {
     ASH_RITE_RULES,
     containerBounds,
     type GameEventPayload,
-    HOSTILE_TROPHY_ITEMS,
     type ItemId,
     type Vector2,
 } from '@my-game-ratata/contracts'
@@ -14,9 +13,15 @@ import { canAbandonLife, shouldRetireCharacter } from './characterLife'
 import { chestHasLoot, type WorldChest } from './chestInteraction'
 import { CorpseReturns } from './corpseReturns'
 import { corpseReturnTrophy } from './corpseReturnTrophy'
-import type { CorpseWallet } from './corpseWallet'
-import { canAwardDefeatTrophy, isCurrentDeathEvent } from './damageEvents'
-import { createItemInstance, type InventoryItemInstance } from './inventory'
+import { type CorpseWallet, transferCorpseGold } from './corpseWallet'
+import { isCurrentDeathEvent } from './damageEvents'
+import {
+    corpseId,
+    corpsePossessions,
+    type EdibleCorpse,
+    EdibleCorpses,
+} from './edibleCorpses'
+import type { InventoryItemInstance } from './inventory'
 import { withWorldSound } from './worldSound'
 
 /** Corpses outlive rendered characters; resolved receipts outlive emptied corpses. */
@@ -24,6 +29,7 @@ export class WorldDeathLoot {
     private readonly resolved = new Set<string>()
     private readonly remains = new Map<string, WorldChest>()
     public readonly returns: CorpseReturns
+    public readonly edibleCorpses: EdibleCorpses
 
     public constructor(
         private readonly locationId: string,
@@ -31,11 +37,16 @@ export class WorldDeathLoot {
         private readonly wallet?: CorpseWallet
     ) {
         this.returns = new CorpseReturns(containers, wallet)
+        this.edibleCorpses = new EdibleCorpses(
+            locationId,
+            (id) => this.containers.has(id) || this.remains.has(id)
+        )
     }
 
     public resolve(
         events: GameEventPayload[],
-        find: (id: string) => GameCharacter | undefined
+        find: (id: string) => GameCharacter | undefined,
+        kaplyaAlly: (target: GameCharacter) => boolean = () => false
     ): GameEventPayload[] {
         return events.flatMap((event) => {
             if (event.kind !== 'death' || event.targetId === undefined) {
@@ -45,6 +56,13 @@ export class WorldDeathLoot {
             if (target === undefined || !isCurrentDeathEvent(event, target)) {
                 return []
             }
+            const id = corpseId(target)
+            this.edibleCorpses.remember(
+                target,
+                id,
+                kaplyaAlly(target),
+                this.resolved.has(id)
+            )
             const returnTrophy = corpseReturnTrophy(target)
             return target.mortal && returnTrophy === undefined
                 ? []
@@ -54,6 +72,48 @@ export class WorldDeathLoot {
                       returnTrophy
                   )
         })
+    }
+
+    public consumeEdibleCorpse(
+        actor: GameCharacter,
+        id: string
+    ): (EdibleCorpse & { items: InventoryItemInstance[] }) | undefined {
+        const corpse = this.edibleCorpses.get(id)
+        if (corpse === undefined) {
+            return undefined
+        }
+        const loot = this.containers.get(id) ?? this.remains.get(id)
+        const settled = this.resolved.has(id)
+        const settledGold = settled ? (loot?.gold ?? 0) : undefined
+        if (
+            !transferCorpseGold(
+                this.wallet,
+                corpse.character.id,
+                actor.id,
+                settledGold
+            )
+        ) {
+            return undefined
+        }
+
+        const items = settled
+            ? (loot?.contents ?? [])
+            : corpsePossessions(corpse.character).contents
+        if (!settled) {
+            corpse.character.inventory.length = 0
+            corpse.character.equipment = {}
+        }
+        if (loot !== undefined) {
+            loot.gold = 0
+            loot.contents = []
+            delete loot.ashRemains
+        }
+        this.returns.cancelDeath(corpse.character)
+        this.containers.delete(id)
+        this.remains.delete(id)
+        this.edibleCorpses.forget(id)
+        this.resolved.add(id)
+        return { ...corpse, items }
     }
 
     /** Must run before retirement clears items and the adventure wallet. */
@@ -127,6 +187,7 @@ export class WorldDeathLoot {
         delete chest.ashRemains
         chest.title = 'Останки'
         this.remains.delete(id)
+        this.edibleCorpses.forget(id)
         return chest
     }
 
@@ -143,6 +204,7 @@ export class WorldDeathLoot {
             delete chest.ashRemains
             this.remains.delete(id)
         }
+        this.edibleCorpses.prune()
     }
 
     private transfer(
@@ -150,7 +212,7 @@ export class WorldDeathLoot {
         allowAshRemains: boolean,
         returnTrophy?: ItemId
     ): GameEventPayload[] {
-        const id = `corpse:${target.id}:${String(target.deathSequence)}`
+        const id = corpseId(target)
         if (
             target.alive ||
             target.locationId !== this.locationId ||
@@ -160,18 +222,7 @@ export class WorldDeathLoot {
             return []
         }
         this.resolved.add(id)
-        const contents = [
-            ...target.inventory,
-            ...Object.values(target.equipment),
-        ]
-        const trophyId =
-            returnTrophy ??
-            (canAwardDefeatTrophy(target) ? trophyFor(target) : undefined)
-        const trophy =
-            trophyId === undefined ? undefined : createItemInstance(trophyId)
-        if (trophy !== undefined) {
-            contents.push(trophy)
-        }
+        const { contents, trophy } = corpsePossessions(target, returnTrophy)
         const gold = this.wallet?.drainGold(target.id) ?? 0
         return this.storeCorpse(
             target,
@@ -244,15 +295,6 @@ export class WorldDeathLoot {
         }
         this.remains.set(chest.id, chest)
     }
-}
-
-function trophyFor(target: GameCharacter) {
-    return target.faction === 'monsters' &&
-        ashSummoner(target) === undefined &&
-        target.controllerKind !== 'network_player' &&
-        target.soul.controlSource !== 'human'
-        ? HOSTILE_TROPHY_ITEMS[target.archetype]
-        : undefined
 }
 
 function canLeaveAshRemains(target: GameCharacter): boolean {

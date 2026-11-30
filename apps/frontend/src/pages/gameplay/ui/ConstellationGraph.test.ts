@@ -19,6 +19,31 @@ it('keeps ordinary development selection separate from debug build activation', 
     view.unmount()
 })
 
+it('lets owners inspect their next Slime rank using the keyboard', async () => {
+    const sky = constellationFixture(true)
+    const rank = fixtureStarId('slime.healing1')
+    sky.nodes = sky.nodes.map((node) =>
+        node.id === rank
+            ? {
+                  ...node,
+                  unlocked: false,
+                  levelLocked: true,
+                  slimeProgress: { kind: 'herb', herb: 'healing', current: 0, required: 1 },
+              }
+            : node
+    )
+    const view = mount(ConstellationGraph, { props: { constellation: sky } })
+    view.vm.focusNode(rank)
+    await nextTick()
+    const star = view.get(`[data-node-id="${rank}"]`)
+    expect(star.attributes('role')).toBe('button')
+    expect(star.attributes('aria-label')).toBe('Лечебные травы · съедено 0 из 1')
+    await star.trigger('keydown', { code: 'Enter' })
+    expect(view.emitted('select')).toEqual([[rank], [rank]])
+    expect(view.emitted('activate')).toBeUndefined()
+    view.unmount()
+})
+
 it('dims disabled known build stars without hiding their names or descriptions', async () => {
     const sky = constellationFixture(true)
     const original = JSON.stringify(sky)

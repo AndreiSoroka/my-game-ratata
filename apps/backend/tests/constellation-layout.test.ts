@@ -26,12 +26,12 @@ describe('personal planar skies', () => {
         ).toHaveLength(261)
         expect(skyComponents(historicalCatalogue)).toHaveLength(11)
 
-        expect(expandedConstellationCatalog).toHaveLength(321)
+        expect(expandedConstellationCatalog).toHaveLength(342)
         expect(
             expandedConstellationCatalog.flatMap((node) => node.parents)
-        ).toHaveLength(339)
+        ).toHaveLength(359)
         const components = skyComponents(expandedConstellationCatalog)
-        expect(components).toHaveLength(13)
+        expect(components).toHaveLength(14)
         const zombieIds = expandedConstellationCatalog
             .filter((node) => node.constellationId === 'fat_zombie')
             .map(({ id }) => id)
@@ -116,7 +116,7 @@ describe('personal planar skies', () => {
         expect(first.layout.regions).not.toEqual(second.layout.regions)
     })
 
-    it.each([...centers, 'fat_zombie'] as const)(
+    it.each([...centers, 'fat_zombie', 'slime'] as const)(
         'certifies a deterministic fallback for %s with zero random attempts',
         (center) => {
             const sky = generateConstellationLayout(

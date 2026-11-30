@@ -11,7 +11,11 @@ import { useDarkPanelTheme } from '@/shared/ui/theme'
 import { projectConstellationStars } from '../model/constellationParallax'
 import ConstellationBackground from './ConstellationBackground.vue'
 import { constellationLabels } from './constellationLabels'
-import { constellationHitTargets, nextConstellationNode } from './constellationNavigation'
+import {
+    canInspectConstellationNode,
+    constellationHitTargets,
+    nextConstellationNode,
+} from './constellationNavigation'
 import { constellationEdges, constellationVisibility } from './constellationPresentation'
 import ConstellationStar from './ConstellationStar.vue'
 import { useConstellationViewport } from './useConstellationViewport'
@@ -89,7 +93,7 @@ const labels = computed(() =>
     )
 )
 function canInteract(node: ConstellationNodeSnapshot): boolean {
-    return props.enabledStarIds !== undefined || node.unlocked
+    return props.enabledStarIds !== undefined || canInspectConstellationNode(node)
 }
 function nodeEnabled(node: ConstellationNodeSnapshot): boolean {
     return node.unlocked && (props.enabledStarIds?.has(node.id) ?? true)

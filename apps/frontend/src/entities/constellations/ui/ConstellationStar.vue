@@ -4,6 +4,8 @@ import { computed } from 'vue'
 
 import { tGame, tLocalized } from '@/shared/lib/i18n'
 
+import { slimeProgressLabel } from './constellationLabels'
+
 const props = defineProps<{
     node: ConstellationNodeSnapshot
     color: string
@@ -17,6 +19,12 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ select: []; focus: []; key: [event: KeyboardEvent] }>()
 const markerScale = computed(() => props.unitScale * (props.enabled === false ? 0.85 : 1))
+const label = computed(() => {
+    const { node } = props
+    if (node.unlocked && node.name) return tLocalized(node.nameMessage, node.name)
+    if (node.slimeProgress !== undefined) return slimeProgressLabel(node.slimeProgress)
+    return tGame('game.knowledge.unknown')
+})
 </script>
 <template>
     <g
@@ -34,11 +42,7 @@ const markerScale = computed(() => props.unitScale * (props.enabled === false ? 
         :role="interactive ? 'button' : undefined"
         :tabindex="interactive ? (tabStop ? 0 : -1) : undefined"
         :aria-hidden="!interactive || undefined"
-        :aria-label="
-            node.unlocked && node.name
-                ? tLocalized(node.nameMessage, node.name)
-                : tGame('game.knowledge.unknown')
-        "
+        :aria-label="label"
         :aria-pressed="interactive ? (enabled ?? selected) : undefined"
         :aria-current="selected ? 'true' : undefined"
         :data-enabled="enabled"

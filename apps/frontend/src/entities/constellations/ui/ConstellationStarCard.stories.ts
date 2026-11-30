@@ -66,6 +66,18 @@ export const Resurrection: Story = {
 
 export const Unknown: Story = { args: { node: closed } }
 
+export const SlimeHerbProgress: Story = {
+    args: {
+        node: {
+            ...closed,
+            constellationId: 'slime',
+            parents: ['slime.healing1'],
+            levelLocked: true,
+            slimeProgress: { kind: 'herb', herb: 'healing', current: 2, required: 4 },
+        },
+    },
+}
+
 export const PhysicalPassive: Story = {
     args: {
         node: {

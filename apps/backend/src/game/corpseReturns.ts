@@ -107,6 +107,14 @@ export class CorpseReturns {
         return undefined
     }
 
+    public cancelDeath(actor: GameCharacter): void {
+        const episode = currentDeath(actor)
+        if (episode !== undefined) {
+            episodes.delete(actor)
+            this.pending.delete(episode.chest.id)
+        }
+    }
+
     public advanceChest(chestId: string, now: number): GameEventPayload[] {
         const episode = this.pending.get(chestId)
         if (episode === undefined) {

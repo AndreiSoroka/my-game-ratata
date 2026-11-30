@@ -304,39 +304,38 @@ describe('authoritative mastery crossover', () => {
     it.each(['network_player', 'scripted', 'mob1'] as const)(
         'uses the same mastery curve and retains ordinary openings with %s control',
         (controllerKind) => {
-            for (const constellationId of constellationIds) {
+            for (const id of constellationIds.filter(
+                (path) => path !== 'slime'
+            )) {
                 const actor = abilityHero('cleric', 'humanoid', controllerKind)
                 for (const node of expandedConstellationCatalog.filter(
                     (node) =>
-                        node.constellationId === constellationId &&
+                        node.constellationId === id &&
                         node.acquisition === 'random'
                 )) {
                     actor.progression.constellations.opened.add(node.id)
                 }
-                const awards = [unboostedAward(actor, constellationId)]
+                const awards = [unboostedAward(actor, id)]
                 const options = {
                     now: 1000,
-                    receiptId: `crossover:${controllerKind}:${constellationId}`,
+                    receiptId: `crossover:${controllerKind}:${id}`,
                 }
                 const events = awardMasteries(actor, awards, options)
-                const openings = constellationId === 'artisan' ? 0 : 9
-                expect(actor.progression.masteries[constellationId]).toEqual({
+                const openings = id === 'artisan' ? 0 : 9
+                const { credits } = actor.progression.constellations
+                expect(actor.progression.masteries[id]).toEqual({
                     level: 9,
                     experience: xp('17.125'),
                 })
                 expect(
                     events.filter((event) => event.kind === 'skill_up')
                 ).toHaveLength(9)
-                expect(
-                    actor.progression.constellations.credits[constellationId]
-                ).toBe(openings)
+                expect(credits[id]).toBe(openings)
                 expect(awardMasteries(actor, awards, options)).toEqual([])
-                expect(
-                    actor.progression.masteries[constellationId].experience
-                ).toBe(xp('17.125'))
-                expect(
-                    actor.progression.constellations.credits[constellationId]
-                ).toBe(openings)
+                expect(actor.progression.masteries[id].experience).toBe(
+                    xp('17.125')
+                )
+                expect(credits[id]).toBe(openings)
             }
         }
     )

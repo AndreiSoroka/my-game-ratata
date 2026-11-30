@@ -29,6 +29,7 @@ import {
     fatZombieBonuses,
 } from './fatZombieModifiers'
 import { hasEquippedSword } from './skillProgression'
+import { slimeBonuses } from './slimeProgression'
 import { boneStrikePower, boneStrikeWindupBonus } from './undeadCombat'
 
 /** Supply authored tile width whenever consuming range, rather than assuming world units. */
@@ -141,13 +142,13 @@ function scaleDamage(
 export function effectiveCharacterStats(actor: GameCharacter) {
     const stats = resolveCharacterStats(actor.config, actor.equipment)
     const modifiers = constellationModifiers(actor)
-    if (hasEquippedSword(actor)) {
-        stats.minDamage = Math.round(
-            stats.minDamage * modifiers.swordDamageMultiplier
-        )
-        stats.maxDamage = Math.round(
-            stats.maxDamage * modifiers.swordDamageMultiplier
-        )
+    const sword = hasEquippedSword(actor)
+    const damageMultiplier =
+        slimeBonuses(actor).damageMultiplier *
+        (sword ? modifiers.swordDamageMultiplier : 1)
+    stats.minDamage = Math.round(stats.minDamage * damageMultiplier)
+    stats.maxDamage = Math.round(stats.maxDamage * damageMultiplier)
+    if (sword) {
         stats.critChance = Math.min(
             0.95,
             stats.critChance + modifiers.swordCritBonus

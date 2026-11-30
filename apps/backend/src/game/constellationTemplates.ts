@@ -3,6 +3,7 @@ import { artisanTemplatePositions } from './constellationArtisan'
 import { ashTemplatePositions } from './constellationAshStars'
 import { bladeTemplatePositions } from './constellationBladeTemplate'
 import type { SkyPoint } from './constellationGeometry'
+import { slimeTemplatePositions } from './constellationSlime'
 import { undeadTemplatePositions } from './constellationUndeadTemplate'
 import { fatZombieTemplatePositions } from './fatZombieStars'
 
@@ -125,6 +126,7 @@ export const constellationTemplatePositions = freezeTemplate({
     ...undeadTemplatePositions,
     ...fatZombieTemplatePositions,
     ...artisanTemplatePositions,
+    ...slimeTemplatePositions,
 })
 
 function freezeTemplate(

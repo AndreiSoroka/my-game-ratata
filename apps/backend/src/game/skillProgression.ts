@@ -17,10 +17,8 @@ import {
     resolveCombatWeapon,
 } from '@my-game-ratata/contracts'
 
-import { ashTargetCastInProgress } from './abilityState'
 import { awardArtisanPractice } from './artisanPractice'
 import type { GameCharacter } from './character'
-import { canWalkDuringPrayer } from './combatMovement'
 import {
     createConstellationState,
     finishConstellationAction,
@@ -28,13 +26,13 @@ import {
     syncAbilityConstellations,
 } from './constellations'
 import type { CharacterConstellations } from './constellationState'
-import { activeMagicChannel, magicAttackWindingUp } from './magicState'
 
 export {
     debitMasteryExperience,
     retainMasteryExperience,
     transferMasteryExperience,
 } from './masteryLoss'
+export { canPerformSkillAction } from './skillActionAvailability'
 
 export interface MasteryPractice {
     level: number
@@ -48,6 +46,11 @@ export interface CharacterProgression {
     artisanPractice?: Record<ArtisanBranch, bigint>
     gatheredHerbs: Set<HerbKind>
     herbPractice: Partial<Record<HerbKind, number>>
+    /** Species-specific practice, earned by eating rather than gathering. */
+    slime?: {
+        starterStars: number
+        herbMeals: Partial<Record<HerbKind, number>>
+    }
     rewardReceipts: Set<string>
     patron: DeityId
     magicChaptersRead: number
@@ -163,10 +166,16 @@ function applyMasteryAwards(
     awards: readonly ResolvedMasteryAward[],
     options: MasteryAwardOptions
 ): GameEventPayload[] {
+    const applicable = awards.filter(
+        ({ id }) => id !== 'slime' || actor.archetype === 'slime'
+    )
+    if (applicable.length === 0) {
+        return []
+    }
     if (options.receiptId !== undefined) {
         actor.progression.rewardReceipts.add(options.receiptId)
     }
-    const events = awards.flatMap(({ id, micros }) => {
+    const events = applicable.flatMap(({ id, micros }) => {
         if (id === 'artisan' && options.artisanBranch !== undefined) {
             awardArtisanPractice(
                 actor,
@@ -185,7 +194,7 @@ function applyMasteryAwards(
     return [
         ...events,
         ...finishConstellationAction(actor, {
-            constellationIds: awards.map(({ id }) => id),
+            constellationIds: applicable.map(({ id }) => id),
             now: options.now,
             random: options.random,
             actionId: options.receiptId,
@@ -246,7 +255,11 @@ function applyMasteryAward(
     while (mastery.experience >= masteryThreshold(mastery.level)) {
         mastery.experience -= masteryThreshold(mastery.level)
         mastery.level += 1
-        if (id !== 'artisan' && mastery.level > previousHighestLevel) {
+        if (
+            id !== 'artisan' &&
+            id !== 'slime' &&
+            mastery.level > previousHighestLevel
+        ) {
             state.credits[id] += 1
         }
         events.push({
@@ -261,41 +274,4 @@ function applyMasteryAward(
 export function hasEquippedSword(actor: GameCharacter): boolean {
     const weapon = resolveCombatWeapon(actor.archetype, actor.equipment.weapon)
     return weapon.bladeCompatible && !weapon.broken
-}
-interface SkillActionOptions {
-    interruptWalkingPrayer?: boolean
-    allowMagicChannel?: boolean
-}
-
-export function canPerformSkillAction(
-    actor: GameCharacter,
-    now: number,
-    options?: SkillActionOptions
-): boolean {
-    return (
-        actor.trainingTarget === undefined &&
-        actor.alive &&
-        !actor.tags.has('offline') &&
-        !actor.tags.has('state.retired') &&
-        actor.stunUntil <= now &&
-        actor.combat.readyAt <= now &&
-        !actor.combat.defensiveStance &&
-        abilityAllowsAction(actor, now, options)
-    )
-}
-
-function abilityAllowsAction(
-    actor: GameCharacter,
-    now: number,
-    options?: SkillActionOptions
-): boolean {
-    return (
-        !magicAttackWindingUp(actor) &&
-        !ashTargetCastInProgress(actor) &&
-        (options?.allowMagicChannel === true ||
-            activeMagicChannel(actor, now) === undefined) &&
-        ((actor.abilities.casting === null && !actor.isActionLocked(now)) ||
-            (options?.interruptWalkingPrayer === true &&
-                canWalkDuringPrayer(actor)))
-    )
 }

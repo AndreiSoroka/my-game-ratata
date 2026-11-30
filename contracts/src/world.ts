@@ -181,16 +181,14 @@ export function worldLocationNeighbor(
 
 export interface EncounterDifficulty {
     enemyCount: number
-    hpMultiplier: number
-    damageMultiplier: number
 }
 
 export const ENCOUNTER_DIFFICULTIES: readonly EncounterDifficulty[] = [
-    { enemyCount: 0, hpMultiplier: 1, damageMultiplier: 1 },
-    { enemyCount: 3, hpMultiplier: 2.2, damageMultiplier: 1.8 },
-    { enemyCount: 4, hpMultiplier: 2.8, damageMultiplier: 2.2 },
-    { enemyCount: 5, hpMultiplier: 3.4, damageMultiplier: 2.6 },
-    { enemyCount: 6, hpMultiplier: 4, damageMultiplier: 3 },
+    { enemyCount: 0 },
+    { enemyCount: 3 },
+    { enemyCount: 4 },
+    { enemyCount: 5 },
+    { enemyCount: 6 },
 ]
 
 export const WILDERNESS_AGGRO_POLICY = {
@@ -206,8 +204,6 @@ export function encounterDifficulty(dangerLevel: number): EncounterDifficulty {
     return (
         ENCOUNTER_DIFFICULTIES[dangerLevel] ?? {
             enemyCount: 0,
-            hpMultiplier: 1,
-            damageMultiplier: 1,
         }
     )
 }

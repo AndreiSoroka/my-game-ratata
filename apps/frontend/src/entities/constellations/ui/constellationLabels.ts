@@ -1,11 +1,25 @@
-import type {
-    ConstellationNodeSnapshot,
-    ConstellationRegion,
-    ConstellationSnapshot,
-    Vector2,
+import {
+    type ConstellationNodeSnapshot,
+    type ConstellationRegion,
+    type ConstellationSnapshot,
+    HERB_ITEM_IDS,
+    type SlimeStarProgress,
+    type Vector2,
 } from '@my-game-ratata/contracts'
 
-import { gameLocale, masteryName, tLocalized } from '@/shared/lib/i18n'
+import { gameLocale, itemName, masteryName, tGame, tLocalized } from '@/shared/lib/i18n'
+
+export function slimeProgressLabel(progress: SlimeStarProgress): string {
+    const { current, required } = progress
+    if (progress.kind === 'mastery') {
+        return tGame('game.knowledge.slimeMasteryProgress', { current, required })
+    }
+    return tGame('game.knowledge.slimeHerbProgress', {
+        herb: itemName(HERB_ITEM_IDS[progress.herb]),
+        current,
+        required,
+    })
+}
 
 export interface StarLabel extends ConstellationRegion {
     id: string

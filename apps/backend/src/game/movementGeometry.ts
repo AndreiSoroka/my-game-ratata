@@ -12,6 +12,7 @@ import { movementSpeed, nextPosition } from './movementNavigation'
 import { prayerAuraEffects } from './prayerAuras'
 import { resolvePrayerMovement } from './prayerFearMovement'
 import { boundedPursuitStep } from './pursuitMovement'
+import { slimeMovementMultiplier } from './slimeCombat'
 import {
     hasMovementAxis,
     invalidateManualStop,
@@ -48,6 +49,8 @@ export function resolveMovementGeometry(
     const dashMs = dashTime(context)
     const dashUntil = character.movement.dashUntil
     const effects = prayerAuraEffects(character, now)
+    const slow =
+        effects.slowMultiplier * slimeMovementMultiplier(character, now)
     const result: ResolvedMovement = {
         traveled: 0,
         facing: zeroVector(),
@@ -64,9 +67,9 @@ export function resolveMovementGeometry(
         dashMs === 0 &&
         dashUntil <= now
     ) {
-        resolveManualLegs(context, manual, effects.slowMultiplier, result)
+        resolveManualLegs(context, manual, slow, result)
     } else {
-        resolveSingleLeg(context, step, effects, result)
+        resolveSingleLeg(context, step, effects.feared, slow, result)
     }
     return result
 }
@@ -74,25 +77,22 @@ export function resolveMovementGeometry(
 function resolveSingleLeg(
     context: MovementContext,
     step: MovementStep,
-    effects: ReturnType<typeof prayerAuraEffects>,
+    feared: boolean,
+    slow: number,
     result: ResolvedMovement
 ): void {
     const { character, navigation, now } = context
     const { dashMs } = result
     clearMovementInputHistory(character)
     const before = { ...character.position }
-    const speed = movementSpeed(character, navigation) * effects.slowMultiplier
+    const speed = movementSpeed(character, navigation) * slow
     const distanceBudget = (speed * step.movementMs) / 1000
     const waypoint =
         character.cart === undefined ? undefined : character.nextPathPoint()
-    const next = effects.feared
+    const next = feared
         ? before
         : step.forced === undefined
-          ? nextPosition(
-                { ...context, deltaMs: step.movementMs },
-                dashMs,
-                effects.slowMultiplier
-            )
+          ? nextPosition({ ...context, deltaMs: step.movementMs }, dashMs, slow)
           : context.navigation.moveWithCollision(before, step.forced)
     const desired = resolvePrayerMovement(
         character,
@@ -107,7 +107,7 @@ function resolveSingleLeg(
     }
     result.continuationUntil =
         step.forced === undefined
-            ? !effects.feared && dashMs > 0
+            ? !feared && dashMs > 0
                 ? character.movement.dashUntil
                 : undefined
             : step.forcedUntil

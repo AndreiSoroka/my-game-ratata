@@ -65,7 +65,7 @@ export type LearnAbilityId = PrayerAbilityId | 'spark' | 'barrier' | 'shot'
 export type AttackAbilityId =
     'spark' | ArrowAbilityId | 'skeleton_strike' | BladeAttackAbilityId
 export type BasicAttackKind = 'melee' | 'arrow' | 'spark'
-export type DamageKind = 'physical' | 'arcane' | 'holy' | 'unholy'
+export type DamageKind = 'physical' | 'arcane' | 'holy' | 'unholy' | 'poison'
 export type PrayerMode =
     'restore' | 'revive' | 'harm' | 'ward' | 'devotion' | 'purify_grave'
 export type PrayerIntent =

@@ -18,6 +18,7 @@ import { lifeStars } from './constellationLifeStars'
 import { withPrayerLore } from './constellationPrayerLore'
 import { revivalStars } from './constellationRevivalStars'
 import { roadPrayerStars } from './constellationRoadPrayerStars'
+import { slimeStars } from './constellationSlime'
 import { undeadStars } from './constellationUndead'
 import { fatZombieStars } from './fatZombieStars'
 
@@ -177,7 +178,8 @@ const authoredNodes = [
         ({ constellationId }) =>
             constellationId !== 'undead' &&
             constellationId !== 'fat_zombie' &&
-            constellationId !== 'artisan'
+            constellationId !== 'artisan' &&
+            constellationId !== 'slime'
     ),
     ...constellationStars,
     ...explicitAbilities,
@@ -193,20 +195,37 @@ const authoredNodes = [
     ...fatZombieStars,
     ...roots.filter(({ constellationId }) => constellationId === 'artisan'),
     ...artisanStars,
+    ...roots.filter(({ constellationId }) => constellationId === 'slime'),
+    ...slimeStars,
 ]
 export const fullConstellationCatalog: readonly ConstellationStar[] =
     Object.freeze(
         authoredNodes.map((node) => freezeStar(withPrayerLore({ ...node })))
     )
 
-const ordinaryConstellationCatalog = fullConstellationCatalog.filter(
-    ({ constellationId }) => constellationId !== 'fat_zombie'
-)
+export function constellationPathAvailable(
+    path: ConstellationId,
+    archetype: CharacterArchetype
+): boolean {
+    return (path !== 'slime' && path !== 'fat_zombie') || path === archetype
+}
+
+const ordinaryCatalog = catalogForSpecies('human')
+const slimeCatalog = catalogForSpecies('slime')
+const fatZombieCatalog = catalogForSpecies('fat_zombie')
 
 export function constellationCatalogFor(archetype: CharacterArchetype) {
-    return archetype === 'fat_zombie'
-        ? fullConstellationCatalog
-        : ordinaryConstellationCatalog
+    return archetype === 'slime'
+        ? slimeCatalog
+        : archetype === 'fat_zombie'
+          ? fatZombieCatalog
+          : ordinaryCatalog
+}
+
+function catalogForSpecies(archetype: CharacterArchetype) {
+    return fullConstellationCatalog.filter(({ constellationId }) =>
+        constellationPathAvailable(constellationId, archetype)
+    )
 }
 
 function freezeStar(node: ConstellationStar): Readonly<ConstellationStar> {

@@ -16,6 +16,7 @@ import {
     createNpcReplyRecipient,
     NPC_HUM,
 } from './roomNpcReplySpeech'
+import { replyToSlimeMealQuestion } from './slimeMealDialogue'
 import type { WhisperService } from './whispers'
 
 export type NpcHeardSpeech = Extract<NpcAiEvent, { kind: 'message' }>
@@ -25,7 +26,7 @@ type PrivateConversationSource = Exclude<NpcConversationSource, 'say'>
 export class RoomNpcConversations {
     public readonly departures: RoomConversationDepartures
     private readonly pending = new NpcReplyQueue()
-    private readonly publishReply: ReturnType<typeof createNpcReplyPublisher>
+    public readonly publishReply: ReturnType<typeof createNpcReplyPublisher>
     private readonly currentRecipient: ReturnType<
         typeof createNpcReplyRecipient
     >
@@ -51,7 +52,10 @@ export class RoomNpcConversations {
         source: PrivateConversationSource,
         useModel: boolean
     ): NpcHeardSpeech | undefined {
-        if (this.room.social.society.warnings.isSettled(npc, event)) {
+        if (
+            this.room.social.society.warnings.isSettled(npc, event) ||
+            replyToSlimeMealQuestion(this.room, recipient, npc, event, source)
+        ) {
             return undefined
         }
         const wallNow = this.room.realNow()

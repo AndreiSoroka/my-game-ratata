@@ -117,6 +117,9 @@ const descriptions: Record<ConstellationId, string> = {
     get artisan() {
         return tGame('game.knowledge.artisanExperience')
     },
+    get slime() {
+        return tGame('game.knowledge.slimeExperience')
+    },
 }
 function distance(character: KnowledgeParticipant): number {
     return Math.hypot(

@@ -48,7 +48,7 @@ function describeArrowCatch(): ConstellationEffectChance {
 const targetDodge = 'Итоговое уклонение цели в процентах.'
 const baseCritical =
     'Базовый критический шанс атакующего в процентах; экипировка сейчас не добавляет крит.'
-const authoredPassivePaths = new Set(['undead', 'fat_zombie', 'artisan'])
+const authoredPassivePaths = new Set(['undead', 'fat_zombie', 'artisan', 'slime'])
 
 /** Explanations of resolved effects, deliberately separate from acquiring a star. */
 export function describeOtherEffectChance(

@@ -12,6 +12,7 @@ export const constellationIds = [
     'undead',
     'fat_zombie',
     'artisan',
+    'slime',
 ] as const
 export type ConstellationId = (typeof constellationIds)[number]
 
@@ -137,8 +138,19 @@ export interface ConstellationNodeSnapshot {
     effectType?: 'active' | 'passive'
     effects?: string[]
     effectMessages?: Array<import('./locales').LocalizedMessage | null>
+    /** Owner-visible progress toward a nearby Slime star. */
+    slimeProgress?: SlimeStarProgress
     parents: string[]
 }
+
+export type SlimeStarProgress =
+    | { kind: 'mastery'; current: number; required: number }
+    | {
+          kind: 'herb'
+          herb: Exclude<import('./herbs').HerbKind, 'common'>
+          current: number
+          required: number
+      }
 
 export interface ConstellationRegion {
     x: number

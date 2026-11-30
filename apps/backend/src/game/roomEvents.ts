@@ -12,6 +12,7 @@ import { type CombatObserver, observeCombatEvent } from './combatObservation'
 import { CONVERSATION_REACH } from './conversationSessions'
 import type { PartyService } from './parties'
 import { type RoomSocket, send } from './roomMessaging'
+import { isKaplyaAlly } from './slimeMealMemory'
 import { canHearNearbySpeech, canHearSpeech } from './socialSpeech'
 import {
     isDialogueSpeech,
@@ -39,17 +40,14 @@ export function publishRoomEvents(
 ): void {
     if (world !== undefined && events.some((event) => event.kind === 'death')) {
         const drops = events.flatMap((event) => {
-            const target =
-                event.kind === 'death' && event.targetId !== undefined
-                    ? characters.get(event.targetId)
-                    : undefined
-            return target === undefined
+            const target = characters.get(event.targetId ?? '')
+            return event.kind !== 'death' || target === undefined
                 ? []
-                : world
-                      .get(target.locationId)
-                      .inventory.dropLootForDeaths([event], (id) =>
-                          characters.get(id)
-                      )
+                : world.get(target.locationId).inventory.dropLootForDeaths(
+                      [event],
+                      (id) => characters.get(id),
+                      (victim) => isKaplyaAlly(victim, characters, parties)
+                  )
         })
         events = [...events, ...drops]
         objectiveEvents = [...objectiveEvents, ...drops]

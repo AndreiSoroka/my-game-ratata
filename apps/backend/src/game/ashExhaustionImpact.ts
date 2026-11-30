@@ -15,13 +15,14 @@ import {
     reconcileResourceCapacity,
 } from './resourcePractice'
 import { awardMasteries } from './skillProgression'
+import { creditSlimeHit } from './slimeProgression'
 
 export function resolveAshExhaustionImpact(
     projectile: ExhaustionProjectile,
     target: GameCharacter | undefined,
     context: AbilityContext
 ): GameEventPayload[] {
-    const { abilityId, id, actor, rank, random } = projectile
+    const { abilityId, id, actor, rank, random, resourceSpend } = projectile
     const { now, sameParty } = context
     if (
         target === undefined ||
@@ -40,13 +41,7 @@ export function resolveAshExhaustionImpact(
     })
     target.mana = Math.max(0, target.mana - ASH_RULES.exhaustion.drain)
     target.drainEnergy(ASH_RULES.exhaustion.drain)
-    confirmCombatResourceSpend(
-        actor,
-        target,
-        result,
-        [projectile.resourceSpend],
-        now
-    )
+    confirmCombatResourceSpend(actor, target, result, [resourceSpend], now)
     if (target.alive) {
         reconcileResourceCapacity(target, 'mana')
         reconcileResourceCapacity(target, 'energy')
@@ -77,6 +72,7 @@ export function resolveAshExhaustionImpact(
     }
     if (result.trainableDamage > 0 && actor.alive) {
         events.push(
+            ...creditSlimeHit(actor, id, now),
             ...awardMasteries(
                 actor,
                 [

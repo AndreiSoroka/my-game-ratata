@@ -11,6 +11,7 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
+import { constellationPathAvailable } from './constellationNodes'
 import { activeConstellationStars, hasStar } from './constellations'
 import { snapshotConstellations } from './constellationSnapshot'
 import { snapshotDeity, snapshotOtherDeities } from './deities'
@@ -48,7 +49,7 @@ export function snapshotProgression(
         masteries: constellationIds
             .filter(
                 (id) =>
-                    (id !== 'fat_zombie' || actor.archetype === 'fat_zombie') &&
+                    constellationPathAvailable(id, actor.archetype) &&
                     (id !== 'artisan' || hasStar(actor, ARTISAN_STARS.root))
             )
             .map((id) => {
@@ -69,7 +70,7 @@ export function snapshotProgression(
                         id === 'artisan'
                             ? 0
                             : actor.progression.constellations.credits[id],
-                    conflictMultiplier: factors[id],
+                    conflictMultiplier: id === 'slime' ? 1 : factors[id],
                 }
             }),
         deity,
@@ -110,7 +111,10 @@ export function publicProgression(
             changesInMs: null,
         },
         masteries: progression.masteries
-            .filter(({ id }) => id !== 'theft' && id !== 'fat_zombie')
+            .filter(
+                ({ id }) =>
+                    id !== 'theft' && id !== 'fat_zombie' && id !== 'slime'
+            )
             .map((mastery) => ({
                 ...mastery,
                 experience: '0',

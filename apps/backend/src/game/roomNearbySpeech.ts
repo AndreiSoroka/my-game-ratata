@@ -10,6 +10,7 @@ import type { NavigationService } from './navigation'
 import { afterNpcSpokenName, afterPlayerSpokenName } from './npcSpeechNames'
 import type { GameRoom } from './room'
 import type { NpcHeardSpeech } from './roomNpcConversations'
+import { replyToSlimeMealQuestion } from './slimeMealDialogue'
 import { canConverseWithNpc, speechAvailable } from './socialSpeech'
 import { projectSpeechFocus } from './speechFocus'
 import { createSpeechEvent } from './speechReceipts'
@@ -155,6 +156,17 @@ function receiveNearby(
             listeners.length > 1 ||
             (targetIds !== undefined && audibleNpcs.length > 1),
     }
+    deliverNearby(room, ai, actor, speech, recipient, listeners)
+}
+
+function deliverNearby(
+    room: GameRoom,
+    ai: NpcAiCoordinator | undefined,
+    actor: GameCharacter,
+    speech: NpcHeardSpeech,
+    recipient: GameCharacter | undefined,
+    listeners: GameCharacter[]
+): void {
     const contacts = room.social.npcSpeech
     const heard =
         recipient === undefined
@@ -165,6 +177,12 @@ function receiveNearby(
                   speech,
                   listeners.includes(recipient)
               )
+    if (
+        recipient !== undefined &&
+        replyToSlimeMealQuestion(room, actor, recipient, heard, 'say')
+    ) {
+        return
+    }
     for (const turn of contacts.turns.enqueueNearby(actor, listeners, heard)) {
         if (recipient === undefined) {
             room.rememberNpcMeeting(actor, turn.npc)

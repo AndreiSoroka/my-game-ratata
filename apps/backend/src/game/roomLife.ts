@@ -1,6 +1,11 @@
-import type { GameEventPayload } from '@my-game-ratata/contracts'
+import {
+    type GameEventPayload,
+    type Vector2,
+    WILDERNESS_AGGRO_POLICY,
+} from '@my-game-ratata/contracts'
 
 import type { AbilityContext } from './abilityContext'
+import { resourceInteractionRange } from './adventureResources'
 import { AshRites } from './ashRites'
 import type { GameCharacter } from './character'
 import { PolicyController } from './companionControllers'
@@ -8,9 +13,17 @@ import type { CompanionService } from './companions'
 import type { CharacterController } from './controllers'
 import type { GraveCombatContext } from './graveRules'
 import { GraveSpawns } from './graveSpawns'
+import { itemQuantity, transferInventoryQuantity } from './inventory'
 import { LichReturns } from './lichReturns'
+import { resetMartyrStreak } from './martyr'
+import { distance } from './math'
+import type { NavigationService } from './navigation'
 import { resourceOccupants } from './roomEconomy'
-import { advanceRoomLives, finalizeRoomLife } from './roomLifecycle'
+import {
+    advanceRoomLives,
+    finalizeRoomLife,
+    type RetirementReason,
+} from './roomLifecycle'
 import type { RoomSocket } from './roomMessaging'
 import type { GraveRegistration } from './roomSpawns'
 import {
@@ -18,8 +31,15 @@ import {
     captureSkeletonInheritanceProfile,
     inheritSkeletonProgress,
 } from './skeletonProgression'
+import { rememberSlimeAllyMeal } from './slimeMealMemory'
+import { creditSlimeCorpse } from './slimeProgression'
 import type { WorldLocations } from './worldLocations'
 import { applyEncounterDifficulty } from './worldSpawns'
+
+interface SlimeCorpseTarget {
+    id: string
+    position: Vector2
+}
 
 export class RoomLife {
     private readonly deathSpawns = new GraveSpawns()
@@ -80,7 +100,78 @@ export class RoomLife {
     }
 
     public abandon(actor: GameCharacter, now: number): boolean {
-        return finalizeRoomLife(this.context(now), actor, true)
+        return finalizeRoomLife(this.context(now), actor, 'abandoned')
+    }
+
+    public slimeCorpses(actor: GameCharacter): SlimeCorpseTarget[] {
+        if (!this.slimeCanEat(actor)) {
+            return []
+        }
+        const { inventory, navigation } = this.world().get(actor.locationId)
+        return inventory.deathLoot.edibleCorpses
+            .list()
+            .filter(({ position }) => seesCorpse(actor, position, navigation))
+            .map(({ id, position }) => ({ id, position: { ...position } }))
+    }
+
+    public slimeCorpse(
+        actor: GameCharacter,
+        id: string
+    ): SlimeCorpseTarget | undefined {
+        if (!this.slimeCanEat(actor)) {
+            return undefined
+        }
+        const { inventory, navigation } = this.world().get(actor.locationId)
+        const corpse = inventory.deathLoot.edibleCorpses.get(id)
+        return corpse !== undefined &&
+            seesCorpse(actor, corpse.position, navigation)
+            ? { id, position: { ...corpse.position } }
+            : undefined
+    }
+
+    public eatSlimeCorpse(
+        actor: GameCharacter,
+        id: string,
+        now: number
+    ): GameEventPayload[] | undefined {
+        const target = this.slimeCorpse(actor, id)
+        if (
+            target === undefined ||
+            distance(actor.position, target.position) >
+                resourceInteractionRange ||
+            actor.stunUntil > now
+        ) {
+            return undefined
+        }
+        const { inventory } = this.world().get(actor.locationId)
+        const corpse = inventory.deathLoot.consumeEdibleCorpse(actor, id)
+        if (corpse === undefined) {
+            return undefined
+        }
+        inventory.containers.invalidate(id)
+        resetMartyrStreak(actor)
+        for (const item of [...corpse.items]) {
+            for (let quantity = itemQuantity(item); quantity > 0; quantity--) {
+                if (
+                    transferInventoryQuantity(
+                        corpse.items,
+                        actor.inventory,
+                        item.instanceId,
+                        quantity
+                    ) !== undefined
+                ) {
+                    break
+                }
+            }
+        }
+        for (const item of corpse.items) {
+            inventory.dropItemNear(item, corpse.position)
+        }
+        if (corpse.kaplyaAlly) {
+            rememberSlimeAllyMeal(actor, corpse.character, now)
+        }
+        finalizeRoomLife(this.context(now), corpse.character, 'eaten')
+        return creditSlimeCorpse(actor, corpse.experience, id, now)
     }
 
     public useHeart(
@@ -150,6 +241,17 @@ export class RoomLife {
         }
     }
 
+    private slimeCanEat(actor: GameCharacter): boolean {
+        return (
+            actor.archetype === 'slime' &&
+            actor.alive &&
+            actor.trainingTarget === undefined &&
+            !actor.tags.has('offline') &&
+            !actor.tags.has('state.retired') &&
+            this.characters.get(actor.id) === actor
+        )
+    }
+
     private context(now: number) {
         return {
             characters: this.characters,
@@ -161,18 +263,27 @@ export class RoomLife {
             beforeRetire: (
                 actor: GameCharacter,
                 at: number,
-                abandoned: boolean
+                reason: RetirementReason
             ) => {
                 this.lichReturns.cancel(actor)
                 this.onFinalDefeat?.(actor, at)
+                this.world().closeChestViews(actor.id)
+                if (reason === 'eaten') {
+                    actor.reviveUntil = 0
+                    actor.respawnAt = 0
+                    return undefined
+                }
                 const inheritedMasteryLevel = captureSkeletonInheritance(actor)
                 const inheritedMasteryPath =
                     captureSkeletonInheritanceProfile(actor)?.mastery
-                this.world().closeChestViews(actor.id)
                 this.onEvents(
                     this.world()
                         .get(actor.locationId)
-                        .inventory.finalizeDeath(actor, at, abandoned)
+                        .inventory.finalizeDeath(
+                            actor,
+                            at,
+                            reason === 'abandoned'
+                        )
                 )
                 return () =>
                     this.deathSpawns.schedule(
@@ -185,4 +296,16 @@ export class RoomLife {
             },
         }
     }
+}
+
+function seesCorpse(
+    actor: GameCharacter,
+    position: Vector2,
+    navigation: NavigationService
+): boolean {
+    return (
+        distance(actor.position, position) <=
+            WILDERNESS_AGGRO_POLICY.sightRadius &&
+        navigation.hasLineOfSight(actor.position, position)
+    )
 }

@@ -122,11 +122,12 @@ function simulate(scenario: ReturnType<typeof encounter>): void {
             findVisibleTarget(characters, navigation, actor, radius),
         navigationFor: () => navigation,
         publishEvents: () => undefined,
+        requestScavenge: () => false,
         requestAttack: (actor: GameCharacter, now: number) => {
             attemptAttack(context(actor, now))
         },
     } as unknown as GameRoom
-    for (let now = 1_000; now < 21_000; now += 50) {
+    for (let now = 1_000; now < 31_000; now += 50) {
         for (const character of characters) {
             controllers.get(character.id)?.update(character, room, now)
         }

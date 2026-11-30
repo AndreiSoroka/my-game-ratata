@@ -24,6 +24,7 @@ import { requestNpcAttack } from './npcAbilities'
 import { advancePursuit, refreshPursuitObservation } from './pursuit'
 import { clearPursuit, insideTerritory } from './pursuitState'
 import type { GameRoom } from './room'
+import { slimeFeedingFor } from './slimeFeeding'
 
 export interface Mob1ControllerOptions {
     fleeWhenThreatened: boolean
@@ -190,7 +191,10 @@ export class Mob1Controller implements CharacterController {
             )
         ) {
             this.investigate(character, point, navigation, now)
-        } else if (!room.requestScavenge(character, now)) {
+        } else if (
+            slimeFeedingFor(room)?.seek(character, now) !== true &&
+            !room.requestScavenge(character, now)
+        ) {
             this.wander(character, navigation, now)
         }
     }

@@ -30,7 +30,7 @@ export function gatherHerb(
     kind: HerbKind,
     now: number,
     random: () => number,
-    regrowMs = 20 * 60_000
+    regrowMs?: number
 ): GameEventPayload[] {
     const itemId = HERB_ITEM_IDS[kind]
     const rank = herbRank(actor, kind)
@@ -52,9 +52,7 @@ export function gatherHerb(
         return []
     }
     resetMartyrStreak(actor)
-    node.remaining = 0
-    node.phase = 'depleted'
-    node.readyAt = now + regrowMs
+    depleteHerb(node, now, regrowMs)
     state.gatherAllowedAt = now + 800
     recordHerbHarvest(actor, kind)
     if (knowsHerbalism(actor)) {
@@ -63,6 +61,16 @@ export function gatherHerb(
         setAuthoredNotice(state, 'resource.unknownHerbGathered')
     }
     return kind === 'poisonous' ? herbContact(actor, now, rank) : []
+}
+
+export function depleteHerb(
+    node: AdventureResourceNode,
+    now: number,
+    regrowMs = 20 * 60_000
+): void {
+    node.remaining = 0
+    node.phase = 'depleted'
+    node.readyAt = now + regrowMs
 }
 
 export function canGatherNode(

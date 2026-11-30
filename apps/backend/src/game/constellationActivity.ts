@@ -3,6 +3,7 @@ import type { GameCharacter } from './character'
 import { fullConstellationCatalog } from './constellationNodes'
 import { minimumConstellationLevel } from './constellationRequirements'
 import { canReceiveMastery, captureMasteryLevels } from './skillProgression'
+import { isSlimeStarterStar } from './slimeProgression'
 
 export function hasStar(actor: GameCharacter, id: string): boolean {
     const { opened, dormant } = actor.progression.constellations
@@ -33,7 +34,8 @@ export function refreshConstellationActivity(actor: GameCharacter): void {
             const minimum = minimumConstellationLevel(node.id, actor.heroClass)
             if (
                 active.has(node.id) &&
-                (levels[node.constellationId] < minimum ||
+                ((levels[node.constellationId] < minimum &&
+                    !isSlimeStarterStar(actor, node.id)) ||
                     (node.constellationId === 'artisan' &&
                         !hasArtisanPractice(actor, node.id, minimum)) ||
                     node.parents.some((id) => !active.has(id)))

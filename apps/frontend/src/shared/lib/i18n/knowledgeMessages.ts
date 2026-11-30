@@ -115,6 +115,7 @@ export const knowledgeMessages = {
     script: ['Сценарий', 'Script'],
     sec: ['сек.', 'sec.'],
     selectedStar: ['Выбранная звезда', 'Selected star'],
+    starProgress: ['Следующая звезда', 'Next star'],
     signsFromOtherGods: ['Знамения других богов', 'Signs from other gods'],
     skyZoom: ['Масштаб небосвода', 'Sky zoom'],
     spaceTogglesSelectedStar: [
@@ -142,6 +143,18 @@ export const knowledgeMessages = {
     fatZombieExperience: [
         'Новую звезду открывает убийство живого противника.',
         'Defeating a living enemy unlocks a star.',
+    ],
+    slimeExperience: [
+        'Удары, победы и еда развивают Слизь. Лечебная, ядовитая и магическая травы открывают собственные звёзды.',
+        'Hits, victories, and food develop Slime mastery. Healing, poisonous, and magical herbs unlock their own stars.',
+    ],
+    slimeHerbProgress: [
+        '{herb} · съедено {current} из {required}',
+        '{herb} · eaten {current} of {required}',
+    ],
+    slimeMasteryProgress: [
+        'Мастерство Слизи · уровень {current} из {required}',
+        'Slime mastery · level {current} of {required}',
     ],
     undeadExperience: [
         'Опыт за победы над противниками и наследие павших.',

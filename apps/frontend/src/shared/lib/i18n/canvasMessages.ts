@@ -17,6 +17,8 @@ export const canvasMessages = {
     sapling: ['Саженцы', 'Saplings'],
     brushwood: ['Хворост', 'Brushwood'],
     stun: ['СТАН', 'STUN'],
+    feedingHerb: ['Ест траву', 'Eating herbs'],
+    feedingCorpse: ['Поглощает тело', 'Devouring a corpse'],
     defense: ['Оборона', 'Defense'],
     barrier: ['Барьер', 'Barrier'],
     miss: ['Промах', 'Miss'],

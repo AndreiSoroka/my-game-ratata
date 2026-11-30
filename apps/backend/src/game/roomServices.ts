@@ -17,6 +17,7 @@ import { createRoomSnapshotter } from './roomSnapshot'
 import { RoomSocial } from './roomSocial'
 import { createRoomTheftRequester } from './roomTheft'
 import { createRoomParties } from './roomWorkerRequests'
+import { registerRoomSlimeFeeding } from './slimeFeeding'
 import type { TheftService } from './theft'
 import type { WorldLocations } from './worldLocations'
 import type { WorldMaps } from './worldMaps'
@@ -60,12 +61,7 @@ export function createRoomServices(options: Options): RoomServices {
         worldMaps,
     } = options
     const debugWorld = worldMaps?.profile === 'debug'
-    const adventure = new AdventureService({
-        ...adventureWorldOptions(world),
-        ...worldMaps?.adventureData(),
-        ...(debugWorld ? { debugMerchant: true, herbRegrowMs: 10_000 } : {}),
-        now: room.gameplayNow,
-    })
+    const adventure = createRoomAdventure(options, debugWorld)
     const scenarios = createRoomScenarioService(
         room,
         companions,
@@ -125,6 +121,20 @@ export function createRoomServices(options: Options): RoomServices {
             room
         ),
     }
+}
+
+function createRoomAdventure(
+    { life, room, world, worldMaps }: Options,
+    debugWorld: boolean
+): AdventureService {
+    const adventure = new AdventureService({
+        ...adventureWorldOptions(world),
+        ...worldMaps?.adventureData(),
+        ...(debugWorld ? { debugMerchant: true, herbRegrowMs: 10_000 } : {}),
+        now: room.gameplayNow,
+    })
+    registerRoomSlimeFeeding(room, life)
+    return adventure
 }
 
 function createCombatObserver(options: Options, social: RoomSocial) {

@@ -12,6 +12,7 @@ import { ENDURANCE_ENERGY_PERCENT } from './constellationBonuses'
 import { activeConstellationStars, hasStar } from './constellations'
 import { undeadEnergyBonus, undeadHealthBonus } from './constellationUndead'
 import { fatZombieBonuses } from './fatZombieModifiers'
+import { slimeBonuses } from './slimeProgression'
 import { undeadImprintBonus } from './undeadSurvivalState'
 
 /** Base configuration stays intact; the identity's learned trait determines its current capacity. */
@@ -19,7 +20,9 @@ export function effectiveMaxHp(actor: GameCharacter): number {
     const opened = activeConstellationStars(actor)
     const multiplier =
         bladeHealthMultiplier(opened) - (opened.has('prayer.martyr') ? 0.3 : 0)
-    const base = actor.baseMaxHp + undeadHealthBonus(opened)
+    const base =
+        actor.baseMaxHp * slimeBonuses(actor).maxHpMultiplier +
+        undeadHealthBonus(opened)
     const capacity = base + undeadImprintBonus(actor, 'hp', opened)
     const normal = Math.floor(capacity * multiplier + 1e-10)
     return Math.max(

@@ -11,6 +11,7 @@ export interface CharacterCombatState {
     /** The only deadline for starting another attacking action. */
     readyAt: number
     recentDamageUntil: number
+    hpDamageSequence: number
     sequence: number
     action?: CombatActionSnapshot
     lastCounterAttackAt?: number
@@ -40,6 +41,7 @@ export function createCombatState(): CharacterCombatState {
     return {
         readyAt: 0,
         recentDamageUntil: 0,
+        hpDamageSequence: 0,
         sequence: 0,
         defensiveStance: false,
         stanceAvailableAt: 0,

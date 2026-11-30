@@ -5,7 +5,9 @@ import {
     ARTISAN_STARS,
     artisanBranchForStar,
     formatMasteryExperience,
+    HERB_ITEM_IDS,
     type HeroClass,
+    ITEM_DEFINITIONS,
     MASTERY_NAMES,
     masteryTotalExperience,
 } from '@my-game-ratata/contracts'
@@ -16,6 +18,10 @@ import {
     costsConstellationOpening,
     minimumConstellationLevel,
 } from '../../../../../backend/src/game/constellationRequirements'
+import {
+    slimeCombatStars,
+    slimeHerbStars,
+} from '../../../../../backend/src/game/constellationSlime'
 import { constellationBuildParents } from './constellationMasteryPlan'
 
 export interface ConstellationUnlockDescription {
@@ -90,14 +96,8 @@ export function describeConstellationUnlock(
         conditions.push(
             `Открыты все предшественники: ${parents.map((id) => `«${fullConstellationCatalog.find((entry) => entry.id === id)?.name ?? id}»`).join(', ')}.`
         )
-    if (node.constellationId === 'fat_zombie') {
-        conditions.push(
-            node.acquisition === 'root'
-                ? 'Открывается у Жирного зомби при появлении и входит в стартовый набор звёзд.'
-                : 'Одна случайная доступная звезда открывается за каждое убийство живого противника. Часть звёзд открывается при появлении зомби в подземелье.'
-        )
-        return { conditions, chanceBoosts: [] }
-    }
+    const species = speciesUnlockConditions(node)
+    if (species !== undefined) return { conditions: [...conditions, ...species], chanceBoosts: [] }
     if (node.ability)
         conditions.push(`Изучена способность «${ABILITY_DEFINITIONS[node.ability].name}».`)
     if (branch === undefined)
@@ -115,6 +115,30 @@ export function describeConstellationUnlock(
               ]
             : []
     return { conditions, chanceBoosts }
+}
+
+function speciesUnlockConditions(node: (typeof fullConstellationCatalog)[number]) {
+    if (node.constellationId === 'fat_zombie') {
+        return [
+            node.acquisition === 'root'
+                ? 'Открывается у Жирного зомби при появлении и входит в стартовый набор звёзд.'
+                : 'Одна случайная доступная звезда открывается за каждое убийство живого противника. Часть звёзд открывается при появлении зомби в подземелье.',
+        ]
+    }
+    if (node.constellationId !== 'slime') return undefined
+    const herb = slimeHerbStars.find(({ id }) => id === node.id)
+    if (herb !== undefined) {
+        const name = ITEM_DEFINITIONS[HERB_ITEM_IDS[herb.herb]].name
+        return [`Съедено не менее ${herb.required} ед. травы «${name}».`]
+    }
+    if (node.kind === 'root') return ['Открывается всем слизням при появлении.']
+    const combatIndex = slimeCombatStars.findIndex(({ id }) => id === node.id)
+    const conditions = ['Открывается автоматически на указанном уровне мастерства.']
+    if (combatIndex >= 0 && combatIndex < 4)
+        conditions.push(
+            `Дикий слизень начинает с этой звездой в локации с опасностью ${combatIndex + 1} или выше.`
+        )
+    return conditions
 }
 
 function acquisitionConditions(

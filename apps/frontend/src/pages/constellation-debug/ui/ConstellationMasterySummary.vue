@@ -6,6 +6,7 @@ import {
     formatMasteryExperience,
     type HeroClass,
     MASTERY_NAMES,
+    MASTERY_XP_SCALE,
     masteryConflict,
     masteryRewardsForConstellation,
     masteryThreshold,
@@ -45,26 +46,28 @@ const reward = computed(
         rewards.value.find((entry) => entry.id === selectedRewards.value[props.path]) ??
         rewards.value.at(0)
 )
-const conflict = computed(() => masteryConflict(levels.value, props.path))
+const conflict = computed(() =>
+    props.path === 'slime' ? 1 : masteryConflict(levels.value, props.path)
+)
 const backgroundMultiplier = computed(() =>
     backgroundMasteryMultiplier(props.heroClass, props.path)
 )
-const rate = computed(() =>
-    reward.value
-        ? backgroundMasteryRewardMicros(
-              reward.value.experience,
-              conflict.value,
-              props.heroClass,
-              props.path
-          )
-        : 0n
-)
+const rate = computed(() => {
+    if (!reward.value) return 0n
+    if (props.path === 'slime') return BigInt(reward.value.experience) * MASTERY_XP_SCALE
+    return backgroundMasteryRewardMicros(
+        reward.value.experience,
+        conflict.value,
+        props.heroClass,
+        props.path
+    )
+})
 const threshold = computed(() => masteryThreshold(level.value))
 const repetitions = computed(() =>
     rate.value > 0n ? (threshold.value + rate.value - 1n) / rate.value : 0n
 )
 const pending = computed(() =>
-    props.path === 'artisan'
+    props.path === 'artisan' || props.path === 'slime'
         ? 0
         : level.value - paidConstellationStars(props.activeIds, props.path, props.heroClass)
 )

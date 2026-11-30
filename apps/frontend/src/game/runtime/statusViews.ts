@@ -3,12 +3,17 @@ import { Color, type Engine, Font, Label, type PostUpdateEvent, vec } from 'exca
 
 import { tGame } from '@/shared/lib/i18n'
 
+import { characterOverhead } from './characterPresentationGeometry'
 import { EFFECT_BUDGET } from './effectBudget'
+
+type StatusTitle = 'game.canvas.stun' | 'game.canvas.feedingHerb' | 'game.canvas.feedingCorpse'
 
 interface StatusView {
     label: Label
     until: number
     position: Vector2
+    title: StatusTitle
+    offset: number
 }
 export class StatusViews {
     private now = 0
@@ -29,20 +34,24 @@ export class StatusViews {
     public sync(characters: CharacterSnapshot[]): void {
         const active = new Set<string>()
         for (const character of characters) {
-            if (!character.alive || character.cooldowns.stunMsLeft <= 0) continue
+            const status = visibleStatus(character)
+            if (!status) continue
+            const { title, msLeft, offset } = status
             active.add(character.id)
             let view = this.views.get(character.id)
             if (!view && this.views.size < EFFECT_BUDGET.status) {
                 const label = new Label({ font: this.font, text: '' })
                 label.graphics.anchor = vec(0.5, 1)
-                view = { label, until: 0, position: character.position }
+                view = { label, until: 0, position: character.position, title, offset }
                 this.views.set(character.id, view)
                 this.engine.add(label)
             }
             if (view) {
-                view.until = this.now + character.cooldowns.stunMsLeft
+                view.until = this.now + msLeft
                 view.position = character.position
-                view.label.text = `${tGame('game.canvas.stun')} ${(character.cooldowns.stunMsLeft / 1000).toFixed(1)}`
+                view.title = title
+                view.offset = offset
+                view.label.text = statusText(title, msLeft)
             }
         }
         for (const [id, view] of this.views)
@@ -55,7 +64,7 @@ export class StatusViews {
     public reposition(): void {
         for (const [id, view] of this.views) {
             const position = this.characterPosition(id) ?? view.position
-            view.label.pos = vec(position.x, position.y - 53)
+            view.label.pos = vec(position.x, position.y - view.offset)
             view.label.z = position.y + 31
         }
     }
@@ -74,7 +83,30 @@ export class StatusViews {
             if (left === 0) {
                 view.label.kill()
                 this.views.delete(id)
-            } else view.label.text = `${tGame('game.canvas.stun')} ${(left / 1000).toFixed(1)}`
+            } else view.label.text = statusText(view.title, left)
         }
     }
+}
+
+function visibleStatus(character: CharacterSnapshot):
+    | {
+          title: StatusTitle
+          msLeft: number
+          offset: number
+      }
+    | undefined {
+    if (!character.alive) return undefined
+    const stun = character.cooldowns.stunMsLeft
+    if (stun > 0) return { title: 'game.canvas.stun', msLeft: stun, offset: 53 }
+    const meal = character.feeding
+    if (!meal || meal.msLeft <= 0) return undefined
+    return {
+        title: meal.kind === 'corpse' ? 'game.canvas.feedingCorpse' : 'game.canvas.feedingHerb',
+        msLeft: meal.msLeft,
+        offset: characterOverhead(character.visualId).label + 8,
+    }
+}
+
+function statusText(title: StatusTitle, msLeft: number): string {
+    return `${tGame(title)} ${(msLeft / 1000).toFixed(1)}`
 }

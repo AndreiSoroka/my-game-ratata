@@ -10,7 +10,6 @@ import type { CompanionService } from './companions'
 import type { CharacterController } from './controllers'
 import { recordMovementNoise, recordProjectileNoise } from './hearing'
 import { harvestHerbsWhileWalking } from './herbAutoHarvest'
-import { advanceHerbPoison } from './herbPoison'
 import { idleSideStep } from './idleNpcSpacing'
 import { advanceMagicChannel } from './magicAbilities'
 import { magicChannelFor } from './magicState'
@@ -32,6 +31,8 @@ import {
     travelRoomCharacter,
 } from './roomTravel'
 import { advanceSavvaTerritory, SAVVA_ID } from './savvaTerritory'
+import { slimeFeedingFor } from './slimeFeeding'
+import { advanceCharacterPoison } from './slimePoison'
 import { practiceStealthMovement } from './stealthPractice'
 import type { TheftService } from './theft'
 import type { WorldLocations } from './worldLocations'
@@ -136,8 +137,7 @@ export function advanceRoomSimulation(context: SimulationContext): void {
         now,
         context.deltaMs
     )
-    resolveWorldCombat(context)
-    context.life.advance(now, (actor, at) => room.abilityContextFor(actor, at))
+    resolveWorldCombatAndLife(context)
     stops?.apply()
     room.refreshPrayerAuraEnvironment()
     context.world.updateChestViews(characters, now)
@@ -171,7 +171,7 @@ function advanceWorldCharacter(
     >[0]['onMotionResolved']
 ): void {
     const { now, deltaMs, world, onEvents } = context
-    const poison = advanceHerbPoison(character, now, deltaMs)
+    const poison = advanceCharacterPoison(character, now, deltaMs)
     if (poison.length > 0) {
         onEvents(poison)
     }
@@ -236,7 +236,7 @@ function advanceWorldCharacter(
     }
 }
 
-function resolveWorldCombat(context: SimulationContext): void {
+function resolveWorldCombatAndLife(context: SimulationContext): void {
     const { characters, life, room, now, onEvents } = context
     for (const character of characters.values()) {
         resolveWorldAttack(character, context)
@@ -254,6 +254,8 @@ function resolveWorldCombat(context: SimulationContext): void {
     if (interruptions.length > 0) {
         onEvents(interruptions)
     }
+    life.advance(now, (actor, at) => room.abilityContextFor(actor, at))
+    slimeFeedingFor(room)?.advanceAll(characters.values(), now, onEvents)
 }
 
 function resolveWorldAttack(
@@ -295,10 +297,7 @@ function resolveWorldAttack(
             hitEvents
         )
     }
-    const lootEvents = location.inventory.dropLootForDeaths(hitEvents, (id) =>
-        characters.get(id)
-    )
-    onEvents([...hitEvents, ...lootEvents])
+    onEvents(hitEvents)
 }
 
 export { resolveRespawnDelayMs } from './characterDamage'

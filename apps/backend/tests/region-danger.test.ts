@@ -10,6 +10,7 @@ import { createAdventureResourceNodes } from '../src/game/adventureResources'
 import { GameCharacter } from '../src/game/character'
 import { CHARACTER_CONFIG } from '../src/game/characterConfig'
 import { NavigationService } from '../src/game/navigation'
+import { slimeBonuses } from '../src/game/slimeProgression'
 import { createSkeleton } from '../src/game/spawns'
 import { WorldLocations } from '../src/game/worldLocations'
 import { createLocationEnemies } from '../src/game/worldSpawns'
@@ -65,10 +66,8 @@ describe('Novogorod region definition and danger', () => {
 })
 
 describe('wilderness encounter tiers and travel', () => {
-    it('increases population and slime strength with distance while skeletons start with identical stats', () => {
+    it('increases population and preopens slime combat stars with distance', () => {
         let previousCount = 0
-        let previousSlimeHp = 0
-        let previousSlimeDamage = 0
         const starterSkeletonStats =
             createSkeleton(openMap()).character.snapshot(0).stats
         for (const dangerLevel of [1, 2, 3, 4]) {
@@ -101,11 +100,20 @@ describe('wilderness encounter tiers and travel', () => {
                     starterSkeletonStats
                 )
             }
-            expect(slime.maxHp).toBeGreaterThan(previousSlimeHp)
-            expect(slimeStats.minDamage).toBeGreaterThan(previousSlimeDamage)
+            expect(slime.maxHp).toBe(50)
+            expect(slime.hp).toBe(50)
+            expect(slime.progression.masteries.slime.level).toBe(0)
+            expect(slime.progression.slime?.starterStars).toBe(dangerLevel)
+            expect(slimeBonuses(slime)).toMatchObject({
+                damageMultiplier: dangerLevel === 4 ? 1.5 : 1.2,
+                slowFraction: dangerLevel >= 2 ? 0.1 : 0,
+                recoveryPerSecond: dangerLevel >= 3 ? 0.2 : 0,
+                maxHpMultiplier: 1,
+                magicResistance: 0,
+                poisonDamage: 0,
+            })
+            expect(slimeStats.minDamage).toBe(dangerLevel === 4 ? 6 : 5)
             previousCount = monsters.length
-            previousSlimeHp = slime.maxHp
-            previousSlimeDamage = slimeStats.minDamage
         }
         expect(CHARACTER_CONFIG.skeleton.combat.maxHp).toBe(10)
         expect(

@@ -157,7 +157,7 @@ export const CHARACTER_CONFIG: Record<CharacterArchetype, CharacterConfig> = {
             critMultiplier: 1.5,
             dodgeChance: 0,
             maxDamage: 8,
-            maxHp: 26,
+            maxHp: 50,
             minDamage: 4,
             rangeScale: 1.2,
             stunChance: 0.15,

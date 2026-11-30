@@ -8,6 +8,7 @@ import { combatStars } from './constellationCombatStars'
 import type { ConstellationStar } from './constellationDefinition'
 import { magicStars } from './constellationMagicStars'
 import { otherStars } from './constellationOtherStars'
+import { slimePath } from './constellationSlime'
 import { stealthTheftStars } from './constellationStealthTheftStars'
 
 export { type ConstellationStar, star } from './constellationDefinition'
@@ -96,6 +97,7 @@ export const constellationPaths = [
         color: '#a2b977',
     },
     artisanPath,
+    slimePath,
 ] satisfies Array<{
     id: ConstellationId
     name: string

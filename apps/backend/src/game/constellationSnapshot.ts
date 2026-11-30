@@ -3,6 +3,7 @@ import {
     type ConstellationSnapshot,
     DISCLOSED_AUTHORED_TEXT_KEY,
     type LocalizedMessage,
+    type SlimeStarProgress,
 } from '@my-game-ratata/contracts'
 
 import { hasArtisanPractice } from './artisanPractice'
@@ -14,6 +15,7 @@ import {
 import { constellationEnglishText } from './constellationEnglishText'
 import {
     constellationCatalogFor,
+    constellationPathAvailable,
     constellationWireId,
 } from './constellationNodes'
 import { minimumConstellationLevel } from './constellationRequirements'
@@ -25,6 +27,7 @@ import {
     readCachedConstellationLayout,
 } from './personalConstellationSky'
 import { canUseResurrection } from './skillProgression'
+import { slimeStarProgress } from './slimeProgression'
 
 export function snapshotConstellations(
     actor: GameCharacter
@@ -59,10 +62,7 @@ export function snapshotConstellations(
                   }),
         },
         paths: constellationPaths
-            .filter(
-                ({ id }) =>
-                    id !== 'fat_zombie' || actor.archetype === 'fat_zombie'
-            )
+            .filter(({ id }) => constellationPathAvailable(id, actor.archetype))
             .map(({ id, name, description, color }) => ({
                 id,
                 color,
@@ -109,13 +109,10 @@ function observeNode(
         )
     }
     const learned = learnedIds.has(node.id)
-    const minimum = minimumConstellationLevel(node.id, actor.heroClass)
-    const levelLocked =
-        !learned &&
-        (actor.progression.masteries[node.constellationId].level < minimum ||
-            (node.constellationId === 'artisan' &&
-                (!hasArtisanPractice(actor, node.id, minimum) ||
-                    !hasHerbPracticeForStar(actor, node.id))))
+    const slimeProgress = learned
+        ? undefined
+        : slimeStarProgress(actor, node.id)
+    const levelLocked = !learned && isLevelLocked(actor, node, slimeProgress)
     const english = learned ? constellationEnglishText[node.id] : undefined
     return {
         id: constellationWireId(node.id),
@@ -123,6 +120,7 @@ function observeNode(
         ...position,
         unlocked: learned,
         ...(levelLocked ? { levelLocked: true } : {}),
+        ...(slimeProgress === undefined ? {} : { slimeProgress }),
         parents: node.parents.map(constellationWireId),
         ...(learned
             ? {
@@ -140,6 +138,23 @@ function observeNode(
               }
             : {}),
     }
+}
+
+function isLevelLocked(
+    actor: GameCharacter,
+    node: ConstellationStar,
+    slimeProgress?: SlimeStarProgress
+): boolean {
+    if (slimeProgress !== undefined) {
+        return slimeProgress.current < slimeProgress.required
+    }
+    const minimum = minimumConstellationLevel(node.id, actor.heroClass)
+    return (
+        actor.progression.masteries[node.constellationId].level < minimum ||
+        (node.constellationId === 'artisan' &&
+            (!hasArtisanPractice(actor, node.id, minimum) ||
+                !hasHerbPracticeForStar(actor, node.id)))
+    )
 }
 
 function observedEffects(nodeId: string, learnedIds: ReadonlySet<string>) {

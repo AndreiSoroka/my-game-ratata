@@ -1,5 +1,9 @@
 import type { ConstellationNodeSnapshot } from '@my-game-ratata/contracts'
 
+export function canInspectConstellationNode(node: ConstellationNodeSnapshot): boolean {
+    return node.unlocked || node.slimeProgress !== undefined
+}
+
 export function constellationHitTargets(
     nodes: readonly ConstellationNodeSnapshot[],
     unitScale: number,
@@ -14,14 +18,14 @@ export function constellationHitTargets(
     const minimumSpacingSquared = (18 * unitScale) ** 2
     const radii = new Map<string, number>()
     for (const node of markers) {
-        if (!debug && !node.unlocked) continue
+        if (!debug && !canInspectConstellationNode(node)) continue
         let closestMarkerSquared = Infinity
         let closestCandidateSquared = Infinity
         for (const other of markers) {
             if (node === other) continue
             const distanceSquared = (node.x - other.x) ** 2 + (node.y - other.y) ** 2
             closestMarkerSquared = Math.min(closestMarkerSquared, distanceSquared)
-            if (debug || other.unlocked) {
+            if (debug || canInspectConstellationNode(other)) {
                 closestCandidateSquared = Math.min(closestCandidateSquared, distanceSquared)
             }
         }

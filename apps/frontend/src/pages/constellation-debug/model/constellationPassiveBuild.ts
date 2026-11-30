@@ -187,7 +187,10 @@ export function describePassiveConstellationBuild(
     node: Readonly<ConstellationStar>
 ): Pick<ConstellationBuildSummary, 'rows' | 'effects'> {
     if (node.effectType !== 'passive') throw new Error(`Not a passive star: ${node.id}`)
-    if (['undead', 'fat_zombie'].includes(node.constellationId) || herbalismStarIds.has(node.id))
+    if (
+        ['undead', 'fat_zombie', 'slime'].includes(node.constellationId) ||
+        herbalismStarIds.has(node.id)
+    )
         return { rows: [], effects: [node.description] }
     if (['blade', 'arrow'].includes(node.constellationId) && node.results?.length)
         return {

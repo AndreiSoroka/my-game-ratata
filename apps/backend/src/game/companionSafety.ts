@@ -7,6 +7,7 @@ import { advanceCompanionTravel } from './companionNavigation'
 import { availableLeader, release } from './companionState'
 import { distance } from './math'
 import type { GameRoom } from './room'
+import { slimeFeedingFor } from './slimeFeeding'
 
 interface KaplyaSafety {
     returning: boolean
@@ -161,6 +162,9 @@ function advanceReturn(
     room: GameRoom,
     now: number
 ): boolean {
+    if (slimeFeedingFor(room)?.seek(actor, now, true) === true) {
+        return true
+    }
     if (actor.locationId !== CENTER_LOCATION_ID) {
         advanceCompanionTravel(actor, CENTER_LOCATION_ID, state, room, now)
         return true

@@ -6,6 +6,7 @@ import { constellationEnglishBlade } from './constellationEnglishBlade'
 import { constellationEnglishPrayer } from './constellationEnglishPrayer'
 import { constellationEnglishStealthTheft } from './constellationEnglishStealthTheft'
 import { constellationEnglishUndead } from './constellationEnglishUndead'
+import { slimeEnglishText } from './constellationSlime'
 
 export type StarText = readonly [name: string, description: string]
 
@@ -19,4 +20,5 @@ export const constellationEnglishText: Readonly<Record<string, StarText>> = {
     ...constellationEnglishAsh,
     ...constellationEnglishStealthTheft,
     ...artisanEnglishText,
+    ...slimeEnglishText,
 }

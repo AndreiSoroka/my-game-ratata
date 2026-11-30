@@ -22,6 +22,7 @@ import {
 } from './constellationRequirements'
 import { syncMagicConstellation } from './magicProgression'
 import { canReceiveMastery, captureMasteryLevels } from './skillProgression'
+import { initializeSlimeStars, syncSlimeCombatStars } from './slimeProgression'
 
 export {
     activeConstellationStars,
@@ -49,11 +50,13 @@ export function initializeConstellations(actor: GameCharacter): void {
         masteries.blade.level = 1
         masteries.undead.level = 2
     }
+    initializeSlimeStars(actor)
     syncAbilityConstellations(actor)
 }
 
 export function syncAbilityConstellations(actor: GameCharacter): void {
     const known = actor.abilities.known
+    syncSlimeCombatStars(actor)
     syncBladeAbilities(actor)
     if (hasStar(actor, 'prayer.area')) {
         known.add('pray_woven')
