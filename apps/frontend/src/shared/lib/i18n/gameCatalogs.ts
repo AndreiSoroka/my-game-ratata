@@ -3,13 +3,11 @@ import {
     type AbilityId,
     type ConstellationId,
     type DeityId,
-    getWorldLocationDefinition,
     HERO_BACKGROUND_DEFINITIONS,
     type HeroClass,
     ITEM_DEFINITIONS,
     type ItemId,
     MASTERY_NAMES,
-    WORLD_LOCATION_ENGLISH_NAMES,
 } from '@my-game-ratata/contracts'
 
 export const backgroundMessages = {
@@ -181,11 +179,6 @@ export const itemDescriptions = withAuthoredRussian(
         zombie_heart: 'Take the heart from the body within a minute to keep the Fat Zombie down.',
     } satisfies Record<DescribedItemId, string>,
     (id) => ITEM_DEFINITIONS[id].description ?? ''
-)
-
-export const locationMessages = withAuthoredRussian(
-    WORLD_LOCATION_ENGLISH_NAMES,
-    (id) => getWorldLocationDefinition(id)?.name ?? id
 )
 
 export const deityMessages = {

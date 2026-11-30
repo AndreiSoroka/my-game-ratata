@@ -193,7 +193,7 @@ for (const width of [320, 390, 1280]) {
         await expect(page.locator('[data-metric]')).toHaveCount(4)
         await expect(page.locator('[data-metric="Шанс лечения"] dd')).toHaveText('55%')
         await expect(page.locator('[data-metric="Шанс очищения могилы"] dd')).toHaveText(
-            '20% за шаг'
+            '30% за шаг'
         )
         await expect(page.locator('[data-metric="Шанс воскрешения"] dd')).toHaveText('55%')
         await expect(page.locator('[data-build-metric="Лечение"] dd')).toHaveText('6 HP')

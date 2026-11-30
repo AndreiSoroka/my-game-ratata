@@ -1,4 +1,4 @@
-import type { CharacterSnapshot } from '@my-game-ratata/contracts'
+import { type CharacterSnapshot, GRAVE_PURIFY_BASE_CHANCE } from '@my-game-ratata/contracts'
 
 import { characterFixture } from './characterFixture'
 import { masteriesFixture } from './masteryFixture'
@@ -67,7 +67,10 @@ export function faithPreciseStatusFixture(): CharacterSnapshot {
         perception: 'precise',
         mood: 'neutral',
         successChance: 0.55,
-        hearthPrayerChances: { purificationPerStep: 0.2, resurrection: 0.55 },
+        hearthPrayerChances: {
+            purificationPerStep: GRAVE_PURIFY_BASE_CHANCE,
+            resurrection: 0.55,
+        },
         changesInMs: 11_200,
     }
     character.progression!.resurrectionUnlocked = true

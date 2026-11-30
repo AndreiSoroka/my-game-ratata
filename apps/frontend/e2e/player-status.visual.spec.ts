@@ -171,7 +171,7 @@ for (const width of [1280, 320]) {
         const faith = frame.getByLabel('Покровитель и развитие')
         const chances = faith.locator('.faith-status__chances')
         await expect(chances).toContainText(/Шанс лечения\s*55%/)
-        await expect(chances).toContainText(/Шанс очищения могилы\s*20% за шаг/)
+        await expect(chances).toContainText(/Шанс очищения могилы\s*30% за шаг/)
         await expect(chances).toContainText(/Шанс воскрешения\s*55%/)
         const timer = faith.locator('.faith-status__timer')
         const mood = faith.getByRole('img', { name: 'Спокойствие' })

@@ -27,7 +27,7 @@ it('channels through the socket, charges only on success and then accepts both e
     vi.setSystemTime(10_000)
     const room = new GameRoom(chestNavigation('portal-fixture'))
     vi.spyOn(room, 'findVisibleTarget').mockReturnValue(undefined)
-    const { actor, socket } = joinChestRoom(room, 'Portal Caster')
+    const { actor, sent, socket } = joinChestRoom(room, 'Portal Caster')
     const home = 'map-1-1'
     actor.locationId = home
     actor.position = { x: 24, y: 24 }
@@ -73,12 +73,39 @@ it('channels through the socket, charges only on success and then accepts both e
         expect(room.snapshot(time, 'map-0-0').portals).toBeUndefined()
         expect(actor.mana).toBe(0)
         expect(actor.abilities.availableAt.city_portal).toBe(time + cooldownMs)
+        const notice = (key: string) =>
+            sent.findLast(
+                (message) =>
+                    message.type === 'event' &&
+                    message.event.textMessage?.key === key
+            )
+        expect(notice('authored.world.portalOpened')).toMatchObject({
+            event: {
+                text: 'Портал открыт: Новогород.',
+                textMessage: { params: { locationEn: 'Novogorod' } },
+            },
+        })
         enter(source.id)
         expect(actor.locationId).toBe(CENTER_LOCATION_ID)
+        expect(notice('authored.world.locationArrival')).toMatchObject({
+            event: {
+                text: 'Локация: Новогород',
+                textMessage: { params: { locationEn: 'Novogorod' } },
+            },
+        })
         enter(source.id)
         expect(actor.locationId).toBe(CENTER_LOCATION_ID)
+        expect(notice('authored.combat.portalUnavailable')).toMatchObject({
+            event: { text: 'Портал недоступен.' },
+        })
         enter(destination.id)
         expect(actor.locationId).toBe(home)
+        expect(notice('authored.world.locationArrival')).toMatchObject({
+            event: {
+                text: 'Локация: Старый лес',
+                textMessage: { params: { locationEn: 'Old Forest' } },
+            },
+        })
     } finally {
         room.stop()
     }

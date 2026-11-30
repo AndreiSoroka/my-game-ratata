@@ -4,11 +4,13 @@ import {
     type ConstellationId,
     DISCLOSED_AUTHORED_TEXT_KEY,
     type GameLocale,
+    getWorldLocationDefinition,
     type HeroClass,
     ITEM_DEFINITIONS,
     type ItemId,
     type LocalizedMessage,
     NPC_ENGLISH_NAMES,
+    worldLocationEnglishName,
 } from '@my-game-ratata/contracts'
 import { readonly } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -28,7 +30,6 @@ import {
     deityOmens,
     itemDescriptions,
     itemMessages,
-    locationMessages,
     masteryMessages,
 } from './gameCatalogs'
 import { knowledgeMessages } from './knowledgeMessages'
@@ -60,7 +61,6 @@ const messages = {
     itemDescription: itemDescriptions,
     join: joinMessages,
     knowledge: knowledgeMessages,
-    location: locationMessages,
     mastery: masteryMessages,
     menu: menuMessages,
     omen: deityOmens,
@@ -151,7 +151,9 @@ export function clothingDescription(id: ItemId): string | undefined {
 }
 
 export const locationName = (id: string, fallback = id) =>
-    tLocalized({ key: `game.location.${id}` }, fallback)
+    gameLocale.value === 'en'
+        ? worldLocationEnglishName(id, fallback)
+        : (getWorldLocationDefinition(id)?.name ?? fallback)
 export const characterName = (id: string, fallback = id) =>
     gameLocale.value === 'en' ? (NPC_ENGLISH_NAMES[id] ?? fallback) : fallback
 export const masteryName = (id: ConstellationId) => tGame(`game.mastery.${id}`)

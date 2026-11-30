@@ -35,6 +35,7 @@ const props = defineProps<{
     graves?: WorldGraveSnapshot[]
     objectTarget?: boolean
     acquireAttackTarget?: () => string | undefined
+    hasHostileAttackTarget?: () => boolean
     canReachGrave?: (grave: WorldGraveSnapshot) => boolean
     characters: CharacterSnapshot[]
     canReach?: (target: CharacterSnapshot) => boolean
@@ -47,6 +48,7 @@ const emit = defineEmits<{
     plant: []
     previewChange: [preview: PrayerPreviewHighlight | undefined]
     shotPreviewChange: [path: ProjectilePath | undefined]
+    restoreAttackSelection: [key: string]
 }>()
 const {
     bindings,
@@ -64,8 +66,11 @@ const {
     resetGesture,
     resetSelectionGesture,
     hasTriageRepeat,
-    isTriageSlot,
+    renewsTarget,
     hasPendingAttack,
+    keepAttackSelection,
+    loseAttackRetarget,
+    rejectAttackRetarget,
 } = useHotbarActions(props, emit)
 const actions = computed(() => bindings.value.map(describeAction))
 
@@ -166,8 +171,11 @@ defineExpose({
     resetGesture,
     resetSelectionGesture,
     hasTriageRepeat,
-    isTriageSlot,
+    renewsTarget,
     hasPendingAttack,
+    keepAttackSelection,
+    loseAttackRetarget,
+    rejectAttackRetarget,
 })
 </script>
 <template>

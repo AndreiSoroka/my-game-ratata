@@ -219,8 +219,8 @@ it('starts returning immediately when a city crossing is refused', () => {
     f.controller.update(f.actor, f.room, f.now())
     expect(pursuits.get(f.actor)?.phase).toBe('chase')
     f.actor.position.x = 504
-    expect(f.world.travel(f.actor, f.direction, f.now())).toContain(
-        'не пропускает'
+    expect(f.world.travel(f.actor, f.direction, f.now())?.textMessage.key).toBe(
+        'authored.world.cityEntryDenied'
     )
     expect(f.actor.locationId).toBe('map-1-2')
     expect(pursuits.get(f.actor)?.phase).toBe('return')

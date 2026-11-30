@@ -10,8 +10,6 @@ import {
     type PartyMemberSnapshot,
     type PrayerActionId,
     type PrayerPreview,
-    resolveCombatWeapon,
-    type WorldCombatTarget,
     type WorldGraveSnapshot,
 } from '@my-game-ratata/contracts'
 import type { ComputedRef, Ref } from 'vue'
@@ -21,6 +19,7 @@ import { tGame } from '@/shared/lib/i18n'
 
 import type { PrayerPreviewHighlight } from '../../../game/runtime/prayerPreviewPresentation'
 import { attackableTarget } from '../../../game/ui/combatTargeting'
+import { activateBasicAttack, basicAttackUnavailable, type CombatAddress } from './basicHotbar'
 import {
     activateGuard,
     bladeAbilityUnavailable,
@@ -42,6 +41,7 @@ export interface HotbarProps {
     graves?: WorldGraveSnapshot[]
     objectTarget?: boolean
     acquireAttackTarget?: () => string | undefined
+    hasHostileAttackTarget?: () => boolean
     canReachGrave?: (grave: WorldGraveSnapshot) => boolean
     characters: CharacterSnapshot[]
     canReach?: (target: CharacterSnapshot) => boolean
@@ -52,6 +52,7 @@ export interface HotbarEmit {
     (event: 'cancel'): void
     (event: 'plant'): void
     (event: 'previewChange', preview: PrayerPreviewHighlight | undefined): void
+    (event: 'restoreAttackSelection', key: string): void
 }
 export function bindingUnavailable(
     binding: HotbarBinding | null,
@@ -66,7 +67,7 @@ export function bindingUnavailable(
     if (objectReason) return objectReason
     if (binding.kind === 'item')
         return binding.id === 'food' && count === 0 ? tGame('game.world.noApples') : undefined
-    if (binding.kind === 'attack') return attackUnavailable(props, cooldown)
+    if (binding.kind === 'attack') return basicAttackUnavailable(props, cooldown)
     if (isPrayerAction(binding.id)) return prayerReason
     return abilityUnavailable(binding.id, props, cooldown)
 }
@@ -77,20 +78,13 @@ export function objectTargetUnavailable(
     return props.objectTarget &&
         binding &&
         binding.kind !== 'item' &&
-        (binding.kind === 'attack' ||
-            (!usesPrayerTriage(binding.id, props) &&
-                !isManualMagic(binding.id) &&
-                binding.id !== 'defensive_stance'))
+        (binding.kind === 'attack'
+            ? !props.hasHostileAttackTarget?.()
+            : !usesPrayerTriage(binding.id, props) &&
+              !isManualMagic(binding.id) &&
+              binding.id !== 'defensive_stance')
         ? tGame('game.world.useForTarget')
         : undefined
-}
-function attackUnavailable(props: HotbarProps, cooldown: number): string | undefined {
-    if (attackWeaponBroken(props)) return tGame('game.world.weaponBroken')
-    if (props.grave?.phase === 'ruined') return tGame('game.world.graveDestroyed')
-    return cooldown > 0 ? tGame('game.world.attackOnCooldown') : undefined
-}
-function attackWeaponBroken({ player }: HotbarProps): boolean {
-    return resolveCombatWeapon(player.archetype, player.equipment.weapon).broken
 }
 function abilityUnavailable(
     id: Exclude<AbilityId, PrayerActionId>,
@@ -144,12 +138,7 @@ function actionFor(
     }
 }
 
-function combatAddress(
-    props: HotbarProps
-):
-    | { target: WorldCombatTarget; targetId?: never }
-    | { targetId: string; target?: never }
-    | undefined {
+function combatAddress(props: HotbarProps): CombatAddress | undefined {
     if (props.grave) return { target: { kind: 'grave', id: props.grave.id } }
     const target = livingAttackTarget(props)
     return target ? { targetId: target.id } : undefined
@@ -215,50 +204,17 @@ export function createActivator(
         if (activatePlanting(binding, emit, gestures)) return
         if (activateGuard(binding, known.value, unavailable, gestures, emit)) return
         if (activateMagic(binding, props, known.value, unavailable, gestures, emit)) return
+        if (binding.kind === 'attack') {
+            activateBasicAttack(props, emit, gestures, index, combatAddress(props))
+            return
+        }
         if (gestures.repeat(index, binding)) return
         if (binding.kind === 'item') {
             if (!unavailable(binding)) activateFood(food.value, emit, gestures, index)
             return
         }
-        if (binding.kind === 'attack') {
-            activateAttack(props, emit, gestures, index, unavailable(binding))
-            return
-        }
         activateKnownAbility(binding, index)
     }
-}
-function activateAttack(
-    props: HotbarProps,
-    emit: HotbarEmit,
-    gestures: ReturnType<typeof createGestures>,
-    index: number,
-    reason: string | undefined
-): void {
-    const address = combatAddress(props)
-    if (approachesMeleeTarget(props)) {
-        if (attackWeaponBroken(props)) return
-        const acquiredTargetId = address ? undefined : props.acquireAttackTarget?.()
-        const resolved = address ?? (acquiredTargetId ? { targetId: acquiredTargetId } : undefined)
-        if (resolved !== undefined) {
-            const attack = { kind: 'attack', ...resolved } as const
-            emit('command', {
-                type: 'auto_action',
-                action: { ...attack, once: true },
-            })
-            gestures.markAttackPending(attack)
-            gestures.remember(index, attack, acquiredTargetId)
-            return
-        }
-    }
-    if (!reason) emit('command', { type: 'attack', ...address })
-    if (address) gestures.remember(index, { kind: 'attack', ...address })
-}
-
-function approachesMeleeTarget({ player, grave, approachGrave }: HotbarProps): boolean {
-    return (
-        (player.basicAttackKind ?? 'melee') === 'melee' &&
-        (!grave || (approachGrave === true && grave.phase === 'active'))
-    )
 }
 function activatePlanting(
     binding: HotbarBinding,

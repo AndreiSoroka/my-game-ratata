@@ -139,7 +139,7 @@ export async function assertBuildWorkflow(
     await expect(page.getByTestId('debug-prayer-miracles')).toHaveCount(0)
     await expect(page.locator('[data-metric="Отказ божества"]')).toHaveCount(0)
     await expect(page.locator('[data-metric="Шанс лечения"] dd')).toHaveText('55%')
-    await expect(page.locator('[data-metric="Шанс очищения могилы"] dd')).toHaveText('20% за шаг')
+    await expect(page.locator('[data-metric="Шанс очищения могилы"] dd')).toHaveText('30% за шаг')
     await expect(page.locator('[data-metric="Шанс воскрешения"] dd')).toHaveText('55%')
     await expect(buildMetric(page, 'Радиус')).toHaveText('3 клетки')
     expect(await page.getByTestId('debug-effect-chance').getAttribute('open')).toBeNull()

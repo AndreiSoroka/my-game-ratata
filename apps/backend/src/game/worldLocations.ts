@@ -1,7 +1,9 @@
 import {
+    authoredPhrase,
     CENTER_LOCATION_ID,
     type Vector2,
     WORLD_LOCATION_DEFINITIONS,
+    worldLocationEnglishName,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
@@ -35,9 +37,7 @@ import {
 } from './worldPassages'
 
 export const centerLocationId = CENTER_LOCATION_ID
-export const dragonBoundaryMessage = 'А там дальше живут драконы'
-export const cityEntryMessage =
-    'Стража Новогорода не пропускает враждебных существ.'
+export type TravelNotice = ReturnType<typeof authoredPhrase>
 
 export class WorldLocations {
     public readonly serverEpoch: string | undefined
@@ -120,7 +120,7 @@ export class WorldLocations {
         intent: Vector2,
         now = Date.now(),
         beforeMovement?: Vector2
-    ): string | undefined {
+    ): TravelNotice | undefined {
         const current = this.get(character.locationId)
         const passage = crossedDungeonPassage(
             current.navigation,
@@ -162,7 +162,11 @@ export class WorldLocations {
                 return undefined
             }
             this.blockedEdges.set(character.id, edge)
-            return next === undefined ? dragonBoundaryMessage : cityEntryMessage
+            return authoredPhrase(
+                next === undefined
+                    ? 'world.dragonBoundary'
+                    : 'world.cityEntryDenied'
+            )
         }
         if (!this.canTravel(character, next.description.id, now)) {
             return undefined
@@ -196,7 +200,7 @@ export class WorldLocations {
         character: GameCharacter,
         passage: DungeonPassage,
         now: number
-    ): string | undefined {
+    ): TravelNotice | undefined {
         const destination = passage.destinationLocationId
         const next = this.locations.get(destination)
         const target =
@@ -232,7 +236,7 @@ export class WorldLocations {
         endpointId: string,
         now: number,
         onPassage: (passage: PortalPassage) => void
-    ): string | undefined {
+    ): TravelNotice | undefined {
         const passage = this.portals.passage(
             endpointId,
             character.locationId,
@@ -266,7 +270,7 @@ export class WorldLocations {
         next: LocationState,
         position: Vector2,
         now: number
-    ): string {
+    ): TravelNotice {
         this.closeChestViews(character.id)
         markPositionDiscontinuity(character)
         character.clearPendingAttackHit()
@@ -278,10 +282,22 @@ export class WorldLocations {
         character.attackZoneUntil = 0
         character.velocity = { x: 0, y: 0 }
         this.blockedEdges.delete(character.id)
-        const { floor, floorCount, name } = next.description
+        const {
+            dungeonId,
+            floor,
+            floorCount,
+            id,
+            name: location,
+        } = next.description
+        const locationEn = worldLocationEnglishName(dungeonId ?? id, location)
         return floor === undefined || floorCount === undefined
-            ? `Локация: ${name}`
-            : `${name} · этаж ${String(floor)} из ${String(floorCount)}`
+            ? authoredPhrase('world.locationArrival', { location, locationEn })
+            : authoredPhrase('world.dungeonFloorArrival', {
+                  location,
+                  locationEn,
+                  floor,
+                  floorCount,
+              })
     }
 }
 

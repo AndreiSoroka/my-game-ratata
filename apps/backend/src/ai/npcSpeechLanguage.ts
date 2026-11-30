@@ -5,6 +5,7 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from '../game/character'
+import { distance } from '../game/math'
 import type { GameRoom } from '../game/room'
 import { canHearSpeech } from '../game/socialSpeech'
 import type { NpcAiObservation } from './observationTypes'
@@ -25,7 +26,7 @@ export function npcSpeechLanguageContext(
     const speechLanguage = currentSpeechLanguage(room, state)
     return speechLanguage === undefined
         ? {
-              speechLanguage: 'ru',
+              speechLanguage: ambientNpcSpeechLanguage(room, actor, now),
               speechLanguagesByTarget: audiblePlayerLanguages(
                   room,
                   observation,
@@ -81,7 +82,7 @@ function currentSpeechLanguage(
     return partnerId == null ? undefined : room.localeFor(partnerId)
 }
 
-/** Autonomous targeted speech uses only a currently audible recipient's locale. */
+/** Autonomous speech follows its recipient, or the nearest audible player in public. */
 export function replySpeechLanguage(
     room: GameRoom,
     state: NpcAiActorState,
@@ -96,11 +97,41 @@ export function replySpeechLanguage(
     const target =
         targetId === undefined ? undefined : room.getCharacter(targetId)
     const speaker = state.actor
+    if (speaker === undefined) {
+        return 'ru'
+    }
     return target?.controllerKind === 'network_player' &&
-        speaker !== undefined &&
         canHearSpeech(target, speaker, room.navigationFor(speaker), now)
         ? room.localeFor(target.id)
-        : 'ru'
+        : ambientNpcSpeechLanguage(room, speaker, now)
+}
+
+export function ambientNpcSpeechLanguage(
+    room: GameRoom,
+    actor: GameCharacter,
+    now: number
+): GameLocale {
+    const navigation = room.navigationFor(actor)
+    let nearest: GameCharacter | undefined
+    let nearestDistance = Infinity
+    for (const listener of room.charactersFor(actor)) {
+        if (
+            listener.controllerKind !== 'network_player' ||
+            !canHearSpeech(listener, actor, navigation, now)
+        ) {
+            continue
+        }
+        const range = distance(listener.position, actor.position)
+        if (
+            nearest === undefined ||
+            range < nearestDistance ||
+            (range === nearestDistance && listener.id < nearest.id)
+        ) {
+            nearest = listener
+            nearestDistance = range
+        }
+    }
+    return nearest === undefined ? 'ru' : room.localeFor(nearest.id)
 }
 
 function directSpeechTarget(

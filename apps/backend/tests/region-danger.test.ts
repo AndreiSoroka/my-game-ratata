@@ -11,7 +11,7 @@ import { GameCharacter } from '../src/game/character'
 import { CHARACTER_CONFIG } from '../src/game/characterConfig'
 import { NavigationService } from '../src/game/navigation'
 import { createSkeleton } from '../src/game/spawns'
-import { cityEntryMessage, WorldLocations } from '../src/game/worldLocations'
+import { WorldLocations } from '../src/game/worldLocations'
 import { createLocationEnemies } from '../src/game/worldSpawns'
 
 function openMap(id = 'region-test'): NavigationService {
@@ -151,7 +151,10 @@ describe('wilderness encounter tiers and travel', () => {
             spawnPosition: { x: 1528, y: 648 },
         })
         const before = { ...monster.position }
-        expect(world.travel(monster, { x: 1, y: 0 })).toBe(cityEntryMessage)
+        expect(world.travel(monster, { x: 1, y: 0 })).toEqual({
+            text: 'Стража Новогорода не пропускает враждебных существ.',
+            textMessage: { key: 'authored.world.cityEntryDenied' },
+        })
         expect(monster.locationId).toBe('map-1-2')
         expect(monster.position).toEqual(before)
         expect(world.travel(monster, { x: 1, y: 0 })).toBeUndefined()

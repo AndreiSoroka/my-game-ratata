@@ -1,6 +1,8 @@
-import { ABILITY_DEFINITIONS } from '@my-game-ratata/contracts'
+import { ABILITY_DEFINITIONS, authoredPhrase } from '@my-game-ratata/contracts'
 import type { Engine } from 'excalibur'
 import { beforeEach, expect, it, vi } from 'vitest'
+
+import { gameLocale, locationName, setGameLocale } from '@/shared/lib/i18n'
 
 import { characterFixture } from '../testing/characterFixture'
 import { combatEffectCues, eventCaption } from './combatEffectPlan'
@@ -197,6 +199,61 @@ it.each(['Рывок: ещё 2 с.', 'Не хватает энергии'])(
         effects.dispose()
     }
 )
+
+it('formats travel notices with localized destinations and floor numbers', () => {
+    const onNotice = vi.fn<(text: string) => void>()
+    const releaseInputs = vi.fn<() => void>()
+    const previousLocale = gameLocale.value
+    const location = 'Старый склеп'
+    const locationEn = 'Old Crypt'
+    const arrival = authoredPhrase('world.dungeonFloorArrival', {
+        location,
+        locationEn,
+        floor: 2,
+        floorCount: 3,
+    })
+    const notices = [
+        authoredPhrase('world.locationArrival', {
+            location: 'Восточные сады',
+            locationEn: 'Eastern Gardens',
+        }),
+        arrival,
+        authoredPhrase('world.portalOpened', { location: 'Новогород', locationEn: 'Novogorod' }),
+        authoredPhrase('world.dragonBoundary'),
+        authoredPhrase('world.cityEntryDenied'),
+    ]
+    try {
+        setGameLocale('en')
+        expect(locationName('dungeon-small-floor-2', location)).toBe(locationEn)
+        for (const notice of notices) {
+            runtimeEventFeedback(
+                { kind: 'notice', actorId: 'player', ...notice },
+                'player',
+                { onNotice },
+                releaseInputs
+            )
+        }
+        expect(onNotice.mock.calls.flat()).toEqual([
+            'Location: Eastern Gardens',
+            'Old Crypt · Floor 2 of 3',
+            'Portal opened: Novogorod.',
+            'Dragons live beyond here',
+            'Novogorod’s guards do not let hostile creatures enter.',
+        ])
+
+        setGameLocale('ru')
+        expect(locationName('dungeon-small-floor-2', location)).toBe(location)
+        runtimeEventFeedback(
+            { kind: 'notice', actorId: 'player', ...arrival },
+            'player',
+            { onNotice },
+            releaseInputs
+        )
+        expect(onNotice).toHaveBeenLastCalledWith('Старый склеп · этаж 2 из 3')
+    } finally {
+        setGameLocale(previousLocale)
+    }
+})
 
 it('replaces the completed prayer caption with one refusal above the caster and no toast', () => {
     const { actor, effects, frame } = setup()

@@ -6,6 +6,23 @@ export const adventureNoticeLines = {
     'world.bell': ['Колокол памяти', 'Bell of Memory'],
     'world.door': ['Дверь', 'Door'],
     'world.furnace': ['Печь', 'Furnace'],
+    'world.locationArrival': ['Локация: {location}', 'Location: {locationEn}'],
+    'world.dungeonFloorArrival': [
+        '{location} · этаж {floor} из {floorCount}',
+        '{locationEn} · Floor {floor} of {floorCount}',
+    ],
+    'world.portalOpened': [
+        'Портал открыт: {location}.',
+        'Portal opened: {locationEn}.',
+    ],
+    'world.dragonBoundary': [
+        'А там дальше живут драконы',
+        'Dragons live beyond here',
+    ],
+    'world.cityEntryDenied': [
+        'Стража Новогорода не пропускает враждебных существ.',
+        'Novogorod’s guards do not let hostile creatures enter.',
+    ],
     'furnace.unavailable': [
         'Подойди к печи внутри кузницы.',
         'Approach the furnace inside the smithy.',

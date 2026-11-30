@@ -107,12 +107,12 @@ it.each([
 })
 it('preserves distinct per-step purification and Kara thresholds with fixed base power', () => {
     const root = description('prayer.root')
-    expect(root.formulas).toContain('min(95, 20 × P / 55)')
+    expect(root.formulas).toContain('min(95, 30 × P / 55)')
     expect(root.formulas).toContain('5')
     expect(root.examples.map((entry) => entry.value)).toEqual([
-        'Успех 80%; очищение 29,09% за шаг.',
-        'Успех 55%; очищение 20% за шаг.',
-        'Успех 25%; очищение 9,09% за шаг.',
+        'Успех 80%; очищение 43,64% за шаг.',
+        'Успех 55%; очищение 30% за шаг.',
+        'Успех 25%; очищение 13,64% за шаг.',
     ])
     const harm = description('prayer.harm')
     expect(harm.formulas).toContain('min(95, B + 20)')

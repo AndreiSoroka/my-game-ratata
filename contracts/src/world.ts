@@ -109,6 +109,11 @@ export const WORLD_LOCATION_ENGLISH_NAMES: Readonly<Record<string, string>> = {
     'dungeon-large': 'Deep Catacombs',
 }
 
+export function worldLocationEnglishName(id: string, fallback = id): string {
+    const nameId = id.replace(/^(dungeon-.+)-floor-\d+$/u, '$1')
+    return WORLD_LOCATION_ENGLISH_NAMES[nameId] ?? fallback
+}
+
 export const WORLD_LOCATION_DEFINITIONS: readonly WorldLocationDefinition[] =
     locationNames.flatMap((names, row) =>
         names.map((name, column) => {

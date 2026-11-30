@@ -55,20 +55,18 @@ export function authoredAbilityNotice(
     actor: GameCharacter,
     key: AuthoredTextKey
 ): GameEventPayload[] {
+    return abilityNotice(actor, authoredPhrase(key))
+}
+export function abilityNotice(
+    actor: GameCharacter,
+    notice: string | ReturnType<typeof authoredPhrase>
+): GameEventPayload[] {
     return [
         {
             kind: 'notice',
             actorId: actor.id,
             audienceIds: [actor.id],
-            ...authoredPhrase(key),
+            ...(typeof notice === 'string' ? { text: notice } : notice),
         },
-    ]
-}
-export function abilityNotice(
-    actor: GameCharacter,
-    text: string
-): GameEventPayload[] {
-    return [
-        { kind: 'notice', actorId: actor.id, audienceIds: [actor.id], text },
     ]
 }

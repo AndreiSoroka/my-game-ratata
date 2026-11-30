@@ -1,6 +1,71 @@
 import { ABILITY_DEFINITIONS } from '@my-game-ratata/contracts'
 import type { Page } from '@playwright/test'
 
+/** A fallen skeleton can return while the cleric is channeling unless its bone was taken. */
+export async function collectRitualBone(rangers: Page[], characterId: string): Promise<void> {
+    const observers = await Promise.all(
+        rangers.map(async (page) => {
+            const body = await page.evaluate((id) => {
+                const { player, snapshot } = window.__ratataTest!.getState()
+                const chest = snapshot?.chests.find(({ corpse }) => corpse?.characterId === id)
+                if (!player?.alive || !chest) return undefined
+                return {
+                    chestId: chest.id,
+                    distance: Math.hypot(
+                        chest.position.x - player.position.x,
+                        chest.position.y - player.position.y
+                    ),
+                }
+            }, characterId)
+            return body ? [{ page, ...body }] : []
+        })
+    )
+    const attempts: string[] = []
+    for (const { page, chestId } of observers.flat().sort((a, b) => a.distance - b.distance)) {
+        const failure = await page.evaluate(async (chestId) => {
+            const api = window.__ratataTest!
+            async function waitForLootCooldown(): Promise<boolean> {
+                const deadline = performance.now() + 5_000
+                while (performance.now() < deadline) {
+                    const { player, snapshot } = api.getState()
+                    if (!player?.alive || !snapshot) return false
+                    if (player.cooldowns.attackMsLeft <= 0 && player.cooldowns.stunMsLeft <= 0)
+                        return true
+                    await api.waitFor({ type: 'tick', after: snapshot.tick }, { timeoutMs: 1000 })
+                }
+                return false
+            }
+            const reached = await api.navigate(
+                { targetKey: `chest:${chestId}` },
+                { timeoutMs: 8_000 }
+            )
+            if (reached.status !== 'arrived') return reached.reason
+            if (!(await waitForLootCooldown())) return 'The looter stayed locked by combat'
+            const opened = await api.act(
+                { type: 'open_chest', chestId },
+                { until: { type: 'chest', chestId }, timeoutMs: 3_000 }
+            )
+            if (opened.status !== 'condition_met') return opened.reason
+            const { player, snapshot } = api.getState()
+            const bone = snapshot?.chest?.items.find(({ itemId }) => itemId === 'bone')
+            if (!bone || !player) return 'The open body contains no bone'
+            const count = player.inventory.filter(({ itemId }) => itemId === 'bone').length
+            const taken = await api.act(
+                { type: 'take_chest_item', chestId, itemInstanceId: bone.instanceId },
+                {
+                    until: { type: 'inventory', itemId: 'bone', atLeast: count + 1 },
+                    timeoutMs: 3_000,
+                }
+            )
+            api.send({ type: 'close_chest', chestId })
+            return taken.status === 'condition_met' ? undefined : taken.reason
+        }, chestId)
+        if (failure === undefined) return
+        attempts.push(failure)
+    }
+    throw new Error(`Could not collect the bone from ${characterId}: ${attempts.join(', ')}`)
+}
+
 /** Ordinary ranger controllers stay active while the cleric channels the long ritual. */
 export async function defendRitual(
     rangers: Page[],

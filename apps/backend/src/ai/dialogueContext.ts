@@ -41,9 +41,11 @@ export function npcDialogueContext(
         state.dialogue === undefined
     ) {
         return npcCombatReactionContext(
+            room,
             state,
             actor,
             observation,
+            now,
             personalContext(actor, state)
         )
     }

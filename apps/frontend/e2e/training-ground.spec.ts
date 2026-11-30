@@ -2,6 +2,7 @@ import {
     ABILITY_DEFINITIONS,
     type ArrowAbilityId,
     CENTER_LOCATION_ID,
+    type ClientMessage,
     type GameEventPayload,
     type HeroClass,
     isArrowAbility,
@@ -42,8 +43,16 @@ for (const mobile of [false, true]) {
     }, info) => {
         test.setTimeout(60_000)
         const starts: GameEventPayload[] = []
+        const attackCommands: ClientMessage[] = []
         page.on('websocket', (socket) => {
             if (new URL(socket.url()).pathname !== '/ws') return
+            socket.on('framesent', ({ payload }) => {
+                if (typeof payload !== 'string') return
+                const message = JSON.parse(payload) as ClientMessage
+                if (message.type === 'auto_action' && message.action?.kind === 'attack') {
+                    attackCommands.push(message)
+                }
+            })
             socket.on('framereceived', ({ payload }) => {
                 if (typeof payload !== 'string') return
                 const message = JSON.parse(payload) as ServerMessage
@@ -55,7 +64,11 @@ for (const mobile of [false, true]) {
         await page.setViewportSize(
             mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 }
         )
-        const yard = await join(page, `blade-${info.project.name}-${mobile}`, 'vanguard')
+        const yard = await join(
+            page,
+            `blade-${info.project.name}-${mobile}-${info.repeatEachIndex}`,
+            'vanguard'
+        )
         const playerId = await page.evaluate(() => window.__ratataTest!.getState().localPlayerId)
         const localAttacks = () => starts.filter((event) => event.actorId === playerId)
         const selected = selectedWorldTarget(page)
@@ -77,15 +90,24 @@ for (const mobile of [false, true]) {
         await expect(selected).toHaveCount(0)
         await navigate(page, yard.inside)
         await waitForTrainingFrame(page, yard.inside)
-        await activateBlade(page, attack, mobile, 2)
+        await activateBlade(page, attack, mobile, 3)
         await expect(selected).toHaveAttribute('data-selected-target-key', `character:${dummyId}`)
         await expect(attack).toHaveAttribute('aria-pressed', 'true')
         await expect(attack.getByLabel('Автоповтор')).toBeVisible()
+        await expect
+            .poll(() => attackCommands)
+            .toEqual([
+                { type: 'auto_action', action: { kind: 'attack', targetId: dummyId, once: true } },
+                { type: 'auto_action', action: { kind: 'attack', targetId: dummyId, once: true } },
+                { type: 'auto_action', action: { kind: 'attack', targetId: dummyId } },
+            ])
         await expect.poll(playerX).toBeGreaterThan(yard.inside.x + 8)
         await expect.poll(() => localAttacks().length).toBeGreaterThanOrEqual(3)
         await expect(page.getByText('Повтор: действие выполняется', { exact: true })).toHaveCount(0)
 
-        await attack.click()
+        await activateBlade(page, attack, mobile, 1)
+        await expect(attack).toHaveAttribute('aria-pressed', 'true')
+        await page.keyboard.press('Escape')
         await expect(attack).toHaveAttribute('aria-pressed', 'false')
         await page.waitForFunction(
             () => window.__ratataTest!.getState().player?.control?.mode === 'none'
@@ -95,8 +117,11 @@ for (const mobile of [false, true]) {
         expect(localAttacks().map((event) => event.targetId)).toEqual(
             Array.from({ length: countAfterCancel }, () => dummyId)
         )
+        await navigate(page, yard.outside)
     })
+}
 
+for (const mobile of [false, true]) {
     test(`trains with ordinary attacks and clears guides outside the pen (${mobile ? 'mobile' : 'desktop'})`, async ({
         page,
     }, info) => {
@@ -254,7 +279,7 @@ async function activateBlade(
     page: Page,
     attack: Locator,
     pointer: boolean,
-    count: 1 | 2
+    count: 1 | 3
 ): Promise<void> {
     if (pointer) {
         await attack.click({ clickCount: count })

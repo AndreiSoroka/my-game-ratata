@@ -2,9 +2,11 @@ import {
     authoredPhrase,
     type CharacterControlCommand,
     type ClientMessage,
+    type GameEventPayload,
     PERSONAL_HOSTILITY_RANGE,
 } from '@my-game-ratata/contracts'
 
+import { isRepeatedAttack } from './autoActionRules'
 import type { GameCharacter } from './character'
 import {
     cancelCharacterControl,
@@ -34,13 +36,7 @@ export function handleRoomControl(
         message.type === 'cancel_control'
     ) {
         if (!setCharacterControl(actor, message, room, now)) {
-            room.publishEvents([
-                {
-                    kind: 'notice',
-                    actorId: actor.id,
-                    ...authoredPhrase('combat.actionTargetUnavailable'),
-                },
-            ])
+            room.publishEvents([rejectedControlNotice(actor.id, message)])
         }
         return true
     }
@@ -67,6 +63,25 @@ export function handleRoomControl(
         cancelCharacterControl(actor)
     }
     return false
+}
+
+function rejectedControlNotice(
+    actorId: string,
+    command: CharacterControlCommand
+): GameEventPayload {
+    const action = command.type === 'auto_action' ? command.action : null
+    const requestedTargetId = isRepeatedAttack(action)
+        ? action.targetId
+        : undefined
+    return {
+        kind: 'notice',
+        actorId,
+        audienceIds: [actorId],
+        ...authoredPhrase(
+            'combat.actionTargetUnavailable',
+            requestedTargetId === undefined ? undefined : { requestedTargetId }
+        ),
+    }
 }
 
 function setPersonalHostility(

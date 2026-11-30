@@ -1,6 +1,13 @@
-import { type PrayerAbilityId, ROAD_PRAYER_RULES } from '@my-game-ratata/contracts'
+import {
+    GRAVE_PURIFY_BASE_CHANCE,
+    PRAYER_MOOD_BASE_CHANCE,
+    type PrayerAbilityId,
+    ROAD_PRAYER_RULES,
+} from '@my-game-ratata/contracts'
 
+import { prayerChanceCap } from '../../../../../backend/src/game/prayerProbability'
 import { chanceFormula } from './constellationChanceFormula'
+import { chancePercent } from './constellationChanceMath'
 import { prayerSchoolInfo } from './constellationPrayerScenario'
 
 const quality =
@@ -61,7 +68,12 @@ export function prayerHealingMultiplierFormula() {
     })
 }
 export function prayerPurificationFormula() {
-    return chanceFormula('Шанс шага очищения, %', 'min(95, 20 × P / 55)', { P: answer })
+    const percent = (value: number) => chancePercent(value).slice(0, -1)
+    return chanceFormula(
+        'Шанс шага очищения, %',
+        `min(${percent(prayerChanceCap)}, ${percent(GRAVE_PURIFY_BASE_CHANCE)} × P / ${percent(PRAYER_MOOD_BASE_CHANCE.neutral)})`,
+        { P: answer }
+    )
 }
 export function prayerHarmFormula() {
     return chanceFormula('Шанс кары, %', 'min(95, P + 20)', { P: answer })

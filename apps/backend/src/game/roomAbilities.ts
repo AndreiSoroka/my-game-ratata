@@ -1,7 +1,9 @@
-import type {
-    AbilityClientMessage,
-    GameEventPayload,
-    WorldCombatTarget,
+import {
+    type AbilityClientMessage,
+    authoredPhrase,
+    type GameEventPayload,
+    type WorldCombatTarget,
+    worldLocationEnglishName,
 } from '@my-game-ratata/contracts'
 
 import { handleAbilityCommand } from './abilityCommands'
@@ -161,12 +163,20 @@ function roomPortalActions(
             world().portals.canOpen(actor, now),
         openPortal: (actor: GameCharacter, now: number) => {
             const passage = world().portals.open(actor, now)
-            return passage === undefined
-                ? undefined
-                : abilityNotice(
-                      actor,
-                      `Портал открыт: ${passage.source.destinationName}.`
-                  )
+            if (passage === undefined) {
+                return undefined
+            }
+            const { destinationLocationId, destinationName } = passage.source
+            return abilityNotice(
+                actor,
+                authoredPhrase('world.portalOpened', {
+                    location: destinationName,
+                    locationEn: worldLocationEnglishName(
+                        destinationLocationId,
+                        destinationName
+                    ),
+                })
+            )
         },
         portalPassageFor: (
             actor: GameCharacter,

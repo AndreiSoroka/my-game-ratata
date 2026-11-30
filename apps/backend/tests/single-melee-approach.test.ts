@@ -6,6 +6,8 @@ import {
 } from '../src/game/characterControl'
 import { grantRetaliation } from '../src/game/crimeRelations'
 import { parseClientMessage } from '../src/game/messages'
+import type { GameRoom } from '../src/game/room'
+import { handleRoomControl } from '../src/game/roomControl'
 import { abilityHero } from './abilityTestHelpers'
 import { autoActionFixture as fixture } from './autoActionTestFixture'
 
@@ -124,6 +126,77 @@ it.each(['approaching', 'in windup'] as const)(
         ).toHaveLength(2)
     }
 )
+
+it('preserves the current approach for repeated input and an invalid retarget', () => {
+    const f = fixture('vanguard')
+    f.hostile()
+    f.target.position.x = 148
+    const repeat = { kind: 'attack', targetId: f.target.id } as const
+    expect(f.enable(repeat)).toBe(true)
+    f.tick(1000)
+    const current = snapshotControl(f.actor)
+    expect(current).toMatchObject({ action: repeat, waiting: 'range' })
+
+    expect(f.enable({ targetId: f.target.id, kind: 'attack' }, 1001)).toBe(true)
+    expect(f.enable({ kind: 'attack', targetId: 'missing' }, 1002)).toBe(false)
+    expect(snapshotControl(f.actor)).toEqual(current)
+    expect(f.actor.hasPath()).toBe(true)
+    expect(f.events).toEqual([])
+
+    expect(
+        handleRoomControl(
+            f.actor,
+            {
+                type: 'auto_action',
+                action: { kind: 'attack', targetId: 'missing' },
+            },
+            f.world as GameRoom,
+            1003
+        )
+    ).toBe(true)
+    expect(f.events).toMatchObject([
+        {
+            kind: 'notice',
+            actorId: f.actor.id,
+            audienceIds: [f.actor.id],
+            textMessage: {
+                key: 'authored.combat.actionTargetUnavailable',
+                params: { requestedTargetId: 'missing' },
+            },
+        },
+    ])
+    expect(f.events[0]).not.toHaveProperty('targetId')
+    expect(snapshotControl(f.actor)).toEqual(current)
+
+    setCharacterControl(f.actor, { type: 'cancel_control' }, f.world, 1004)
+    expect(snapshotControl(f.actor).mode).toBe('none')
+    expect(f.actor.hasPath()).toBe(false)
+})
+
+it('retargets future swings while the in-flight swing keeps its original target', () => {
+    const f = fixture('vanguard')
+    f.hostile()
+    const next = abilityHero('vanguard')
+    next.position.x = 110
+    grantRetaliation(f.actor, next, 60_000)
+    f.characters.push(next)
+    expect(f.enable({ kind: 'attack', targetId: f.target.id })).toBe(true)
+    f.tick(1000)
+    const started = f.actor.pendingAttack
+    expect(started).toMatchObject({ targetId: f.target.id })
+
+    expect(f.enable({ kind: 'attack', targetId: next.id }, 1001)).toBe(true)
+    expect(f.actor.pendingAttack).toBe(started)
+    expect(snapshotControl(f.actor).targetId).toBe(next.id)
+    resolveSwing(f)
+    f.tick(f.actor.combat.readyAt)
+    expect(f.actor.pendingAttack).toMatchObject({ targetId: next.id })
+    expect(
+        f.events
+            .filter((event) => event.kind === 'attack')
+            .map(({ targetId }) => targetId)
+    ).toEqual([f.target.id, next.id])
+})
 
 it.each(['cancelled', 'hidden', 'unreachable'] as const)(
     'stops a %s approach without swinging or choosing a replacement',

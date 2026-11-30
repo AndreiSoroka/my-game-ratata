@@ -39,7 +39,7 @@ it.each<[HeroClass, AbilityId[]]>([
         wrapper.unmount()
     }
 })
-it('casts once immediately, enables repetition during cooldown, and stops without another cast', async () => {
+it('casts once immediately and ignores further presses after enabling repetition during cooldown', async () => {
     vi.spyOn(performance, 'now').mockReturnValue(1000)
     const player = mage()
     const wrapper = mount(ActionHotbar, {
@@ -61,7 +61,6 @@ it('casts once immediately, enables repetition during cooldown, and stops withou
                     action: { kind: 'ability', abilityId: 'spark', targetId: enemy.id },
                 },
             ],
-            [{ type: 'auto_action', action: null }],
         ])
     } finally {
         wrapper.unmount()
@@ -154,7 +153,7 @@ it('can arm a meaningful prayer while waiting for mana and displays authoritativ
             expect(wrapper.get('[aria-label="Автоповтор"]').text()).toBe('↻')
         }
         wrapper.vm.activate(1)
-        expect(wrapper.emitted('command')?.at(-1)).toEqual([{ type: 'auto_action', action: null }])
+        expect(wrapper.emitted('command')).toEqual([[{ type: 'auto_action', action }]])
     } finally {
         wrapper.unmount()
     }
@@ -275,17 +274,15 @@ it('keeps automatic repetition on one slot when the same ability is bound twice'
         expect(wrapper.findAll('.hotbar-slot.active')).toHaveLength(1)
         expect(wrapper.findAll('.hotbar-slot')[1]!.classes()).toContain('active')
         wrapper.vm.activate(2)
-        expect(wrapper.emitted('command')?.slice(-2)).toEqual([
-            [{ type: 'auto_action', action: null }],
+        expect(wrapper.emitted('command')).toEqual([
             [{ type: 'use_ability', abilityId: 'spark', targetId: enemy.id }],
+            [{ type: 'auto_action', action }],
         ])
         wrapper.vm.activate(2)
         await wrapper.vm.$nextTick()
-        expect(wrapper.emitted('command')?.at(-1)).toEqual([{ type: 'auto_action', action }])
+        expect(wrapper.emitted('command')).toHaveLength(2)
         expect(wrapper.findAll('.hotbar-slot.active')).toHaveLength(1)
-        expect(wrapper.findAll('.hotbar-slot')[2]!.classes()).toContain('active')
-        wrapper.vm.activate(2)
-        expect(wrapper.emitted('command')?.at(-1)).toEqual([{ type: 'auto_action', action: null }])
+        expect(wrapper.findAll('.hotbar-slot')[1]!.classes()).toContain('active')
     } finally {
         wrapper.unmount()
     }

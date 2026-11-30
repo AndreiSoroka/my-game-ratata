@@ -18,7 +18,7 @@ import {
     characterMovementIntent,
     travelRoomCharacter,
 } from '../src/game/roomTravel'
-import { WorldLocations } from '../src/game/worldLocations'
+import { type TravelNotice, WorldLocations } from '../src/game/worldLocations'
 import { WorldMaps } from '../src/game/worldMaps'
 import { crossedDungeonPassage } from '../src/game/worldPassages'
 import { chestHero } from './chestTestHelpers'
@@ -96,7 +96,17 @@ it('walks both ways through all floors without replacing the player or regional 
                 floorCount: 3,
                 surfaceLocationId: CENTER_LOCATION_ID,
             })
-            expect(notice).toContain(`этаж ${String(definition.floor)} из 3`)
+            expect(notice).toMatchObject({
+                text: `${definition.name} · этаж ${String(definition.floor)} из 3`,
+                textMessage: {
+                    key: 'authored.world.dungeonFloorArrival',
+                    params: {
+                        locationEn: 'Old Crypt',
+                        floor: definition.floor,
+                        floorCount: 3,
+                    },
+                },
+            })
         }
         parties.update(characters.values(), clock.now)
         visited.push(player.locationId)
@@ -334,7 +344,7 @@ function walkThrough(
     actor: GameCharacter,
     next: DungeonPassage,
     clock: { now: number }
-): string | undefined {
+): TravelNotice | undefined {
     const from = actor.locationId
     const { navigation } = world.get(from)
     expect(

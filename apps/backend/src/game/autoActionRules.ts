@@ -36,6 +36,23 @@ import { prayerAvailableAt } from './prayerParameters'
 import { resolveMotherPrayerPriority } from './prayerSelection'
 
 export type AutoActionStatus = 'stop' | 'ready' | NonNullable<AutoActionWaiting>
+export function isRepeatedAttack(
+    action: CharacterAutoAction | null | undefined
+): action is Extract<CombatAction, { kind: 'attack'; once?: never }> {
+    return action?.kind === 'attack' && action.once !== true
+}
+
+export function canRunAutoAction(
+    actor: GameCharacter,
+    action: CombatAction,
+    context: AbilityContext | undefined
+): boolean {
+    return (
+        context !== undefined &&
+        autoActionStatus(actor, action, context) !== 'stop'
+    )
+}
+
 export function autoTargetId(action: CharacterAutoAction): string | undefined {
     if (action.kind === 'gather') {
         return action.nodeId

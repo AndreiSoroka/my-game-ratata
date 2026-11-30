@@ -135,6 +135,21 @@ describe('adaptive Mother prayer control', () => {
 })
 
 describe('adaptive prayer request validation', () => {
+    it('keeps waiting when a repeat for the default prayer is sent with an explicit ability id', () => {
+        const f = autoActionFixture()
+        const intent = { mode: 'devotion' } as const
+        f.actor.combat.readyAt = 1500
+        expect(f.enable({ kind: 'prayer', intent })).toBe(true)
+        f.tick(1000)
+        const control = snapshotControl(f.actor)
+        expect(control).toMatchObject({ waiting: 'cooldown' })
+
+        expect(
+            f.enable({ intent, abilityId: 'pray', kind: 'prayer' }, 1001)
+        ).toBe(true)
+        expect(snapshotControl(f.actor)).toEqual(control)
+    })
+
     it('keeps repeat active when the current target leaves mid-channel', () => {
         const f = autoActionFixture()
         f.target.hp -= 1

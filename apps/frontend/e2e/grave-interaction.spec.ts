@@ -6,7 +6,13 @@ import {
 } from '@my-game-ratata/contracts'
 import { expect, type Page, test, type TestInfo } from '@playwright/test'
 
-import { defendRitual, maintainShot, nearestRitualThreat, withdrawRangers } from './grave-defense'
+import {
+    collectRitualBone,
+    defendRitual,
+    maintainShot,
+    nearestRitualThreat,
+    withdrawRangers,
+} from './grave-defense'
 import {
     attachBrowserDiagnostics,
     attachCombatFailure,
@@ -471,6 +477,7 @@ async function clearGraveApproach(
                 { timeout: 45_000, intervals: [250] }
             )
             .toBe(true)
+        if (threat.details.archetype === 'skeleton') await collectRitualBone(rangers, threat.id)
     }
     throw new Error('The ranger party did not clear the observed ritual area')
 }

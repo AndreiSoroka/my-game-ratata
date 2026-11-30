@@ -1,6 +1,8 @@
 import type { CharacterSnapshot, WorldObjectSnapshot } from '@my-game-ratata/contracts'
 import type { Engine } from 'excalibur'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { setGameLocale } from '@/shared/lib/i18n'
 
 import { SignReadingViews } from './signReadingViews'
 
@@ -8,6 +10,8 @@ interface LabelView {
     graphics: { isVisible: boolean; use: ReturnType<typeof vi.fn> }
     kill: ReturnType<typeof vi.fn>
 }
+afterEach(() => setGameLocale('ru'))
+
 vi.mock('excalibur', () => ({
     Actor: class {
         public graphics = { isVisible: true, use: vi.fn<(graphic: unknown) => void>() }
@@ -50,8 +54,9 @@ function setup() {
 }
 
 describe('sign reading presentation lifetime', () => {
-    it('caches legible light glyphs over a compact dark background without a covering stroke', () => {
+    it('caches legible glyphs and refreshes the nearby sign hint on a locale change', () => {
         const { views, label, sign, player } = setup()
+        sign.nameMessage = { key: 'authored.sign.guild.name' }
         views.update([sign], player, () => true)
         views.update([sign], player, () => true)
         expect(label.graphics.use).toHaveBeenCalledTimes(1)
@@ -74,6 +79,14 @@ describe('sign reading presentation lifetime', () => {
             { kind: 'text', color: '#fff0c5', text: sign.name },
         ])
         expect(context.strokeText).not.toHaveBeenCalled()
+
+        setGameLocale('en')
+        views.update([sign], player, () => true)
+        views.update([sign], player, () => true)
+        expect(label.graphics.use).toHaveBeenCalledTimes(2)
+        const englishGraphic = label.graphics.use.mock.calls[1]![0] as typeof graphic
+        englishGraphic.options.draw(context as unknown as CanvasRenderingContext2D)
+        expect(draws.at(-1)).toEqual({ kind: 'text', color: '#fff0c5', text: 'Seekers’ Guild' })
     })
     it('shows only a nearby name and removes it as soon as the player leaves or disappears', () => {
         const { views, label, sign, player } = setup()

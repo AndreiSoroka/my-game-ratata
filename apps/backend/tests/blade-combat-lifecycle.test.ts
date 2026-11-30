@@ -209,9 +209,9 @@ describe('weapon and identity lifecycle', () => {
         f.actor.clearPendingAttackHit()
         expect(f.actor.combat.readyAt).toBe(1450)
         const world = new WorldLocations(f.navigation)
-        expect(world.travel(f.actor, { x: -1, y: 0 }, 1100)).toContain(
-            'Локация:'
-        )
+        expect(
+            world.travel(f.actor, { x: -1, y: 0 }, 1100)?.textMessage.key
+        ).toBe('authored.world.locationArrival')
         expect(f.actor.locationId).toBe('map-1-2')
         expect(f.actor.pendingAttack).toBeUndefined()
         expect(f.actor.combat.action).toBeUndefined()

@@ -43,7 +43,7 @@ it('applies external advantage without granting the caster their own blessing', 
     const external = result('prayer.root', { externalAdvantage: true })
     expect(external.metrics.find((entry) => entry.label === 'Шанс лечения')?.value).toBe('79,75%')
     expect(external.metrics.find((entry) => entry.label === 'Шанс очищения могилы')?.value).toBe(
-        '36% за шаг'
+        '51% за шаг'
     )
     expect(
         external.metrics.find((entry) => entry.label === 'Ангельское при успешном воскрешении')

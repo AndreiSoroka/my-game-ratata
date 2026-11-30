@@ -13,6 +13,10 @@ import {
 import type { GameRoom } from '../game/room'
 import { speechAvailable } from '../game/socialSpeech'
 import { createSpeechEvent } from '../game/speechReceipts'
+import {
+    ambientNpcSpeechLanguage,
+    replySpeechLanguage,
+} from './npcSpeechLanguage'
 import type { NpcAiObservation } from './observationTypes'
 import { npcAiActorAvailable, type NpcAiActorState } from './runtimeState'
 import type { NpcReplyProblem } from './turnInformation'
@@ -105,9 +109,11 @@ export function queueNpcCombatReactions(
 }
 
 export function npcCombatReactionContext(
+    room: GameRoom,
     state: NpcAiActorState,
     actor: GameCharacter,
     observation: NpcAiObservation,
+    now: number,
     identity: Pick<NpcAiContext, 'selfIdentity' | 'speechStyle'>
 ): NpcAiContext {
     const { tick, serverTime, locationId, locationName, self } = observation
@@ -115,7 +121,7 @@ export function npcCombatReactionContext(
         actorId: actor.id,
         role: state.config.role,
         personality: actor.soul.personality,
-        speechLanguage: 'ru',
+        speechLanguage: ambientNpcSpeechLanguage(room, actor, now),
         ...identity,
         task: state.task,
         events: state.events,
@@ -279,7 +285,10 @@ export function completeNpcCombatReaction(
         npcCombatReactionStillAvailable(room, state, now)
     ) {
         room.publishEvents([
-            { ...createSpeechEvent(actor, text), language: 'ru' },
+            {
+                ...createSpeechEvent(actor, text),
+                language: replySpeechLanguage(room, state, reply, now),
+            },
         ])
     }
     return true

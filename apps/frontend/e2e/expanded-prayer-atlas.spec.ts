@@ -32,7 +32,7 @@ for (const width of [320, 390, 1280]) {
         await page.getByTestId('debug-external-advantage').check()
         await expect(page.locator('[data-metric="Шанс лечения"] dd')).toHaveText('79,75%')
         await expect(page.locator('[data-metric="Шанс очищения могилы"] dd')).toHaveText(
-            '36% за шаг'
+            '51% за шаг'
         )
         await selectBuildStar(page, 'prayer.aura_domain')
         await expect(buildMetric(page, 'Аура')).toHaveText('Подавлена')

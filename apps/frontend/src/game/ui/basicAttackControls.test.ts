@@ -1,10 +1,16 @@
-import type { CharacterSnapshot, ClientMessage, Vector2 } from '@my-game-ratata/contracts'
+import {
+    authoredPhrase,
+    type CharacterSnapshot,
+    type ClientMessage,
+    type Vector2,
+} from '@my-game-ratata/contracts'
 import { mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 
 import GameplayOverlay from '../../pages/gameplay/ui/GameplayOverlay.vue'
 import { characterFixture, worldFixture } from '../testing/characterFixture'
 import { clickWithPointer } from '../testing/clickWithPointer'
+import { graveFixture } from '../testing/graveFixture'
 
 function pressCombatKey(code: string): void {
     window.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }))
@@ -34,7 +40,6 @@ function mountCombatOverlay(
                 isSelectionVisible: visibility?.onScreen ?? (() => true),
             } as never,
         },
-        global: { stubs: { SpeechBubbles: true } },
     })
     const attacks = () =>
         send.mock.calls
@@ -45,6 +50,15 @@ function mountCombatOverlay(
 
 function oneAttack(targetId: string) {
     return { type: 'auto_action', action: { kind: 'attack', targetId, once: true } } as const
+}
+function repeatingAttack(targetId: string) {
+    return { type: 'auto_action', action: { kind: 'attack', targetId } } as const
+}
+function repeatingPlayer(player: CharacterSnapshot, targetId: string): CharacterSnapshot {
+    return {
+        ...player,
+        control: { mode: 'action', targetId, action: repeatingAttack(targetId).action },
+    }
 }
 
 function hostileAt(id: string, x: number, overrides: Partial<CharacterSnapshot> = {}) {
@@ -57,12 +71,12 @@ function hostileAt(id: string, x: number, overrides: Partial<CharacterSnapshot> 
 }
 
 it.each(['enemy', 'dummy'])(
-    'selects and highlights the nearest eligible %s when clicking the attack slot',
+    'selects and highlights the eligible %s when clicking the attack slot',
     async (nearest) => {
         const player = characterFixture('self')
-        const enemy = hostileAt('enemy', nearest === 'enemy' ? 56 : 88)
+        const enemy = hostileAt('enemy', nearest === 'enemy' ? 88 : 193)
         const dummy = characterFixture('dummy', {
-            position: { x: nearest === 'dummy' ? 56 : 88, y: 0 },
+            position: { x: 56, y: 0 },
             relationship: 'friendly',
             trainingTarget: { areaId: 'yard' },
         })
@@ -93,19 +107,79 @@ it.each(['enemy', 'dummy'])(
     }
 )
 
-it('keeps a manually selected enemy and queues the single attack during cooldown', async () => {
+it('replaces a manually selected farther enemy and queues the single attack during cooldown', async () => {
     const player = characterFixture('self', {
         cooldowns: { attackMsLeft: 200, respawnMsLeft: 0, stunMsLeft: 0 },
     })
     const near = hostileAt('near', 32)
     const far = hostileAt('far', 80)
-    const { attacks, wrapper } = mountCombatOverlay(player, [near, far])
+    const { attacks, highlight, send, wrapper } = mountCombatOverlay(player, [near, far])
     try {
         expect(wrapper.vm.select(far.id)).toBe(true)
         await wrapper.vm.$nextTick()
+        send.mockClear()
         pressCombatKey('Digit1')
+        await wrapper.vm.$nextTick()
+        expect(wrapper.vm.selectedId).toBe(near.id)
+        expect(highlight).toHaveBeenLastCalledWith(expect.objectContaining({ id: near.id }))
+        expect(send.mock.calls).toEqual([[oneAttack(near.id)]])
+        expect(attacks()).toEqual([oneAttack(near.id)])
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it.each(['self', 'friend', 'grave', 'object'] as const)(
+    'replaces a selected %s with a real hostile when clicking a ranged basic attack',
+    async (selected) => {
+        const player = characterFixture('self', { basicAttackKind: 'arrow' })
+        const friend = characterFixture('friend', { position: { x: 24, y: 0 } })
+        const enemy = hostileAt('enemy', 56)
+        const grave = graveFixture({ phase: 'ruined' })
+        const item = { id: 'item', itemId: 'food', quantity: 1, position: { x: 16, y: 0 } } as const
+        const characters = [player, friend, enemy]
+        const { send, wrapper } = mountCombatOverlay(player, [friend, enemy])
+        try {
+            await wrapper.setProps({
+                snapshot: { ...worldFixture(characters), graves: [grave], items: [item] },
+            })
+            const key =
+                selected === 'grave'
+                    ? `grave:${grave.id}`
+                    : selected === 'object'
+                      ? `item:${item.id}`
+                      : `character:${selected}`
+            expect(wrapper.vm.selectKey(key)).toBe(true)
+            await wrapper.vm.$nextTick()
+            send.mockClear()
+            const button = wrapper.get('.hotbar-slot')
+            expect(button.attributes('aria-disabled')).toBe('false')
+            await clickWithPointer(button.element)
+            expect(wrapper.vm.selectedId).toBe(enemy.id)
+            expect(send.mock.calls).toEqual([[{ type: 'attack', targetId: enemy.id }]])
+        } finally {
+            wrapper.unmount()
+        }
+    }
+)
+
+it('keeps a manually selected target when firing an explicitly targeted ability', async () => {
+    const player = characterFixture('self', {
+        heroClass: 'ranger',
+        abilities: { known: ['shot'], cooldowns: {}, casting: null, barrier: null },
+    })
+    const near = hostileAt('near', 32)
+    const far = hostileAt('far', 80)
+    const { send, wrapper } = mountCombatOverlay(player, [near, far])
+    try {
+        expect(wrapper.vm.select(far.id)).toBe(true)
+        await wrapper.vm.$nextTick()
+        send.mockClear()
+        pressCombatKey('Digit2')
         expect(wrapper.vm.selectedId).toBe(far.id)
-        expect(attacks()).toEqual([oneAttack(far.id)])
+        expect(send.mock.calls).toEqual([
+            [{ type: 'use_ability', abilityId: 'shot', targetId: far.id }],
+        ])
     } finally {
         wrapper.unmount()
     }
@@ -127,20 +201,42 @@ it('swings without a selected target when only allies and out-of-range enemies a
     }
 })
 
+it('keeps focus on a chosen training dummy when no real hostile qualifies', async () => {
+    const player = characterFixture('self')
+    const nearer = characterFixture('near-dummy', {
+        trainingTarget: { areaId: 'yard' },
+        position: { x: 24, y: 0 },
+    })
+    const chosen = characterFixture('chosen-dummy', {
+        trainingTarget: { areaId: 'yard' },
+        position: { x: 48, y: 0 },
+    })
+    const { attacks, wrapper } = mountCombatOverlay(player, [nearer, chosen])
+    try {
+        expect(wrapper.vm.select(chosen.id)).toBe(true)
+        await wrapper.vm.$nextTick()
+        pressCombatKey('Digit1')
+        expect(wrapper.vm.selectedId).toBe(chosen.id)
+        expect(attacks()).toEqual([oneAttack(chosen.id)])
+    } finally {
+        wrapper.unmount()
+    }
+})
+
 it.each([
     ['before rendering', undefined],
     ['after the server confirms the approach', 'range'],
     ['after the server starts the swing', 'idle'],
 ] as const)(
-    'repeats the auto-selected attack %s and stops on the third press',
+    'repeats the closest target %s and stops only on explicit cancellation',
     async (_, state) => {
         const time = vi.spyOn(performance, 'now').mockReturnValue(1000)
         const player = characterFixture('self')
         const target = hostileAt('target', 80)
         const competingTarget = hostileAt('other', 96)
-        const { attacks, wrapper } = mountCombatOverlay(player, [target, competingTarget])
+        const { attacks, send, wrapper } = mountCombatOverlay(player, [target, competingTarget])
         const once = oneAttack(target.id)
-        const repeated = { type: 'auto_action', action: { kind: 'attack', targetId: target.id } }
+        const repeated = repeatingAttack(state ? competingTarget.id : target.id)
         try {
             pressCombatKey('Digit1')
             expect(attacks()).toEqual([once])
@@ -175,11 +271,15 @@ it.each([
             pressCombatKey('Digit1')
             await wrapper.vm.$nextTick()
             expect(attacks()).toEqual([once, repeated])
-            expect(wrapper.vm.selectedId).toBe(target.id)
+            expect(wrapper.vm.selectedId).toBe(repeated.action.targetId)
             expect(wrapper.get('[aria-label="Автоповтор"]').text()).toBe('↻')
             pressCombatKey('Digit1')
             await wrapper.vm.$nextTick()
-            expect(attacks()).toEqual([once, repeated, { type: 'auto_action', action: null }])
+            expect(send.mock.calls).toEqual([[once], [repeated]])
+            expect(wrapper.find('[aria-label="Автоповтор"]').exists()).toBe(true)
+            pressCombatKey('Escape')
+            await wrapper.vm.$nextTick()
+            expect(send).toHaveBeenLastCalledWith({ type: 'cancel_control' })
             expect(wrapper.find('[aria-label="Автоповтор"]').exists()).toBe(false)
         } finally {
             wrapper.unmount()
@@ -187,6 +287,103 @@ it.each([
         }
     }
 )
+
+it('switches an active repeat to a nearer target with one command and no extra attack', async () => {
+    const first = hostileAt('first', 32)
+    const second = hostileAt('second', 64)
+    const player = repeatingPlayer(characterFixture('self'), first.id)
+    const { highlight, send, wrapper } = mountCombatOverlay(player, [first, second])
+    try {
+        pressCombatKey('Digit1')
+        await wrapper.vm.$nextTick()
+        expect(wrapper.vm.selectedId).toBe(first.id)
+        expect(send).not.toHaveBeenCalled()
+
+        const closer = { ...second, position: { x: 16, y: 0 } }
+        await wrapper.setProps({ characters: [player, first, closer] })
+        expect(wrapper.vm.selectedId).toBe(first.id)
+        pressCombatKey('Digit1')
+        await wrapper.vm.$nextTick()
+        expect(wrapper.vm.selectedId).toBe(second.id)
+        expect(highlight).toHaveBeenLastCalledWith(expect.objectContaining({ id: second.id }))
+        expect(send.mock.calls).toEqual([[repeatingAttack(second.id)]])
+
+        pressCombatKey('Digit1')
+        await wrapper.setProps({ player: repeatingPlayer(player, second.id) })
+        pressCombatKey('Digit1')
+        expect(send.mock.calls).toEqual([[repeatingAttack(second.id)]])
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it.each(['visible', 'lost'] as const)(
+    'restores the authoritative attack without cancellation when a %s retarget is rejected',
+    async (visibility) => {
+        const previous = hostileAt('previous', 64)
+        const requested = hostileAt('requested', 32)
+        const player = repeatingPlayer(characterFixture('self'), previous.id)
+        const { highlight, send, wrapper } = mountCombatOverlay(player, [previous, requested])
+        try {
+            pressCombatKey('Digit1')
+            await wrapper.vm.$nextTick()
+            expect(wrapper.vm.selectedId).toBe(requested.id)
+            if (visibility === 'lost') {
+                await wrapper.setProps({ characters: [player, previous] })
+            }
+            expect(wrapper.vm.selectedId).toBe(visibility === 'lost' ? previous.id : requested.id)
+            wrapper.vm.receive({
+                kind: 'notice',
+                actorId: player.id,
+                ...authoredPhrase('combat.actionTargetUnavailable', {
+                    requestedTargetId: requested.id,
+                }),
+            })
+            await wrapper.vm.$nextTick()
+            expect(wrapper.vm.selectedId).toBe(previous.id)
+            expect(highlight).toHaveBeenLastCalledWith(expect.objectContaining({ id: previous.id }))
+            expect(send.mock.calls).toEqual([[repeatingAttack(requested.id)]])
+            expect(wrapper.get('[aria-label="Автоповтор"]').text()).toBe('↻')
+        } finally {
+            wrapper.unmount()
+        }
+    }
+)
+
+it('restores a repeat target the server has yet to acknowledge after a rejected retarget', async () => {
+    const previous = hostileAt('previous', 32)
+    const requested = hostileAt('requested', 64)
+    const player = characterFixture('self')
+    const { send, wrapper } = mountCombatOverlay(player, [previous, requested])
+    try {
+        pressCombatKey('Digit1')
+        pressCombatKey('Digit1')
+        const closer = { ...requested, position: { x: 16, y: 0 } }
+        await wrapper.setProps({ characters: [player, previous, closer] })
+        pressCombatKey('Digit1')
+        await wrapper.vm.$nextTick()
+        expect(wrapper.vm.selectedId).toBe(requested.id)
+        await wrapper.setProps({ characters: [player, previous] })
+        expect(wrapper.vm.selectedId).toBe(previous.id)
+        wrapper.vm.receive({
+            kind: 'notice',
+            actorId: player.id,
+            ...authoredPhrase('combat.actionTargetUnavailable', {
+                requestedTargetId: requested.id,
+            }),
+        })
+        await wrapper.setProps({ player: repeatingPlayer(player, previous.id) })
+        expect(wrapper.vm.selectedId).toBe(previous.id)
+        expect(wrapper.get('[aria-label="Автоповтор"]').text()).toBe('↻')
+        expect(send.mock.calls).toEqual([
+            [oneAttack(previous.id)],
+            [repeatingAttack(previous.id)],
+            [repeatingAttack(requested.id)],
+        ])
+    } finally {
+        wrapper.unmount()
+    }
+})
 
 it('cancels a just-issued approach that loses the selected target before the server reply', async () => {
     const time = vi.spyOn(performance, 'now').mockReturnValue(1000)

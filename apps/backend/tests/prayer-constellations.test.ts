@@ -15,8 +15,8 @@ import { abilityContext, abilityHero } from './abilityTestHelpers'
 import { gravePrayerFixture, prayerSource } from './gravePrayerTestHelpers'
 import { masteryExperience, prayerXp } from './prayerMasteryTestHelpers'
 
-it.each([0.199999, 0.2])(
-    'uses the neutral twenty-percent threshold without a second roll: %s',
+it.each([0.299999, 0.3])(
+    'uses the neutral thirty-percent threshold without a second roll: %s',
     (roll) => {
         const f = gravePrayerFixture()
         const endsAt = 33_000
@@ -38,14 +38,14 @@ it.each([0.199999, 0.2])(
         expect(random).toHaveBeenCalledTimes(1)
         expect(f.actor.mana).toBe(35)
         expect(masteryExperience(f.actor, 'prayer')).toBe(
-            prayerXp(roll < 0.2 ? 12 : 0)
+            prayerXp(roll < 0.3 ? 12 : 0)
         )
         expect(f.service.get(prayerSource.id)?.purification?.completed).toBe(
-            roll < 0.2 ? 1 : 0
+            roll < 0.3 ? 1 : 0
         )
         expect(
             events.some((event) => event.kind === 'grave_purification_progress')
-        ).toBe(roll < 0.2)
+        ).toBe(roll < 0.3)
         expect(f.advance(endsAt + 1)).toEqual([])
     }
 )

@@ -6,11 +6,13 @@ import { bindingMatchesAction, type HotbarBinding } from './hotbarBindings'
 import { isTriagePrayer, prayerTriageTargeting } from './hotbarPrayer'
 
 const repeatWindowMs = 300
+type AttackAction = Extract<CharacterAutoAction, { kind: 'attack'; once?: never }>
 
 interface GestureState {
     previous?: { index: number; at: number; action: CharacterAutoAction }
     optimistic?: CharacterAutoAction
-    acquiredTargetId?: string
+    expectedSelection?: { key: string | undefined }
+    retarget?: { key: string; previous: AttackAction; lost: boolean }
     pendingAttack?: { targetKey: string; combatId: string | undefined }
     activeIndex?: number
     lastFood?: { index: number; at: number }
@@ -25,7 +27,8 @@ export function createGestures(
     const reset = () => {
         state.previous = undefined
         state.optimistic = undefined
-        state.acquiredTargetId = undefined
+        state.expectedSelection = undefined
+        state.retarget = undefined
         state.pendingAttack = undefined
         state.activeIndex = undefined
         state.lastFood = undefined
@@ -48,19 +51,29 @@ export function createGestures(
     const activeIndex = () =>
         state.activeIndex ??
         bindings().findIndex((binding) => bindingMatchesAction(binding, action()))
+    const { confirmRetarget, ...attackRecovery } = createAttackRecovery(state, serverRepeat, emit)
+    const repeat = createRepeatGesture(state, emit, { action, activeIndex, reset, props })
     return {
         reset,
         resetSelection,
         triageAbility,
-        acknowledge: () => acknowledge(state, props.player, serverRepeat()),
+        ...attackRecovery,
+        acknowledge(): void {
+            const repeat = serverRepeat()
+            confirmRetarget(repeat)
+            acknowledge(state, props.player, repeat)
+        },
         syncPrayerFocus(targetId: string | undefined): void {
             if (triageAbility())
                 emit('command', { type: 'set_prayer_focus', targetId: targetId ?? null })
         },
-        syncTarget(targetId: string | undefined): void {
-            if (targetId !== undefined && targetId === state.acquiredTargetId)
-                state.acquiredTargetId = undefined
-            else resetSelection()
+        keepAttackSelection(key: string | undefined): void {
+            state.expectedSelection = { key }
+        },
+        syncTarget(key: string | undefined): void {
+            const expected = state.expectedSelection
+            state.expectedSelection = undefined
+            if (!expected || expected.key !== key) resetSelection()
         },
         hasPendingAttack: (targetKey: string) => hasPendingAttack(state, props.player, targetKey),
         markAttackPending: (attack: CharacterAutoAction) =>
@@ -77,43 +90,110 @@ export function createGestures(
             reset()
             return true
         },
-        remember: (index: number, next: CharacterAutoAction, acquiredTargetId?: string) => {
+        remember: (index: number, next: CharacterAutoAction) => {
             state.previous = { index, at: performance.now(), action: next }
-            if (acquiredTargetId !== undefined) state.acquiredTargetId = acquiredTargetId
         },
-        repeat(index: number, binding: HotbarBinding): boolean {
-            if (action() !== undefined) {
-                const sameSlot = index === activeIndex()
-                emit('command', { type: 'auto_action', action: null })
-                reset()
-                return sameSlot
+        repeat,
+    }
+}
+
+function createAttackRecovery(
+    state: GestureState,
+    serverRepeat: () => CharacterAutoAction | undefined,
+    emit: HotbarEmit
+) {
+    return {
+        confirmRetarget(repeat: CharacterAutoAction | undefined): void {
+            const retarget = state.retarget
+            if (!retarget || attackTargetKey(repeat) !== retarget.key) return
+            state.retarget = undefined
+            if (retarget.lost) emit('restoreAttackSelection', retarget.key)
+        },
+        loseAttackRetarget(key: string): { targetKey: string | undefined } | undefined {
+            const retarget = state.retarget
+            const repeat = serverRepeat()
+            const actualKey = attackTargetKey(repeat)
+            if (retarget?.key !== key || actualKey === key) return undefined
+            retarget.lost = true
+            state.optimistic = repeat === undefined ? retarget.previous : undefined
+            return { targetKey: actualKey ?? attackTargetKey(retarget.previous) }
+        },
+        rejectAttackRetarget(key: string): { targetKey: string | undefined } | undefined {
+            const retarget = state.retarget
+            if (retarget?.key !== key) {
+                if (attackTargetKey(state.optimistic) === key) state.optimistic = undefined
+                return undefined
             }
-            const next = armRepeat(state, index, binding, props.prayerFocusId)
-            if (!next) return false
-            emit('command', { type: 'auto_action', action: next })
-            return true
+            state.retarget = undefined
+            state.optimistic = undefined
+            return {
+                targetKey: attackTargetKey(serverRepeat()) ?? attackTargetKey(retarget.previous),
+            }
         },
     }
 }
-function armRepeat(
+
+function createRepeatGesture(
+    state: GestureState,
+    emit: HotbarEmit,
+    controls: {
+        action: () => CharacterAutoAction | undefined
+        activeIndex: () => number
+        reset: () => void
+        props: HotbarProps
+    }
+) {
+    function showRepeat(index: number, next: CharacterAutoAction): void {
+        state.optimistic = next
+        state.activeIndex = index
+        state.suppressServer = false
+        state.previous = undefined
+        emit('command', { type: 'auto_action', action: next })
+    }
+    return (index: number, binding: HotbarBinding, attack?: AttackAction | null): boolean => {
+        const active = controls.action()
+        if (active) {
+            if (bindingMatchesAction(binding, active)) {
+                const key = attackTargetKey(attack ?? undefined)
+                if (
+                    attack &&
+                    key &&
+                    active.kind === 'attack' &&
+                    active.once !== true &&
+                    key !== attackTargetKey(active)
+                ) {
+                    state.retarget = { key, previous: active, lost: false }
+                    showRepeat(controls.activeIndex(), attack)
+                }
+                return true
+            }
+            emit('command', { type: 'auto_action', action: null })
+            controls.reset()
+            return false
+        }
+        const next = repeatAction(state, index, binding, controls.props.prayerFocusId, attack)
+        if (!next) return false
+        showRepeat(index, next)
+        return true
+    }
+}
+
+function repeatAction(
     state: GestureState,
     index: number,
     binding: HotbarBinding,
-    prayerFocusId: string | undefined
+    prayerFocusId: string | undefined,
+    attack?: AttackAction | null
 ): CharacterAutoAction | undefined {
     const previous = state.previous
     if (
         previous?.index !== index ||
         performance.now() - previous.at > repeatWindowMs ||
-        binding.kind === 'item'
+        binding.kind === 'item' ||
+        attack === null
     )
         return undefined
-    const next = plainAction(previous.action, prayerFocusId)
-    state.optimistic = next
-    state.activeIndex = index
-    state.suppressServer = false
-    state.previous = undefined
-    return next
+    return attack ?? plainAction(previous.action, prayerFocusId)
 }
 function attackTargetKey(action: CharacterAutoAction | undefined): string | undefined {
     if (action?.kind !== 'attack') return undefined

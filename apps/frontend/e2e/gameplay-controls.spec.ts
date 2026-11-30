@@ -125,7 +125,9 @@ test('forms a party, cancels follow on manual input and allows a deliberate hit 
     }
 })
 
-test('can declare a peaceable city resident an enemy and hit them', async ({ page }, info) => {
+test('basic attack replaces self-selection with the nearest declared enemy', async ({
+    page,
+}, info) => {
     const resident = 'npc_merchant_1'
     const initiallyObserved = initialCharacter(page, resident)
     await join(page, `city-combat-${info.workerIndex}`, 'vanguard')
@@ -152,8 +154,19 @@ test('can declare a peaceable city resident an enemy and hit them', async ({ pag
     await page.keyboard.press('KeyF')
     await page.getByRole('menuitem', { name: 'Объявить врагом', exact: true }).click()
     await expect.poll(snapshot).toMatchObject({ personalHostile: true })
+    await page.locator('canvas[data-game-canvas=true]').focus()
+    await page.keyboard.press('KeyQ')
+    const playerId = await page.evaluate(() => window.__ratataTest!.getState().localPlayerId)
+    await expect(selectedWorldTarget(page)).toHaveAttribute(
+        'data-selected-target-key',
+        `character:${playerId}`
+    )
     await page.keyboard.press('Digit1')
     await page.keyboard.press('Digit1')
+    await expect(selectedWorldTarget(page)).toHaveAttribute(
+        'data-selected-target-key',
+        `character:${resident}`
+    )
     await expect
         .poll(async () => healthPercent((await snapshot())!.health), { timeout: 10_000 })
         .toBeLessThan(healthPercent(before.health))

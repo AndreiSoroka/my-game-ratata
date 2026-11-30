@@ -7,7 +7,12 @@ import type {
 
 import { handleAbilityCommand } from './abilityCommands'
 import type { AbilityContext } from './abilityContext'
-import { autoActionStatus, autoTargetId } from './autoActionRules'
+import {
+    autoActionStatus,
+    autoTargetId,
+    canRunAutoAction,
+    isRepeatedAttack,
+} from './autoActionRules'
 import { autoWorldTarget } from './autoActionWorldTargets'
 import type { GameCharacter } from './character'
 import type { ControlWorld } from './characterControl'
@@ -66,38 +71,103 @@ export function setAutoPrayerFocus(
         action.targeting.preferredTargetId = targetId
     }
 }
-export function setAutoAction(
+function replaceCombatAction(
     actor: GameCharacter,
-    action: CharacterAutoAction,
+    action: CombatAction,
     world: ControlWorld,
-    now: number
+    now: number,
+    cancel: () => void
 ): boolean {
-    if (action.kind === 'gather' || action.kind === 'plant_tree') {
-        return setForestAction(actor, action, world, now)
+    const current = actions.get(actor)?.action
+    if (current !== undefined && sameCombatAction(current, action)) {
+        return true
     }
-    const context = world.abilityContextFor?.(actor, now)
+    const retargeting = isRepeatedAttack(current) && isRepeatedAttack(action)
+    if (!retargeting) {
+        cancel()
+    }
+    const context =
+        world.publishEvents === undefined
+            ? undefined
+            : world.abilityContextFor?.(actor, now)
+    const accepted = canRunAutoAction(actor, action, context)
     if (
-        context === undefined ||
-        world.publishEvents === undefined ||
-        autoActionStatus(actor, action, context) === 'stop'
+        retargeting &&
+        (accepted || !canRunAutoAction(actor, current, context))
     ) {
+        cancel()
+    }
+    if (!accepted) {
         return false
     }
+    startAutoAction(actor, action)
+    return true
+}
+
+function startAutoAction(actor: GameCharacter, action: CombatAction): void {
+    const next = structuredClone(action)
+    if (next.kind === 'prayer') {
+        next.abilityId ??= 'pray'
+    }
     actions.set(actor, {
-        action:
-            action.kind === 'prayer' && 'intent' in action
-                ? {
-                      ...structuredClone(action),
-                      abilityId: action.abilityId ?? 'pray',
-                  }
-                : structuredClone(action),
+        action: next,
         waiting: null,
         lastPlanAt: -Infinity,
     })
     actor.clearPath()
     actor.setMoveInput({ x: 0, y: 0 })
-    return true
 }
+
+function sameCombatAction(current: CombatAction, next: CombatAction): boolean {
+    switch (current.kind) {
+        case 'attack':
+            return (
+                next.kind === 'attack' &&
+                current.once === next.once &&
+                sameActionTarget(current, next)
+            )
+        case 'ability':
+            return (
+                next.kind === 'ability' &&
+                current.abilityId === next.abilityId &&
+                sameActionTarget(current, next)
+            )
+        case 'prayer':
+            return next.kind === 'prayer' && samePrayerAction(current, next)
+    }
+}
+
+type PrayerAction = Extract<CombatAction, { kind: 'prayer' }>
+function samePrayerAction(current: PrayerAction, next: PrayerAction): boolean {
+    if ((current.abilityId ?? 'pray') !== (next.abilityId ?? 'pray')) {
+        return false
+    }
+    if ('targeting' in current) {
+        return (
+            'targeting' in next &&
+            current.targeting.preferredTargetId ===
+                next.targeting.preferredTargetId
+        )
+    }
+    return (
+        'intent' in next &&
+        current.intent.mode === next.intent.mode &&
+        sameActionTarget(current.intent, next.intent)
+    )
+}
+
+type ActionTarget = Pick<
+    Extract<CombatAction, { kind: 'ability' }>,
+    'targetId' | 'target'
+>
+function sameActionTarget(current: ActionTarget, next: ActionTarget): boolean {
+    return (
+        current.targetId === next.targetId &&
+        current.target?.kind === next.target?.kind &&
+        current.target?.id === next.target?.id
+    )
+}
+
 export function advanceAutoAction(
     actor: GameCharacter,
     world: ControlWorld,
@@ -223,6 +293,13 @@ export function replaceAutoAction(
     if (samePendingPlant(actor, action, world)) {
         return true
     }
-    cancel()
-    return action === null || setAutoAction(actor, action, world, now)
+    if (
+        action === null ||
+        action.kind === 'gather' ||
+        action.kind === 'plant_tree'
+    ) {
+        cancel()
+        return action === null || setForestAction(actor, action, world, now)
+    }
+    return replaceCombatAction(actor, action, world, now, cancel)
 }

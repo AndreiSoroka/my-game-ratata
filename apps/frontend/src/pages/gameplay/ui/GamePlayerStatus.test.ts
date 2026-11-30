@@ -247,12 +247,12 @@ describe('earned HUD status', () => {
         Object.assign(will.progression!.deity, {
             perception: 'clear',
             changesInMs: null,
-            hearthPrayerChances: { purificationPerStep: 0.290909, resurrection: null },
+            hearthPrayerChances: { purificationPerStep: 0.436364, resurrection: null },
             successChance: 0.8,
         })
         await wrapper.setProps({ character: will })
         expect(wrapper.get(chances).text()).toMatch(/Шанс лечения\s*80%/)
-        expect(wrapper.get(chances).text()).toMatch(/Шанс очищения могилы\s*29,09% за шаг/)
+        expect(wrapper.get(chances).text()).toMatch(/Шанс очищения могилы\s*43,64% за шаг/)
         expect(wrapper.get(chances).text()).not.toContain('Шанс воскрешения')
         expect(wrapper.find(timer).exists()).toBe(false)
 

@@ -12,7 +12,7 @@ import { magicBlocksMovement } from './magicState'
 import { mobFleeTravelIntent } from './mobFlee'
 import { rememberPursuitExit } from './pursuitTravel'
 import { type RoomSocket, send } from './roomMessaging'
-import type { WorldLocations } from './worldLocations'
+import type { TravelNotice, WorldLocations } from './worldLocations'
 
 export function characterMovementIntent(
     character: GameCharacter,
@@ -48,7 +48,7 @@ export function travelRoomCharacter(
     characters: ReadonlyMap<string, GameCharacter>,
     now: number,
     beforeMovement?: Vector2
-): string | undefined {
+): TravelNotice | undefined {
     if (
         !character.alive ||
         character.tags.has('offline') ||
@@ -99,7 +99,7 @@ export function travelRoomCharacter(
 
 export function sendTravelNotice(
     character: GameCharacter,
-    notice: string,
+    notice: TravelNotice,
     {
         connections,
         now,
@@ -110,7 +110,7 @@ export function sendTravelNotice(
             send(ws, {
                 type: 'event',
                 serverTime: now,
-                event: { kind: 'notice', actorId: id, text: notice },
+                event: { kind: 'notice', actorId: id, ...notice },
             })
         }
     }

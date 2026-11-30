@@ -57,7 +57,7 @@ describe('shared prayer probability math matches independent oracle and live sch
                 expect(prayerAnswerChance(mood)).toBe(expected)
                 expect(miracleChance(actor, now, school.deityId)).toBe(expected)
                 expect(prayerPurificationChance(expected)).toBe(
-                    Math.min(0.95, (0.2 * expected) / 0.55)
+                    Math.min(0.95, (0.3 * expected) / 0.55)
                 )
                 expect(prayerHarmChance(expected)).toBe(
                     Math.min(0.95, expected + 0.2)
@@ -89,7 +89,7 @@ describe('shared prayer probability math matches independent oracle and live sch
     it('retains defensive derived caps and the favorable harm cap', () => {
         expect(prayerHarmChance(prayerAnswerChance('benevolent'))).toBe(0.95)
         expect(prayerPurificationChance(10)).toBe(0.95)
-        expect(prayerPurificationChance(0.55)).toBe(0.2)
+        expect(prayerPurificationChance(0.55)).toBe(0.3)
         expect(prayerHarmChance(0.25)).toBe(0.45)
     })
 })
@@ -101,7 +101,7 @@ describe('resolved grave and harm outcomes keep the same single supplied roll', 
             const f = gravePrayerFixture()
             const now = timeFor('hearth', mood)
             f.actor.progression.masteries.prayer.level = level
-            const threshold = Math.min(0.95, (0.2 * expected) / 0.55)
+            const threshold = Math.min(0.95, (0.3 * expected) / 0.55)
             const intent = {
                 mode: 'purify_grave',
                 target: { kind: 'grave', id: prayerSource.id },

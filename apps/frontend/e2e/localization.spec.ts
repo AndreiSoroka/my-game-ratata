@@ -9,6 +9,20 @@ import { expect, type Page, test } from '@playwright/test'
 const russian = 'Где находится городской рынок?'
 const english = 'Where is the city gate?'
 
+test('shows an English arrival notice after crossing a regional boundary', async ({ page }) => {
+    test.setTimeout(55_000)
+    await page.goto('/?test=1')
+    await page.getByLabel('Язык интерфейса').selectOption('en')
+    await join(page, 'Locale Traveler')
+    const [travel] = await Promise.all([
+        page.evaluate(() => window.__ratataTest!.travel('north', { timeoutMs: 35_000 })),
+        expect(
+            page.getByRole('status').filter({ hasText: 'Location: Northern Outskirts' })
+        ).toBeVisible({ timeout: 40_000 }),
+    ])
+    expect(travel).toMatchObject({ status: 'arrived', locationId: 'map-2-1' })
+})
+
 test('chooses a locale and translates the same public chat receipt for each listener', async ({
     browser,
     baseURL,

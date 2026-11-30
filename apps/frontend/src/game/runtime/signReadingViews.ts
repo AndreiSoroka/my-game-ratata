@@ -1,6 +1,8 @@
 import type { CharacterSnapshot, Vector2, WorldObjectSnapshot } from '@my-game-ratata/contracts'
 import { Actor, Canvas, type Engine, vec } from 'excalibur'
 
+import { tLocalized } from '@/shared/lib/i18n'
+
 import type { MapVisibility } from './mapVisibility'
 import { nearestReadableSign } from './signReading'
 
@@ -32,9 +34,10 @@ export class SignReadingViews {
             this.clear()
             return
         }
-        if (this.displayedText !== sign.name) {
-            this.label.graphics.use(readingGraphic(sign.name))
-            this.displayedText = sign.name
+        const text = tLocalized(sign.nameMessage, sign.name)
+        if (this.displayedText !== text) {
+            this.label.graphics.use(readingGraphic(text))
+            this.displayedText = text
         }
         this.label.pos = vec(sign.position.x, sign.bounds.y - 4)
         this.label.graphics.isVisible = true

@@ -7,7 +7,7 @@ import type {
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import type { RatataGame } from '../../../game/runtime/ratataGame'
-import { attackableTarget, relation } from '../../../game/ui/combatTargeting'
+import { relation } from '../../../game/ui/combatTargeting'
 import {
     activeGatherAction,
     isWorldTargetEligible,
@@ -16,8 +16,8 @@ import {
     worldSelectionRange,
     type WorldSelectionTarget,
     worldTargetCandidates,
-    type WorldTargetVisibility,
 } from '../../../game/ui/worldTargetSelection'
+import { createWorldAttackSelection } from './worldAttackSelection'
 
 interface SelectionProps {
     game?: RatataGame
@@ -32,20 +32,17 @@ interface SelectionEffects {
     resetGesture: () => void
     hasTriageRepeat: () => boolean
     hasPendingAttack: (targetKey: string) => boolean
+    loseAttackRetarget: (key: string) => { targetKey: string | undefined } | undefined
+    keepAttackSelection: (key: string | undefined) => void
     interact: (id: string) => void
 }
 
 export function useWorldTargetSelection(props: SelectionProps, effects: SelectionEffects) {
     const state = createSelectionState(props)
-    const { selectedKey, selectedTarget, candidates, tileSize, visible, eligible, setSelection } =
-        state
+    const { selectedKey, selectedTarget, tileSize, visible, eligible, setSelection } = state
+    const attacks = createWorldAttackSelection(props, state, effects.keepAttackSelection)
     function selectKey(key: string | undefined, prioritizePrayer = false): boolean {
-        if (props.blocked || !props.player.alive || props.player.cooldowns.stunMsLeft > 0)
-            return false
-        if (key && key !== `character:${props.player.id}`) {
-            const candidate = candidates.value.find((entry) => entry.key === key)
-            if (!candidate || !eligible(candidate)) return false
-        }
+        if (!state.canSelect(key)) return false
         if (key !== selectedKey.value && !effects.hasTriageRepeat()) effects.cancel()
         setSelection(key, prioritizePrayer)
         return true
@@ -67,11 +64,6 @@ export function useWorldTargetSelection(props: SelectionProps, effects: Selectio
         else if (previous && previous !== self) resetSelectedAction(previous)
         else effects.resetGesture()
     }
-    function acquireAttackTarget(): string | undefined {
-        if (selectedKey.value !== undefined || state.focusedTarget.value) return undefined
-        const nearest = nearestAttackTarget(props, tileSize(), visible)
-        return nearest && selectKey(nearest.key) ? nearest.id : undefined
-    }
     function cycle(group: 'hostile' | 'non-hostile', reverse: boolean): void {
         const targets = selectableWorldTargets(props.snapshot, props.player, {
             characters: props.characters,
@@ -88,8 +80,12 @@ export function useWorldTargetSelection(props: SelectionProps, effects: Selectio
         if (!selectedKey.value || selectedKey.value === `character:${props.player.id}`) return true
         if (selectedTarget.value && eligible(selectedTarget.value)) return true
         const invalidKey = selectedKey.value
-        setSelection(undefined)
-        resetSelectedAction(invalidKey, true)
+        const recovery = effects.loseAttackRetarget(invalidKey)
+        if (recovery) attacks.restoreAttackSelection(recovery.targetKey)
+        else {
+            setSelection(undefined)
+            resetSelectedAction(invalidKey, true)
+        }
         return false
     }
     function resetSelectedAction(key: string, preserveGather = false): void {
@@ -109,7 +105,7 @@ export function useWorldTargetSelection(props: SelectionProps, effects: Selectio
         selectGrave,
         selectSelf,
         clearSelection: () => setSelection(undefined),
-        acquireAttackTarget,
+        ...attacks,
         cycle,
         validateSelection,
     }
@@ -128,23 +124,6 @@ function resetActionForSelection(
     )
         effects.cancel()
     else effects.resetGesture()
-}
-
-function nearestAttackTarget(
-    props: SelectionProps,
-    tileSize: number,
-    visible: WorldTargetVisibility
-) {
-    return selectableWorldTargets(props.snapshot, props.player, {
-        characters: props.characters.filter(
-            (actor) => actor.alive && !actor.life?.retired && attackableTarget(actor, props.player)
-        ),
-        tileSize,
-        isVisible: (candidate) =>
-            candidate.kind === 'character' &&
-            visible(candidate) &&
-            props.game?.isInteractionVisible?.(candidate.position, undefined, Infinity) === true,
-    })[0]
 }
 
 function createSelectionState(props: SelectionProps) {
@@ -187,6 +166,8 @@ function createSelectionState(props: SelectionProps) {
             worldSelectionRange(props.player, tileSize()),
             visible
         )
+    const canSelect = (key: string | undefined) =>
+        canSelectWorldTarget(key, props, candidates.value, eligible)
     const focusedTarget = computed(() => {
         if (selectedKey.value !== undefined) return selectedTarget.value
         if (props.blocked || !props.player.alive || props.player.cooldowns.stunMsLeft > 0)
@@ -220,7 +201,20 @@ function createSelectionState(props: SelectionProps) {
         tileSize,
         visible,
         eligible,
+        canSelect,
     }
+}
+
+function canSelectWorldTarget(
+    key: string | undefined,
+    props: SelectionProps,
+    candidates: WorldSelectionTarget[],
+    eligible: (candidate: WorldSelectionTarget) => boolean
+): boolean {
+    if (props.blocked || !props.player.alive || props.player.cooldowns.stunMsLeft > 0) return false
+    if (!key || key === `character:${props.player.id}`) return true
+    const candidate = candidates.find((entry) => entry.key === key)
+    return candidate !== undefined && eligible(candidate)
 }
 
 function installSelectionLifecycle(

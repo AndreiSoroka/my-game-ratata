@@ -96,14 +96,30 @@ export function useHotbarActions(props: HotbarProps, emit: HotbarEmit) {
         activate,
         active,
         waiting,
+        ...selectionGestures(props, gestures, () => bindings.value),
+    }
+}
+
+function selectionGestures(
+    props: HotbarProps,
+    gestures: ReturnType<typeof createGestures>,
+    bindings: () => (HotbarBinding | null)[]
+) {
+    return {
         resetGesture: gestures.reset,
         resetSelectionGesture: gestures.resetSelection,
         hasTriageRepeat: () => gestures.triageAbility() !== undefined,
-        isTriageSlot: (index: number) => {
-            const binding = bindings.value[index]
-            return binding?.kind === 'ability' && usesPrayerTriage(binding.id, props)
+        renewsTarget: (index: number) => {
+            const binding = bindings()[index]
+            return (
+                binding?.kind === 'attack' ||
+                (binding?.kind === 'ability' && usesPrayerTriage(binding.id, props))
+            )
         },
         hasPendingAttack: gestures.hasPendingAttack,
+        keepAttackSelection: gestures.keepAttackSelection,
+        loseAttackRetarget: gestures.loseAttackRetarget,
+        rejectAttackRetarget: gestures.rejectAttackRetarget,
     }
 }
 
@@ -199,14 +215,18 @@ function watchGestureChanges(
     gestures: ReturnType<typeof createGestures>
 ): void {
     watch(
-        () => props.target?.id,
-        (targetId) => gestures.syncTarget(targetId)
+        [
+            () => props.target?.id,
+            () => props.grave?.id,
+            () => props.grave?.phase,
+            () => props.objectTarget,
+        ],
+        ([targetId, graveId]) =>
+            gestures.syncTarget(
+                graveId ? `grave:${graveId}` : targetId ? `character:${targetId}` : undefined
+            )
     )
     watch(() => props.prayerFocusId, gestures.syncPrayerFocus)
-    watch(
-        [() => props.grave?.id, () => props.grave?.phase, () => props.objectTarget],
-        gestures.resetSelection
-    )
     watch(() => props.blocked, gestures.reset)
     watch([() => props.player.control, () => props.player.combat?.action?.id], () =>
         gestures.acknowledge()

@@ -1,4 +1,4 @@
-import type { DeityMood } from '@my-game-ratata/contracts'
+import { type DeityMood, GRAVE_PURIFY_BASE_CHANCE } from '@my-game-ratata/contracts'
 import type { Meta, StoryObj } from '@storybook/web-components-vite'
 
 import { renderVueStory } from '@/shared/lib/storybook'
@@ -71,7 +71,11 @@ export const KnownMood: Story = { args: { patronMood: 'benevolent' } }
 export const PrayerChances: Story = {
     args: {
         patronMood: 'neutral',
-        prayerChances: { healing: 0.55, purificationPerStep: 0.2, resurrection: 0.55 },
+        prayerChances: {
+            healing: 0.55,
+            purificationPerStep: GRAVE_PURIFY_BASE_CHANCE,
+            resurrection: 0.55,
+        },
     },
 }
 

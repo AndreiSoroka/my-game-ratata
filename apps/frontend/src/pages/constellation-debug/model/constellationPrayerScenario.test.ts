@@ -33,7 +33,7 @@ describe('prayer outcome scenarios', () => {
         const initial = calculatePrayerScenario('prayer.root', { mood: 'neutral' }, active)!
         expect(initial.metrics).toEqual([
             { label: 'Шанс лечения', value: '55%' },
-            { label: 'Шанс очищения могилы', value: '20% за шаг' },
+            { label: 'Шанс очищения могилы', value: '30% за шаг' },
         ])
         active.add('prayer.harm')
         active.add('prayer.revive')

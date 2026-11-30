@@ -17,6 +17,7 @@ import { combatKeyBlocked } from '../../../game/ui/combatTargeting'
 import { useEscapeOwner } from '../model/uiEscapeOwners'
 import { worldHudButtonAttrs } from '../model/uiKeyboard'
 import { useWorldTargetSelection } from '../model/useWorldTargetSelection'
+import { rejectedAttackTargetKey } from '../model/worldAttackSelection'
 import ActionChannelStatus from './ActionChannelStatus.vue'
 import ActionHotbar from './ActionHotbar.vue'
 import SpeechBubbles from './SpeechBubbles.vue'
@@ -51,6 +52,8 @@ const {
     selectSelf,
     clearSelection,
     acquireAttackTarget,
+    hasHostileAttackTarget,
+    restoreAttackSelection,
     cycle,
     validateSelection,
 } = useWorldTargetSelection(props, {
@@ -58,6 +61,8 @@ const {
     resetGesture: () => hotbar.value?.resetSelectionGesture(),
     hasTriageRepeat: () => hotbar.value?.hasTriageRepeat() ?? false,
     hasPendingAttack: (targetKey) => hotbar.value?.hasPendingAttack(targetKey) ?? false,
+    loseAttackRetarget: (key) => hotbar.value?.loseAttackRetarget(key),
+    keepAttackSelection: (key) => hotbar.value?.keepAttackSelection(key),
     interact: (id) => emit('interact', id),
 })
 const pendingControl = computed(() => {
@@ -129,17 +134,17 @@ useEscapeOwner({
     },
 })
 function activateSlot(slot: number, edit: boolean): void {
-    if (!validateSelection() && (edit || !hotbar.value?.isTriageSlot(slot))) return
+    if (!validateSelection() && (edit || !hotbar.value?.renewsTarget(slot))) return
     if (edit) void hotbar.value?.edit(slot)
     else hotbar.value?.activate(slot)
 }
 function visibility(): void {
     if (document.hidden) release()
 }
-function blur(): void {
-    release()
-}
 function receive(event: GameEventPayload): void {
+    const key = rejectedAttackTargetKey(event, props.player.id)
+    const recovery = key && hotbar.value?.rejectAttackRetarget(key)
+    if (recovery) restoreAttackSelection(recovery.targetKey)
     speech.value?.receive(event)
 }
 function translate(translation: SpeechTranslationServerMessage): void {
@@ -200,12 +205,12 @@ watch(
 )
 onMounted(() => {
     window.addEventListener('keydown', key, true)
-    window.addEventListener('blur', blur)
+    window.addEventListener('blur', release)
     document.addEventListener('visibilitychange', visibility)
 })
 onBeforeUnmount(() => {
     window.removeEventListener('keydown', key, true)
-    window.removeEventListener('blur', blur)
+    window.removeEventListener('blur', release)
     document.removeEventListener('visibilitychange', visibility)
     release()
 })
@@ -252,6 +257,7 @@ defineExpose({
         :approach-grave="grave !== undefined && selectedKey === undefined"
         :graves="snapshot.graves"
         :acquire-attack-target="acquireAttackTarget"
+        :has-hostile-attack-target="hasHostileAttackTarget"
         :can-reach-grave="
             (selected) =>
                 game?.isInteractionVisible(selected.position, undefined, Infinity) ?? false
@@ -272,6 +278,7 @@ defineExpose({
         @open-menu="emit('openMenu')"
         @plant="emit('plant')"
         @cancel="cancel()"
+        @restore-attack-selection="restoreAttackSelection"
         @preview-change="game?.setPrayerPreview?.($event)"
         @shot-preview-change="game?.setShotPreview?.($event)"
     >

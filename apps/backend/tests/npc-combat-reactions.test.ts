@@ -71,6 +71,28 @@ it('starts a genuine temporary model turn for a witnessed hit and cools down per
     expect(f.provider.turns).toHaveLength(2)
 })
 
+it('speaks English when reacting spontaneously near a player using the English interface', async () => {
+    const f = setup()
+    f.alice.send({ type: 'set_locale', locale: 'en' })
+    f.bob.send({ type: 'set_locale', locale: 'en' })
+    f.hit()
+    await vi.advanceTimersByTimeAsync(75)
+    const turn = required(f.provider.turns[0])
+    expect(turn.context.speechLanguage).toBe('en')
+    turn.resolve(npcReply(null, { speech: 'Careful with that blade.' }))
+    await vi.advanceTimersByTimeAsync(100)
+    const speech = f.alice.sent.find(
+        (message) =>
+            message.type === 'event' &&
+            message.event.kind === 'chat' &&
+            message.event.actorId === savvaId
+    )
+    expect(speech).toMatchObject({
+        type: 'event',
+        event: { text: 'Careful with that blade.', language: 'en' },
+    })
+})
+
 it('ignores private, unconfirmed, distant, hidden, and cross-location damage observations', async () => {
     const f = setup()
     let occurrence = 0

@@ -9,6 +9,7 @@ import {
     CENTER_LOCATION_ID,
     GRID_SIZE,
     WORLD_LOCATION_DEFINITIONS,
+    WORLD_LOCATION_ENGLISH_NAMES,
 } from '@my-game-ratata/contracts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -119,7 +120,10 @@ describe('generated Novogorod region', () => {
             expect(actor.inventory).toEqual(before.items)
 
             if (!hasNeighbor) {
-                expect(notice).toBe('А там дальше живут драконы')
+                expect(notice).toEqual({
+                    text: 'А там дальше живут драконы',
+                    textMessage: { key: 'authored.world.dragonBoundary' },
+                })
                 expect(actor.locationId).toBe(locationId)
                 expect(actor.position).toEqual(before.position)
                 expect(world.travel(actor, vector)).toBeUndefined()
@@ -130,9 +134,7 @@ describe('generated Novogorod region', () => {
                 }
                 world.travel(actor, { x: -vector.x, y: -vector.y })
                 actor.position = edge
-                expect(world.travel(actor, vector)).toBe(
-                    'А там дальше живут драконы'
-                )
+                expect(world.travel(actor, vector)).toEqual(notice)
                 return
             }
 
@@ -140,7 +142,17 @@ describe('generated Novogorod region', () => {
                 `map-${String(nextColumn)}-${String(nextRow)}`
             )
             const destination = world.get(actor.locationId)
-            expect(notice).toBe(`Локация: ${destination.description.name}`)
+            expect(notice).toEqual({
+                text: `Локация: ${destination.description.name}`,
+                textMessage: {
+                    key: 'authored.world.locationArrival',
+                    params: {
+                        location: destination.description.name,
+                        locationEn:
+                            WORLD_LOCATION_ENGLISH_NAMES[actor.locationId],
+                    },
+                },
+            })
             expect(
                 destination.navigation.isSolidTile(
                     destination.navigation.worldToTile(actor.position)
@@ -210,6 +222,18 @@ describe('game room location and life integration', () => {
         const staying = latestSnapshot(second)
 
         expect(traveling.location?.id).toBe('map-3-2')
+        const arrival = (message: ServerMessage) =>
+            message.type === 'event' &&
+            message.event.textMessage?.key === 'authored.world.locationArrival'
+        expect(first.sent.find(arrival)).toMatchObject({
+            event: {
+                kind: 'notice',
+                actorId: init.playerId,
+                text: 'Локация: Восточные сады',
+                textMessage: { params: { locationEn: 'Eastern Gardens' } },
+            },
+        })
+        expect(second.sent.some(arrival)).toBe(false)
         expect(
             traveling.characters.some(
                 (character) => character.id === init.playerId

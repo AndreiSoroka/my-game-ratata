@@ -64,7 +64,7 @@ describe('typed grave projectiles', () => {
 })
 
 describe('temporary grave targeting', () => {
-    it('approaches a temporary grave once, repeats on a rapid second press and stops on the third', async () => {
+    it('approaches a temporary grave once, repeats on a rapid second press and stops on Escape', async () => {
         const { wrapper, grave, sendCommand } = fixture()
         try {
             const key = `grave:${grave.id}`
@@ -78,8 +78,9 @@ describe('temporary grave targeting', () => {
             expect(sendCommand.mock.calls).toEqual([
                 [{ type: 'auto_action', action: { ...action, once: true } }],
                 [{ type: 'auto_action', action }],
-                [{ type: 'auto_action', action: null }],
             ])
+            press('Escape')
+            expect(sendCommand).toHaveBeenLastCalledWith({ type: 'cancel_control' })
         } finally {
             wrapper.unmount()
         }
