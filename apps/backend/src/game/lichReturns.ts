@@ -1,4 +1,5 @@
 import {
+    ASH_RULES,
     CHEST_CAPACITY,
     type GameEventPayload,
     HERO_REVIVAL_WINDOW_MS,
@@ -24,14 +25,13 @@ import { resourceOccupants } from './roomEconomy'
 import { retainMasteryExperience } from './skillProgression'
 import type { WorldLocations } from './worldLocations'
 
-const lichDelayMs = 10 * 60_000
-
-interface BoundHeart {
+type BoundHeart = {
     locationId: string
-    chest: WorldChest
-    instanceId: string
     death?: { sequence: number; returnsAt: number; lootSettled: boolean }
-}
+} & (
+    | { kind: 'chest'; chest: WorldChest; instanceId: string }
+    | { kind: 'sealed' }
+)
 
 export class LichReturns {
     private readonly hearts = new Map<GameCharacter, BoundHeart>()
@@ -41,6 +41,18 @@ export class LichReturns {
         private readonly characters: ReadonlyMap<string, GameCharacter>,
         private readonly onEvents: (events: GameEventPayload[]) => void
     ) {}
+
+    /** Authored seals belong to the spawn point outside of the loot system. */
+    public sealAtSpawn(actor: GameCharacter): void {
+        if (this.hearts.has(actor)) {
+            return
+        }
+        this.hearts.set(actor, {
+            kind: 'sealed',
+            locationId: actor.spawnLocationId,
+        })
+        actor.lichHeartBound = true
+    }
 
     public bind(
         actor: GameCharacter,
@@ -84,15 +96,12 @@ export class LichReturns {
         }
         actor.lichHeartBound = true
         this.hearts.set(actor, {
+            kind: 'chest',
             chest,
             instanceId: heart.instanceId,
             locationId: actor.locationId,
         })
-        watchHeartSeal(chest, heart.instanceId, () => {
-            this.hearts.delete(actor)
-            actor.lichHeartBound = false
-            actor.lichReturnAt = undefined
-        })
+        watchHeartSeal(chest, heart.instanceId, () => this.clearBinding(actor))
         return abilityNotice(
             actor,
             'Сердце связано с сундуком. Оно позовёт тебя через десять минут после гибели.'
@@ -101,9 +110,17 @@ export class LichReturns {
 
     public cancel(actor: GameCharacter): void {
         const heart = this.hearts.get(actor)
-        if (heart !== undefined) {
+        if (heart?.kind === 'chest') {
             breakHeartSeal(heart.chest, heart.instanceId)
+        } else if (heart !== undefined) {
+            this.clearBinding(actor)
         }
+    }
+
+    private clearBinding(actor: GameCharacter): void {
+        this.hearts.delete(actor)
+        actor.lichHeartBound = false
+        actor.lichReturnAt = undefined
     }
 
     /** True while this dead identity must remain available for its bound heart. */
@@ -117,14 +134,7 @@ export class LichReturns {
             actor.lichReturnAt = undefined
             return false
         }
-        const location = this.world().get(heart.locationId)
-        const chest = location.inventory.containers.ritualChest(heart.chest.id)
-        if (
-            chest !== heart.chest ||
-            !chest.contents.some(
-                ({ instanceId }) => instanceId === heart.instanceId
-            )
-        ) {
+        if (heart.kind === 'chest' && !this.hasChestHeart(heart)) {
             this.cancel(actor)
             return false
         }
@@ -135,7 +145,9 @@ export class LichReturns {
             heart.death = {
                 sequence: actor.deathSequence,
                 returnsAt:
-                    actor.reviveUntil - HERO_REVIVAL_WINDOW_MS + lichDelayMs,
+                    actor.reviveUntil -
+                    HERO_REVIVAL_WINDOW_MS +
+                    ASH_RULES.heartReturnMs,
                 lootSettled: false,
             }
         }
@@ -158,27 +170,48 @@ export class LichReturns {
         return now < death.returnsAt || !this.returnToHeart(actor, heart, now)
     }
 
+    private hasChestHeart(
+        heart: Extract<BoundHeart, { kind: 'chest' }>
+    ): boolean {
+        const location = this.world().get(heart.locationId)
+        const chest = location.inventory.containers.ritualChest(heart.chest.id)
+        return (
+            chest === heart.chest &&
+            chest.contents.some(
+                ({ instanceId }) => instanceId === heart.instanceId
+            )
+        )
+    }
+
     private returnToHeart(
         actor: GameCharacter,
         heart: BoundHeart,
         now: number
     ): boolean {
-        const position = this.returnPosition(heart.locationId, heart.chest)
-        if (
-            position === undefined ||
-            removeInventoryItem(heart.chest.contents, heart.instanceId) ===
-                undefined
-        ) {
+        const position =
+            heart.kind === 'sealed'
+                ? actor.spawnPosition
+                : this.returnPosition(heart.locationId, heart.chest)
+        if (position === undefined) {
             return false
         }
-
-        this.cancel(actor)
-        retainMasteryExperience(actor, 7n, 10n)
+        if (heart.kind === 'chest') {
+            if (
+                removeInventoryItem(heart.chest.contents, heart.instanceId) ===
+                undefined
+            ) {
+                return false
+            }
+            this.cancel(actor)
+            retainMasteryExperience(actor, 7n, 10n)
+        }
+        delete heart.death
+        actor.lichReturnAt = undefined
         actor.lich = true
         actor.tags.add('state.lich')
         restoreCharacter(actor, now, true)
         actor.locationId = heart.locationId
-        actor.position = position
+        actor.position = { ...position }
         this.onEvents([
             {
                 kind: 'revive',

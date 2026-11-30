@@ -171,10 +171,13 @@ identity replacement and cancellation invalidate late replies.
   is observed at the usual precision and remains scoped to visible players.
 - Savva can order three allied skeletons. Skeletons pursue wild slimes when
   ordered to hunt them. Ash can restore an undead ally, raise a temporary
-  skeleton, or transfer the caster's experience to strengthen an ally. A ninth
-  level Ash caster can bind a heart in a chest. After the ordinary soul window
-  ends, a heart still in place returns the same identity ten minutes from death
-  with 70% of each mastery’s XP. These states live in the running world session.
+  skeleton, or transfer the caster's experience to strengthen an ally. Savva made
+  his lich heart before the world begins and permanently sealed it at his refuge.
+  It brings him back there ten minutes after each death if he has yet to be revived.
+  He keeps his earned masteries on return.
+  Ash casters at mastery level nine can bind their own hearts in chests. A heart
+  still in place returns the same identity ten minutes from death with 70% of
+  each mastery’s XP. These states live in the running world session.
 - **Mira** reviews authorized city stock, actual worker requests and worker idle
   reasons. She can inspect residents, walk through the city and offer validated
   quests to connected players. Idle review results are remembered rather than
