@@ -22,7 +22,7 @@ import {
 
 import { gameLocale, tGame } from '@/shared/lib/i18n'
 
-import { herbItemForNode } from '../assets/herbAppearance'
+import { herbFrameForNode, herbFrameSource } from '../assets/herbAppearance'
 import {
     type CartCarrier,
     type CartTowView,
@@ -34,7 +34,7 @@ import { FarmViews } from './farmViews'
 interface ResourceBundle {
     actor: Actor
     label?: Label
-    herbItem?: ItemId
+    herbFrame?: number
 }
 
 interface ItemBundle {
@@ -64,6 +64,7 @@ export interface WorldSceneImages {
     cartImage?: ImageSource
     chestImage: ImageSource
     farmImage: ImageSource
+    herbImage: ImageSource
 }
 
 export class WorldSceneActors {
@@ -150,10 +151,10 @@ export class WorldSceneActors {
             const resource = this.resources.get(node.id)
             if (resource) {
                 if (node.kind === 'herbs') {
-                    const herbItem = herbItemForNode(node)
-                    if (resource.herbItem !== herbItem) {
-                        this.applyItemGraphic(resource.actor, herbItem)
-                        resource.herbItem = herbItem
+                    const frame = herbFrameForNode(node)
+                    if (frame !== resource.herbFrame) {
+                        resource.actor.graphics.use(herbSprite(this.images.herbImage, frame))
+                        resource.herbFrame = frame
                     }
                 } else if (localeChanged && resource.label) {
                     resource.label.text = tGame(`game.canvas.${node.kind}`)
@@ -166,9 +167,9 @@ export class WorldSceneActors {
             })
             const bundle: ResourceBundle = { actor }
             if (node.kind === 'herbs') {
-                const herbItem = herbItemForNode(node)
-                this.applyItemGraphic(actor, herbItem)
-                bundle.herbItem = herbItem
+                const frame = herbFrameForNode(node)
+                actor.graphics.use(herbSprite(this.images.herbImage, frame))
+                bundle.herbFrame = frame
             } else {
                 actor.graphics.use(
                     new Rectangle({ width: 9, height: 7, color: Color.fromHex(colors[node.kind]) })
@@ -314,6 +315,10 @@ export class WorldSceneActors {
             actor.graphics.use(image.toSprite())
         }
     }
+}
+
+function herbSprite(image: ImageSource, frame: number): Sprite {
+    return new Sprite({ image, sourceView: herbFrameSource(frame) })
 }
 
 function chestSprite(image: ImageSource, state: WorldChestSnapshot['state']): Sprite {

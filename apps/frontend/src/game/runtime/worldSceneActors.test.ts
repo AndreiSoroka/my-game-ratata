@@ -1,4 +1,4 @@
-import type { AdventureResourceNode, ItemId, WorldChestSnapshot } from '@my-game-ratata/contracts'
+import type { AdventureResourceNode, WorldChestSnapshot } from '@my-game-ratata/contracts'
 import type { Actor, Engine, ImageSource } from 'excalibur'
 import { expect, it, vi } from 'vitest'
 
@@ -19,7 +19,9 @@ vi.mock('excalibur', () => ({
     Color: { White: 'white' },
     Font: class {},
     Label: class {},
-    Sprite: class {},
+    Sprite: class {
+        public constructor(public readonly options: unknown) {}
+    },
     vec: (x: number, y: number) => ({ x, y }),
 }))
 it('keeps authored barrel art without drawing a chest on top, both before and after inspection', () => {
@@ -28,7 +30,11 @@ it('keeps authored barrel art without drawing a chest on top, both before and af
         remove: vi.fn<(actor: unknown) => void>(),
     } as unknown as Engine
     const image = {} as ImageSource
-    const view = new WorldSceneActors(engine, new Map(), { chestImage: image, farmImage: image })
+    const view = new WorldSceneActors(engine, new Map(), {
+        chestImage: image,
+        farmImage: image,
+        herbImage: image,
+    })
     const barrel: WorldChestSnapshot = {
         id: 'barrel',
         kind: 'barrel',
@@ -54,14 +60,13 @@ it('keeps authored barrel art without drawing a chest on top, both before and af
 it('changes the herb sprite in place without adding a world label', () => {
     const add = vi.fn<(actor: Actor) => void>()
     const engine = { add } as unknown as Engine
-    const unknown = {} as ReturnType<ImageSource['toSprite']>
-    const magical = {} as ReturnType<ImageSource['toSprite']>
-    const images = new Map<ItemId, ImageSource>([
-        ['unknown_herb', { toSprite: () => unknown } as ImageSource],
-        ['magical_herb', { toSprite: () => magical } as ImageSource],
-    ])
     const image = {} as ImageSource
-    const view = new WorldSceneActors(engine, images, { chestImage: image, farmImage: image })
+    const herbImage = { path: '/game/assets/world/herbs.png' } as ImageSource
+    const view = new WorldSceneActors(engine, new Map(), {
+        chestImage: image,
+        farmImage: image,
+        herbImage,
+    })
     const herb: AdventureResourceNode = {
         id: 'plant-1',
         kind: 'herbs',
@@ -70,18 +75,32 @@ it('changes the herb sprite in place without adding a world label', () => {
         remaining: 1,
     }
 
-    view.update({ items: [], chests: [], adventure: { resourceNodes: [herb] } })
+    const update = (herbKind?: AdventureResourceNode['herbKind']) =>
+        view.update({
+            items: [],
+            chests: [],
+            adventure: { resourceNodes: [{ ...herb, herbKind }] },
+        })
+    update()
     const actor = add.mock.calls[0]![0]
-    expect(actor.addChild).not.toHaveBeenCalled()
-    expect(actor.graphics.use).toHaveBeenLastCalledWith(unknown)
-    view.update({
-        items: [],
-        chests: [],
-        adventure: { resourceNodes: [{ ...herb, herbKind: 'magical' }] },
-    })
+    const expectFrame = (index: number) =>
+        expect(actor.graphics.use).toHaveBeenNthCalledWith(index + 1, {
+            options: {
+                image: herbImage,
+                sourceView: { width: 16, height: 16, x: 16 * index, y: 0 },
+            },
+        })
+    expectFrame(0)
+    for (const [index, kind] of (
+        ['healing', 'poisonous', 'common', 'magical'] as const
+    ).entries()) {
+        update(kind)
+        expectFrame(index + 1)
+    }
+    update('magical')
+    expect(actor.graphics.use).toHaveBeenCalledTimes(5)
     expect(add).toHaveBeenCalledTimes(1)
     expect(actor.addChild).not.toHaveBeenCalled()
-    expect(actor.graphics.use).toHaveBeenLastCalledWith(magical)
 })
 
 it('moves a hitched cart between snapshots, blends turns, and parks it independently', () => {
@@ -92,7 +111,7 @@ it('moves a hitched cart between snapshots, blends turns, and parks it independe
     const view = new WorldSceneActors(
         engine,
         new Map(),
-        { chestImage: image, farmImage: image },
+        { chestImage: image, farmImage: image, herbImage: image },
         () => renderedCarrier
     )
     const cart: WorldChestSnapshot = {

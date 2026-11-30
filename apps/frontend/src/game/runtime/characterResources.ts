@@ -19,6 +19,7 @@ export interface CharacterResources {
     chestImage: ImageSource
     farmImage: ImageSource
     fireImage: ImageSource
+    herbImage: ImageSource
     itemImages: Map<ItemId, ImageSource>
     loader: DefaultLoader
     prayerAreaImages: PrayerAreaImages
@@ -35,6 +36,9 @@ export function createCharacterResources(): CharacterResources {
     const fireImage = new ImageSource('/game/assets/world/magic/fire-spells.png')
     const chestImage = new ImageSource('/game/map/assets/MysticWoods/objects/chest_01.png')
     const cartImage = new ImageSource('/game/assets/world/handcart.png', {
+        filtering: ImageFiltering.Pixel,
+    })
+    const herbImage = new ImageSource('/game/assets/world/herbs.png', {
         filtering: ImageFiltering.Pixel,
     })
     const bellImages: BellImages = {
@@ -79,6 +83,7 @@ export function createCharacterResources(): CharacterResources {
         chestImage,
         farmImage,
         fireImage,
+        herbImage,
         itemImages,
         loader: new EngineAssetLoader({
             loadables: [
@@ -88,6 +93,7 @@ export function createCharacterResources(): CharacterResources {
                 chestImage,
                 farmImage,
                 fireImage,
+                herbImage,
                 ...Object.values(bellImages.states),
                 ...bellImages.swing,
                 ...prayerAreaImages.values(),
