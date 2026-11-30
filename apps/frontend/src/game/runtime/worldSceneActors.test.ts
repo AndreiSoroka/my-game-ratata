@@ -18,15 +18,7 @@ vi.mock('excalibur', () => ({
     },
     Color: { White: 'white' },
     Font: class {},
-    Label: class {
-        public constructor(public options: { text: string }) {}
-        public get text() {
-            return this.options.text
-        }
-        public set text(value: string) {
-            this.options.text = value
-        }
-    },
+    Label: class {},
     Sprite: class {},
     vec: (x: number, y: number) => ({ x, y }),
 }))
@@ -56,7 +48,7 @@ it('keeps authored barrel art without drawing a chest on top, both before and af
     expect(engine.add).toHaveBeenCalledTimes(1)
 })
 
-it('changes the herb sprite and label in place for the trained observer', () => {
+it('changes the herb sprite in place without adding a world label', () => {
     const add = vi.fn<(actor: Actor) => void>()
     const engine = { add } as unknown as Engine
     const unknown = {} as ReturnType<ImageSource['toSprite']>
@@ -77,11 +69,10 @@ it('changes the herb sprite and label in place for the trained observer', () => 
 
     view.update([], [], [herb])
     const actor = add.mock.calls[0]![0]
-    const label = vi.mocked(actor.addChild).mock.calls[0]![0] as unknown as { text: string }
-    expect(label.text).toBe('Какая-то трава')
+    expect(actor.addChild).not.toHaveBeenCalled()
     expect(actor.graphics.use).toHaveBeenLastCalledWith(unknown)
     view.update([], [], [{ ...herb, herbKind: 'magical' }])
     expect(add).toHaveBeenCalledTimes(1)
-    expect(label.text).toBe('Магическая трава')
+    expect(actor.addChild).not.toHaveBeenCalled()
     expect(actor.graphics.use).toHaveBeenLastCalledWith(magical)
 })
