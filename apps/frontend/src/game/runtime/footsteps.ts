@@ -64,9 +64,11 @@ export class FootstepPlanner {
                     actor.position.y - listener.position.y
                 )
                 const noise = noiseMultiplier(actor)
-                const volume =
-                    footstepGain(distance, footstepHearingRadius * Math.sqrt(noise)) *
-                    Math.min(1.3, noise)
+                const radius =
+                    footstepHearingRadius *
+                    Math.sqrt(noise) *
+                    (actor.movement?.footstepRadiusMultiplier ?? 1)
+                const volume = footstepGain(distance, radius) * Math.min(1.3, noise)
                 if (volume < 0.005) return []
                 const stride = this.strides.get(actor.id)
                 return [

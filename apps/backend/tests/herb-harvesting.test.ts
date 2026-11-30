@@ -222,8 +222,10 @@ describe('automatic gathering', () => {
 })
 
 describe('herb poison', () => {
-    it('deals contact, refreshed acute and bag damage separately while retaining work', () => {
+    it('deals contact, acute and bag poison damage through armor while retaining work', () => {
         const actor = gatherer()
+        const chainmail = createItemInstance('chainmail')
+        actor.equipment.body = chainmail
         const interrupt = vi.fn()
         actor.interruptWork = interrupt
         const originalHp = actor.hp
@@ -252,6 +254,7 @@ describe('herb poison', () => {
         const before = actor.hp
         advanceHerbPoison(actor, 12100, 11000)
         expect(actor.hp).toBeCloseTo(before - 10)
+        expect(chainmail.durability).toBe(1000)
         expect(actor.snapshot(12100).herbPoison).toBeUndefined()
     })
 

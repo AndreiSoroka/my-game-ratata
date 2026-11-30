@@ -48,6 +48,20 @@ test('CityMarket blocks purchases when heating fuel runs out', async ({ page }) 
     await expect(market).toHaveScreenshot('city-market-heating-shortage-390.png')
 })
 
+test('CityMarket shows clothing effects alongside prices on a narrow screen', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 670 })
+    await page.goto(uiStoryUrl('entities-shops-citymarket--clothing'))
+    const market = page.getByRole('region', { name: 'Городской рынок' })
+    const buy = market.getByRole('tabpanel', { name: 'Купить' })
+    await expect(buy.locator('.market-row__effect')).toHaveCount(6)
+    const mail = buy.locator('.market-row').filter({ hasText: 'Кольчуга' })
+    await expect(mail.getByText(/\+4.*брони/u)).toBeVisible()
+    await expect(mail.getByRole('button', { name: /Купить/u })).toBeEnabled()
+    await readyUiStory(page)
+    await expectUiFits(market, 320)
+    await expect(market).toHaveScreenshot('city-market-clothing-320.png')
+})
+
 test('CityMarket shows the sellable stock separately from all items in the bag', async ({
     page,
 }) => {

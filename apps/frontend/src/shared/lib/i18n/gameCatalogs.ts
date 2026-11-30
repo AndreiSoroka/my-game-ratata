@@ -130,6 +130,11 @@ export const itemMessages = withAuthoredRussian(
         wood: 'Timber',
         slime_heart: 'Slime heart',
         boots: 'Old Boots',
+        warrior_boots: "Warrior's boots",
+        traveler_boots: "Traveler's boots",
+        padded_armor: 'Padded armor',
+        chainmail: 'Chainmail',
+        scout_jacket: "Scout's jacket",
         food: 'Apple',
         old_sword: 'Old Sword',
         simple_sword: 'Simple Sword',
@@ -140,7 +145,7 @@ export const itemMessages = withAuthoredRussian(
     (id) => russianItemNames[id] ?? ITEM_DEFINITIONS[id].name
 )
 
-type DescribedItemId = Exclude<ItemId, 'boots' | 'food' | 'old_sword' | 'simple_sword'>
+type DescribedItemId = Exclude<ItemId, 'food' | 'old_sword' | 'simple_sword'>
 export const itemDescriptions = withAuthoredRussian(
     {
         lich_heart: 'A heart sealed in ash. The bond lasts as long as it remains in its own chest.',
@@ -165,6 +170,12 @@ export const itemDescriptions = withAuthoredRussian(
         iron_ore: 'Ore for smelting iron in a furnace.',
         wood: 'A crafting material. Occupies a separate inventory slot.',
         slime_heart: 'A heart from a hostile slime. Bring three to Mira for the Bell of Memory.',
+        boots: 'Reduces how far your footsteps can be heard by 10%.',
+        warrior_boots: 'Adds 10 percentage points to dodge chance.',
+        traveler_boots: 'Increases movement speed by 5%.',
+        padded_armor: 'Adds 2 armor against physical damage.',
+        chainmail: 'Adds 4 armor against physical damage.',
+        scout_jacket: 'Adds 5 percentage points to dodge chance.',
         torch: 'Lights your path underground while equipped in the light slot.',
         lantern: 'Equip in the light slot. A lantern lights a wider area than a torch.',
         zombie_heart: 'Take the heart from the body within a minute to keep the Fat Zombie down.',

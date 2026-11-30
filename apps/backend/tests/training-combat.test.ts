@@ -58,6 +58,7 @@ describe('shared training target damage', () => {
         const f = trainingCombatFixture()
         const boots = createItemInstance('boots')
         f.dummy.equipment.boots = boots
+        f.dummy.equipment.body = createItemInstance('chainmail')
         const barrier = { remaining: 8, expiresAt: 5000, practiced: false }
         f.dummy.abilities.barrier = barrier
         const before = f.dummy.snapshot(1000)

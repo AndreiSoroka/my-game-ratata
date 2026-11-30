@@ -3,15 +3,14 @@ import {
     type CharacterSnapshot,
     type EquipmentSlotId,
     equipmentSlotIds,
+    isItemBroken,
     resolveCombatWeapon,
 } from '@my-game-ratata/contracts'
 import { computed } from 'vue'
 
-import { tGame, weaponName } from '@/shared/lib/i18n'
+import { clothingDescription, tGame, weaponName } from '@/shared/lib/i18n'
 import { itemAssetCatalog } from '@/shared/lib/item-assets'
-import { ItemSlot } from '@/shared/ui/common'
-import { UiButton } from '@/shared/ui/common'
-import { UiFrame } from '@/shared/ui/common'
+import { ItemSlot, UiButton, UiFrame } from '@/shared/ui/common'
 
 import { itemStackLabel } from '../model/itemLabels'
 import ItemCondition from './ItemCondition.vue'
@@ -28,7 +27,16 @@ const equipmentSlotLabels = {
     weapon: 'game.character.weaponSlot',
     boots: 'game.character.bootsSlot',
     light: 'game.character.lightSlot',
+    body: 'game.character.bodySlot',
 } as const
+const equipment = computed(() =>
+    equipmentSlotIds.map((slot) => {
+        const item = props.character.equipment[slot]
+        const effect = item && !isItemBroken(item) ? clothingDescription(item.itemId) : undefined
+        return { slot, item, effect }
+    })
+)
+
 function unequip(slot: EquipmentSlotId): void {
     if (props.character.equipment[slot] !== undefined) emit('unequip', slot)
 }
@@ -47,7 +55,7 @@ function unequip(slot: EquipmentSlotId): void {
         <div class="equipment-slots">
             <UiButton
                 size="small"
-                v-for="slot in equipmentSlotIds"
+                v-for="{ slot, item, effect } in equipment"
                 :key="slot"
                 class="equipment-slot"
                 :data-equipment-slot="slot"
@@ -63,19 +71,12 @@ function unequip(slot: EquipmentSlotId): void {
                 <span class="equipment-slot__label">{{ tGame(equipmentSlotLabels[slot]) }}</span>
                 <ItemSlot
                     class="equipment-slot__socket"
-                    :empty="!character.equipment[slot]"
-                    :src="
-                        character.equipment[slot] &&
-                        itemAssetCatalog[character.equipment[slot].itemId].src
-                    "
-                    :alt="character.equipment[slot] && itemStackLabel(character.equipment[slot])"
+                    :empty="!item"
+                    :src="item && itemAssetCatalog[item.itemId].src"
+                    :alt="item && itemStackLabel(item)"
                 >
                     <svg
-                        v-if="
-                            !character.equipment[slot] &&
-                            slot === 'weapon' &&
-                            fallbackWeapon.kind === 'knife'
-                        "
+                        v-if="!item && slot === 'weapon' && fallbackWeapon.kind === 'knife'"
                         viewBox="0 0 32 32"
                         width="32"
                         height="32"
@@ -97,7 +98,8 @@ function unequip(slot: EquipmentSlotId): void {
                         <path d="m10 17 7 7" stroke="#d4ba76" stroke-width="3" />
                     </svg>
                 </ItemSlot>
-                <ItemCondition v-if="character.equipment[slot]" :item="character.equipment[slot]" />
+                <small v-if="effect" class="equipment-slot__effect">{{ effect }}</small>
+                <ItemCondition v-if="item" :item="item" />
             </UiButton>
         </div>
     </section>
@@ -147,5 +149,12 @@ function unequip(slot: EquipmentSlotId): void {
 .equipment-slot__socket {
     --ui-item-slot-size: 38px;
     --ui-item-slot-image-size: 24px;
+}
+.equipment-slot__effect {
+    grid-column: 1 / -1;
+    font:
+        12px/1.4 system-ui,
+        sans-serif;
+    text-align: start;
 }
 </style>

@@ -1,12 +1,15 @@
+import { CLOTHING_ITEMS, clothingItemIds } from './clothing'
 import { HERB_ITEM_DEFINITIONS } from './herbs'
 import type { ItemInstanceSnapshot } from './index'
 import { PORTABLE_LIGHT_ITEMS } from './portableLights'
 import { TROPHY_ITEM_DEFINITIONS } from './questTrophies'
 
+export { CLOTHING_ITEMS, clothingItemIds } from './clothing'
+
 export const INVENTORY_CAPACITY = 50
 
 export const itemIds = [
-    'boots',
+    ...clothingItemIds,
     'food',
     'old_sword',
     'simple_sword',
@@ -44,7 +47,7 @@ export function isConcreteItemId(
     return typeof value === 'string' && concreteItemIds.has(value)
 }
 
-export const equipmentSlotIds = ['weapon', 'boots', 'light'] as const
+export const equipmentSlotIds = ['weapon', 'boots', 'light', 'body'] as const
 export type EquipmentSlotId = (typeof equipmentSlotIds)[number]
 
 export type InventoryActionKind = 'drop' | 'eat' | 'equip' | 'stash'
@@ -57,7 +60,10 @@ export interface ItemWeaponStats {
 }
 
 export interface ItemStatBonuses {
+    armor?: number
     dodgeChance?: number
+    footstepRadiusMultiplier?: number
+    moveSpeedMultiplier?: number
 }
 
 interface GatheringCapability {
@@ -91,6 +97,7 @@ export interface ItemDefinition {
 }
 
 export const ITEM_DEFINITIONS: Record<ItemId, ItemDefinition> = {
+    ...CLOTHING_ITEMS,
     ...HERB_ITEM_DEFINITIONS,
     ...PORTABLE_LIGHT_ITEMS,
     ...TROPHY_ITEM_DEFINITIONS,
@@ -203,18 +210,6 @@ export const ITEM_DEFINITIONS: Record<ItemId, ItemDefinition> = {
         maxStack: 1,
         description: 'Заготовка для ремесла. Занимает отдельную ячейку.',
     },
-    boots: {
-        equipmentSlots: ['boots'],
-        id: 'boots',
-        name: 'Old Boots',
-        price: 18,
-        maxDurability: 1000,
-        fullRepairPrice: 8,
-        durabilityWear: { walkPixels: 960, hit: 1 },
-        statBonuses: {
-            dodgeChance: 0.08,
-        },
-    },
     food: {
         healHp: 10,
         id: 'food',
@@ -266,6 +261,12 @@ export function itemDurability(item: ItemCondition): number | undefined {
 
 export function isItemBroken(item: ItemCondition): boolean {
     return itemDurability(item) === 0
+}
+
+export function itemStatBonuses(item?: ItemCondition) {
+    return item === undefined || isItemBroken(item)
+        ? undefined
+        : ITEM_DEFINITIONS[item.itemId].statBonuses
 }
 
 /** Full restoration quote; payment and service access remain server-authoritative. */

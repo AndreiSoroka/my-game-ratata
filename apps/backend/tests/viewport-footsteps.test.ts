@@ -8,22 +8,23 @@ import { expect, it } from 'vitest'
 
 import { GameCharacter } from '../src/game/character'
 import { createCharacterSnapshot } from '../src/game/characterSnapshot'
+import { createItemInstance } from '../src/game/inventory'
 import { viewportFootsteps } from '../src/game/viewportFootsteps'
 import { projectViewport } from '../src/game/viewportProjection'
 
-function character(id: string, x: number): CharacterSnapshot {
-    return createCharacterSnapshot(
-        new GameCharacter({
-            id,
-            nickname: id,
-            locationId: 'map-2-2',
-            archetype: 'human',
-            controllerKind: 'network_player',
-            spawnPosition: { x, y: 150 },
-        }),
-        1000,
-        false
-    )
+function character(id: string, x: number, quiet = false): CharacterSnapshot {
+    const actor = new GameCharacter({
+        id,
+        nickname: id,
+        locationId: 'map-2-2',
+        archetype: 'human',
+        controllerKind: 'network_player',
+        spawnPosition: { x, y: 150 },
+    })
+    if (quiet) {
+        actor.equipment.boots = createItemInstance('boots')
+    }
+    return createCharacterSnapshot(actor, 1000, false)
 }
 
 it('uses the same audible gait radii without restoring offscreen character details', () => {
@@ -67,6 +68,20 @@ it('keeps visible actors unique and requires a living authorized listener', () =
     expect(viewportFootsteps([walker], [], 'self')).toEqual([])
     self.alive = false
     expect(viewportFootsteps([self, walker], [self], 'self')).toEqual([])
+})
+
+it('culls quieter offscreen sources outside their reduced audio range', () => {
+    const self = character('self', 150)
+    const regular = character('regular', 368)
+    const muted = character('muted', 368, true)
+    const audible = character('audible', 365, true)
+    const sources = viewportFootsteps(
+        [self, regular, muted, audible],
+        [self],
+        'self'
+    )
+    expect(sources.map(({ id }) => id)).toEqual(['regular', 'audible'])
+    expect(sources[1]?.movement?.footstepRadiusMultiplier).toBe(0.9)
 })
 
 it('adds compact authorized audio and expanded bounds to a cropped view', () => {

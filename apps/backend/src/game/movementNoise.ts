@@ -1,5 +1,6 @@
 import {
     type GroundSurface,
+    itemStatBonuses,
     MOVEMENT_RULES,
     SURFACE_NOISE_MULTIPLIERS,
     type Vector2,
@@ -15,6 +16,7 @@ export interface MovementNoise {
     position: Vector2
     emittedAt: number
     radius: number
+    footstepRadiusMultiplier?: number
     surface: GroundSurface
 }
 
@@ -43,6 +45,9 @@ export function movementNoise(
     state.stepDistance %= MOVEMENT_RULES.stepDistance
     state.lastStepAt = now
     const surface = navigation.surfaceAt(character.position)
+    const footstepRadiusMultiplier = itemStatBonuses(
+        character.equipment.boots
+    )?.footstepRadiusMultiplier
     return {
         actorId: character.id,
         locationId: character.locationId,
@@ -52,6 +57,9 @@ export function movementNoise(
             MOVEMENT_RULES.walkingNoiseRadius *
             SURFACE_NOISE_MULTIPLIERS[surface] *
             noiseMultiplier(character, dashing),
+        ...(footstepRadiusMultiplier === undefined
+            ? {}
+            : { footstepRadiusMultiplier }),
         surface,
     }
 }

@@ -148,7 +148,8 @@ function recordPlayerFootstep(
     const navigation = room.navigationFor(listener)
     const radius =
         MOVEMENT_RULES.playerFootstepHearingRadius *
-        Math.sqrt(noise.radius / MOVEMENT_RULES.walkingNoiseRadius)
+        Math.sqrt(noise.radius / MOVEMENT_RULES.walkingNoiseRadius) *
+        (noise.footstepRadiusMultiplier ?? 1)
     const range = distance(listener.position, noise.position)
     if (
         range > radius ||
@@ -259,6 +260,7 @@ function canHear(
     return (
         distance(listener.position, noise.position) <=
         noise.radius *
+            (noise.footstepRadiusMultiplier ?? 1) *
             occlusionMultiplier(listener, noise, room.navigationFor(listener)) *
             (kind === 'movement'
                 ? undeadHearingMultiplier(listener, source)

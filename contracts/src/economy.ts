@@ -1,4 +1,4 @@
-import type { ItemId } from './inventory'
+import { clothingItemIds, type ItemId } from './inventory'
 
 export const marketItemIds = [
     'wood',
@@ -13,7 +13,7 @@ export const marketItemIds = [
     'food',
     'sapling',
     'simple_sword',
-    'boots',
+    ...clothingItemIds,
     'axe',
     'stone_axe',
     'pickaxe',

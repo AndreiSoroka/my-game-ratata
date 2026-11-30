@@ -5,6 +5,7 @@ import {
     DISCLOSED_AUTHORED_TEXT_KEY,
     type GameLocale,
     type HeroClass,
+    ITEM_DEFINITIONS,
     type ItemId,
     type LocalizedMessage,
     NPC_ENGLISH_NAMES,
@@ -144,6 +145,11 @@ export const backgroundName = (id: HeroClass) => tGame(`game.background.${id}`)
 export const backgroundDescription = (id: HeroClass) => tGame(`game.backgroundDescription.${id}`)
 export const itemName = (id: ItemId) => tGame(`game.item.${id}`)
 export const itemDescription = (id: ItemId) => tLocalized({ key: `game.itemDescription.${id}` }, '')
+export function clothingDescription(id: ItemId): string | undefined {
+    const slots = ITEM_DEFINITIONS[id].equipmentSlots
+    if (slots?.includes('boots') || slots?.includes('body')) return itemDescription(id)
+}
+
 export const locationName = (id: string, fallback = id) =>
     tLocalized({ key: `game.location.${id}` }, fallback)
 export const characterName = (id: string, fallback = id) =>

@@ -13,7 +13,9 @@ const meta = {
             archetype: 'human',
             equipment: {
                 weapon: { instanceId: 'axe', itemId: 'axe', durability: 700 },
+                boots: { instanceId: 'warrior-boots', itemId: 'warrior_boots' },
                 light: { instanceId: 'lantern', itemId: 'lantern' },
+                body: { instanceId: 'chainmail', itemId: 'chainmail' },
             },
         },
     },

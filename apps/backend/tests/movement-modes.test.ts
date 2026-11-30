@@ -7,6 +7,7 @@ import {
 } from '../src/game/agentDecisions'
 import { GameCharacter } from '../src/game/character'
 import { CompanionService } from '../src/game/companions'
+import { createItemInstance, equipInventoryItem } from '../src/game/inventory'
 import { parseClientMessage } from '../src/game/messages'
 import { advanceCharacter } from '../src/game/movement'
 import { handleMovementCommand } from '../src/game/movementActions'
@@ -61,6 +62,59 @@ function agentWorld(character: GameCharacter, map: NavigationService) {
         requestAttack: () => undefined,
     }
 }
+
+describe('movement equipment', () => {
+    it.each(['walking', 'sneaking', 'path', 'dash'] as const)(
+        'uses equipped traveler boots for %s and the character stats',
+        (mode) => {
+            const character = actor()
+            const map = navigation()
+            const boots = createItemInstance('traveler_boots')
+            const baseSpeed = character.config.moveSpeed
+            character.inventory.push(boots)
+            expect(character.snapshot(1000).stats.moveSpeed).toBe(baseSpeed)
+            equipInventoryItem(
+                character.inventory,
+                character.equipment,
+                boots.instanceId
+            )
+            expect(character.snapshot(1000).stats.moveSpeed).toBeCloseTo(
+                baseSpeed * 1.05
+            )
+
+            let distance = baseSpeed * 1.05
+            if (mode === 'path') {
+                character.setPath([{ x: 500, y: 200 }])
+            } else {
+                character.setMoveInput({ x: 1, y: 0 })
+            }
+            if (mode === 'sneaking') {
+                handleMovementCommand(
+                    character,
+                    { type: 'movement_mode', mode },
+                    1000
+                )
+                distance *= MOVEMENT_RULES.sneakSpeedMultiplier
+            }
+            if (mode === 'dash') {
+                expect(
+                    handleMovementCommand(character, { type: 'dash' }, 1000)
+                ).toHaveLength(1)
+                distance *=
+                    MOVEMENT_RULES.dashSpeedMultiplier *
+                    (MOVEMENT_RULES.dashDurationMs / 1000)
+            }
+            const duration =
+                mode === 'dash' ? MOVEMENT_RULES.dashDurationMs : 1000
+            for (let elapsed = 50; elapsed <= duration; elapsed += 50) {
+                advance(character, map, 1000 + elapsed, 50)
+            }
+            expect(character.position.x).toBeCloseTo(200 + distance)
+            boots.durability = 0
+            expect(character.snapshot(2000).stats.moveSpeed).toBe(baseSpeed)
+        }
+    )
+})
 
 describe('authoritative movement modes', () => {
     it.each(['network_player', 'scripted'] as const)(

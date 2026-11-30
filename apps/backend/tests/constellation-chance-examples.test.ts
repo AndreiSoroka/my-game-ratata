@@ -56,7 +56,7 @@ describe('debug chance examples agree with authoritative rules', () => {
         const actor = abilityHero('vanguard')
         const attacker = abilityHero('cleric')
         actor.config.combat.dodgeChance = 0.05
-        actor.equipment.boots = createItemInstance('boots')
+        actor.equipment.boots = createItemInstance('warrior_boots')
         actor.equipment.weapon = createItemInstance('old_sword')
         actor.progression.constellations.opened.add('blade.dodge')
         const probe = (sample: number) => {
@@ -69,7 +69,7 @@ describe('debug chance examples agree with authoritative rules', () => {
                 () => sample
             )
         }
-        const dodge = 0.05 + 0.08 + 0.05
+        const dodge = 0.05 + 0.1 + 0.05
         const parry = 0.1
         expect(probe(dodge - 1e-8).outcome).toBe('dodge')
         expect(actor.energy).toBe(95)
@@ -79,8 +79,8 @@ describe('debug chance examples agree with authoritative rules', () => {
         expect(probe(dodge + parry).outcome).toBe('hit')
         expect(actor.energy).toBe(100)
         actor.equipment.weapon.durability = 0
-        expect(probe(0.05 + 0.08 - 1e-8).outcome).toBe('dodge')
-        expect(probe(0.05 + 0.08).outcome).toBe('hit')
+        expect(probe(0.05 + 0.1 - 1e-8).outcome).toBe('dodge')
+        expect(probe(0.05 + 0.1).outcome).toBe('hit')
         actor.equipment.boots.durability = 0
         expect(probe(0.05).outcome).toBe('hit')
     })

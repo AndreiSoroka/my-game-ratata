@@ -1,6 +1,7 @@
 import {
     type CharacterMovementSnapshot,
     type GameEventPayload,
+    itemStatBonuses,
     MOVEMENT_RULES,
     type MovementClientMessage,
     type MovementMode,
@@ -103,8 +104,14 @@ export function snapshotMovement(
     now: number
 ): CharacterMovementSnapshot {
     const discontinuity = positionDiscontinuity(character)
+    const footstepRadiusMultiplier = itemStatBonuses(
+        character.equipment.boots
+    )?.footstepRadiusMultiplier
     return {
         mode: character.movement.mode,
+        ...(footstepRadiusMultiplier === undefined
+            ? {}
+            : { footstepRadiusMultiplier }),
         ...(discontinuity === undefined
             ? {}
             : { positionDiscontinuity: discontinuity }),

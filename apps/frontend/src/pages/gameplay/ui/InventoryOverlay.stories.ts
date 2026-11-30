@@ -18,7 +18,9 @@ function character(equipped = false) {
         equipment: equipped
             ? {
                   weapon: { instanceId: 'axe', itemId: 'axe', durability: 700 },
+                  boots: { instanceId: 'traveler-boots', itemId: 'traveler_boots' },
                   light: { instanceId: 'lantern', itemId: 'lantern' },
+                  body: { instanceId: 'padded-armor', itemId: 'padded_armor' },
               }
             : {},
     })

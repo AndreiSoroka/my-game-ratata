@@ -41,6 +41,7 @@ export interface CharacterMovementSnapshot {
     /** Changes when a forced movement interrupts ordinary position blending. */
     positionDiscontinuity?: number
     mode: MovementMode
+    footstepRadiusMultiplier?: number
     dashCooldownMsLeft: number
     roadPrayerDashDiscountMsLeft?: number
     dashing: boolean

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { resolveCharacterDamage } from '../src/game/abilityDamage'
 import { resolveCharacterStats } from '../src/game/characterStats'
 import { attemptAttack, resolvePendingAttackHit } from '../src/game/combat'
-import { createItemInstance } from '../src/game/inventory'
+import { createItemInstance, equipInventoryItem } from '../src/game/inventory'
 import { hasEquippedSword } from '../src/game/skillProgression'
 import { WorldInventory } from '../src/game/worldInventory'
 import { abilityContext, abilityHero } from './abilityTestHelpers'
@@ -103,13 +103,36 @@ describe('clothing damage and death loot', () => {
         expect(boots.durability).toBe(999)
     })
 
-    it('excludes broken clothing bonuses without affecting unbroken equipment', () => {
-        const { target, boots } = encounter()
+    it('stacks dodge from separate slots and ignores items in the bag or broken', () => {
+        const { target } = encounter()
+        const warriorBoots = createItemInstance('warrior_boots')
+        const jacket = createItemInstance('scout_jacket')
+        target.inventory.push(warriorBoots, jacket)
         const base = target.config.combat.dodgeChance
         expect(
             resolveCharacterStats(target.config, target.equipment).dodgeChance
-        ).toBeCloseTo(base + 0.08)
-        boots.durability = 0
+        ).toBe(base)
+        equipInventoryItem(
+            target.inventory,
+            target.equipment,
+            warriorBoots.instanceId
+        )
+        equipInventoryItem(
+            target.inventory,
+            target.equipment,
+            jacket.instanceId
+        )
+        expect(target.equipment.boots).toBe(warriorBoots)
+        expect(target.equipment.body).toBe(jacket)
+        expect(target.inventory.map((item) => item.itemId)).toEqual(['boots'])
+        expect(
+            resolveCharacterStats(target.config, target.equipment).dodgeChance
+        ).toBeCloseTo(base + 0.1 + 0.05)
+        warriorBoots.durability = 0
+        expect(
+            resolveCharacterStats(target.config, target.equipment).dodgeChance
+        ).toBeCloseTo(base + 0.05)
+        jacket.durability = 0
         expect(
             resolveCharacterStats(target.config, target.equipment).dodgeChance
         ).toBe(base)
@@ -150,6 +173,78 @@ describe('clothing damage and death loot', () => {
             actor.inventory.find((item) => item.instanceId === boots.instanceId)
         ).toMatchObject({ durability: 59, wearDistance: 123 })
     })
+})
+
+describe('body armor', () => {
+    it.each([
+        ['padded_armor', 8],
+        ['chainmail', 6],
+    ] as const)(
+        'applies %s after rounding and loses protection once broken',
+        (itemId, hpDamage) => {
+            const { actor, target } = encounter()
+            const body = createItemInstance(itemId)
+            body.durability = 1
+            target.equipment.body = body
+            const input = {
+                actor,
+                target,
+                amount: 10.4,
+                roundFinal: true,
+                now: 1000,
+                damageKind: 'physical' as const,
+                respawnDelayMs: 15_000,
+            }
+            expect(resolveCharacterDamage(input).hpDamage).toBe(hpDamage)
+            expect(body.durability).toBe(0)
+            expect(resolveCharacterDamage(input).hpDamage).toBe(10)
+        }
+    )
+
+    it('reduces damage before a barrier and leaves at least one damage on an unabsorbed hit', () => {
+        const { actor, target } = encounter()
+        const body = createItemInstance('chainmail')
+        target.equipment.body = body
+        target.mana = 20
+        target.abilities.barrier = { expiresAt: 5000, practiced: false }
+        const input = {
+            actor,
+            target,
+            amount: 10,
+            now: 1000,
+            damageKind: 'physical' as const,
+            respawnDelayMs: 15_000,
+        }
+        expect(resolveCharacterDamage(input)).toMatchObject({
+            absorbed: 6,
+            hpDamage: 0,
+        })
+        expect(body.durability).toBe(1000)
+        target.abilities.barrier = null
+        expect(resolveCharacterDamage({ ...input, amount: 2 }).hpDamage).toBe(1)
+        expect(body.durability).toBe(999)
+    })
+
+    it.each(['arcane', 'holy', 'unholy'] as const)(
+        'does not reduce %s damage',
+        (damageKind) => {
+            const actor = abilityHero('cleric')
+            const target = abilityHero('vanguard')
+            const body = createItemInstance('chainmail')
+            target.equipment.body = body
+            expect(
+                resolveCharacterDamage({
+                    actor,
+                    target,
+                    amount: 10,
+                    now: 1000,
+                    damageKind,
+                    respawnDelayMs: 15_000,
+                }).hpDamage
+            ).toBe(10)
+            expect(body.durability).toBe(999)
+        }
+    )
 })
 
 function encounter(

@@ -4,7 +4,7 @@ import type {
     DamageKind,
     GameEventPayload,
 } from '@my-game-ratata/contracts'
-import { MASTERY_REWARDS } from '@my-game-ratata/contracts'
+import { itemStatBonuses, MASTERY_REWARDS } from '@my-game-ratata/contracts'
 
 import { activeBarrier } from './abilityState'
 import type { GameCharacter } from './character'
@@ -123,21 +123,24 @@ function scaleIncomingDamage(
         ? undeadDamageMultiplier(actor, target, damageKind, now) *
           graveLoanDamageMultiplier(target, damageKind, now)
         : 1
-    const resistance =
-        damageKind === 'physical'
-            ? fatZombieBonuses(target).physicalResistance
-            : 0
-    const amount =
+    const physical = damageKind === 'physical'
+    const resistance = physical
+        ? fatZombieBonuses(target).physicalResistance
+        : 0
+    const scaled =
         input.amount *
         auraEffects.damageTakenMultiplier *
         undeadMultiplier *
         (1 - resistance)
+    const amount =
+        input.roundFinal === true ? Math.max(1, Math.round(scaled)) : scaled
+    const armor =
+        physical && target.trainingTarget === undefined
+            ? (itemStatBonuses(target.equipment.body)?.armor ?? 0)
+            : 0
     return {
         ...input,
-        amount:
-            input.roundFinal === true
-                ? Math.max(1, Math.round(amount))
-                : amount,
+        amount: armor > 0 && amount > 0 ? Math.max(1, amount - armor) : amount,
     }
 }
 

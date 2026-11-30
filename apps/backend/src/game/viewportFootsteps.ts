@@ -19,7 +19,8 @@ export function viewportFootsteps(
         .filter((character) => {
             const radius =
                 MOVEMENT_RULES.playerFootstepHearingRadius *
-                Math.sqrt(noiseMultiplier(character))
+                Math.sqrt(noiseMultiplier(character)) *
+                (character.movement?.footstepRadiusMultiplier ?? 1)
             return (
                 !rendered.has(character.id) &&
                 character.alive &&

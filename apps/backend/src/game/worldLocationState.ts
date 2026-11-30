@@ -25,10 +25,16 @@ export function createLocationState(
     wallet: CorpseWallet | undefined,
     maps: WorldMaps | undefined
 ): LocationState {
-    const { id } = definition
+    const { id, biome } = definition
     const navigation = navigationForLocation(definition, center, maps)
     const definitions = maps?.secretDefinitions(id)
-    const inventory = new WorldInventory(navigation, id, wallet)
+    const inventory = new WorldInventory(
+        navigation,
+        id,
+        wallet,
+        undefined,
+        biome === 'dungeon'
+    )
     return {
         description: {
             ...definition,

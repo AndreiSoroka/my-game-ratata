@@ -1,4 +1,6 @@
 import {
+    CLOTHING_ITEMS,
+    clothingItemIds,
     type ItemId,
     type MarketItemId,
     PORTABLE_LIGHT_ITEMS,
@@ -59,13 +61,14 @@ export const CITY_COMMODITIES: readonly CityCommodityDefinition[] = [
         consumption: 0,
         fixedPrice: true,
     },
-    {
-        itemId: 'boots',
-        basePrice: 18,
+    ...clothingItemIds.map((itemId) => ({
+        itemId,
+        basePrice: CLOTHING_ITEMS[itemId].price,
         target: 6,
         consumption: 0,
         fixedPrice: true,
-    },
+        ...(itemId === 'boots' ? {} : { replenishment: 1 }),
+    })),
     {
         itemId: 'axe',
         basePrice: 25,

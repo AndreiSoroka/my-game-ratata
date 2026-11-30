@@ -1,7 +1,10 @@
 import { expect, test } from '@playwright/test'
 
 for (const width of [1280, 390, 320]) {
-    for (const state of ['user-inventory', 'equipment']) {
+    for (const { state, equipped } of [
+        { state: 'user-inventory', equipped: 0 },
+        { state: 'equipment', equipped: 1 },
+    ]) {
         test(`production inventory ${state} at ${width}px`, async ({ page }) => {
             await page.setViewportSize({ width, height: 844 })
             await page.goto(
@@ -12,6 +15,11 @@ for (const width of [1280, 390, 320]) {
                 exact: true,
             })
             await expect(dialog).toBeVisible()
+            const body = dialog.locator('[data-equipment-slot="body"]')
+            await expect(body).toBeVisible()
+            await expect(body.getByRole('img', { name: 'Стёганка' })).toHaveCount(equipped)
+            await expect(body.getByText(/\+2.*брони/u)).toHaveCount(equipped)
+            await expect(body.getByRole('meter')).toHaveCount(equipped)
             const slots = dialog.locator('.inventory-slot')
             await expect(slots).toHaveCount(50)
             await slots.first().focus()

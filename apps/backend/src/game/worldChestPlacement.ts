@@ -1,4 +1,8 @@
-import { containerBounds, FARM_SUPPLY_CHESTS } from '@my-game-ratata/contracts'
+import {
+    type AuthoredContainerDefinition,
+    containerBounds,
+    FARM_SUPPLY_CHESTS,
+} from '@my-game-ratata/contracts'
 
 import { createItemInstance } from './inventory'
 import type { NavigationService } from './navigation'
@@ -13,7 +17,8 @@ import {
 export function createWorldChests(
     navigation: NavigationService,
     locationId = navigation.grid.id,
-    random: () => number = Math.random
+    random: () => number = Math.random,
+    dungeon = false
 ): Map<string, WorldChest> {
     const { chests, cartAreas } = initialCartStorage(navigation, locationId)
     const authoredContainers = navigation.grid.containers ?? []
@@ -54,7 +59,11 @@ export function createWorldChests(
         const position = navigation.tileToWorld(tile)
         occupied.push(containerBounds(position))
         chests.set(id, {
-            contents: generateChestContents(large && index === 0, random),
+            contents: generateChestContents(
+                large && index === 0,
+                random,
+                dungeon
+            ),
             id,
             opened: false,
             position,
@@ -68,7 +77,15 @@ export function createWorldChests(
             opened: false,
         })
     }
-    for (const definition of authoredContainers) {
+    addAuthoredChests(chests, authoredContainers)
+    return chests
+}
+
+function addAuthoredChests(
+    chests: Map<string, WorldChest>,
+    containers: readonly AuthoredContainerDefinition[]
+): void {
+    for (const definition of containers) {
         const { bounds, contents, ...metadata } = definition
         if (chests.has(definition.id)) {
             throw new Error(`Duplicate container: ${definition.id}`)
@@ -88,7 +105,6 @@ export function createWorldChests(
             opened: false,
         })
     }
-    return chests
 }
 
 function chestPassageClearanceCells(

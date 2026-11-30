@@ -9,6 +9,7 @@ import {
     isArrowAbility,
     isBladeAbility,
     isFireSpell,
+    itemStatBonuses,
     MAGIC_ABILITY_RULES,
     MOVEMENT_RULES,
     resolveBladeTechnique,
@@ -185,7 +186,8 @@ export function effectiveAttackEnergyCost(actor: GameCharacter): number {
 export function effectiveMoveSpeed(actor: GameCharacter): number {
     return (
         (actor.config.moveSpeed + fatZombieBonuses(actor).moveSpeed) *
-        constellationMoveSpeedMultiplier(activeConstellationStars(actor))
+        constellationMoveSpeedMultiplier(activeConstellationStars(actor)) *
+        (itemStatBonuses(actor.equipment.boots)?.moveSpeedMultiplier ?? 1)
     )
 }
 

@@ -379,10 +379,20 @@ it('repairs equipment and inventory together atomically; no coins or condition c
         smith = character('npc_smith_1', true)
     equipDirect(actor.equipment, createItemInstance('boots'))
     required(actor.equipment.boots).durability = 0
+    const chainmail = createItemInstance('chainmail')
+    equipDirect(actor.equipment, chainmail)
+    chainmail.durability = 0
     actor.inventory.push(createItemInstance('simple_sword'))
     required(actor.inventory[0]).durability = 0
     service.grantGoldOnce(actor.id, 100, 'seed')
     const quote = repairSnapshot(actor)
+    expect(quote.items).toContainEqual(
+        expect.objectContaining({
+            itemId: 'chainmail',
+            equipped: true,
+            price: 8,
+        })
+    )
     const message = {
         type: 'repair_items' as const,
         npcId: smith.id,
@@ -394,6 +404,7 @@ it('repairs equipment and inventory together atomically; no coins or condition c
         service.handleResult(actor, message, [smith], grid(), 0).accepted
     ).toBe(false)
     expect(required(actor.equipment.boots).durability).toBe(0)
+    expect(chainmail.durability).toBe(0)
     expect(required(actor.inventory[0]).durability).toBe(0)
     expect(service.snapshot(actor.id).gold).toBe(100)
     expect(
@@ -405,6 +416,7 @@ it('repairs equipment and inventory together atomically; no coins or condition c
             0
         ).accepted
     ).toBe(true)
+    expect(chainmail.durability).toBe(1000)
     expect(repairSnapshot(actor).total).toBe(0)
 })
 

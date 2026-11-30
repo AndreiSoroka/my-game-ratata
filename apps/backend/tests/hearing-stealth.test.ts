@@ -16,6 +16,7 @@ import {
     lastHeardPoint,
     recordMovementNoise,
 } from '../src/game/hearing'
+import { createItemInstance } from '../src/game/inventory'
 import { advanceCharacter } from '../src/game/movement'
 import { handleMovementCommand } from '../src/game/movementActions'
 import type { MovementNoise } from '../src/game/movementNoise'
@@ -135,19 +136,34 @@ describe('authoritative footsteps and hearing', () => {
         expect(lastHeardPoint(listener, room, 2_000)).toBeUndefined()
         expect(room.findVisibleTarget(listener, 112)).toBeUndefined()
     })
-    it('attenuates obstacles and distinguishes soft ground from a loud stone path', () => {
-        for (const surface of ['grass', 'stone'] as const) {
+    it.each([
+        ['grass', 'in bag', false],
+        ['stone', 'in bag', true],
+        ['stone', 'equipped', false],
+        ['stone', 'broken', true],
+    ] as const)(
+        'applies surface, obstacles and intact worn boots to hearing (%s, %s)',
+        (surface, condition, hears) => {
             const { source, listener, navigation, room, step } =
                 dashing(surface)
+            const boots = createItemInstance('boots')
+            if (condition === 'in bag') {
+                source.inventory.push(boots)
+            } else {
+                source.equipment.boots = boots
+                if (condition === 'broken') {
+                    boots.durability = 0
+                }
+            }
             source.position.x = 407.6
             navigation.grid.solid[12 * 50 + 16] = true
             step(1_200, 200)
             expect(room.findVisibleTarget(listener, 112)).toBeUndefined()
             expect(lastHeardPoint(listener, room, 1_200) !== undefined).toBe(
-                surface === 'stone'
+                hears
             )
         }
-    })
+    )
     it('emits no idle, blocked, dead, offline, stunned or action-locked footsteps', () => {
         for (const reason of [
             'idle',
@@ -443,10 +459,12 @@ describe('heard player footsteps', () => {
     it('creates a short anonymous marker from real movement only for the player who hears a hidden step', () => {
         const { source, navigation, room, characters, step, noises } =
             moving('sneaking')
+        source.equipment.boots = createItemInstance('boots')
         source.position.x = 150
         const nearby = character('nearby', { x: 200, y: 200 })
         const inSight = character('in-sight', nearby.position)
-        const outOfRange = character('out-of-range', { x: 300, y: 200 })
+        // This listener is 94.2 pixels from the step, outside the boots' 91.6-pixel radius.
+        const outOfRange = character('out-of-range', { x: 228, y: 200 })
         const elsewhere = character('elsewhere', nearby.position)
         elsewhere.locationId = 'map-2-2'
         nearby.facing = 'right'

@@ -1,4 +1,11 @@
-import type { AdventureSnapshot, MarketSide, MarketSnapshot } from '@my-game-ratata/contracts'
+import {
+    type AdventureSnapshot,
+    CLOTHING_ITEMS,
+    clothingItemIds,
+    type MarketSide,
+    type MarketSnapshot,
+    quoteMarketTrade,
+} from '@my-game-ratata/contracts'
 import type { Meta, StoryObj } from '@storybook/web-components-vite'
 import { fn } from 'storybook/test'
 
@@ -71,6 +78,35 @@ export const Default: Story = {}
 export const Blocked: Story = { args: { blocked: true } }
 
 export const CityStock: Story = { args: { market: cityMarketExample, gold: 40 } }
+
+export const Clothing: Story = {
+    args: {
+        gold: 40,
+        market: {
+            ...cityMarketExample,
+            rows: clothingItemIds.map((itemId) => {
+                const definition = CLOTHING_ITEMS[itemId]
+                const row = {
+                    itemId,
+                    label: definition.name,
+                    stock: 3,
+                    target: 3,
+                    capacity: 6,
+                    basePrice: definition.price,
+                    fixedPrice: true,
+                    consumptionPer10Minutes: 0,
+                    deliveredLast10Minutes: 0,
+                    consumedLast10Minutes: 0,
+                }
+                return {
+                    ...row,
+                    buyPrice: quoteMarketTrade(row, 'buy', 1),
+                    sellPrice: quoteMarketTrade(row, 'sell', 1),
+                }
+            }),
+        },
+    },
+}
 
 export const HeatingShortage: Story = { args: { market: heatingMarketExample(0), gold: 40 } }
 

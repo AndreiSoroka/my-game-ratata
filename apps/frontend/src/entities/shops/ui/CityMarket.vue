@@ -8,7 +8,7 @@ import {
 } from '@my-game-ratata/contracts'
 import { computed, useId, useTemplateRef, watch } from 'vue'
 
-import { itemName, tGame } from '@/shared/lib/i18n'
+import { clothingDescription, itemName, tGame } from '@/shared/lib/i18n'
 import { navigationDirection } from '@/shared/lib/input'
 import { itemAssetCatalog } from '@/shared/lib/item-assets'
 import {
@@ -43,6 +43,9 @@ const { side, quantity, quantityValid, quotedRows, canTrade, selectTrade } = cre
     () => props.gold,
     () => props.blocked,
     () => props.inventory
+)
+const clothingEffects = computed(() =>
+    Object.fromEntries(props.market.rows.map(({ itemId }) => [itemId, clothingDescription(itemId)]))
 )
 watch(
     [() => props.initialSide, availableSides],
@@ -161,6 +164,11 @@ function trade(row: MarketRow, expectedTotal: number | null): void {
                         <ItemSlot size="compact" :src="itemAssetCatalog[row.itemId].src" />
                         <span>
                             <strong>{{ itemName(row.itemId) }}</strong>
+                            <small
+                                v-if="side === 'buy' && clothingEffects[row.itemId]"
+                                class="market-row__effect"
+                                >{{ clothingEffects[row.itemId] }}</small
+                            >
                             <small :class="{ 'market-row__empty-stock': row.stock === 0 }"
                                 >{{ tGame('game.trade.inStock') }} {{ row.stock }}&nbsp;/&nbsp;{{
                                     row.capacity

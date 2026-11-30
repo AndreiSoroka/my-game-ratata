@@ -151,6 +151,28 @@ describe('walking bouts', () => {
 })
 
 describe('movement noise presentation', () => {
+    it('uses the server-projected range of an individual footstep source', () => {
+        const planner = new FootstepPlanner()
+        const actors = (x: number) => [
+            walker('listener', 0, false),
+            walker('regular', x),
+            {
+                ...walker('quiet', x),
+                movement: {
+                    mode: 'walking' as const,
+                    dashing: false,
+                    dashCooldownMsLeft: 0,
+                    footstepRadiusMultiplier: 0.9,
+                },
+            },
+        ]
+        const ground = () => 'grass' as const
+        planner.collect(actors(208), 'listener', 0, ground)
+        expect(
+            planner.collect(actors(220), 'listener', 200, ground).map(({ actorId }) => actorId)
+        ).toEqual(['regular'])
+    })
+
     it('makes sneaking quiet locally and inaudible to distant listeners while dashing carries farther', () => {
         function steps(mode: 'walking' | 'sneaking', listener = 'me', dashing = false) {
             const planner = new FootstepPlanner()

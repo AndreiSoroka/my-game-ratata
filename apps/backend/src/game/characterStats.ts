@@ -1,9 +1,5 @@
 import type { CharacterStatsSnapshot } from '@my-game-ratata/contracts'
-import {
-    isItemBroken,
-    ITEM_DEFINITIONS,
-    resolveCombatWeapon,
-} from '@my-game-ratata/contracts'
+import { itemStatBonuses, resolveCombatWeapon } from '@my-game-ratata/contracts'
 
 import type { CharacterConfig } from './characterConfig'
 import type { EquipmentState } from './inventory'
@@ -18,12 +14,7 @@ export function resolveCharacterStats(
     )
     const damageMultiplier = config.combat.damageMultiplier ?? 1
     const dodgeBonus = Object.values(equipment).reduce(
-        (total, item) =>
-            total +
-            (isItemBroken(item)
-                ? 0
-                : (ITEM_DEFINITIONS[item.itemId].statBonuses?.dodgeChance ??
-                  0)),
+        (total, item) => total + (itemStatBonuses(item)?.dodgeChance ?? 0),
         0
     )
 

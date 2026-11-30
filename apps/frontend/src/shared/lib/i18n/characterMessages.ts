@@ -6,6 +6,7 @@ export const characterMessages = {
     weaponSlot: ['Оружие', 'Weapon'],
     bootsSlot: ['Сапоги', 'Boots'],
     lightSlot: ['Свет', 'Light'],
+    bodySlot: ['Корпус', 'Torso'],
     closeInventory: ['Закрыть инвентарь', 'Close inventory'],
     inventorySlots: ['Ячейки инвентаря', 'Inventory slots'],
     emptySlot: ['Пустая ячейка {number}', 'Empty slot {number}'],

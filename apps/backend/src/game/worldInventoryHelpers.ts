@@ -1,4 +1,8 @@
-import type { ItemId, Vector2 } from '@my-game-ratata/contracts'
+import {
+    clothingItemIds,
+    type ItemId,
+    type Vector2,
+} from '@my-game-ratata/contracts'
 
 import { consumeHealingProvenance } from './abilityState'
 import type { GameCharacter } from './character'
@@ -7,7 +11,8 @@ import { createItemInstance, type InventoryItemInstance } from './inventory'
 
 export function generateChestContents(
     starter = false,
-    random: () => number = Math.random
+    random: () => number = Math.random,
+    dungeon = false
 ): InventoryItemInstance[] {
     if (starter) {
         return [createItemInstance('food')]
@@ -16,7 +21,20 @@ export function generateChestContents(
 
     maybeAddChestItem(contents, 'simple_sword', 0.9, random)
     maybeAddChestItem(contents, 'food', 0.5, random)
-    maybeAddChestItem(contents, 'boots', 0.3, random)
+    const clothingChance = 0.3
+    const clothingRoll = random()
+    if (clothingRoll < clothingChance) {
+        const itemId = dungeon
+            ? clothingItemIds[
+                  Math.floor(
+                      (clothingRoll / clothingChance) * clothingItemIds.length
+                  )
+              ]
+            : 'boots'
+        if (itemId !== undefined) {
+            contents.push(createItemInstance(itemId))
+        }
+    }
 
     return contents
 }
