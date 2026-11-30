@@ -78,13 +78,14 @@ export class SceneActors {
         this.combatTarget = new InteractionTargetViews(
             engine,
             characterVisible,
-            this.characterPosition
+            this.characterPosition,
+            (id) => this.worldActors.cartPosition(id)
         )
         this.routeWaypoints = new RouteWaypointViews(engine)
         this.buildingViews = new BuildingViews(engine)
         this.depthProps = new DepthPropViews(engine)
         this.corpseViews = new CorpseViews(engine, sheets)
-        this.worldActors = new WorldSceneActors(engine, itemImages, images)
+        this.worldActors = new WorldSceneActors(engine, itemImages, images, this.characterPosition)
         this.statusViews = new StatusViews(engine, this.characterPosition)
         this.autoAction = new AutoActionView(engine, itemImages, this.characterPosition)
         this.footsteps = new FootstepViews(engine, itemImages.get('boots'))
@@ -113,6 +114,7 @@ export class SceneActors {
         this.autoAction.clear()
         this.guides.clear()
         this.characters.clearDamage()
+        this.worldActors.resetCartMotion()
         this.combatEffects.clear()
         this.magicViews.clear()
         this.prayerAreas.clear()
@@ -126,6 +128,7 @@ export class SceneActors {
         this.corpseViews.dispose()
         this.depthProps.dispose()
         this.characters.dispose()
+        this.worldActors.clear()
         this.combatEffects.dispose()
         this.magicViews.dispose()
         this.prayerAreas.clear()
@@ -149,7 +152,8 @@ export class SceneActors {
         this.clearDamage()
         this.corpseViews.dispose()
         this.depthProps.dispose()
-        this.clearTargetHighlights()
+        this.worldActors.clear()
+        this.setCombatTarget(undefined)
         this.routeWaypoints.clear()
         this.interactionObjects.setMap(map.visibility, map.facadeDoorIds)
         this.trainingAreas = map.training.areas
@@ -169,7 +173,7 @@ export class SceneActors {
         localPlayerId: string | undefined,
         reference?: SnapshotReference
     ): void {
-        if (this.localPlayerId !== localPlayerId) this.clearTargetHighlights()
+        if (this.localPlayerId !== localPlayerId) this.setCombatTarget(undefined)
         this.localPlayerId = localPlayerId
         this.updateResourceViews(snapshot)
         const player = snapshot.characters.find((character) => character.id === localPlayerId)
@@ -196,15 +200,9 @@ export class SceneActors {
         this.autoAction.sync(player, snapshot.adventure?.resourceNodes ?? [])
         this.combatEffects.sync(visibleCharacters)
         this.prayerAreas.sync(visibleCharacters, snapshot.serverTime)
-        this.placeAttachedViews()
         this.corpseViews.update(snapshot.chests, snapshot.characters)
-        this.worldActors.update(
-            snapshot.items,
-            snapshot.chests.filter((container) => container.kind !== 'corpse'),
-            snapshot.adventure?.resourceNodes,
-            snapshot.adventure?.farmPlots,
-            snapshot.serverTime
-        )
+        this.worldActors.update(snapshot)
+        this.placeAttachedViews()
         this.guides.update(
             observerTrainingArea(this.trainingAreas, player),
             snapshot.characters,
@@ -232,10 +230,14 @@ export class SceneActors {
     public readonly characterNameOpacity = (id: string) => this.characters.nameOpacity(id)
 
     public readonly renderedCharacters = () => this.characters.rendered()
+    public readonly renderedCartPosition = (id: string) => this.worldActors.cartPosition(id)
     public readonly lastDrawnOwnerPose = () => this.characters.lastDrawnOwnerPose()
     public readonly setMotionTiming = (timing: MotionTiming) =>
         this.characters.setMotionTiming(timing)
-    public readonly resetMotion = () => this.characters.resetMotion()
+    public readonly resetMotion = () => {
+        this.characters.resetMotion()
+        this.worldActors.resetCartMotion()
+    }
     public readonly holdMotion = () => {
         this.autoAction.clear()
         this.characters.holdMotion()
@@ -265,12 +267,8 @@ export class SceneActors {
     private updateObserver(player: CharacterSnapshot | undefined, snapshot: WorldSnapshot): void {
         this.playerPosition =
             player?.alive && !player.tags.includes('offline') ? player.position : undefined
-        if (!this.playerPosition) this.clearTargetHighlights()
+        if (!this.playerPosition) this.setCombatTarget(undefined)
         this.footsteps.sync(snapshot, this.playerPosition !== undefined, this.mapBounds.bottom + 32)
-    }
-
-    private clearTargetHighlights(): void {
-        this.setCombatTarget(undefined)
     }
 
     public setShotPreview(path: ProjectilePath | undefined): void {
@@ -312,6 +310,7 @@ export class SceneActors {
     }
 
     private placeAttachedViews(): void {
+        this.worldActors.repositionCarts()
         this.autoAction.reposition()
         this.statusViews.reposition()
         this.combatEffects.reposition()

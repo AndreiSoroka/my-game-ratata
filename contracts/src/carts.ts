@@ -2,7 +2,7 @@ import type { WorldObjectBounds } from './environment'
 import type { CharacterFacing, Vector2 } from './index'
 
 export const CART_CAPACITY = 50
-export const CART_HITCH_DISTANCE = 22
+export const CART_HITCH_DISTANCE = 16
 export const MARKET_CART_ANCHOR = 'cart.market'
 export const MARKET_CART_ID = 'market-cart'
 

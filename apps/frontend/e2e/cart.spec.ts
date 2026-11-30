@@ -10,7 +10,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { joinSocial } from './social-helpers'
 import { selectedWorldTarget } from './world-target-ui'
 
-test('opens the two cart actions, exposes cargo from the rear, and parks on dash', async ({
+test('opens the cart actions, tows close to the player between snapshots, and parks on dash', async ({
     page,
 }) => {
     test.setTimeout(90_000)
@@ -50,10 +50,25 @@ test('opens the two cart actions, exposes cargo from the rear, and parks on dash
     await expect(menu.getByRole('menuitem', { name: /^Управление/u })).toBeEnabled()
     await page.keyboard.press('Enter')
     await expect.poll(async () => (await cartState(page))?.carrierId).toBe(playerId)
-    await page.evaluate(() => window.__ratataTest!.moveFor({ x: 1, y: 0 }, 300))
+    const steps = await captureTow(page, playerId)
     await expect
         .poll(async () => (await cartState(page))?.position.x)
         .toBeGreaterThan(cart.position.x)
+    await expect
+        .poll(() =>
+            page.evaluate((id) => {
+                const { player, snapshot } = window.__ratataTest!.getState()
+                const position = snapshot!.chests.find((chest) => chest.id === id)!.position
+                return Math.hypot(player!.position.x - position.x, player!.position.y - position.y)
+            }, MARKET_CART_ID)
+        )
+        .toBeLessThanOrEqual(18)
+
+    expect(steps.length).toBeGreaterThanOrEqual(2)
+    for (const { cartStep, playerStep } of steps) {
+        expect(cartStep).toBeGreaterThan(0)
+        expect(Math.abs(cartStep - playerStep)).toBeLessThanOrEqual(0.6)
+    }
 
     await selectCart(page)
     await page.keyboard.press('KeyF')
@@ -68,6 +83,39 @@ test('opens the two cart actions, exposes cargo from the rear, and parks on dash
     )
     expect((await cartState(page))?.position).toEqual(beforeDash?.position)
 })
+
+function captureTow(page: Page, playerId: string) {
+    return page.evaluate(
+        async ({ cartId, playerId }) => {
+            const debug = window.__ratataGameDebug!
+            let previous: { cartX: number; confirmedCartX: number; playerX: number } | undefined
+            const steps: { cartStep: number; playerStep: number }[] = []
+            const movement = window.__ratataTest!.moveFor({ x: 1, y: 0 }, 450)
+            const started = performance.now()
+            do {
+                await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+                const cartX = debug.renderedCartPosition!(cartId)?.x
+                const confirmedCartX = window.__ratataGameDebug!.lastSnapshot?.chests.find(
+                    (chest) => chest.id === cartId
+                )?.position.x
+                const playerX = debug.renderedCharacters!().find(
+                    (character) => character.id === playerId
+                )?.position.x
+                if (cartX === undefined || confirmedCartX === undefined || playerX === undefined)
+                    continue
+                if (previous && confirmedCartX === previous.confirmedCartX) {
+                    const playerStep = playerX - previous.playerX
+                    if (playerStep > 0.5)
+                        steps.push({ cartStep: cartX - previous.cartX, playerStep })
+                }
+                previous = { cartX, confirmedCartX, playerX }
+            } while (performance.now() - started < 600)
+            await movement
+            return steps
+        },
+        { cartId: MARKET_CART_ID, playerId }
+    )
+}
 
 function cartState(page: Page) {
     return page.evaluate(

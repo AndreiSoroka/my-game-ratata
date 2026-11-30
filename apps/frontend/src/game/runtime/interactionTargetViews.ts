@@ -6,6 +6,7 @@ import { createWorldNameLabel } from './characterViewBundle'
 import { contourShapeKey, interactionContour } from './interactionContour'
 
 const characterKeyPrefix = 'character:'
+const chestKeyPrefix = 'chest:'
 
 export interface TargetHighlight {
     key: string
@@ -29,7 +30,8 @@ export class InteractionTargetViews {
     public constructor(
         engine: Engine,
         private readonly characterVisible: (id: string) => boolean = () => true,
-        private readonly characterPosition: (id: string) => Vector2 | undefined = () => undefined
+        private readonly characterPosition: (id: string) => Vector2 | undefined = () => undefined,
+        private readonly cartPosition: (id: string) => Vector2 | undefined = () => undefined
     ) {
         this.name.graphics.anchor = vec(0.5, 1)
         this.clear()
@@ -77,8 +79,19 @@ export class InteractionTargetViews {
 
     private displayedTarget(target: TargetHighlight): TargetHighlight {
         const id = this.characterId
-        const position = id === undefined ? undefined : this.characterPosition(id)
-        return position ? { ...target, position } : target
+        if (id !== undefined) {
+            const position = this.characterPosition(id)
+            return position ? { ...target, position } : target
+        }
+        if (!target.key.startsWith(chestKeyPrefix)) return target
+        const position = this.cartPosition(target.key.slice(chestKeyPrefix.length))
+        if (!position) return target
+        const bounds = target.bounds && {
+            ...target.bounds,
+            x: target.bounds.x + position.x - target.position.x,
+            y: target.bounds.y + position.y - target.position.y,
+        }
+        return { ...target, position, bounds }
     }
 
     private setCompound(target: TargetHighlight): boolean {

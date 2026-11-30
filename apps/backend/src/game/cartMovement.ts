@@ -9,6 +9,7 @@ import {
 import type { GameCharacter } from './character'
 import {
     circleEntryFraction,
+    clamp,
     distance,
     moveToward,
     resolveFacing,
@@ -28,6 +29,7 @@ interface CartTrail {
     cart: WorldCart
     attachmentRevision: number
     points: Vector2[]
+    length: number
     exhausted: boolean
 }
 
@@ -94,9 +96,16 @@ export function towCart(
         ) {
             break
         }
+        // An actor can hitch from several distances. Settle the gap through
+        // the same collision-checked trail as ordinary towing.
+        const hitchCorrection = clamp(
+            trail.length - CART_HITCH_DISTANCE,
+            -traveled,
+            traveled
+        )
         const pose = rollAlongTrail(
             trail.points,
-            traveled,
+            traveled + hitchCorrection,
             next,
             navigation,
             cart.facing
@@ -105,6 +114,7 @@ export function towCart(
             break
         }
         trail.points = pose.points
+        trail.length -= hitchCorrection
         cart.position = pose.position
         cart.facing = pose.facing
         carrier = next
@@ -128,6 +138,7 @@ function cartTrail(actor: GameCharacter, cart: WorldCart): CartTrail {
         cart,
         attachmentRevision: cart.attachmentRevision,
         points: [cart.position, actor.position],
+        length: distance(cart.position, actor.position),
         exhausted: actor.energy <= epsilon,
     }
     trails.set(actor, trail)

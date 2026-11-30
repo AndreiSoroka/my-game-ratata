@@ -32,14 +32,18 @@ vi.mock('excalibur', () => ({
     },
     vec: (x: number, y: number) => ({ x, y }),
 }))
-function setup(positionFor?: (id: string) => Vector2 | undefined) {
+function setup(
+    positionFor?: (id: string) => Vector2 | undefined,
+    cartPosition?: (id: string) => Vector2 | undefined
+) {
     const actors: ViewActor[] = []
     const view = new InteractionTargetViews(
         {
             add: (actor: ViewActor) => actors.push(actor),
         } as unknown as Engine,
         () => true,
-        positionFor
+        positionFor,
+        cartPosition
     )
     return { view, ground: actors[0]!, frame: actors[1]!, name: actors[2]! }
 }
@@ -173,6 +177,18 @@ it('tracks the rendered pose between snapshots with no selection or geometry rep
     expect(ground.pos).toEqual({ x: 116, y: 211 })
     expect(frame.graphics.use).toHaveBeenCalledOnce()
     expect(character.position).toEqual({ x: 100, y: 200 })
+})
+
+it('moves the selected cart bounds with its rendered position', () => {
+    let position = { x: 100, y: 100 }
+    const { view, frame } = setup(undefined, (id) => (id === 'cart' ? position : undefined))
+    const bounds = Object.freeze({ x: 93, y: 94, width: 14, height: 12 })
+    view.set({ key: 'chest:cart', position, bounds })
+    expect(frame.pos).toEqual({ x: 90, y: 91 })
+    position = { x: 103, y: 102 }
+    view.reposition()
+    expect(frame.pos).toEqual({ x: 93, y: 93 })
+    expect(frame.graphics.use).toHaveBeenCalledTimes(1)
 })
 
 it('distinguishes allied circles and shields from hostile diamonds and crossed blades', () => {

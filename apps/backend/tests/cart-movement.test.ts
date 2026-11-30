@@ -1,4 +1,5 @@
 import {
+    CART_HITCH_DISTANCE,
     CENTER_LOCATION_ID,
     type Vector2,
     worldLocationNeighbor,
@@ -42,7 +43,7 @@ function movementFixture(
     const cart: WorldCart = {
         id: 'cart-in-test',
         kind: 'cart',
-        position: { x: start.x - 22, y: start.y },
+        position: { x: start.x - CART_HITCH_DISTANCE, y: start.y },
         facing: 'right',
         locationId: CENTER_LOCATION_ID,
         carrierId: actor.id,
@@ -83,7 +84,9 @@ describe('authoritative cart movement', () => {
                 const initialEnergy = actor.energy
                 step(actor, navigation, 2000)
                 expect(actor.position.x - start.x).toBeCloseTo(90 * multiplier)
-                expect(actor.position.x - cart.position.x).toBeCloseTo(22)
+                expect(actor.position.x - cart.position.x).toBeCloseTo(
+                    CART_HITCH_DISTANCE
+                )
                 expect(actor.energy).toBeCloseTo(initialEnergy - 6)
             }
         }
@@ -113,16 +116,18 @@ describe('authoritative cart movement', () => {
         expect(turning.cart.facing).toBe('down')
         expect(turning.cart.position.x).toBeCloseTo(turning.actor.position.x)
         expect(turning.actor.position.y - turning.cart.position.y).toBeCloseTo(
-            22
+            CART_HITCH_DISTANCE
         )
 
         const blocked = movementFixture(new Set(), 'network_player', {
-            x: 122,
+            x: 100 + CART_HITCH_DISTANCE,
             y: 98,
         })
         blocked.navigation.grid.solid[5 * 32 + 7] = true
         step(blocked.actor, blocked.navigation, 1000)
-        expect(blocked.actor.position.x).toBeLessThanOrEqual(127)
+        expect(blocked.actor.position.x).toBeLessThanOrEqual(
+            105 + CART_HITCH_DISTANCE
+        )
         expect(blocked.cart.position.x).toBeLessThanOrEqual(105)
     })
 
@@ -136,7 +141,7 @@ describe('authoritative cart movement', () => {
         expect(cart.carrierId).toBeUndefined()
         step(actor, navigation, 1600, 600)
         expect(actor.position.x - start.x).toBeCloseTo(90 * 1.6 * 0.6)
-        expect(cart.position.x).toBe(start.x - 22)
+        expect(cart.position.x).toBe(start.x - CART_HITCH_DISTANCE)
         expect(actor.energy).toBeCloseTo(originalEnergy - 30)
     })
 
@@ -157,7 +162,7 @@ describe('authoritative cart movement', () => {
         expect(world.travel(actor, right, 1000)).toBeUndefined()
         expect(actor.locationId).toBe(CENTER_LOCATION_ID)
         actor.position = { x: 504, y: 104 }
-        cart.position = { x: 482, y: 104 }
+        cart.position = { x: 504 - CART_HITCH_DISTANCE, y: 104 }
         const occupied = { ...cart, locationId: east.id }
         expect(destination.carts.register(occupied)).toBe(true)
         expect(world.travel(actor, right, 1500)).toBeUndefined()
@@ -172,7 +177,10 @@ describe('authoritative cart movement', () => {
         expect(world.travel(actor, right, 2000)).toBeDefined()
         expect(actor.locationId).toBe(east.id)
         expect(actor.cart).toBe(cart)
-        expect(cart.position).toEqual({ x: 18, y: 104 })
+        expect(cart.position).toEqual({
+            x: actor.position.x - CART_HITCH_DISTANCE,
+            y: 104,
+        })
         expect(cart.locationId).toBe(east.id)
         expect(cart.contents).toHaveLength(1)
         expect(source.snapshotChests().map(({ id }) => id)).not.toContain(
@@ -183,3 +191,21 @@ describe('authoritative cart movement', () => {
         )
     })
 })
+
+it.each([
+    [10, 0],
+    [34, 9],
+])(
+    'settles a starting cart gap of %i through ordinary movement',
+    (gap, firstRoll) => {
+        const { actor, cart, navigation, start } = movementFixture()
+        const initial = start.x - gap
+        cart.position = { x: initial, y: start.y }
+        step(actor, navigation, 1000, 100)
+        expect(cart.position.x - initial).toBeCloseTo(firstRoll)
+        step(actor, navigation, 2000)
+        expect(actor.position.x - cart.position.x).toBeCloseTo(
+            CART_HITCH_DISTANCE
+        )
+    }
+)

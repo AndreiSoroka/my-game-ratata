@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
-import type { WorldSnapshot } from '@my-game-ratata/contracts'
+import type { Vector2, WorldSnapshot } from '@my-game-ratata/contracts'
 
 import type { DrawnOwnerPose } from './src/game/runtime/networkMotion'
 import type { PrayerAreaState } from './src/game/runtime/prayerAreaViews'
@@ -19,6 +19,7 @@ declare global {
             characterNameOpacity?: (id: string) => number | undefined
             heardFootstepIds?: () => number[]
             renderedCharacters?: () => { id: string; position: { x: number; y: number } }[]
+            renderedCartPosition?: (id: string) => Vector2 | undefined
             lastDrawnOwnerPose?: () => DrawnOwnerPose | undefined
         }
     }

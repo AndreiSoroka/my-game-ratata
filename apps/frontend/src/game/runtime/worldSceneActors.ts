@@ -4,6 +4,7 @@ import type {
     FarmPlotSnapshot,
     GameLocale,
     ItemId,
+    Vector2,
     WorldChestSnapshot,
     WorldItemSnapshot,
 } from '@my-game-ratata/contracts'
@@ -22,6 +23,12 @@ import {
 import { gameLocale, tGame } from '@/shared/lib/i18n'
 
 import { herbItemForNode } from '../assets/herbAppearance'
+import {
+    type CartCarrier,
+    type CartTowView,
+    observeCartTow,
+    renderedTowPosition,
+} from './cartTowView'
 import { FarmViews } from './farmViews'
 
 interface ResourceBundle {
@@ -37,8 +44,18 @@ interface ItemBundle {
 
 interface ChestBundle {
     actor: Actor
+    kind: WorldChestSnapshot['kind']
     state: WorldChestSnapshot['state']
     facing?: CharacterFacing
+    tow?: CartTowView
+}
+
+interface WorldSceneSnapshot {
+    items: WorldItemSnapshot[]
+    chests: WorldChestSnapshot[]
+    characters?: readonly CartCarrier[]
+    adventure?: { resourceNodes: AdventureResourceNode[]; farmPlots?: FarmPlotSnapshot[] }
+    serverTime?: number
 }
 
 const cartFrame: Record<CharacterFacing, number> = { up: 0, right: 1, down: 2, left: 3 }
@@ -61,7 +78,8 @@ export class WorldSceneActors {
     public constructor(
         engine: Engine,
         itemImages: Map<ItemId, ImageSource>,
-        private readonly images: WorldSceneImages
+        private readonly images: WorldSceneImages,
+        private readonly characterPosition: (id: string) => Vector2 | undefined = () => undefined
     ) {
         this.engine = engine
         this.farmViews = new FarmViews(engine, images.farmImage)
@@ -69,16 +87,42 @@ export class WorldSceneActors {
     }
 
     public update(
-        items: WorldItemSnapshot[],
-        chests: WorldChestSnapshot[],
-        nodes: AdventureResourceNode[] = [],
-        farmPlots: FarmPlotSnapshot[] = [],
-        serverTime = 0
+        { items, chests, characters = [], adventure, serverTime = 0 }: WorldSceneSnapshot,
+        now = performance.now()
     ): void {
-        this.farmViews.update(farmPlots, serverTime)
-        this.updateResources(nodes)
+        this.farmViews.update(adventure?.farmPlots ?? [], serverTime)
+        this.updateResources(adventure?.resourceNodes ?? [])
         this.updateItems(items)
-        this.updateChests(chests.filter((chest) => chest.kind !== 'barrel'))
+        this.updateChests(
+            chests.filter((chest) => chest.kind !== 'barrel' && chest.kind !== 'corpse'),
+            characters,
+            now
+        )
+    }
+
+    public clear(): void {
+        this.update({ items: [], chests: [] })
+    }
+
+    public cartPosition(id: string): Vector2 | undefined {
+        const bundle = this.chestActors.get(id)
+        if (bundle?.kind !== 'cart') return undefined
+        const { x, y } = bundle.actor.pos
+        return { x, y }
+    }
+
+    public repositionCarts(now = performance.now()): void {
+        for (const { actor, tow } of this.chestActors.values()) {
+            if (!tow) continue
+            const position = renderedTowPosition(tow, now, this.characterPosition)
+            if (!position) continue
+            actor.pos = vec(position.x, position.y)
+            actor.z = position.y
+        }
+    }
+
+    public resetCartMotion(): void {
+        for (const bundle of this.chestActors.values()) bundle.tow = undefined
     }
 
     private updateResources(nodes: AdventureResourceNode[]): void {
@@ -163,7 +207,11 @@ export class WorldSceneActors {
         }
     }
 
-    private updateChests(chests: WorldChestSnapshot[]): void {
+    private updateChests(
+        chests: WorldChestSnapshot[],
+        characters: readonly CartCarrier[],
+        now: number
+    ): void {
         const liveIds = new Set(chests.map((chest) => chest.id))
 
         for (const [id, bundle] of this.chestActors) {
@@ -175,11 +223,20 @@ export class WorldSceneActors {
 
         for (const chest of chests) {
             const bundle = this.getChestBundle(chest)
-            bundle.actor.pos = vec(chest.position.x, chest.position.y)
-            bundle.actor.z =
-                chest.kind === 'cart' && chest.bounds
-                    ? chest.bounds.y + chest.bounds.height / 2
-                    : chest.position.y
+            if (chest.kind === 'cart' && chest.carrierId) {
+                const carrier = characters.find(({ id }) => id === chest.carrierId)
+                bundle.tow = observeCartTow(
+                    bundle.tow,
+                    chest.position,
+                    chest.carrierId,
+                    carrier,
+                    now
+                )
+            } else {
+                bundle.tow = undefined
+                bundle.actor.pos = vec(chest.position.x, chest.position.y)
+                bundle.actor.z = chest.position.y
+            }
 
             if (bundle.state !== chest.state || bundle.facing !== chest.facing) {
                 this.applyContainerGraphic(bundle.actor, chest)
@@ -220,10 +277,12 @@ export class WorldSceneActors {
         const actor = new Actor({
             anchor: vec(0.5, cart ? 0.5 : 0.75),
             height: cart ? 24 : 16,
+            pos: vec(chest.position.x, chest.position.y),
             width: cart ? 24 : 16,
+            z: chest.position.y,
         })
         this.applyContainerGraphic(actor, chest)
-        const bundle = { actor, state: chest.state, facing: chest.facing }
+        const bundle = { actor, kind: chest.kind, state: chest.state, facing: chest.facing }
         this.chestActors.set(chest.id, bundle)
         this.engine.add(actor)
 

@@ -15,6 +15,7 @@ export function updateRuntimeDebug(
                   | 'characterNameOpacity'
                   | 'heardFootstepIds'
                   | 'renderedCharacters'
+                  | 'renderedCartPosition'
                   | 'lastDrawnOwnerPose'
               >
           }
@@ -41,6 +42,7 @@ export function updateRuntimeDebug(
                   characterNameOpacity: (id: string) => view?.sceneActors.characterNameOpacity(id),
                   heardFootstepIds: () => view?.sceneActors.heardFootstepIds() ?? [],
                   renderedCharacters: () => view?.sceneActors.renderedCharacters() ?? [],
+                  renderedCartPosition: (id: string) => view?.sceneActors.renderedCartPosition(id),
                   lastDrawnOwnerPose: () => view?.sceneActors.lastDrawnOwnerPose(),
               }
             : {}),
