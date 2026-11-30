@@ -3,6 +3,7 @@ export type GuildQuestId = 'slime_hunt' | 'skeleton_hunt' | 'survey_frontier'
 export type PartyClientMessage =
     | { type: 'party_invite'; targetId: string }
     | { type: 'party_answer'; invitationId: string; accept: boolean }
+    | { type: 'party_cancel'; invitationId: string }
     | { type: 'party_leave' }
     | { type: 'guild_accept'; questId: string; rewardMode?: QuestRewardMode }
     | { type: 'guild_turn_in'; instanceId: string }

@@ -20,7 +20,7 @@ import {
     createPartyGuildAction,
     partyGuildContact,
 } from './partyGuildCommands'
-import { inviteToParty } from './partyInvitations'
+import { cancelPartyInvitation, inviteToParty } from './partyInvitations'
 import {
     partyContractGroup,
     partyContractRoster,
@@ -145,6 +145,15 @@ export class PartyService {
                     message.invitationId,
                     message.accept,
                     now
+                )
+            case 'party_cancel':
+                return this.tell(
+                    actor.id,
+                    cancelPartyInvitation(
+                        this.invitations,
+                        message.invitationId,
+                        actor.id
+                    )
                 )
             case 'party_leave':
                 if (this.membership.has(actor.id)) {

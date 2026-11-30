@@ -70,6 +70,7 @@
     max-height: max(0px, calc(100dvh - var(--game-social-notices-top, 14px) - 8px));
     margin-inline: auto;
     display: grid;
+    gap: 8px;
     justify-items: center;
     overflow-y: auto;
     pointer-events: none;

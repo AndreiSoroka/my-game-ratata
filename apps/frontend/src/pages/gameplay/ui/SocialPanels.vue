@@ -7,12 +7,12 @@ import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { focusWorldInput } from '@/game/ui/keyboardOwnership'
 import { tGame } from '@/shared/lib/i18n'
 import { UiButton } from '@/shared/ui/common'
-import { ExchangeInvitationWidget } from '@/widgets/exchanges'
 
 import { marketWindowContext } from '../model/marketWindowContext'
 import ExchangeWindow from './ExchangeSessionWindow.vue'
 import QuestOfferWindow from './QuestOfferWindow.vue'
 import QuestTurnInWindow from './QuestTurnInWindow.vue'
+import SocialInvitationNotices from './SocialInvitationNotices.vue'
 import WhisperWindow from './WhisperWindow.vue'
 
 const props = defineProps<{
@@ -32,7 +32,7 @@ const whisperTarget = ref<string>()
 const openedExchangeId = ref<string>()
 const hiddenExchangeId = ref<string>()
 const hints = ref<HTMLElement>()
-const notices = ref<HTMLElement>()
+const notices = ref<InstanceType<typeof SocialInvitationNotices>>()
 const social = computed(() => props.snapshot.social)
 const whisper = computed(() => social.value?.whisper)
 const exchange = computed(() => social.value?.exchange)
@@ -105,30 +105,6 @@ function showWhisper(): void {
     whisperTarget.value = whisper.value?.partnerId
     prepare()
 }
-function answerInvitation(exchangeId: string, accept: boolean): void {
-    const current = exchange.value
-    if (
-        !canActOnInvitation.value ||
-        current?.id !== exchangeId ||
-        current.status !== 'invited' ||
-        !current.incoming
-    )
-        return
-    emit('command', { type: 'exchange_answer', exchangeId, accept })
-    if (!accept) restoreFocus()
-}
-function cancelInvitation(exchangeId: string): void {
-    const current = exchange.value
-    if (
-        !canActOnInvitation.value ||
-        current?.id !== exchangeId ||
-        current.status !== 'invited' ||
-        current.incoming
-    )
-        return
-    emit('command', { type: 'exchange_cancel', exchangeId })
-    restoreFocus()
-}
 function restoreFocus(): void {
     void nextTick(() => focusWorldInput())
 }
@@ -195,7 +171,7 @@ watch(available, (value) => {
     if (!value) whisperTarget.value = undefined
 })
 watch(
-    [notices, hints],
+    [() => notices.value?.element, hints],
     ([noticePanel, hintPanel], _, onCleanup) => {
         const container = (noticePanel ?? hintPanel)?.closest<HTMLElement>('.game-screen')
         if (!container) return
@@ -225,25 +201,17 @@ watch(
 defineExpose({ command, hasOpenWindow })
 </script>
 <template>
-    <div
-        v-if="available && exchange?.status === 'invited'"
+    <SocialInvitationNotices
         ref="notices"
-        class="social-notices"
-        role="group"
-        :aria-label="tGame('game.world.tradeInvitations')"
-    >
-        <ExchangeInvitationWidget
-            :exchange="exchange"
-            class="social-notices__invitation"
-            :class="{ 'social-notices__invitation--over-whisper': whisperVisible }"
-            :inert="!canActOnInvitation || undefined"
-            data-game-input-owner
-            @pointerdown.stop
-            @accept="answerInvitation($event, true)"
-            @decline="answerInvitation($event, false)"
-            @cancel="cancelInvitation"
-        />
-    </div>
+        :snapshot="snapshot"
+        :player-id="player.id"
+        :available="available"
+        :can-act-on-invitation="canActOnInvitation"
+        :exchange-window-visible="Boolean(visibleExchange)"
+        :whisper-visible="whisperVisible"
+        @command="emit('command', $event)"
+        @restore-focus="restoreFocus"
+    />
     <div
         v-if="available && whisper && !hasOpenWindow && !adventureWindowOpen"
         ref="hints"

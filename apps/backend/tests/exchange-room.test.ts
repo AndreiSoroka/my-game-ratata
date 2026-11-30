@@ -168,3 +168,55 @@ it('pauses a stationary route beyond its failure timeout and revalidates it on e
     vi.advanceTimersByTime(500)
     expect(alice.actor.position).not.toEqual(position)
 })
+
+it('preserves a party invitation while exchange pauses its participants', () => {
+    const game = openScenarioRoom()
+    room = game
+    const alice = joinScenarioRoom(game, 'Party Alice')
+    const bob = joinScenarioRoom(game, 'Party Bob')
+    walkToScenarioPoint(bob, alice.actor.position)
+    const party = ({ actor }: typeof alice) =>
+        game.snapshot(Date.now(), actor.locationId, actor.id).party
+    const responseCount = () =>
+        [...alice.sent, ...bob.sent].filter(
+            ({ type }) => type === 'event' || type === 'error'
+        ).length
+
+    alice.send({ type: 'party_invite', targetId: bob.actor.id })
+    const invitation = party(bob)?.invitations[0]
+    if (invitation === undefined) {
+        throw new Error('Missing party invitation')
+    }
+    const cancel = {
+        type: 'party_cancel',
+        invitationId: invitation.id,
+    } as const
+
+    alice.send({ type: 'exchange_invite', targetId: bob.actor.id })
+    const exchangeId = game.social.exchanges.snapshot(alice.actor.id)?.id ?? ''
+    expect(game.social.exchanges.isPaused(alice.actor.id)).toBe(true)
+    const senderParty = party(alice)
+    const beforeCancel = responseCount()
+    alice.send(cancel)
+    expect(responseCount()).toBe(beforeCancel)
+    expect(party(alice)).toEqual(senderParty)
+
+    bob.send({ type: 'exchange_answer', exchangeId, accept: true })
+    expect(game.social.exchanges.isPaused(bob.actor.id)).toBe(true)
+    const recipientParty = party(bob)
+    const beforeAccept = responseCount()
+    bob.send({
+        type: 'party_answer',
+        invitationId: invitation.id,
+        accept: true,
+    })
+    expect(responseCount()).toBe(beforeAccept)
+    expect(party(bob)).toEqual(recipientParty)
+    expect(party(bob)?.invitations).toEqual([invitation])
+    expect(party(bob)?.partyId).toBeNull()
+
+    alice.send({ type: 'exchange_cancel', exchangeId })
+    alice.send(cancel)
+    expect(party(alice)?.invitations).toEqual([])
+    expect(party(bob)?.invitations).toEqual([])
+})

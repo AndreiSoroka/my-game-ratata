@@ -15,6 +15,9 @@ export function parseSocialCommand(
     if (type === 'party_invite' && validId(targetId)) {
         return { message: { type, targetId } }
     }
+    if (type === 'party_cancel' && validId(invitationId)) {
+        return { message: { type, invitationId } }
+    }
     if (
         type === 'party_answer' &&
         validId(invitationId) &&

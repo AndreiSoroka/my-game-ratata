@@ -31,6 +31,7 @@ import {
     locationMessages,
     masteryMessages,
 } from './gameCatalogs'
+import { invitationMessages } from './invitationMessages'
 import { knowledgeMessages } from './knowledgeMessages'
 import { questsMessages } from './questsMessages'
 import { tradeMessages } from './tradeMessages'
@@ -56,6 +57,7 @@ const messages = {
     conversation: conversationMessages,
     deity: deityMessages,
     deityDomain: deityDomains,
+    invitation: invitationMessages,
     item: itemMessages,
     itemDescription: itemDescriptions,
     join: joinMessages,

@@ -10,6 +10,7 @@ describe('validated practice and companion protocol', () => {
     it.each([
         { type: 'pray' },
         { type: 'party_answer', invitationId: 'invite', accept: false },
+        { type: 'party_cancel', invitationId: 'invite' },
         { type: 'guild_accept', questId: 'slime_hunt' },
         { type: 'choose_deity', targetId: 'cleric', deityId: 'road' },
         { type: 'study_magic', targetId: 'scholar' },
@@ -25,6 +26,7 @@ describe('validated practice and companion protocol', () => {
         { type: 'choose_deity', targetId: 'cleric', deityId: 'admin' },
         { type: 'teach_magic', targetId: 42 },
         { type: 'party_answer', invitationId: 'invite', accept: 'true' },
+        { type: 'party_cancel', invitationId: '' },
         { type: 'guild_accept', questId: 'free_gold' },
         { type: 'cast_spell', skillId: 'admin_kill', targetId: 'slime' },
         { type: 'cast_spell', skillId: 'fireball', targetId: '' },
