@@ -33,7 +33,7 @@ it('keeps authored barrel art without drawing a chest on top, both before and af
     const view = new WorldSceneActors(engine, new Map(), {
         chestImage: image,
         farmImage: image,
-        herbImage: image,
+        plantImage: image,
     })
     const barrel: WorldChestSnapshot = {
         id: 'barrel',
@@ -61,11 +61,11 @@ it('changes the herb sprite in place without adding a world label', () => {
     const add = vi.fn<(actor: Actor) => void>()
     const engine = { add } as unknown as Engine
     const image = {} as ImageSource
-    const herbImage = { path: '/game/assets/world/herbs.png' } as ImageSource
+    const plantImage = { path: '/game/assets/world/wild-plants.png' } as ImageSource
     const view = new WorldSceneActors(engine, new Map(), {
         chestImage: image,
         farmImage: image,
-        herbImage,
+        plantImage,
     })
     const herb: AdventureResourceNode = {
         id: 'plant-1',
@@ -86,7 +86,7 @@ it('changes the herb sprite in place without adding a world label', () => {
     const expectFrame = (index: number) =>
         expect(actor.graphics.use).toHaveBeenNthCalledWith(index + 1, {
             options: {
-                image: herbImage,
+                image: plantImage,
                 sourceView: { width: 16, height: 16, x: 16 * index, y: 0 },
             },
         })
@@ -103,6 +103,32 @@ it('changes the herb sprite in place without adding a world label', () => {
     expect(actor.addChild).not.toHaveBeenCalled()
 })
 
+it('draws fiber as a plant without a passive world label', () => {
+    const add = vi.fn<(actor: Actor) => void>()
+    const engine = { add } as unknown as Engine
+    const image = {} as ImageSource
+    const plantImage = { path: '/game/assets/world/wild-plants.png' } as ImageSource
+    const view = new WorldSceneActors(engine, new Map(), {
+        chestImage: image,
+        farmImage: image,
+        plantImage,
+    })
+    const fiber: AdventureResourceNode = {
+        id: 'plant-fiber',
+        kind: 'fiber',
+        locationId: 'map-2-2',
+        position: { x: 110, y: 100 },
+        remaining: 8,
+    }
+
+    view.update({ items: [], chests: [], adventure: { resourceNodes: [fiber] } })
+    const actor = add.mock.calls[0]![0]
+    expect(actor.graphics.use).toHaveBeenCalledExactlyOnceWith({
+        options: { image: plantImage, sourceView: { width: 16, height: 16, x: 80, y: 0 } },
+    })
+    expect(actor.addChild).not.toHaveBeenCalled()
+})
+
 it('moves a hitched cart between snapshots, blends turns, and parks it independently', () => {
     const add = vi.fn<(actor: Actor) => void>()
     const engine = { add } as unknown as Engine
@@ -111,7 +137,7 @@ it('moves a hitched cart between snapshots, blends turns, and parks it independe
     const view = new WorldSceneActors(
         engine,
         new Map(),
-        { chestImage: image, farmImage: image, herbImage: image },
+        { chestImage: image, farmImage: image, plantImage: image },
         () => renderedCarrier
     )
     const cart: WorldChestSnapshot = {

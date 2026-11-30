@@ -19,9 +19,9 @@ export interface CharacterResources {
     chestImage: ImageSource
     farmImage: ImageSource
     fireImage: ImageSource
-    herbImage: ImageSource
     itemImages: Map<ItemId, ImageSource>
     loader: DefaultLoader
+    plantImage: ImageSource
     prayerAreaImages: PrayerAreaImages
     sheets: Map<CharacterId, SpriteSheet>
     sounds: Map<GameSoundId, Sound>
@@ -38,7 +38,7 @@ export function createCharacterResources(): CharacterResources {
     const cartImage = new ImageSource('/game/assets/world/handcart.png', {
         filtering: ImageFiltering.Pixel,
     })
-    const herbImage = new ImageSource('/game/assets/world/herbs.png', {
+    const plantImage = new ImageSource('/game/assets/world/wild-plants.png', {
         filtering: ImageFiltering.Pixel,
     })
     const bellImages: BellImages = {
@@ -83,7 +83,6 @@ export function createCharacterResources(): CharacterResources {
         chestImage,
         farmImage,
         fireImage,
-        herbImage,
         itemImages,
         loader: new EngineAssetLoader({
             loadables: [
@@ -93,13 +92,14 @@ export function createCharacterResources(): CharacterResources {
                 chestImage,
                 farmImage,
                 fireImage,
-                herbImage,
+                plantImage,
                 ...Object.values(bellImages.states),
                 ...bellImages.swing,
                 ...prayerAreaImages.values(),
                 ...sounds.values(),
             ],
         }),
+        plantImage,
         prayerAreaImages,
         sheets,
         sounds,

@@ -22,7 +22,7 @@ import {
 
 import { gameLocale, tGame } from '@/shared/lib/i18n'
 
-import { herbFrameForNode, herbFrameSource } from '../assets/herbAppearance'
+import { plantFrameFor, plantFrameSource } from '../assets/worldPlantAppearance'
 import {
     type CartCarrier,
     type CartTowView,
@@ -34,7 +34,7 @@ import { FarmViews } from './farmViews'
 interface ResourceBundle {
     actor: Actor
     label?: Label
-    herbFrame?: number
+    plantFrame?: number
 }
 
 interface ItemBundle {
@@ -64,7 +64,7 @@ export interface WorldSceneImages {
     cartImage?: ImageSource
     chestImage: ImageSource
     farmImage: ImageSource
-    herbImage: ImageSource
+    plantImage: ImageSource
 }
 
 export class WorldSceneActors {
@@ -138,7 +138,6 @@ export class WorldSceneActors {
         const localeChanged = this.resourceLocale !== gameLocale.value
         this.resourceLocale = gameLocale.value
         const colors = {
-            fiber: '#ceb378',
             wood: '#825138',
             grain: '#e8c26c',
             scrap: '#9aadb9',
@@ -148,16 +147,18 @@ export class WorldSceneActors {
             brushwood: '#9c774e',
         }
         for (const node of active) {
+            const { kind } = node
+            const isPlant = kind === 'herbs' || kind === 'fiber'
             const resource = this.resources.get(node.id)
             if (resource) {
-                if (node.kind === 'herbs') {
-                    const frame = herbFrameForNode(node)
-                    if (frame !== resource.herbFrame) {
-                        resource.actor.graphics.use(herbSprite(this.images.herbImage, frame))
-                        resource.herbFrame = frame
+                if (isPlant) {
+                    const frame = plantFrameFor(kind, node.herbKind)
+                    if (frame !== resource.plantFrame) {
+                        resource.actor.graphics.use(plantSprite(this.images.plantImage, frame))
+                        resource.plantFrame = frame
                     }
                 } else if (localeChanged && resource.label) {
-                    resource.label.text = tGame(`game.canvas.${node.kind}`)
+                    resource.label.text = tGame(`game.canvas.${kind}`)
                 }
                 continue
             }
@@ -166,16 +167,16 @@ export class WorldSceneActors {
                 z: node.position.y,
             })
             const bundle: ResourceBundle = { actor }
-            if (node.kind === 'herbs') {
-                const frame = herbFrameForNode(node)
-                actor.graphics.use(herbSprite(this.images.herbImage, frame))
-                bundle.herbFrame = frame
+            if (isPlant) {
+                const frame = plantFrameFor(kind, node.herbKind)
+                actor.graphics.use(plantSprite(this.images.plantImage, frame))
+                bundle.plantFrame = frame
             } else {
                 actor.graphics.use(
-                    new Rectangle({ width: 9, height: 7, color: Color.fromHex(colors[node.kind]) })
+                    new Rectangle({ width: 9, height: 7, color: Color.fromHex(colors[kind]) })
                 )
                 bundle.label = new Label({
-                    text: tGame(`game.canvas.${node.kind}`),
+                    text: tGame(`game.canvas.${kind}`),
                     pos: vec(-12, -12),
                     font: new Font({ size: 7, color: Color.White }),
                 })
@@ -317,8 +318,8 @@ export class WorldSceneActors {
     }
 }
 
-function herbSprite(image: ImageSource, frame: number): Sprite {
-    return new Sprite({ image, sourceView: herbFrameSource(frame) })
+function plantSprite(image: ImageSource, frame: number): Sprite {
+    return new Sprite({ image, sourceView: plantFrameSource(frame) })
 }
 
 function chestSprite(image: ImageSource, state: WorldChestSnapshot['state']): Sprite {
