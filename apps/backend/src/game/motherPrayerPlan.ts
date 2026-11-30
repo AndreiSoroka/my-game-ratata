@@ -1,4 +1,5 @@
 import {
+    ABILITY_DEFINITIONS,
     type ConstellationId,
     type PrayerActionId,
     type PrayerIntent,
@@ -12,6 +13,7 @@ import { deityMood, miracleChance } from './deities'
 import { effectiveMaxMana } from './effectiveResources'
 import {
     affordableMotherPrayerTargets,
+    type MotherPrayerOptions,
     type MotherPrayerTarget,
     selectMotherPrayerTargets,
 } from './motherPrayerTargets'
@@ -21,7 +23,10 @@ import { prayerMoodQuality } from './prayerProbability'
 import { characterResurrectionParameters } from './resurrection'
 import { captureMasteryFactors } from './skillProgression'
 
-export type { MotherPrayerTarget } from './motherPrayerTargets'
+export type {
+    MotherPrayerOptions,
+    MotherPrayerTarget,
+} from './motherPrayerTargets'
 export { motherPrayerCandidates } from './motherPrayerTargets'
 
 /** Private, immutable choices for a single paid application; progress fields are receipts. */
@@ -64,7 +69,8 @@ export function planMotherPrayer(
     actor: GameCharacter,
     intent: PrayerIntent,
     context: AbilityContext,
-    action: PrayerActionId
+    action: PrayerActionId,
+    options: MotherPrayerOptions = {}
 ): MotherPrayerPlan | undefined {
     const parameters = prayerParameters(
         actor,
@@ -78,7 +84,8 @@ export function planMotherPrayer(
         intent,
         context,
         action,
-        lastLight
+        lastLight,
+        options
     )
     if (selected === undefined) {
         return undefined
@@ -90,20 +97,30 @@ export function planMotherPrayer(
         selfId: actor.id,
         limit: modifiers.targetLimit,
     })
+    if (allocation === undefined) {
+        return undefined
+    }
+    const price = ABILITY_DEFINITIONS.pray.mana
+    const kara = selected.kara.slice(
+        0,
+        Math.max(
+            0,
+            Math.floor((actor.mana - allocation.manaCost + 1e-9) / price)
+        )
+    )
+    const auraOnly = allocation.targets.length === 0 && kara.length === 0
     if (
-        allocation === undefined ||
-        (selected.chosen !== undefined && allocation.targets.length === 0)
+        auraOnly &&
+        (selected.chosen !== undefined ||
+            !hasMotherPrayerAura(actor) ||
+            actor.mana < price)
     ) {
         return undefined
     }
-    const auraOnly = allocation.targets.length === 0
-    if (auraOnly && (!hasMotherPrayerAura(actor) || actor.mana < 5)) {
-        return undefined
-    }
     return {
-        ...allocation,
+        targets: [...allocation.targets, ...kara],
         ...frozenPrayerProfile(actor, context, action, parameters, modifiers),
-        manaCost: auraOnly ? 5 : allocation.manaCost,
+        manaCost: auraOnly ? price : allocation.manaCost + kara.length * price,
         lastLight,
         auraOnly,
         healedRecipients: new Set(),

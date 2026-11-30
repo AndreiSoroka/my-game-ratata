@@ -52,6 +52,20 @@ export function clearAutoAction(actor: GameCharacter): boolean {
     const forest = clearForestAction(actor)
     return actions.delete(actor) || forest
 }
+export function setAutoPrayerFocus(
+    actor: GameCharacter,
+    targetId: string | null
+): void {
+    const action = actions.get(actor)?.action
+    if (action === undefined || !('targeting' in action)) {
+        return
+    }
+    if (targetId === null) {
+        delete action.targeting.preferredTargetId
+    } else {
+        action.targeting.preferredTargetId = targetId
+    }
+}
 export function setAutoAction(
     actor: GameCharacter,
     action: CharacterAutoAction,
@@ -71,7 +85,7 @@ export function setAutoAction(
     }
     actions.set(actor, {
         action:
-            action.kind === 'prayer'
+            action.kind === 'prayer' && 'intent' in action
                 ? {
                       ...structuredClone(action),
                       abilityId: action.abilityId ?? 'pray',
@@ -133,32 +147,41 @@ function execute(
         if (action.once === true && actor.combat.sequence !== sequence) {
             actions.delete(actor)
         }
-    } else {
-        const command: AbilityClientMessage =
-            action.kind === 'prayer'
-                ? {
-                      type: 'use_ability',
-                      abilityId: action.abilityId ?? 'pray',
-                      intent: action.intent,
-                  }
-                : {
-                      type: 'use_ability',
-                      abilityId: action.abilityId,
-                      ...(action.target === undefined
-                          ? {}
-                          : { target: action.target }),
-                      ...(action.targetId === undefined
-                          ? {}
-                          : { targetId: action.targetId }),
-                  }
-        const events = handleAbilityCommand(actor, command, context).filter(
-            (event) => event.kind !== 'notice'
-        )
-        if (events.length === 0) {
-            actions.delete(actor)
-        } else {
-            world.publishEvents?.(events)
+        return
+    }
+    const command = autoAbilityCommand(action)
+    const events = handleAbilityCommand(actor, command, context, {
+        automatic: true,
+    }).filter((event) => event.kind !== 'notice')
+    if (events.length > 0) {
+        world.publishEvents?.(events)
+    } else if (!('targeting' in action)) {
+        actions.delete(actor)
+    }
+}
+function autoAbilityCommand(
+    action: Exclude<CombatAction, { kind: 'attack' }>
+): AbilityClientMessage {
+    if ('targeting' in action) {
+        return {
+            type: 'use_ability',
+            abilityId: action.abilityId,
+            targeting: action.targeting,
         }
+    }
+    if (action.kind === 'prayer') {
+        return {
+            type: 'use_ability',
+            abilityId: action.abilityId ?? 'pray',
+            intent: action.intent,
+        }
+    }
+    const { abilityId, target, targetId } = action
+    return {
+        type: 'use_ability',
+        abilityId,
+        ...(target === undefined ? {} : { target }),
+        ...(targetId === undefined ? {} : { targetId }),
     }
 }
 function approach(

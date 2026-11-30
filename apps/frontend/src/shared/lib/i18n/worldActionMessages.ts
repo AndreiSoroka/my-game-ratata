@@ -119,6 +119,8 @@ export const worldActionMessages = {
     prayerCooldown: ['Молитва восстанавливается', 'Prayer on cooldown'],
     prayerNotEnoughMana: ['Недостаточно маны для молитвы', 'Not enough mana to pray'],
     prayerProtection: ['Защита молитвы', 'Prayer protection'],
+    prayerWaitingMana: ['Повтор: ждём ману', 'Repeat · Waiting for mana'],
+    prayerWaitingTarget: ['Ждём подходящую цель', 'Waiting for an eligible target'],
     preparingStrike: ['Готовим удар', 'Preparing strike'],
     punishingWave: ['Карающая волна', 'Punishing wave'],
     readMagicChapter: ['Читать главу о магии', 'Read a chapter on magic'],

@@ -34,6 +34,21 @@ for (const { heroClass, border, borderWidth, ability } of heroThemeCases) {
         })
     }
 }
+for (const width of [1280, 390]) {
+    test(`production cleric waiting for a prayer target at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 844 })
+        await page.goto('/iframe.html?id=game-actionhotbar--cleric-waiting&viewMode=story')
+        const bar = page.getByLabel('Быстрые действия')
+        await expect(bar.getByRole('status')).toHaveText('Ждём подходящую цель')
+        await expect(bar.getByRole('button', { name: /^2: Молитва/ })).toHaveAttribute(
+            'aria-pressed',
+            'true'
+        )
+        await expectUiFits(bar, width)
+        await readyUiStory(page)
+        await expect(bar).toHaveScreenshot(`hotbar-cleric-waiting-${width}.png`)
+    })
+}
 for (const width of [1280, 390, 320]) {
     for (const { state, second, pressed, contextCount } of [
         { state: 'blade-techniques', second: 'Широкий размах', pressed: 'false', contextCount: 1 },

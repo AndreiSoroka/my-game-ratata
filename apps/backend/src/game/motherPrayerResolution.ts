@@ -7,6 +7,8 @@ import type { AbilityContext } from './abilityContext'
 import { resolveCharacterDamage } from './abilityDamage'
 import type { PrayerCast } from './abilityState'
 import type { GameCharacter } from './character'
+import { canObserveRoomCharacter } from './characterSight'
+import { canUseCombat } from './combatPermission'
 import { canPurifyGrave } from './gravePrayer'
 import { distance } from './math'
 import type { MotherPrayerPlan, MotherPrayerTarget } from './motherPrayerPlan'
@@ -139,9 +141,16 @@ function resolveHarm(
     auras?: PrayerAuraEffects
 ): MotherTargetResult {
     if (
+        !canUseCombat(actor) ||
         prayerAuraEffects(actor, context.now).feared ||
         !target.alive ||
         target.creatureType !== 'undead' ||
+        !canObserveRoomCharacter(
+            actor,
+            target,
+            context.navigation,
+            context.now
+        ) ||
         roll >= prayerHarmChance(plan.answerChance)
     ) {
         return empty()

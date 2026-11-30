@@ -41,6 +41,7 @@ const {
     selectedKey,
     focusedTarget,
     selectedId,
+    prayerFocusId,
     selectedGraveId,
     target,
     grave,
@@ -48,16 +49,19 @@ const {
     select,
     selectGrave,
     selectSelf,
+    clearSelection,
     acquireAttackTarget,
     cycle,
     validateSelection,
 } = useWorldTargetSelection(props, {
     cancel: () => cancel(),
-    resetGesture: () => hotbar.value?.resetGesture(),
+    resetGesture: () => hotbar.value?.resetSelectionGesture(),
+    hasTriageRepeat: () => hotbar.value?.hasTriageRepeat() ?? false,
     hasPendingAttack: (targetKey) => hotbar.value?.hasPendingAttack(targetKey) ?? false,
     interact: (id) => emit('interact', id),
 })
-const pendingFocusedAttack = computed(() => {
+const pendingControl = computed(() => {
+    if (hotbar.value?.hasTriageRepeat()) return true
     const key = focusedTarget.value?.key
     return key !== undefined && hotbar.value?.hasPendingAttack(key) === true
 })
@@ -67,7 +71,7 @@ function send(command: ClientMessage): void {
 function cancel(clear = false): void {
     hotbar.value?.resetGesture()
     send({ type: 'cancel_control' })
-    if (clear) selectedKey.value = undefined
+    if (clear) clearSelection()
 }
 function release(): void {
     hotbar.value?.resetGesture()
@@ -96,7 +100,6 @@ function key(event: KeyboardEvent): void {
     if (event.repeat) return
     if (unavailable.value) return
     if (digit) {
-        if (!validateSelection()) return
         activateSlot(Number(digit[1]) - 1, event.shiftKey)
         return
     }
@@ -116,7 +119,7 @@ useEscapeOwner({
             props.player.abilities?.magicChannel ||
             props.snapshot.automation?.run?.status === 'running' ||
             selectedKey.value ||
-            pendingFocusedAttack.value ||
+            pendingControl.value ||
             (props.player.control && props.player.control.mode !== 'none')
         ),
     escape: () => {
@@ -126,6 +129,7 @@ useEscapeOwner({
     },
 })
 function activateSlot(slot: number, edit: boolean): void {
+    if (!validateSelection() && (edit || !hotbar.value?.isTriageSlot(slot))) return
     if (edit) void hotbar.value?.edit(slot)
     else hotbar.value?.activate(slot)
 }
@@ -170,14 +174,14 @@ watch([() => props.snapshot.adventure?.dialogue, () => props.characters], () => 
 watch(
     () => props.player.id,
     () => {
-        selectedKey.value = undefined
+        clearSelection()
         speech.value?.clear()
     }
 )
 watch(
     () => props.snapshot.location?.id,
     () => {
-        selectedKey.value = undefined
+        clearSelection()
         if (props.player.control?.mode !== 'follow') release()
         speech.value?.clear()
     }
@@ -242,6 +246,8 @@ defineExpose({
         :data-focused-target-key="focusedTarget?.key"
         :player="player"
         :target="target"
+        :prayer-focus-id="prayerFocusId"
+        :party-members="snapshot.party?.members"
         :grave="grave"
         :approach-grave="grave !== undefined && selectedKey === undefined"
         :graves="snapshot.graves"

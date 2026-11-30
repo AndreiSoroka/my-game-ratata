@@ -122,6 +122,7 @@ function dispatchCharacterCommand(
             'speech_activity',
             'plant_tree_preview',
             'cancel_control',
+            'set_prayer_focus',
             'movement_mode',
         ].includes(message.type)
     ) {

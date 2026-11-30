@@ -6,6 +6,7 @@ import {
     type GameEventPayload,
     isArrowAbility,
     isBladeAttackAbility,
+    type PrayerTargeting,
     type WorldCombatTarget,
 } from '@my-game-ratata/contracts'
 
@@ -27,6 +28,7 @@ import { learnAbility } from './magicLearning'
 import { activeMagicChannel, cancelMagicChannel } from './magicState'
 import { pray } from './prayer'
 import { cancelPrayerCast } from './prayerCancellation'
+import { resolveMotherPrayerPriority } from './prayerSelection'
 import { recordResourceSpend } from './resourcePractice'
 import { canPerformSkillAction } from './skillProgression'
 import { castSpell } from './spellCasting'
@@ -37,7 +39,8 @@ import { parkCart } from './worldCart'
 export function handleAbilityCommand(
     actor: GameCharacter,
     message: AbilityClientMessage,
-    context: AbilityContext
+    context: AbilityContext,
+    options: { automatic?: boolean } = {}
 ): GameEventPayload[] {
     if (message.type === 'cancel_magic') {
         cancelCharacterControl(actor)
@@ -58,13 +61,19 @@ export function handleAbilityCommand(
             context
         )
     }
-    return handleKnownAbility(actor, message, context)
+    return handleKnownAbility(
+        actor,
+        message,
+        context,
+        options.automatic === true
+    )
 }
 
 function handleKnownAbility(
     actor: GameCharacter,
     message: Extract<AbilityClientMessage, { type: 'use_ability' }>,
-    context: AbilityContext
+    context: AbilityContext,
+    automatic: boolean
 ): GameEventPayload[] {
     const id = message.abilityId
     if (!knowsAbility(actor, id)) {
@@ -88,7 +97,7 @@ function handleKnownAbility(
     }
     return isAshRiteMessage(message)
         ? (context.useAshRite?.(actor, message, context) ?? [])
-        : executeAbility(actor, message, context)
+        : executeAbility(actor, message, context, automatic)
 }
 function executeAbility(
     actor: GameCharacter,
@@ -96,9 +105,13 @@ function executeAbility(
         Extract<AbilityClientMessage, { type: 'use_ability' }>,
         AshRiteMessage
     >,
-    context: AbilityContext
+    context: AbilityContext,
+    automatic: boolean
 ): GameEventPayload[] {
     const id = message.abilityId
+    if ('targeting' in message) {
+        return castPriorityPrayer(actor, message, context, automatic)
+    }
     if ('intent' in message) {
         return pray(
             actor,
@@ -137,6 +150,28 @@ function executeAbility(
         context,
         message.target
     )
+}
+
+function castPriorityPrayer(
+    actor: GameCharacter,
+    message: Extract<AbilityClientMessage, { targeting: PrayerTargeting }>,
+    context: AbilityContext,
+    automatic: boolean
+): GameEventPayload[] {
+    const { abilityId, targeting } = message
+    const intent = resolveMotherPrayerPriority(
+        actor,
+        context,
+        abilityId,
+        targeting.preferredTargetId,
+        { automatic }
+    )
+    return automatic && intent.mode === 'devotion'
+        ? []
+        : pray(actor, context.now, context.random, context, intent, abilityId, {
+              priority: true,
+              automatic,
+          })
 }
 
 function executeFireSpell(

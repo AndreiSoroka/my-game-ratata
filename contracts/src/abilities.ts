@@ -24,6 +24,7 @@ export type PrayerAbilityId = (typeof prayerAbilityIds)[number]
 export type PrayerSchoolId = PrayerAbilityId
 export const prayerActionIds = [...prayerAbilityIds, 'pray_woven'] as const
 export type PrayerActionId = (typeof prayerActionIds)[number]
+export type MotherPrayerActionId = 'pray' | 'pray_woven'
 export function isPrayerAction(value: unknown): value is PrayerActionId {
     return (
         typeof value === 'string' &&
@@ -33,8 +34,10 @@ export function isPrayerAction(value: unknown): value is PrayerActionId {
 export function prayerSchoolId(actionId: PrayerActionId): PrayerSchoolId {
     return actionId === 'pray_woven' ? 'pray' : actionId
 }
-export function isMotherPrayer(actionId: PrayerActionId): boolean {
-    return prayerSchoolId(actionId) === 'pray'
+export function isMotherPrayer(
+    actionId: PrayerActionId
+): actionId is MotherPrayerActionId {
+    return actionId === 'pray' || actionId === 'pray_woven'
 }
 export function isPrayerAbility(value: unknown): value is PrayerAbilityId {
     return (
@@ -76,6 +79,10 @@ export type PrayerIntent =
           target: import('./graves').WorldCombatTarget
           targetId?: never
       }
+export interface PrayerTargeting {
+    mode: 'triage'
+    preferredTargetId?: string
+}
 export interface PrayerPreview {
     abilityId?: PrayerActionId
     intent: PrayerIntent | null
@@ -149,6 +156,11 @@ export type AbilityClientMessage =
           target?: import('./graves').WorldCombatTarget
       }
     | { type: 'use_ability'; abilityId: PrayerActionId; intent: PrayerIntent }
+    | {
+          type: 'use_ability'
+          abilityId: MotherPrayerActionId
+          targeting: PrayerTargeting
+      }
     | AshRiteMessage
     | { type: 'learn_ability'; abilityId: LearnAbilityId; targetId: string }
     | { type: 'cancel_prayer' }

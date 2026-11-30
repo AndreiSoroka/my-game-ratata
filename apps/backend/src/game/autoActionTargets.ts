@@ -7,16 +7,27 @@ import {
 
 type CharacterAutoAction = Exclude<
     AnyAutoAction,
-    { kind: 'gather' | 'plant_tree' }
+    { kind: 'gather' | 'plant_tree' } | { targeting: unknown }
 >
 
 import type { AbilityContext } from './abilityContext'
+import {
+    autoWorldTarget,
+    reachedAutoWorldTarget,
+} from './autoActionWorldTargets'
 import type { GameCharacter } from './character'
 import { canObserveRoomCharacter } from './characterSight'
 import { isTargetInAttackRange } from './combat'
+import { sniperAttackGeometry } from './combatArchery'
+import {
+    buildAbilityAttackZones,
+    isInAttackGeometry,
+    isInZones,
+} from './combatGeometry'
 import { canUseCombat } from './combatPermission'
 import { canAttackCharacter, hasAttackRelationship } from './combatTargets'
 import { companionProfiles } from './companionProfiles'
+import { effectiveAbility } from './effectiveParameters'
 import { canTargetByFaction } from './factions'
 import { distance } from './math'
 import { prayerResourceMissing, validPrayerIntent } from './prayerContext'
@@ -147,6 +158,48 @@ export function reachedTarget(
     return mode === 'attack'
         ? isTargetInAttackRange(actor, target, tileSize)
         : distance(actor.position, target.position) <= 28
+}
+
+export function reachedAutoActionTarget(
+    actor: GameCharacter,
+    action: CharacterAutoAction,
+    target: GameCharacter | undefined,
+    context: AbilityContext
+): boolean {
+    if (autoWorldTarget(action) !== undefined) {
+        return reachedAutoWorldTarget(actor, action, context)
+    }
+    if (target === undefined) {
+        return true
+    }
+    actor.updateFacing({
+        x: target.position.x - actor.position.x,
+        y: target.position.y - actor.position.y,
+    })
+    const tileSize = context.navigation.grid.tileWidth
+    if (action.kind === 'attack') {
+        return isTargetInAttackRange(actor, target, tileSize)
+    }
+    if (action.kind === 'prayer') {
+        return (
+            distance(actor.position, target.position) <=
+            prayerParameters(actor, tileSize, action.abilityId ?? 'pray').radius
+        )
+    }
+    const id = action.abilityId
+    if (id === 'sniper_shot') {
+        return isInAttackGeometry(
+            target.position,
+            sniperAttackGeometry(
+                actor.position,
+                effectiveAbility(actor, id, tileSize).range
+            )
+        )
+    }
+    return id === 'shot' || id === 'spark' || id === 'skeleton_strike'
+        ? isInZones(target, buildAbilityAttackZones(actor, id, tileSize))
+        : distance(actor.position, target.position) <=
+              effectiveAbility(actor, id, tileSize).range
 }
 
 export function allowedMode(

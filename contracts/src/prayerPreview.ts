@@ -16,11 +16,12 @@ import {
 import { previewModeGeometry } from './prayerPreviewParameters'
 import {
     choosePrayerPreviewTargets,
+    isTriagePreview,
     type PrayerPreviewOptions,
     type PreviewContext,
 } from './prayerPreviewTargets'
 export type { PrayerPreviewOptions } from './prayerPreviewTargets'
-/** Presentation preview only. The server revalidates the pinned intent before spending. */
+/** Estimate from the visible snapshots. The server validates the cast before spending. */
 export function previewPrayerFromSnapshots(
     player: CharacterSnapshot,
     characters: readonly CharacterSnapshot[],
@@ -42,6 +43,7 @@ export function previewPrayerFromSnapshots(
     }
     if (
         selectedTargetId !== undefined &&
+        !isTriagePreview(context) &&
         options.graves?.some((grave) => grave.id === selectedTargetId) ===
             true &&
         !PRAYER_SCHOOL_DEFINITIONS[prayerSchoolId(abilityId)].canPurify
@@ -76,7 +78,10 @@ export function previewPrayerFromSnapshots(
         includesSelf: harmed.some((target) => target.id === player.id),
         includesAllies: harmed.some(
             (target) =>
-                target.id !== player.id && target.faction === player.faction
+                target.id !== player.id &&
+                (target.relationship === undefined
+                    ? target.faction === player.faction
+                    : target.relationship === 'friendly')
         ),
         unavailableReason: previewUnavailableReason(
             context,
@@ -112,7 +117,8 @@ function previewUnavailableReason(
     mode: PrayerMode,
     selectedId?: string
 ): string | null {
-    return selectedId !== undefined &&
+    return !isTriagePreview(context) &&
+        selectedId !== undefined &&
         selectedId !== context.player.id &&
         mode === 'devotion'
         ? 'Выбранная цель недоступна для этой молитвы.'

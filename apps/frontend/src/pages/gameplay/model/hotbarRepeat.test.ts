@@ -67,7 +67,8 @@ it('casts once immediately, enables repetition during cooldown, and stops withou
         wrapper.unmount()
     }
 })
-it('pins the first prayer intent when its single cast has already filled the target', async () => {
+it('arms triage after the first prayer fills its target', async () => {
+    vi.spyOn(performance, 'now').mockReturnValue(1000)
     const player = characterFixture('self', {
         heroClass: 'cleric',
         health: { kind: 'exact' as const, current: 2, max: 24 },
@@ -89,7 +90,7 @@ it('pins the first prayer intent when its single cast has already filled the tar
                 action: {
                     kind: 'prayer',
                     abilityId: 'pray',
-                    intent: { mode: 'restore', targetId: player.id },
+                    targeting: { mode: 'triage' },
                 },
             },
         ])
@@ -98,6 +99,7 @@ it('pins the first prayer intent when its single cast has already filled the tar
     }
 })
 it('can arm a meaningful prayer while waiting for mana and displays authoritative waiting', async () => {
+    vi.spyOn(performance, 'now').mockReturnValue(1000)
     const player = characterFixture('self', {
         heroClass: 'cleric',
         health: { kind: 'exact' as const, current: 2, max: 24 },
@@ -122,7 +124,7 @@ it('can arm a meaningful prayer while waiting for mana and displays authoritativ
         const action = {
             kind: 'prayer',
             abilityId: 'pray',
-            intent: { mode: 'restore', targetId: player.id },
+            targeting: { mode: 'triage' },
         } as const
         expect(wrapper.emitted('command')).toEqual([[{ type: 'auto_action', action }]])
         await wrapper.setProps({
@@ -132,7 +134,15 @@ it('can arm a meaningful prayer while waiting for mana and displays authoritativ
             },
         })
         expect(wrapper.findAll('.hotbar-slot')[1]!.classes()).toContain('active')
-        expect(wrapper.get('.hotbar-waiting').text()).toContain('ждём силы')
+        expect(wrapper.get('.hotbar-waiting').text()).toBe('Повтор: ждём ману')
+        await wrapper.setProps({
+            player: {
+                ...player,
+                control: { mode: 'action', targetId: null, action, waiting: 'target' },
+            },
+        })
+        expect(wrapper.get('.hotbar-waiting').text()).toBe('Ждём подходящую цель')
+        expect(wrapper.findAll('.hotbar-slot')[1]!.classes()).toContain('active')
         for (const waiting of ['action', null] as const) {
             await wrapper.setProps({
                 player: {
@@ -145,6 +155,40 @@ it('can arm a meaningful prayer while waiting for mana and displays authoritativ
         }
         wrapper.vm.activate(1)
         expect(wrapper.emitted('command')?.at(-1)).toEqual([{ type: 'auto_action', action: null }])
+    } finally {
+        wrapper.unmount()
+    }
+})
+it('retargets an optimistic prayer without restarting the repeat before acknowledgement', async () => {
+    vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const player = characterFixture('self', {
+        heroClass: 'cleric',
+        health: { kind: 'exact', current: 2, max: 24 },
+        abilities: { known: ['pray'], cooldowns: {}, casting: null, barrier: null },
+    })
+    const wrapper = mount(ActionHotbar, { props: { player, characters: [player], blocked: false } })
+    try {
+        wrapper.vm.activate(1)
+        wrapper.vm.activate(1)
+        await wrapper.setProps({ prayerFocusId: player.id, target: player })
+        const action = {
+            kind: 'prayer',
+            abilityId: 'pray',
+            targeting: { mode: 'triage', preferredTargetId: player.id },
+        } as const
+        expect(wrapper.emitted('command')?.at(-1)).toEqual([
+            { type: 'set_prayer_focus', targetId: player.id },
+        ])
+        await wrapper.setProps({
+            player: { ...player, control: { mode: 'action', targetId: player.id, action } },
+        })
+        await wrapper.setProps({ prayerFocusId: undefined, target: enemy })
+        expect(wrapper.emitted('command')?.at(-1)).toEqual([
+            { type: 'set_prayer_focus', targetId: null },
+        ])
+        expect(wrapper.findAll('.hotbar-slot')[1]!.classes()).toContain('active')
+        await wrapper.setProps({ player: { ...player, control: { mode: 'none', targetId: null } } })
+        expect(wrapper.findAll('.hotbar-slot')[1]!.classes()).not.toContain('active')
     } finally {
         wrapper.unmount()
     }

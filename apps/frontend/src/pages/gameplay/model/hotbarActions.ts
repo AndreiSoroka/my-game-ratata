@@ -7,6 +7,7 @@ import {
     isAshRiteId,
     isBladeAbility,
     isPrayerAction,
+    type PartyMemberSnapshot,
     type PrayerActionId,
     type PrayerPreview,
     resolveCombatWeapon,
@@ -28,11 +29,14 @@ import {
 } from './bladeHotbar'
 import type { HotbarBinding } from './hotbarBindings'
 import type { createGestures } from './hotbarGestures'
+import { hotbarPrayerAction, hotbarPrayerCommand, usesPrayerTriage } from './hotbarPrayer'
 import { activateMagic, isManualMagic, magicUnavailable } from './magicHotbar'
 
 export interface HotbarProps {
     player: CharacterSnapshot
     target?: CharacterSnapshot
+    prayerFocusId?: string
+    partyMembers?: readonly PartyMemberSnapshot[]
     grave?: WorldGraveSnapshot
     approachGrave?: boolean
     graves?: WorldGraveSnapshot[]
@@ -74,7 +78,9 @@ export function objectTargetUnavailable(
         binding &&
         binding.kind !== 'item' &&
         (binding.kind === 'attack' ||
-            (!isManualMagic(binding.id) && binding.id !== 'defensive_stance'))
+            (!usesPrayerTriage(binding.id, props) &&
+                !isManualMagic(binding.id) &&
+                binding.id !== 'defensive_stance'))
         ? tGame('game.world.useForTarget')
         : undefined
 }
@@ -125,8 +131,7 @@ function actionFor(
     props: HotbarProps,
     intent: PrayerPreview['intent']
 ): Extract<CharacterAutoAction, { kind: 'ability' | 'prayer' }> | undefined {
-    if (isPrayerAction(binding.id))
-        return intent ? { kind: 'prayer', abilityId: binding.id, intent } : undefined
+    if (isPrayerAction(binding.id)) return hotbarPrayerAction(binding.id, props, intent)
     if (isAshRiteId(binding.id)) return undefined
     if (binding.id === 'sniper_shot') {
         const target = props.grave ? undefined : livingAttackTarget(props)
@@ -157,17 +162,16 @@ function livingAttackTarget(props: HotbarProps): CharacterSnapshot | undefined {
 function singleCommand(
     action: Extract<CharacterAutoAction, { kind: 'ability' | 'prayer' }>
 ): ClientMessage {
-    return action.kind === 'prayer'
-        ? { type: 'use_ability', abilityId: action.abilityId ?? 'pray', intent: action.intent }
-        : {
-              type: 'use_ability',
-              abilityId: action.abilityId,
-              ...(action.target
-                  ? { target: action.target }
-                  : action.targetId
-                    ? { targetId: action.targetId }
-                    : {}),
-          }
+    if (action.kind === 'prayer') return hotbarPrayerCommand(action)
+    return {
+        type: 'use_ability',
+        abilityId: action.abilityId,
+        ...(action.target
+            ? { target: action.target }
+            : action.targetId
+              ? { targetId: action.targetId }
+              : {}),
+    }
 }
 export function hostileTarget(props: HotbarProps): boolean {
     return (
@@ -199,7 +203,8 @@ export function createActivator(
             if (command && !unavailable(binding)) emit('command', command)
             return
         }
-        const action = bindingAction(binding, props, preview)
+        const intent = isPrayerAction(binding.id) ? preview(binding.id).intent : null
+        const action = actionFor(binding, props, intent)
         if (!action) return
         if (!unavailable(binding)) emit('command', singleCommand(action))
         gestures.remember(index, action)
@@ -293,13 +298,4 @@ function activateFood(
     emit('cancel')
     emit('command', { type: 'inventory_action', action: 'eat', itemInstanceId: item.instanceId })
     gestures.rememberFood(index)
-}
-
-function bindingAction(
-    binding: Extract<HotbarBinding, { kind: 'ability' }>,
-    props: HotbarProps,
-    preview: ActionState['preview']
-) {
-    const intent = isPrayerAction(binding.id) ? preview(binding.id).intent : null
-    return actionFor(binding, props, intent)
 }

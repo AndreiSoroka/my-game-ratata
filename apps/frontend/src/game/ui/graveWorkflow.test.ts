@@ -141,6 +141,7 @@ describe('grave selection and hotbar', () => {
     it('ordinary prayer pins an available nearby grave and keeps explicit selection stable', async () => {
         const { wrapper, grave, sendCommand } = fixture(true)
         try {
+            await wrapper.setProps({ nearbyTargetKey: `grave:${grave.id}` })
             press('Digit2')
             expect(sendCommand).toHaveBeenLastCalledWith({
                 type: 'use_ability',

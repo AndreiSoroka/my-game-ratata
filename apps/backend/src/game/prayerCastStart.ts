@@ -18,10 +18,12 @@ import {
 import { knowsAbility, nextPrayerReceipt } from './abilityState'
 import { planAshSecondaryHeal } from './ashPrayerTargets'
 import type { GameCharacter } from './character'
+import { canWalkDuringPrayer } from './combatMovement'
 import { ashParameters } from './constellationModifiers'
 import { hasStar } from './constellations'
 import {
     motherPrayerAuraState,
+    type MotherPrayerOptions,
     type MotherPrayerPlan,
     planMotherPrayer,
 } from './motherPrayerPlan'
@@ -52,14 +54,15 @@ export function beginPrayerCast(
     actor: GameCharacter,
     intent: PrayerIntent,
     context: AbilityContext,
-    abilityId: PrayerActionId = 'pray'
+    abilityId: PrayerActionId = 'pray',
+    options: MotherPrayerOptions = {}
 ): GameEventPayload[] {
     if (!canStartPrayer(actor, context.now, abilityId)) {
         return authoredAbilityNotice(actor, 'combat.prayerUnavailable')
     }
     ensurePrayerAuraEnvironment(actor, context)
     const plan = isMotherPrayer(abilityId)
-        ? planMotherPrayer(actor, intent, context, abilityId)
+        ? planMotherPrayer(actor, intent, context, abilityId, options)
         : undefined
     if (!validCastPlan(actor, intent, context, abilityId, plan)) {
         return abilityNotice(
@@ -99,10 +102,7 @@ export function beginPrayerCast(
     }
     actor.abilities.lastPrayerAbilityId = abilityId
     actor.lockAction(context.now, durationMs)
-    if (
-        actor.abilities.casting?.mode !== 'prayer' ||
-        actor.abilities.casting.walkWhileCasting !== true
-    ) {
+    if (!canWalkDuringPrayer(actor)) {
         actor.setAnimation('attack', context.now, durationMs)
     }
     return [

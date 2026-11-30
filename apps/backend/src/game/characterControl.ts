@@ -16,6 +16,7 @@ import {
     advanceAutoAction,
     clearAutoAction,
     replaceAutoAction,
+    setAutoPrayerFocus,
     snapshotAutoAction,
 } from './characterAutoAction'
 import {
@@ -88,6 +89,10 @@ export function setCharacterControl(
             cancelCharacterControl(actor)
         )
     }
+    if (command.type === 'set_prayer_focus') {
+        setAutoPrayerFocus(actor, command.targetId)
+        return true
+    }
     if (command.type === 'cancel_control' || command.targetId === null) {
         cancelCharacterControl(actor)
         return true
@@ -101,42 +106,34 @@ export function setCharacterControl(
 }
 function setTargetControl(
     actor: GameCharacter,
-    command: Exclude<
+    command: Extract<
         CharacterControlCommand,
-        { type: 'auto_action' } | { type: 'cancel_control' }
+        { type: 'auto_attack' | 'follow' }
     > & { targetId: string },
     world: ControlWorld,
     now: number
 ): boolean {
     const target = world.getCharacter(command.targetId)
     const navigation = world.navigationFor(actor)
+    const mode = command.type === 'auto_attack' ? 'attack' : 'follow'
     if (
         !available(actor, now) ||
         target === undefined ||
         !available(target) ||
         actor.id === target.id ||
-        !visibleTarget(actor, target, { navigation, now })
+        !visibleTarget(actor, target, { navigation, now }) ||
+        !allowedMode(actor, target, mode, now)
     ) {
         return false
     }
-    if (
-        !allowedMode(
-            actor,
-            target,
-            command.type === 'auto_attack' ? 'attack' : 'follow',
-            now
-        )
-    ) {
-        return false
-    }
-    if (command.type === 'auto_attack') {
+    if (mode === 'attack') {
         prepareComboTarget(actor, command.targetId)
     }
     cancelCharacterControl(actor)
     actor.clearPath()
     actor.setMoveInput({ x: 0, y: 0 })
     controls.set(actor, {
-        mode: command.type === 'auto_attack' ? 'attack' : 'follow',
+        mode,
         targetId: target.id,
         lastKnown: { ...target.position },
         lastSeenAt: now,

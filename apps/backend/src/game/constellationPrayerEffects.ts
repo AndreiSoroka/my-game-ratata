@@ -76,22 +76,22 @@ export function appendHealingPrayer(
     if (woven) {
         effects.push(
             effectRow(
-                `Одновременно совершает разные чудеса: не более ${String(b.targetLimit)} целей за молитву.`,
-                `Performs different miracles at once, on up to ${String(b.targetLimit)} targets per prayer.`
+                `Совмещает основные чудеса для ${String(b.targetLimit)} целей за молитву.`,
+                `Combines primary miracles for up to ${String(b.targetLimit)} targets per prayer.`
             )
         )
     } else if (b.targetLimit > 1) {
         effects.push(
             effectRow(
-                `За одну молитву совершает один вид чуда: не более ${String(b.targetLimit)} целей.`,
-                `Performs one kind of miracle per prayer, on up to ${String(b.targetLimit)} targets.`
+                `Применяет один вид основного чуда к ${String(b.targetLimit)} целям за молитву.`,
+                `Performs one kind of primary miracle per prayer, on up to ${String(b.targetLimit)} targets.`
             )
         )
     } else {
         effects.push(
             effectRow(
-                'За одну молитву действует на одну выбранную цель.',
-                'Each prayer affects one selected target.'
+                'Основное чудо действует на одну цель за молитву.',
+                'The primary miracle affects one target per prayer.'
             )
         )
     }
@@ -99,8 +99,8 @@ export function appendHealingPrayer(
     if (learned.has('prayer.harm')) {
         effects.push(
             effectRow(
-                'Наносит урон нежити в радиусе молитвы.',
-                'Damages undead within the prayer radius.'
+                'Кара автоматически задевает нежить в радиусе молитвы, включая союзную. Стоит 5 маны за цель сверх цены основного чуда.',
+                'Punishment automatically hits undead within the prayer radius, including allies. Costs 5 mana per target after the primary miracle.'
             )
         )
         if (b.prayerHarmMultiplier > 1) {

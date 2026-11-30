@@ -1,6 +1,7 @@
 import {
     ASH_RULES,
     isMotherPrayer,
+    type MotherPrayerActionId,
     type PrayerActionId,
     type PrayerIntent,
     prayerManaCost,
@@ -12,6 +13,7 @@ import type { AbilityContext } from './abilityContext'
 import { knowsAbility } from './abilityState'
 import { planAshSecondaryHeal } from './ashPrayerTargets'
 import type { GameCharacter } from './character'
+import { canUseCombat } from './combatPermission'
 import { constellationModifiers } from './constellationModifiers'
 import { canPurifyGrave } from './gravePrayer'
 import { distance } from './math'
@@ -28,6 +30,34 @@ import {
 } from './prayerContext'
 import { prayerAvailableAt, prayerParameters } from './prayerParameters'
 import { canPerformSkillAction } from './skillProgression'
+
+export function resolveMotherPrayerPriority(
+    actor: GameCharacter,
+    context: AbilityContext,
+    abilityId: MotherPrayerActionId,
+    preferredTargetId?: string,
+    options: { automatic?: boolean } = {}
+): PrayerIntent {
+    const candidates = motherPrayerCandidates(actor, context, abilityId, true)
+    const help = candidates.filter(
+        (target) => target.kind === 'revive' || target.kind === 'restore'
+    )
+    const preferred = help.find((target) => target.id === preferredTargetId)
+    const target = preferred ?? help[0]
+    if (target?.kind === 'restore' || target?.kind === 'revive') {
+        return { mode: target.kind, targetId: target.id }
+    }
+    if (
+        canUseCombat(actor) &&
+        candidates.some((target) => target.kind === 'harm')
+    ) {
+        return { mode: 'harm' }
+    }
+    const ward = candidates.find((target) => target.kind === 'ward')
+    return options.automatic === true || ward === undefined
+        ? { mode: 'devotion' }
+        : { mode: 'ward', targetId: ward.id }
+}
 
 export function resolvePrayerIntent(
     actor: GameCharacter,
@@ -83,10 +113,6 @@ export function resolvePrayerIntent(
     if (validPrayerIntent(actor, self, context, abilityId)) {
         return self
     }
-    const grave = nearbyPrayerGrave(actor, context, abilityId)
-    if (grave !== undefined) {
-        return { mode: 'purify_grave', target: { kind: 'grave', id: grave.id } }
-    }
     return automaticHarmIntent(actor, context, ordered, abilityId)
 }
 
@@ -104,24 +130,6 @@ function automaticHarmIntent(
             : { mode: 'harm', targetId: nearest.id }
     }
     return threats.length > 0 ? { mode: 'harm' } : { mode: 'devotion' }
-}
-
-function nearbyPrayerGrave(
-    actor: GameCharacter,
-    context: AbilityContext,
-    abilityId: PrayerActionId
-) {
-    if (!isMotherPrayer(abilityId)) {
-        return undefined
-    }
-    return (context.graves?.list(actor.locationId) ?? [])
-        .filter((grave) => canPurifyGrave(actor, grave.id, context))
-        .sort((a, b) => {
-            const delta =
-                distance(actor.position, a.position) -
-                distance(actor.position, b.position)
-            return delta === 0 ? a.id.localeCompare(b.id) : delta
-        })[0]
 }
 
 export function previewPrayer(
@@ -249,8 +257,8 @@ function previewMother(
     return {
         abilityId,
         intent,
-        manaCost: decorative ? 0 : 5,
-        cost: parameters.cost ?? { manaPerTarget: 5 },
+        manaCost: decorative ? 0 : (plan?.manaCost ?? parameters.manaCost),
+        cost: { manaPerTarget: 5, ...parameters.cost },
         radius: parameters.radius,
         durationMs: decorative ? 400 : parameters.durationMs,
         targetCount: plan?.targets.length ?? 0,

@@ -1,16 +1,15 @@
-import { type PrayerIntent, type PrayerMode, prayerSchoolId } from './abilities'
-import type { WorldGraveSnapshot } from './graves'
-import { healthNeedsRestoration } from './health'
+import { isMotherPrayer, type PrayerIntent } from './abilities'
+import { healthPercent } from './health'
 import type { CharacterSnapshot } from './index'
-import { PRAYER_SCHOOL_DEFINITIONS } from './prayer'
+import { affordableMotherPreview } from './prayerPreviewBudget'
 import {
-    harmPermitsTarget,
-    previewDistance,
-    previewModeGeometry,
-    previewTargetLimit,
-} from './prayerPreviewParameters'
-import type { PreviewContext } from './prayerPreviewTypes'
-import { resourceNeedsRestoration } from './resources'
+    distanceOrder,
+    eligibleGift,
+    harmTargets,
+    nearbyGraves,
+} from './prayerPreviewEligibility'
+import { previewTargetLimit } from './prayerPreviewParameters'
+import type { PreviewContext, PreviewTarget } from './prayerPreviewTypes'
 export type { PrayerPreviewOptions, PreviewContext } from './prayerPreviewTypes'
 
 const devotion = Object.freeze({ mode: 'devotion' as const })
@@ -20,9 +19,13 @@ export function choosePrayerPreviewTargets(
     selectedId?: string
 ) {
     const undead = harmTargets(context)
-    const selected = chooseIntent(context, undead, selectedId) ?? devotion
+    const triage = isTriagePreview(context) ? triageGifts(context) : undefined
+    const selected =
+        (triage === undefined
+            ? chooseIntent(context, undead, selectedId)
+            : triageIntent(context, undead, triage, selectedId)) ?? devotion
     const intent = forcedSelfIntent(context, selected, selectedId)
-    const targets = previewTargets(context, intent, undead, selected)
+    const targets = previewTargets(context, intent, undead, selected, triage)
     const harmed = context.parameters.harm
         ? targets
               .filter((entry) => entry.mode === 'harm')
@@ -32,6 +35,11 @@ export function choosePrayerPreviewTargets(
         : []
     return { intent, targets, harmed }
 }
+
+export function isTriagePreview(context: PreviewContext): boolean {
+    return context.options.triage === true && isMotherPrayer(context.abilityId)
+}
+
 function forcedSelfIntent(
     context: PreviewContext,
     selected: PrayerIntent,
@@ -50,63 +58,56 @@ function forcedSelfIntent(
         ? { mode: 'restore', targetId: context.player.id }
         : selected
 }
-function nearby(
-    context: PreviewContext,
-    target: CharacterSnapshot,
-    mode: PrayerMode
-): boolean {
-    return (
-        !target.tags.includes('offline') &&
-        target.life?.retired !== true &&
-        previewDistance(context, target) <=
-            previewModeGeometry(context, mode).radius &&
-        (target.id === context.player.id ||
-            (context.options.canReach?.(target) ?? true))
+type TriageGift = PreviewTarget & { mode: 'restore' | 'revive' }
+
+function triageGifts(context: PreviewContext): TriageGift[] {
+    const partyHp = new Map(
+        context.options.partyMembers?.map((member) => [
+            member.id,
+            member.hpPercent,
+        ])
     )
+    const party = (target: CharacterSnapshot): boolean =>
+        target.id === context.player.id || partyHp.has(target.id)
+    const hp = (target: CharacterSnapshot): number =>
+        partyHp.get(target.id) ?? healthPercent(target.health)
+    const nearest = (a: CharacterSnapshot, b: CharacterSnapshot): number =>
+        distanceOrder(context, a, b)
+    const fallen = context.all
+        .filter((target) => eligibleGift(context, target, 'revive'))
+        .sort(nearest)
+    const wounded = context.all
+        .filter((target) => eligibleGift(context, target, 'restore'))
+        .sort((a, b) => {
+            const delta = hp(a) - hp(b)
+            return delta === 0 ? nearest(a, b) : delta
+        })
+    const orderedGifts = (inParty: boolean): TriageGift[] => [
+        ...fallen
+            .filter((target) => party(target) === inParty)
+            .map((target) => ({ id: target.id, mode: 'revive' as const })),
+        ...wounded
+            .filter((target) => party(target) === inParty)
+            .map((target) => ({ id: target.id, mode: 'restore' as const })),
+    ]
+    return [...orderedGifts(true), ...orderedGifts(false)]
 }
-function resourceMissing(
+
+function triageIntent(
     context: PreviewContext,
-    target: CharacterSnapshot
-): boolean {
-    if (context.profile.resource === 'hp') {
-        return healthNeedsRestoration(target.health)
+    undead: readonly CharacterSnapshot[],
+    gifts: readonly TriageGift[],
+    preferredId?: string
+): PrayerIntent | undefined {
+    const gift = gifts.find((target) => target.id === preferredId) ?? gifts[0]
+    if (gift !== undefined) {
+        return { mode: gift.mode, targetId: gift.id }
     }
-    return resourceNeedsRestoration(target.resources[context.profile.resource])
-}
-function eligibleGift(
-    context: PreviewContext,
-    target: CharacterSnapshot,
-    mode: 'restore' | 'revive',
-    allowFull = false
-): boolean {
-    const ally =
-        target.id === context.player.id ||
-        (context.options.canAid?.(target) ??
-            target.faction === context.player.faction)
-    if (!nearby(context, target, mode) || !ally) {
-        return false
+    if (context.parameters.harm && undead.length > 0) {
+        return { mode: 'harm' }
     }
-    if (mode === 'revive') {
-        return eligibleRevival(context, target)
-    }
-    return (
-        target.alive &&
-        context.profile.restoreTypes.includes(target.creatureType) &&
-        (allowFull || resourceMissing(context, target))
-    )
-}
-function harmTargets(context: PreviewContext): CharacterSnapshot[] {
-    if (!context.parameters.harm && (context.parameters.wardRank ?? 0) <= 0) {
-        return []
-    }
-    return context.all
-        .filter(
-            (target) =>
-                target.alive &&
-                nearby(context, target, 'harm') &&
-                harmPermitsTarget(context, target)
-        )
-        .sort((a, b) => distanceOrder(context, a, b))
+    const ward = context.options.automatic === true ? undefined : undead[0]
+    return ward === undefined ? undefined : { mode: 'ward', targetId: ward.id }
 }
 function chooseIntent(
     context: PreviewContext,
@@ -175,21 +176,55 @@ function selectedIntent(
         : undefined
 }
 
-interface PreviewTarget {
-    id: string
-    mode: Exclude<PrayerMode, 'devotion'>
-}
 /** A bounded visible preview; authoritative affordability and eligibility are rechecked on the server. */
 type AddPreviewTarget = (id: string, mode: PreviewTarget['mode']) => void
 function previewTargets(
     context: PreviewContext,
     intent: PrayerIntent,
     harmed: CharacterSnapshot[],
-    selected: PrayerIntent
+    selected: PrayerIntent,
+    triage?: readonly TriageGift[]
 ): PreviewTarget[] {
     if (intent.mode === 'devotion') {
         return []
     }
+    const mother = isMotherPrayer(context.abilityId)
+    const areaKara =
+        mother && selected.mode === 'harm' && selected.targetId === undefined
+    const separateKara =
+        mother &&
+        context.parameters.harm &&
+        (areaKara ||
+            selected.mode === 'purify_grave' ||
+            (triage !== undefined && selected.mode !== 'devotion'))
+    const matching = mainPreviewTargets(context, intent, {
+        selected,
+        areaKara,
+        harmed: separateKara ? [] : harmed,
+        triage,
+    })
+    const limit = previewTargetLimit(context, intent.mode)
+    if (!mother) {
+        return matching.slice(0, limit)
+    }
+    const kara: PreviewTarget[] = separateKara
+        ? harmed.map((target) => ({ id: target.id, mode: 'harm' }))
+        : []
+    return affordableMotherPreview(context, matching, limit, kara)
+}
+
+interface PreviewSelection {
+    selected: PrayerIntent
+    areaKara: boolean
+    harmed: CharacterSnapshot[]
+    triage: readonly TriageGift[] | undefined
+}
+
+function mainPreviewTargets(
+    context: PreviewContext,
+    intent: PrayerIntent,
+    { selected, areaKara, harmed, triage }: PreviewSelection
+): PreviewTarget[] {
     const result: PreviewTarget[] = []
     const add: AddPreviewTarget = (id, mode) => {
         if (!result.some((entry) => entry.id === id)) {
@@ -202,17 +237,21 @@ function previewTargets(
     ) {
         add(context.player.id, 'restore')
     }
-    addPrimaryTarget(intent, harmed, add)
-    if (context.abilityId === 'pray_woven' || selected.mode === intent.mode) {
-        addPrimaryTarget(selected, harmed, add)
+    if (!areaKara) {
+        addPrimaryTarget(intent, harmed, add)
+        if (
+            context.abilityId === 'pray_woven' ||
+            selected.mode === intent.mode
+        ) {
+            addPrimaryTarget(selected, harmed, add)
+        }
+        addAdditionalTargets(context, harmed, add, triage)
     }
-    addAdditionalTargets(context, harmed, add)
-    const matching =
-        context.abilityId === 'pray_woven'
-            ? result
-            : result.filter((target) => target.mode === intent.mode)
-    return matching.slice(0, previewTargetLimit(context, intent.mode))
+    return context.abilityId === 'pray_woven'
+        ? result
+        : result.filter((target) => target.mode === intent.mode)
 }
+
 function addPrimaryTarget(
     intent: Exclude<PrayerIntent, { mode: 'devotion' }>,
     harmed: CharacterSnapshot[],
@@ -235,8 +274,27 @@ function addPrimaryTarget(
 function addAdditionalTargets(
     context: PreviewContext,
     harmed: CharacterSnapshot[],
-    add: AddPreviewTarget
+    add: AddPreviewTarget,
+    triage?: readonly TriageGift[]
 ): void {
+    if (triage !== undefined) {
+        for (const target of triage) {
+            add(target.id, target.mode)
+        }
+    } else {
+        addNearbyGifts(context, add)
+    }
+    for (const target of harmed) {
+        add(target.id, context.parameters.harm ? 'harm' : 'ward')
+    }
+    if (triage === undefined || context.options.automatic !== true) {
+        for (const target of nearbyGraves(context)) {
+            add(target.id, 'purify_grave')
+        }
+    }
+}
+
+function addNearbyGifts(context: PreviewContext, add: AddPreviewTarget): void {
     const ordered = [...context.all]
         .filter((target) => target.id !== context.player.id)
         .sort((a, b) => distanceOrder(context, a, b))
@@ -250,52 +308,4 @@ function addAdditionalTargets(
     if (eligibleGift(context, context.player, 'restore')) {
         add(context.player.id, 'restore')
     }
-    for (const target of harmed) {
-        add(target.id, context.parameters.harm ? 'harm' : 'ward')
-    }
-    for (const target of nearbyGraves(context)) {
-        add(target.id, 'purify_grave')
-    }
-}
-function distanceOrder(
-    context: PreviewContext,
-    a: Pick<CharacterSnapshot, 'id' | 'position'>,
-    b: Pick<CharacterSnapshot, 'id' | 'position'>
-): number {
-    const delta = previewDistance(context, a) - previewDistance(context, b)
-    return delta !== 0 ? delta : a.id.localeCompare(b.id)
-}
-function eligibleRevival(
-    context: PreviewContext,
-    target: CharacterSnapshot
-): boolean {
-    return (
-        !target.alive &&
-        (target.life?.reviveMsLeft ?? 0) > 0 &&
-        (context.player.progression?.resurrectionSchools?.includes(
-            prayerSchoolId(context.abilityId)
-        ) === true ||
-            (prayerSchoolId(context.abilityId) === 'pray' &&
-                context.player.progression?.resurrectionUnlocked === true)) &&
-        context.profile.reviveTypes.includes(target.creatureType)
-    )
-}
-
-function nearbyGraves(context: PreviewContext): WorldGraveSnapshot[] {
-    if (
-        !PRAYER_SCHOOL_DEFINITIONS[prayerSchoolId(context.abilityId)].canPurify
-    ) {
-        return []
-    }
-    return [...(context.options.graves ?? [])].filter(
-        (grave) =>
-            context.player.abilities?.known.includes(context.abilityId) ===
-                true &&
-            grave.phase !== 'purified' &&
-            Math.hypot(
-                grave.position.x - context.player.position.x,
-                grave.position.y - context.player.position.y
-            ) <= context.parameters.radius &&
-            (context.options.canReachGrave?.(grave) ?? true)
-    )
 }

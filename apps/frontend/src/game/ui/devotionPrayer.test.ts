@@ -12,7 +12,7 @@ function priest() {
 }
 
 describe('prayer without an eligible target', () => {
-    it('offers a plain prayer at full health and sends the exact cosmetic intent', async () => {
+    it('offers a plain prayer at full health and lets the server resolve triage', async () => {
         const player = priest()
         player.resources.mana = { kind: 'percent', percent: 0, hasCapacity: true }
         player.resourceChecks!.prayers.pray.restore = 'mana'
@@ -27,7 +27,7 @@ describe('prayer without an eligible target', () => {
             expect(slot.attributes('aria-description')).toBe('Помолиться · 0 MP · Без эффекта')
             wrapper.vm.activate(0)
             expect(wrapper.emitted('command')).toEqual([
-                [{ type: 'use_ability', abilityId: 'pray', intent: { mode: 'devotion' } }],
+                [{ type: 'use_ability', abilityId: 'pray', targeting: { mode: 'triage' } }],
             ])
 
             await wrapper.setProps({
@@ -40,7 +40,7 @@ describe('prayer without an eligible target', () => {
             expect(wrapper.emitted('command')?.[1]).toEqual([
                 {
                     type: 'auto_action',
-                    action: { kind: 'prayer', abilityId: 'pray', intent: { mode: 'devotion' } },
+                    action: { kind: 'prayer', abilityId: 'pray', targeting: { mode: 'triage' } },
                 },
             ])
             expect(slot.attributes('aria-description')).toContain('Молитва восстанавливается.')

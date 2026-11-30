@@ -60,7 +60,7 @@ function selectedPlan(
         selectedId
     ).targets
 }
-it('bounds Woven by unique entities and never adds collateral Kara to basic healing', () => {
+it('previews collateral Kara outside the main target limit for either Mother prayer', () => {
     const player = caster()
     const wounded = ['first', 'second'].map((id) =>
         characterFixture(id, { health: { kind: 'exact', current: 1, max: 26 } })
@@ -70,20 +70,17 @@ it('bounds Woven by unique entities and never adds collateral Kara to basic heal
         creatureType: 'undead',
         faction: 'monsters',
     })
-    const simple = previewPrayerFromSnapshots(player, [...wounded, undead], wounded[0]!.id)
-    expect(simple.targetCount).toBe(1)
-    expect(simple.harmfulTargets).toBe(0)
+    const simple = previewPrayerFromSnapshots(player, [...wounded, undead], wounded[0]!.id, {
+        triage: true,
+    })
+    expect(simple.targetCount).toBe(2)
+    expect(simple.harmfulTargetIds).toEqual([undead.id])
     const woven = previewPrayerFromSnapshots(player, [...wounded, undead], undefined, {
         abilityId: 'pray_woven',
+        triage: true,
     })
-    expect(woven.targetCount).toBe(2)
-    expect(woven.harmfulTargets).toBe(0)
-    player.abilities!.prayers!.pray_woven!.targetLimit = 5
-    expect(
-        previewPrayerFromSnapshots(player, [...wounded, undead], undefined, {
-            abilityId: 'pray_woven',
-        }).harmfulTargets
-    ).toBe(1)
+    expect(woven.targetCount).toBe(3)
+    expect(woven.harmfulTargetIds).toEqual([undead.id])
     expect(
         bindingMatchesAction(
             { kind: 'ability', id: 'pray_woven' },
@@ -128,7 +125,7 @@ it('keeps an explicitly selected healthy self available for cosmetic prayer', ()
     })
 })
 
-it('extends ordinary prayer to five recipients without learning Woven and keeps one miracle type', () => {
+it('extends pinned ordinary prayer to five recipients without Woven and keeps one miracle type', () => {
     const player = caster()
     player.abilities!.known = ['pray']
     player.abilities!.prayers!.pray!.targetLimit = 5

@@ -33,6 +33,26 @@ it.each(['ranger', 'cleric'] as const)(
     }
 )
 
+it('lets Mother prayer triage while an object owns the combat focus', () => {
+    const player = characterFixture('cleric', {
+        heroClass: 'cleric',
+        health: { kind: 'exact', current: 5, max: 24 },
+        abilities: { known: ['pray'], cooldowns: {}, casting: null, barrier: null },
+    })
+    const wrapper = mount(ActionHotbar, {
+        props: { player, characters: [player], objectTarget: true, blocked: false },
+    })
+    try {
+        expect(wrapper.findAll('.hotbar-slot')[1]!.attributes('aria-disabled')).toBe('false')
+        wrapper.vm.activate(1)
+        expect(wrapper.emitted('command')).toEqual([
+            [{ type: 'use_ability', abilityId: 'pray', targeting: { mode: 'triage' } }],
+        ])
+    } finally {
+        wrapper.unmount()
+    }
+})
+
 it('discards a pending repetition gesture when an object replaces a combat target', async () => {
     const player = characterFixture('self', {
         heroClass: 'ranger',

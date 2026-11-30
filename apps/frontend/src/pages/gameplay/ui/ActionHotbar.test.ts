@@ -77,13 +77,13 @@ describe('four explicit hotbar bindings', () => {
             wrapper.unmount()
         }
     })
-    it('shows pinned prayer cost before pressing its key and submits that exact intent', async () => {
+    it('shows the expected prayer cost and sends the preferred focus for triage', async () => {
         const player = characterFixture('self', {
             health: { kind: 'exact', current: 5, max: 24 },
             abilities: { known: ['pray'], cooldowns: {}, casting: null, barrier: null },
         })
         const wrapper = mount(ActionHotbar, {
-            props: { player, characters: [player], blocked: false },
+            props: { player, characters: [player], prayerFocusId: player.id, blocked: false },
         })
         try {
             await wrapper.vm.edit(0)
@@ -96,7 +96,7 @@ describe('four explicit hotbar bindings', () => {
                     {
                         type: 'use_ability',
                         abilityId: 'pray',
-                        intent: { mode: 'restore', targetId: player.id },
+                        targeting: { mode: 'triage', preferredTargetId: player.id },
                     },
                 ],
             ])

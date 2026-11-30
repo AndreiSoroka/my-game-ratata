@@ -85,9 +85,13 @@ export function parseClientMessage(
         return container
     }
     if (
-        ['auto_action', 'auto_attack', 'follow', 'cancel_control'].includes(
-            String(record['type'])
-        )
+        [
+            'auto_action',
+            'auto_attack',
+            'follow',
+            'cancel_control',
+            'set_prayer_focus',
+        ].includes(String(record['type']))
     ) {
         const message = parseControlCommand(record)
         return message !== undefined

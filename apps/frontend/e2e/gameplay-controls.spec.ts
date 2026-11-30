@@ -1,5 +1,6 @@
 import {
     type CharacterSnapshot,
+    healthNeedsRestoration,
     healthPercent,
     type ServerMessage,
 } from '@my-game-ratata/contracts'
@@ -214,12 +215,14 @@ async function hitPartyMember(first: Page, second: Page, targetId: string, party
     await declare.click()
     await expect.poll(target).toMatchObject({ personalHostile: true })
 
-    const health = async () =>
-        healthPercent(await second.evaluate(() => window.__ratataTest!.getState().player!.health))
-    const before = await health()
+    const wounded = async () =>
+        healthNeedsRestoration(
+            await second.evaluate(() => window.__ratataTest!.getState().player!.health)
+        )
+    expect(await wounded()).toBe(false)
     await first.keyboard.press('Digit1')
     await first.keyboard.press('Digit1')
-    await expect.poll(health, { timeout: 10_000 }).toBeLessThan(before)
+    await expect.poll(wounded, { timeout: 10_000 }).toBe(true)
     await first.keyboard.press('Escape')
     await expect(party.getByRole('button', { name: /party-b-/u })).toBeVisible()
 }

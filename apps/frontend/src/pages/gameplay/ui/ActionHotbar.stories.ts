@@ -83,6 +83,22 @@ export const Vanguard = themedHotbarStory('vanguard')
 export const Ranger = themedHotbarStory('ranger')
 export const Arcanist = themedHotbarStory('arcanist')
 export const Cleric = themedHotbarStory('cleric')
+export const ClericWaiting: Story = {
+    parameters: { heroClass: 'cleric' },
+    render() {
+        const player = characterFixture('praying-cleric', {
+            heroClass: 'cleric',
+            abilities: { known: ['pray'], cooldowns: {}, barrier: null, casting: null },
+            control: {
+                mode: 'action',
+                targetId: null,
+                action: { kind: 'prayer', abilityId: 'pray', targeting: { mode: 'triage' } },
+                waiting: 'target',
+            },
+        })
+        return renderVueStory(ActionHotbar, { player, characters: [player], blocked: false })
+    },
+}
 export const Assignment: Story = {
     ...themedHotbarStory('ranger'),
     async play({ canvasElement }) {

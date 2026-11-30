@@ -1,8 +1,10 @@
 import type {
     AbilityId,
     AshRiteId,
+    MotherPrayerActionId,
     PrayerActionId,
     PrayerIntent,
+    PrayerTargeting,
 } from './abilities'
 import type { FurnaceActivitySnapshot } from './furnace'
 import type { Vector2 } from './index'
@@ -32,6 +34,11 @@ export type CharacterAutoAction =
       }
     | { kind: 'prayer'; abilityId?: PrayerActionId; intent: PrayerIntent }
     | {
+          kind: 'prayer'
+          abilityId: MotherPrayerActionId
+          targeting: PrayerTargeting
+      }
+    | {
           kind: 'gather'
           nodeId: string
           operation?: 'harvest' | 'clear_stump' | 'cut_sapling'
@@ -39,7 +46,7 @@ export type CharacterAutoAction =
     | { kind: 'plant_tree'; position: Vector2 }
 
 export type AutoActionWaiting =
-    'cooldown' | 'resources' | 'range' | 'action' | null
+    'cooldown' | 'resources' | 'range' | 'action' | 'target' | null
 
 export interface CharacterRoutePoint {
     number: number
@@ -65,6 +72,7 @@ export interface CharacterControlSnapshot {
 
 export type CharacterControlCommand =
     | { type: 'auto_action'; action: CharacterAutoAction | null }
+    | { type: 'set_prayer_focus'; targetId: string | null }
     | { type: 'auto_attack'; targetId: string | null }
     | { type: 'follow'; targetId: string | null }
     | { type: 'cancel_control' }

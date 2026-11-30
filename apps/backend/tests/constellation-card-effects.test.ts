@@ -10,11 +10,12 @@ import { observedConstellationCardEffectRows } from '../src/game/constellationRe
 const base = [
     'Лечит вас или союзника.',
     'Очищает могилы от тёмных сил.',
-    'За одну молитву действует на одну выбранную цель.',
+    'Основное чудо действует на одну цель за молитву.',
 ]
 const revival =
     'Воскрешает павших товарищей, душа которых ещё не ушла в мир иной.'
-const harm = 'Наносит урон нежити в радиусе молитвы.'
+const harm =
+    'Кара автоматически задевает нежить в радиусе молитвы, включая союзную. Стоит 5 маны за цель сверх цены основного чуда.'
 const all = new Set(fullConstellationCatalog.map((node) => node.id))
 
 function requiredEffects(
@@ -80,10 +81,10 @@ describe('earned effects of active constellation cards', () => {
             'После успешного воскрешения с вероятностью 30% возвращает по 150% здоровья, маны и энергии.'
         )
         expect(effects).not.toContain(
-            'Одновременно совершает разные чудеса: не более 20 целей за молитву.'
+            'Совмещает основные чудеса для 20 целей за молитву.'
         )
         expect(requiredEffects('prayer.area')).toContain(
-            'Одновременно совершает разные чудеса: не более 20 целей за молитву.'
+            'Совмещает основные чудеса для 20 целей за молитву.'
         )
     })
     it('isolates the four prayer schools and the undead resurrection mode', () => {

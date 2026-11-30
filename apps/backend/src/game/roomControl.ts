@@ -30,6 +30,7 @@ export function handleRoomControl(
         message.type === 'auto_action' ||
         message.type === 'auto_attack' ||
         message.type === 'follow' ||
+        message.type === 'set_prayer_focus' ||
         message.type === 'cancel_control'
     ) {
         if (!setCharacterControl(actor, message, room, now)) {

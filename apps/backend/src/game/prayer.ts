@@ -21,7 +21,10 @@ import {
     advanceMotherPrayerTicks,
     completeMotherPrayer,
 } from './motherPrayerEffects'
-import { hasMotherPrayerAura } from './motherPrayerPlan'
+import {
+    hasMotherPrayerAura,
+    type MotherPrayerOptions,
+} from './motherPrayerPlan'
 import {
     ensurePrayerAuraEnvironment,
     hasPrayerAdvantage,
@@ -50,7 +53,8 @@ export function pray(
     random?: () => number,
     context?: AbilityContext,
     pinnedIntent?: PrayerIntent,
-    abilityId: PrayerActionId = 'pray'
+    abilityId: PrayerActionId = 'pray',
+    options: MotherPrayerOptions = {}
 ): GameEventPayload[] {
     if (context === undefined) {
         return authoredAbilityNotice(actor, 'combat.choosePrayerTarget')
@@ -71,7 +75,13 @@ export function pray(
         )
     }
     if (isMotherPrayer(abilityId)) {
-        return startMotherPrayer(actor, intent, actualContext, abilityId)
+        return startMotherPrayer(
+            actor,
+            intent,
+            actualContext,
+            abilityId,
+            options
+        )
     }
     return startOtherPrayer(actor, intent, actualContext, abilityId)
 }
@@ -80,7 +90,8 @@ function startMotherPrayer(
     actor: GameCharacter,
     intent: PrayerIntent,
     context: AbilityContext,
-    abilityId: PrayerActionId
+    abilityId: PrayerActionId,
+    options: MotherPrayerOptions
 ): GameEventPayload[] {
     const cosmetic =
         intent.mode === 'devotion' &&
@@ -88,7 +99,7 @@ function startMotherPrayer(
         !constellationModifiers(actor).prayerLastLight
     return cosmetic
         ? decorativePrayer(actor, context.now, abilityId)
-        : beginPrayerCast(actor, intent, context, abilityId)
+        : beginPrayerCast(actor, intent, context, abilityId, options)
 }
 
 function startOtherPrayer(

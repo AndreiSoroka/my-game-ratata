@@ -14,7 +14,7 @@ import {
 import { hasMotherPrayerAura, planMotherPrayer } from './motherPrayerPlan'
 type CombatAction = Exclude<
     CharacterAutoAction,
-    { kind: 'gather' | 'plant_tree' }
+    { kind: 'gather' | 'plant_tree' } | { targeting: unknown }
 >
 
 export function resolvedActionCosts(

@@ -30,22 +30,24 @@ interface SelectionProps {
 interface SelectionEffects {
     cancel: () => void
     resetGesture: () => void
+    hasTriageRepeat: () => boolean
     hasPendingAttack: (targetKey: string) => boolean
     interact: (id: string) => void
 }
 
 export function useWorldTargetSelection(props: SelectionProps, effects: SelectionEffects) {
     const state = createSelectionState(props)
-    const { selectedKey, selectedTarget, candidates, tileSize, visible, eligible } = state
-    function selectKey(key: string | undefined): boolean {
+    const { selectedKey, selectedTarget, candidates, tileSize, visible, eligible, setSelection } =
+        state
+    function selectKey(key: string | undefined, prioritizePrayer = false): boolean {
         if (props.blocked || !props.player.alive || props.player.cooldowns.stunMsLeft > 0)
             return false
         if (key && key !== `character:${props.player.id}`) {
             const candidate = candidates.value.find((entry) => entry.key === key)
             if (!candidate || !eligible(candidate)) return false
         }
-        if (key !== selectedKey.value) effects.cancel()
-        selectedKey.value = key
+        if (key !== selectedKey.value && !effects.hasTriageRepeat()) effects.cancel()
+        setSelection(key, prioritizePrayer)
         return true
     }
     function select(id: string, open = false): boolean {
@@ -60,7 +62,7 @@ export function useWorldTargetSelection(props: SelectionProps, effects: Selectio
     function selectSelf(): void {
         const previous = selectedKey.value
         const self = `character:${props.player.id}`
-        selectedKey.value = previous === self ? undefined : self
+        setSelection(previous === self ? undefined : self, true)
         if (previous !== self && activeGatherAction(props.player.control)) effects.cancel()
         else if (previous && previous !== self) resetSelectedAction(previous)
         else effects.resetGesture()
@@ -80,13 +82,13 @@ export function useWorldTargetSelection(props: SelectionProps, effects: Selectio
             return hostile === (group === 'hostile')
         })
         const next = nextWorldTarget(targets, selectedKey.value, reverse)
-        if (next !== undefined) selectKey(next)
+        if (next !== undefined) selectKey(next, group === 'non-hostile')
     }
     function validateSelection(): boolean {
         if (!selectedKey.value || selectedKey.value === `character:${props.player.id}`) return true
         if (selectedTarget.value && eligible(selectedTarget.value)) return true
         const invalidKey = selectedKey.value
-        selectedKey.value = undefined
+        setSelection(undefined)
         resetSelectedAction(invalidKey, true)
         return false
     }
@@ -98,6 +100,7 @@ export function useWorldTargetSelection(props: SelectionProps, effects: Selectio
         selectedKey,
         focusedTarget: state.focusedTarget,
         selectedId: state.selectedId,
+        prayerFocusId: state.prayerFocusId,
         selectedGraveId: state.selectedGraveId,
         target: state.target,
         grave: state.grave,
@@ -105,6 +108,7 @@ export function useWorldTargetSelection(props: SelectionProps, effects: Selectio
         select,
         selectGrave,
         selectSelf,
+        clearSelection: () => setSelection(undefined),
         acquireAttackTarget,
         cycle,
         validateSelection,
@@ -145,6 +149,11 @@ function nearestAttackTarget(
 
 function createSelectionState(props: SelectionProps) {
     const selectedKey = ref<string>()
+    const prioritizeSelected = ref(false)
+    function setSelection(key: string | undefined, prioritizePrayer = false): void {
+        selectedKey.value = key
+        prioritizeSelected.value = prioritizePrayer
+    }
     const candidates = computed(() =>
         worldTargetCandidates(props.snapshot, props.player, props.characters)
     )
@@ -165,6 +174,7 @@ function createSelectionState(props: SelectionProps) {
     const selectedId = computed(() =>
         selectedTarget.value?.kind === 'character' ? selectedTarget.value.id : undefined
     )
+    const prayerFocusId = computed(() => (prioritizeSelected.value ? selectedId.value : undefined))
     const selectedGraveId = computed(() =>
         selectedTarget.value?.kind === 'grave' ? selectedTarget.value.id : undefined
     )
@@ -198,9 +208,11 @@ function createSelectionState(props: SelectionProps) {
     })
     return {
         selectedKey,
+        setSelection,
         selectedTarget,
         focusedTarget,
         selectedId,
+        prayerFocusId,
         selectedGraveId,
         target,
         grave,
@@ -271,7 +283,9 @@ function targetedControlKey(control: CharacterControlSnapshot | undefined): stri
     if (!action) return control.targetId ? `character:${control.targetId}` : undefined
     if (action.kind === 'gather') return `resource:${action.nodeId}`
     if (action.kind === 'plant_tree') return undefined
-    return combatAddressKey(action.kind === 'prayer' ? action.intent : action)
+    if (action.kind === 'prayer')
+        return 'intent' in action ? combatAddressKey(action.intent) : undefined
+    return combatAddressKey(action)
 }
 
 function combatAddressKey(address: {

@@ -4,9 +4,12 @@ import {
     abilityIds,
     type AshRiteId,
     isAshRiteId,
+    isMotherPrayer,
     isPrayerAction,
     type LearnAbilityId,
+    type MotherPrayerActionId,
     type PrayerActionId,
+    type PrayerTargeting,
 } from '@my-game-ratata/contracts'
 
 import { parseAshRite } from './ashRiteCommands'
@@ -31,8 +34,19 @@ export function parseAbilityCommand(
     if (type === 'learn_ability') {
         return parseLearnAbility(id, record['targetId'])
     }
-    if (type !== 'use_ability') {
-        return undefined
+    return type === 'use_ability'
+        ? parseUseAbility(record, id as AbilityId)
+        : undefined
+}
+
+function parseUseAbility(
+    record: Record<string, unknown>,
+    id: AbilityId
+): AbilityClientMessage | undefined {
+    if (record['targeting'] !== undefined) {
+        return isPrayerAction(id) && isMotherPrayer(id)
+            ? parseTargetedPrayer(record, id)
+            : undefined
     }
     if (isPrayerAction(id)) {
         const intent = parsePrayerIntent(record['intent'])
@@ -43,10 +57,37 @@ export function parseAbilityCommand(
     if (isAshRiteId(id)) {
         return parseAshRite(id, record)
     }
-    return parseSpellReference(
-        id as Exclude<AbilityId, PrayerActionId | AshRiteId>,
-        record
-    )
+    return parseSpellReference(id, record)
+}
+
+function parseTargetedPrayer(
+    record: Record<string, unknown>,
+    abilityId: MotherPrayerActionId
+): AbilityClientMessage | undefined {
+    const value = record['targeting']
+    if (
+        value === null ||
+        typeof value !== 'object' ||
+        Array.isArray(value) ||
+        record['intent'] !== undefined ||
+        record['targetId'] !== undefined ||
+        record['target'] !== undefined
+    ) {
+        return undefined
+    }
+    const targeting = value as Record<string, unknown>
+    const preferredTargetId = targeting['preferredTargetId']
+    if (
+        targeting['mode'] !== 'triage' ||
+        (preferredTargetId !== undefined && !validId(preferredTargetId))
+    ) {
+        return undefined
+    }
+    const selection: PrayerTargeting = { mode: 'triage' }
+    if (preferredTargetId !== undefined) {
+        selection.preferredTargetId = preferredTargetId
+    }
+    return { type: 'use_ability', abilityId, targeting: selection }
 }
 
 function parseLearnAbility(

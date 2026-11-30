@@ -3,6 +3,7 @@ import { reactive } from 'vue'
 
 import type { HotbarEmit, HotbarProps } from './hotbarActions'
 import { bindingMatchesAction, type HotbarBinding } from './hotbarBindings'
+import { isTriagePrayer, prayerTriageTargeting } from './hotbarPrayer'
 
 const repeatWindowMs = 300
 
@@ -37,25 +38,33 @@ export function createGestures(
             : serverAction
     }
     const action = () => state.optimistic ?? (state.suppressServer ? undefined : serverRepeat())
+    const triageAbility = () => {
+        const current = action()
+        return isTriagePrayer(current) ? current.abilityId : undefined
+    }
+    const resetSelection = () => {
+        if (!triageAbility() && !isTriagePrayer(state.previous?.action)) reset()
+    }
     const activeIndex = () =>
         state.activeIndex ??
         bindings().findIndex((binding) => bindingMatchesAction(binding, action()))
     return {
         reset,
+        resetSelection,
+        triageAbility,
         acknowledge: () => acknowledge(state, props.player, serverRepeat()),
+        syncPrayerFocus(targetId: string | undefined): void {
+            if (triageAbility())
+                emit('command', { type: 'set_prayer_focus', targetId: targetId ?? null })
+        },
         syncTarget(targetId: string | undefined): void {
-            if (targetId !== undefined && targetId === state.acquiredTargetId) {
+            if (targetId !== undefined && targetId === state.acquiredTargetId)
                 state.acquiredTargetId = undefined
-                return
-            }
-            reset()
+            else resetSelection()
         },
         hasPendingAttack: (targetKey: string) => hasPendingAttack(state, props.player, targetKey),
-        markAttackPending: (attack: CharacterAutoAction) => {
-            const targetKey = attackTargetKey(attack)
-            if (targetKey)
-                state.pendingAttack = { targetKey, combatId: props.player.combat?.action?.id }
-        },
+        markAttackPending: (attack: CharacterAutoAction) =>
+            markAttackPending(state, props.player, attack),
         active: (index: number, binding: HotbarBinding | null) =>
             index === activeIndex() && bindingMatchesAction(binding, action()),
         rememberFood: (index: number) => {
@@ -79,21 +88,32 @@ export function createGestures(
                 reset()
                 return sameSlot
             }
-            const previous = state.previous
-            if (
-                previous?.index !== index ||
-                performance.now() - previous.at > repeatWindowMs ||
-                binding.kind === 'item'
-            )
-                return false
-            state.optimistic = previous.action
-            state.activeIndex = index
-            state.suppressServer = false
-            emit('command', { type: 'auto_action', action: plainAction(previous.action) })
-            state.previous = undefined
+            const next = armRepeat(state, index, binding, props.prayerFocusId)
+            if (!next) return false
+            emit('command', { type: 'auto_action', action: next })
             return true
         },
     }
+}
+function armRepeat(
+    state: GestureState,
+    index: number,
+    binding: HotbarBinding,
+    prayerFocusId: string | undefined
+): CharacterAutoAction | undefined {
+    const previous = state.previous
+    if (
+        previous?.index !== index ||
+        performance.now() - previous.at > repeatWindowMs ||
+        binding.kind === 'item'
+    )
+        return undefined
+    const next = plainAction(previous.action, prayerFocusId)
+    state.optimistic = next
+    state.activeIndex = index
+    state.suppressServer = false
+    state.previous = undefined
+    return next
 }
 function attackTargetKey(action: CharacterAutoAction | undefined): string | undefined {
     if (action?.kind !== 'attack') return undefined
@@ -111,6 +131,14 @@ function hasPendingAttack(
         (state.pendingAttack?.targetKey === targetKey && mode !== 'route' && mode !== 'follow')
     )
 }
+function markAttackPending(
+    state: GestureState,
+    player: CharacterSnapshot,
+    attack: CharacterAutoAction
+): void {
+    const targetKey = attackTargetKey(attack)
+    if (targetKey) state.pendingAttack = { targetKey, combatId: player.combat?.action?.id }
+}
 function acknowledge(
     state: GestureState,
     player: CharacterSnapshot,
@@ -124,14 +152,28 @@ function acknowledge(
             (combatId !== undefined && combatId !== pending.combatId))
     )
         state.pendingAttack = undefined
-    if (JSON.stringify(repeat) === JSON.stringify(state.optimistic)) state.optimistic = undefined
+    if (sameRepeat(repeat, state.optimistic)) state.optimistic = undefined
     if (repeat === undefined && state.optimistic === undefined) {
         state.activeIndex = undefined
         state.suppressServer = false
     }
 }
+function sameRepeat(
+    repeat: CharacterAutoAction | undefined,
+    optimistic: CharacterAutoAction | undefined
+): boolean {
+    // A focus update can reach the server before the enable acknowledgement is published.
+    return isTriagePrayer(repeat) && isTriagePrayer(optimistic)
+        ? repeat.abilityId === optimistic.abilityId
+        : JSON.stringify(repeat) === JSON.stringify(optimistic)
+}
 /** Vue wraps local gesture state; commands stay plain serializable messages. */
-function plainAction(action: CharacterAutoAction): CharacterAutoAction {
+function plainAction(
+    action: CharacterAutoAction,
+    prayerFocusId: string | undefined
+): CharacterAutoAction {
+    if (isTriagePrayer(action))
+        return { ...action, targeting: prayerTriageTargeting(prayerFocusId) }
     if (action.kind === 'prayer')
         return {
             kind: 'prayer',

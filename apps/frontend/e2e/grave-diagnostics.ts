@@ -56,7 +56,8 @@ export function capturePurificationTargets(page: Page): string[] {
             if (
                 command.type === 'use_ability' &&
                 command.abilityId === 'pray' &&
-                command.intent?.mode === 'purify_grave'
+                'intent' in command &&
+                command.intent.mode === 'purify_grave'
             )
                 targets.push(command.intent.target.id)
         })

@@ -75,6 +75,17 @@ function channelTargetAvailable(
     if (primary === undefined) {
         return false
     }
+    if (
+        cast.intent.mode === 'harm' &&
+        cast.intent.targetId === undefined &&
+        primary.kind === 'harm'
+    ) {
+        return cast.plan.targets.some(
+            (target) =>
+                target.kind === 'harm' &&
+                plannedCharacterAvailable(actor, cast, target, context)
+        )
+    }
     if (primary.kind === 'purify_grave') {
         return (
             context.graves?.get(primary.id)?.phase !== 'purified' &&
@@ -98,7 +109,8 @@ function plannedCharacterAvailable(
               )
     if (
         target !== undefined &&
-        !pinnedTargetVisible(actor, cast, target, context)
+        (cast.intent.targetId !== undefined || primary.kind === 'harm') &&
+        !canObserveRoomCharacter(actor, target, context.navigation, context.now)
     ) {
         return false
     }
@@ -106,18 +118,6 @@ function plannedCharacterAvailable(
         target !== undefined &&
         recipientRemainsValid(target, cast, primary.kind, context.now) &&
         recipientInRange(actor, target, cast.plan?.radius ?? 0, context)
-    )
-}
-
-function pinnedTargetVisible(
-    actor: GameCharacter,
-    cast: ActivePrayerCast,
-    target: GameCharacter,
-    context: AbilityContext
-): boolean {
-    return (
-        cast.intent.targetId === undefined ||
-        canObserveRoomCharacter(actor, target, context.navigation, context.now)
     )
 }
 
@@ -139,6 +139,9 @@ function recipientRemainsValid(
     }
     if (!target.alive) {
         return false
+    }
+    if (kind === 'harm') {
+        return target.creatureType === 'undead'
     }
     const domainCanHeal =
         cast.mother?.domain === true && cast.mother.aurasEnabled

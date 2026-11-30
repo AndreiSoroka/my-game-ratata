@@ -33,7 +33,7 @@ describe('published target ranks of both Mother prayer actions', () => {
                 learned
             )
             expect(ordinary).toContain(
-                `За одну молитву совершает один вид чуда: не более ${String(limit)} целей.`
+                `Применяет один вид основного чуда к ${String(limit)} целям за молитву.`
             )
             expect(
                 ordinary?.some((line) => line.includes('разные чудеса'))
@@ -43,7 +43,7 @@ describe('published target ranks of both Mother prayer actions', () => {
                 learned
             )
             expect(mixed).toContain(
-                `Одновременно совершает разные чудеса: не более ${String(limit)} целей за молитву.`
+                `Совмещает основные чудеса для ${String(limit)} целей за молитву.`
             )
             expect(actor.abilities.known.has('pray_woven')).toBe(true)
         }
@@ -57,7 +57,7 @@ describe('published target ranks of both Mother prayer actions', () => {
                 'prayer.root',
                 new Set(['prayer.root'])
             )
-        ).toContain('За одну молитву действует на одну выбранную цель.')
+        ).toContain('Основное чудо действует на одну цель за молитву.')
         actor.progression.constellations.opened.add('prayer.targets1')
         actor.progression.constellations.opened.add('prayer.targets2')
         actor.progression.constellations.opened.add('prayer.targets3')
@@ -76,7 +76,7 @@ describe('published target ranks of both Mother prayer actions', () => {
             (node) => node.id === constellationWireId('prayer.root')
         )
         expect(ordinary?.effects).toContain(
-            'За одну молитву совершает один вид чуда: не более 20 целей.'
+            'Применяет один вид основного чуда к 20 целям за молитву.'
         )
         const unknown = snapshot.nodes.find(
             (node) => node.id === constellationWireId('prayer.area')

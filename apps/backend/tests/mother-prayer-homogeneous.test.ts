@@ -405,4 +405,27 @@ describe('Last Light ordinary homogeneity and Woven exception', () => {
         expect(f.actor.abilities.casting).toBeNull()
         expect(f.actor.mana).toBe(11)
     })
+
+    it('funds Kara after the mandatory Last Light self-heal in a priority cast', () => {
+        const f = emergency()
+        f.actor.mana = 17
+        const events = handleAbilityCommand(
+            f.actor,
+            {
+                type: 'use_ability',
+                abilityId: 'pray',
+                targeting: { mode: 'triage' },
+            },
+            f.context
+        )
+        expect(events).toContainEqual(
+            expect.objectContaining({ kind: 'cast', phase: 'started' })
+        )
+        const plan = f.actor.abilities.casting?.plan
+        expect(plan?.targets).toEqual([
+            { kind: 'restore', id: f.actor.id },
+            { kind: 'harm', id: f.enemy.id },
+        ])
+        expect(plan?.manaCost).toBe(17)
+    })
 })

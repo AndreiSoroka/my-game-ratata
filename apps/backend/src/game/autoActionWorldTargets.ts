@@ -24,7 +24,7 @@ export function autoWorldTarget(
     action: CharacterAutoAction
 ): WorldCombatTarget | undefined {
     return action.kind === 'prayer'
-        ? action.intent.mode === 'purify_grave'
+        ? 'intent' in action && action.intent.mode === 'purify_grave'
             ? action.intent.target
             : undefined
         : action.target
@@ -74,6 +74,7 @@ function legalAutoPurification(
     context: AbilityContext
 ): boolean {
     return (
+        'intent' in action &&
         isMotherPrayer(action.abilityId ?? 'pray') &&
         action.intent.mode === 'purify_grave' &&
         canApproachGravePurification(actor, action.intent.target.id, context)

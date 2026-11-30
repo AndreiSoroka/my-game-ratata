@@ -21,7 +21,7 @@ async function expectPrayerBase(list: Locator): Promise<void> {
     await expect(list.filter({ hasText: 'Очищает могилы от тёмных сил.' })).toHaveCount(1)
     await expect(list.filter({ hasText: /^Воскрешает павших/i })).toHaveCount(1)
     await expect(
-        list.filter({ hasText: 'За одну молитву действует на одну выбранную цель.' })
+        list.filter({ hasText: 'Основное чудо действует на одну цель за молитву.' })
     ).toHaveCount(1)
 }
 async function assertPrayerListUpdates(page: Page): Promise<void> {
@@ -33,7 +33,9 @@ async function assertPrayerListUpdates(page: Page): Promise<void> {
     await expect(card(page)).not.toContainText(/воскреш|очищает могилы|лечит вас/i)
     await inspectCard(page, 'prayer.root', 'Молитва')
     await expectPrayerBase(bullets(page))
-    await expect(bullets(page).filter({ hasText: /урон.*нежит/i })).toHaveCount(1)
+    await expect(
+        bullets(page).filter({ hasText: /^Кара автоматически задевает нежить/i })
+    ).toHaveCount(1)
     await expect(bullets(page)).toHaveCount(5)
     await toggleBySpace(page, 'prayer.gift1', true)
     for (const id of ['prayer.focus', 'prayer.radius1', 'prayer.radius2', 'prayer.omen1']) {
@@ -46,9 +48,11 @@ async function assertPrayerListUpdates(page: Page): Promise<void> {
     await expect(bullets(page).filter({ hasText: /^Лечение усилено на 130%/ })).toHaveCount(1)
     await toggleBySpace(page, 'prayer.harm', false)
     await inspectCard(page, 'prayer.root', 'Молитва')
-    await expect(bullets(page).filter({ hasText: /урон.*нежит|^Урон кары увеличен/i })).toHaveCount(
-        0
-    )
+    await expect(
+        bullets(page).filter({
+            hasText: /^Кара автоматически задевает нежить|^Урон кары увеличен/i,
+        })
+    ).toHaveCount(0)
     await expect(bullets(page).filter({ hasText: /^Лечение усилено на 130%/ })).toHaveCount(1)
     await toggleBySpace(page, 'prayer.revive', false)
     await expect(page.getByTestId('debug-build-feedback')).toHaveCSS('pointer-events', 'none')
@@ -78,7 +82,9 @@ test('active cards keep school and action improvements isolated', async ({ page 
     await page.getByTestId('debug-build-all').click()
     await inspectCard(page, 'prayer.root', 'Молитва')
     await expect(bullets(page).filter({ hasText: /^Воскрешает павших/i })).toHaveCount(1)
-    await expect(bullets(page).filter({ hasText: /урон.*нежит/i })).toHaveCount(1)
+    await expect(
+        bullets(page).filter({ hasText: /^Кара автоматически задевает нежить/i })
+    ).toHaveCount(1)
     for (const [id, name] of [
         ['prayer_road.root', 'Молитва странника'],
         ['prayer_lantern.root', 'Молитва ясности'],

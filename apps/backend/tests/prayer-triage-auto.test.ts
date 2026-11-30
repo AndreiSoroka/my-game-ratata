@@ -1,0 +1,188 @@
+import { describe, expect, it } from 'vitest'
+
+import { parseAbilityCommand } from '../src/game/abilityCommands'
+import {
+    parseControlCommand,
+    setCharacterControl,
+    snapshotControl,
+} from '../src/game/characterControl'
+import { abilityHero } from './abilityTestHelpers'
+import { autoActionFixture } from './autoActionTestFixture'
+
+const triage = {
+    kind: 'prayer',
+    abilityId: 'pray',
+    targeting: { mode: 'triage' },
+} as const
+
+function finishCast(fixture: ReturnType<typeof autoActionFixture>): number {
+    const cast = fixture.actor.abilities.casting
+    if (cast?.mode !== 'prayer') {
+        throw new Error('Expected a Mother prayer channel')
+    }
+    fixture.completePrayer(cast.completesAt)
+    return cast.completesAt + 1
+}
+
+describe('adaptive Mother prayer control', () => {
+    it('revives, heals, punishes, waits and resumes through the same active slot', () => {
+        const f = autoActionFixture()
+        const other = abilityHero('vanguard')
+        const fourth = abilityHero('vanguard')
+        const undead = abilityHero('vanguard', 'undead')
+        undead.position.x = 160
+        undead.hp = 1
+        f.characters.push(other, fourth, undead)
+        const party = new Set([f.actor.id, f.target.id, other.id, fourth.id])
+        f.context.sameParty = (first, second) =>
+            party.has(first) && party.has(second)
+        f.target.applyDamage(f.target.hp, 100)
+        other.hp -= 1
+        f.actor.progression.constellations.opened.add('prayer.harm')
+
+        expect(f.enable(triage)).toBe(true)
+        f.tick(1000)
+        expect(f.actor.abilities.casting).toMatchObject({
+            intent: { mode: 'revive', targetId: f.target.id },
+        })
+        let now = finishCast(f)
+        expect(f.target.alive).toBe(true)
+
+        // Use a small remaining wound on each survivor to exercise two complete heals.
+        f.target.hp = f.target.maxHp - 1
+        for (const target of [other, f.target]) {
+            f.tick(now)
+            expect(f.actor.abilities.casting).toMatchObject({
+                intent: { mode: 'restore', targetId: target.id },
+            })
+            now = finishCast(f)
+        }
+        expect(other.hp).toBe(other.maxHp)
+        expect(f.target.hp).toBe(f.target.maxHp)
+
+        undead.position.x = 105
+        f.tick(now)
+        expect(f.actor.abilities.casting).toMatchObject({
+            intent: { mode: 'harm' },
+        })
+        now = finishCast(f)
+        expect(undead.alive).toBe(false)
+
+        const spentMana = f.actor.mana
+        f.tick(now)
+        f.tick(now + 1000)
+        expect(snapshotControl(f.actor)).toMatchObject({
+            mode: 'action',
+            waiting: 'target',
+            action: triage,
+        })
+        expect(f.actor.abilities.casting).toBeNull()
+        expect(f.actor.mana).toBe(spentMana)
+
+        fourth.hp -= 1
+        f.tick(now + 1001)
+        expect(f.actor.abilities.casting).toMatchObject({
+            intent: { mode: 'restore', targetId: fourth.id },
+        })
+    })
+
+    it('updates the next cast while a channel is active and waits for mana afterwards', () => {
+        const f = autoActionFixture()
+        f.actor.hp -= 1
+        f.target.hp -= 1
+        f.actor.mana = 5
+        expect(
+            f.enable({
+                ...triage,
+                targeting: { mode: 'triage', preferredTargetId: f.target.id },
+            })
+        ).toBe(true)
+        f.tick(1000)
+        setCharacterControl(
+            f.actor,
+            { type: 'set_prayer_focus', targetId: f.actor.id },
+            f.world,
+            1001
+        )
+        expect(f.actor.abilities.casting).toMatchObject({
+            intent: { mode: 'restore', targetId: f.target.id },
+        })
+        const now = finishCast(f)
+        f.tick(now)
+        expect(snapshotControl(f.actor).waiting).toBe('resources')
+        f.actor.mana = 5
+        f.tick(now + 1)
+        expect(f.actor.abilities.casting).toMatchObject({
+            intent: { mode: 'restore', targetId: f.actor.id },
+        })
+        setCharacterControl(
+            f.actor,
+            { type: 'cancel_control' },
+            f.world,
+            now + 2
+        )
+        setCharacterControl(
+            f.actor,
+            { type: 'set_prayer_focus', targetId: f.target.id },
+            f.world,
+            now + 3
+        )
+        expect(snapshotControl(f.actor)).toEqual({
+            mode: 'none',
+            targetId: null,
+        })
+    })
+})
+
+describe('adaptive prayer request validation', () => {
+    it('keeps repeat active when the current target leaves mid-channel', () => {
+        const f = autoActionFixture()
+        f.target.hp -= 1
+        f.actor.hp -= 1
+        f.enable({
+            ...triage,
+            targeting: { mode: 'triage', preferredTargetId: f.target.id },
+        })
+        f.tick(1000)
+        f.target.position.x = 200
+        f.completePrayer(1001)
+        expect(f.events).toContainEqual(
+            expect.objectContaining({ kind: 'cast', phase: 'interrupted' })
+        )
+        expect(f.actor.mana).toBe(35)
+        f.tick(1002)
+        expect(f.actor.abilities.casting).toMatchObject({
+            intent: { mode: 'restore', targetId: f.actor.id },
+        })
+    })
+
+    it('parses triage only for Mother prayers and rejects mixed or malformed requests', () => {
+        const command = {
+            type: 'use_ability',
+            abilityId: 'pray',
+            targeting: { mode: 'triage', preferredTargetId: 'ally' },
+        }
+        expect(parseAbilityCommand(command)).toEqual(command)
+        expect(
+            parseControlCommand({ type: 'auto_action', action: triage })
+        ).toEqual({
+            type: 'auto_action',
+            action: triage,
+        })
+        expect(
+            parseAbilityCommand({ ...command, abilityId: 'pray_road' })
+        ).toBeUndefined()
+        expect(
+            parseAbilityCommand({ ...command, intent: { mode: 'devotion' } })
+        ).toBeUndefined()
+        expect(
+            parseAbilityCommand({
+                ...command,
+                targeting: { mode: 'triage', preferredTargetId: '' },
+            })
+        ).toBeUndefined()
+        expect(
+            parseControlCommand({ type: 'set_prayer_focus', targetId: '' })
+        ).toBeUndefined()
+    })
+})

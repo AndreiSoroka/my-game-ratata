@@ -36,7 +36,8 @@ export function prayerDescription(
     const intent = preview.intent
     const cost = prayerPrice(preview)
     const channel = prayerChannelDescription(preview, player, grave)
-    if (channel !== undefined) return channel
+    const collateral = collateralDescription(preview)
+    if (channel !== undefined) return [channel, collateral].filter(Boolean).join(' · ')
     const gift = prayerGift(intent, characters, player)
     return [
         `${gift} · ${cost}`,
@@ -48,7 +49,7 @@ export function prayerDescription(
                   multiplier: ROAD_PRAYER_RULES.energyRegenMultiplier,
               })
             : '',
-        collateralDescription(preview),
+        collateral,
     ]
         .filter(Boolean)
         .join(' · ')
@@ -85,7 +86,11 @@ function prayerPrice(preview: PrayerPreview): string {
             percent: Math.round(preview.cost.healingManaFraction * 100),
             mana: preview.cost.manaPerTarget,
         })
-    return `${preview.manaCost} MP${preview.abilityId === 'pray_woven' ? tGame('game.world.perTarget') : ''}`
+    const perTarget =
+        preview.abilityId === 'pray_woven' ||
+        (preview.abilityId === 'pray' && (preview.targetCount ?? 0) > 1)
+    const mana = perTarget ? (preview.cost?.manaPerTarget ?? preview.manaCost) : preview.manaCost
+    return `${mana} MP${perTarget ? tGame('game.world.perTarget') : ''}`
 }
 
 function prayerGift(

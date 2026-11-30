@@ -1,12 +1,14 @@
-import {
-    type CharacterAutoAction,
-    type CharacterControlCommand,
+import type {
+    AbilityClientMessage,
+    CharacterAutoAction,
+    CharacterControlCommand,
 } from '@my-game-ratata/contracts'
 
 import { parseAbilityCommand } from './abilityCommands'
 import { isAshRiteMessage } from './ashRiteCommands'
 import { parseCombatReference } from './combatTargetParsing'
 import { parseGatherAction, parsePlantAction } from './forestCommands'
+import { validAbilityTargetId } from './prayerIntentParsing'
 export function parseControlCommand(
     record: Record<string, unknown>
 ): CharacterControlCommand | undefined {
@@ -22,15 +24,26 @@ export function parseControlCommand(
     if (record['type'] === 'cancel_control') {
         return { type: 'cancel_control' }
     }
-    if (record['type'] !== 'follow' && record['type'] !== 'auto_attack') {
+    if (record['type'] === 'set_prayer_focus') {
+        const targetId = record['targetId']
+        return targetId === null || validAbilityTargetId(targetId)
+            ? { type: 'set_prayer_focus', targetId }
+            : undefined
+    }
+    return parseTargetControl(record['type'], record['targetId'])
+}
+function parseTargetControl(
+    type: unknown,
+    targetId: unknown
+): CharacterControlCommand | undefined {
+    if (type !== 'follow' && type !== 'auto_attack') {
         return undefined
     }
-    const targetId = record['targetId']
     return targetId === null ||
         (typeof targetId === 'string' &&
             targetId.length > 0 &&
             targetId.length <= 100)
-        ? { type: record['type'], targetId }
+        ? { type, targetId }
         : undefined
 }
 export function parseAutoAction(
@@ -82,22 +95,18 @@ function parseAutomaticAbility(
         targetId: record['targetId'],
         target: record['target'],
         intent: record['intent'],
+        targeting: record['targeting'],
     })
     if (message?.type !== 'use_ability') {
         return undefined
     }
-    if (record['kind'] === 'prayer' && 'intent' in message) {
-        return {
-            kind: 'prayer',
-            ...(record['abilityId'] === undefined
-                ? {}
-                : { abilityId: message.abilityId }),
-            intent: message.intent,
-        }
+    if (record['kind'] === 'prayer') {
+        return parseAutomaticPrayer(message, record['abilityId'])
     }
     if (
         record['kind'] !== 'ability' ||
         'intent' in message ||
+        'targeting' in message ||
         isAshRiteMessage(message)
     ) {
         return undefined
@@ -110,6 +119,28 @@ function parseAutomaticAbility(
             : { targetId: message.targetId }),
         ...(message.target === undefined ? {} : { target: message.target }),
     }
+}
+
+function parseAutomaticPrayer(
+    message: Extract<AbilityClientMessage, { type: 'use_ability' }>,
+    abilityId: unknown
+): CharacterAutoAction | undefined {
+    if ('targeting' in message) {
+        return {
+            kind: 'prayer',
+            abilityId: message.abilityId,
+            targeting: message.targeting,
+        }
+    }
+    return 'intent' in message
+        ? {
+              kind: 'prayer',
+              ...(abilityId === undefined
+                  ? {}
+                  : { abilityId: message.abilityId }),
+              intent: message.intent,
+          }
+        : undefined
 }
 
 function automaticAbilityId(record: Record<string, unknown>): unknown {

@@ -1,10 +1,18 @@
-import type { PrayerActionId, PrayerCostSnapshot } from './abilities'
+import type {
+    PrayerActionId,
+    PrayerCostSnapshot,
+    PrayerMode,
+} from './abilities'
 import type { WorldGraveSnapshot } from './graves'
 import type { CharacterSnapshot } from './index'
+import type { PartyMemberSnapshot } from './party'
 import type { DeityPrayerProfile } from './prayer'
 
 export interface PrayerPreviewOptions {
     abilityId?: PrayerActionId
+    triage?: boolean
+    automatic?: boolean
+    partyMembers?: ReadonlyArray<Pick<PartyMemberSnapshot, 'id' | 'hpPercent'>>
     canReach?: (target: CharacterSnapshot) => boolean
     canAid?: (target: CharacterSnapshot) => boolean
     graves?: readonly WorldGraveSnapshot[]
@@ -17,6 +25,11 @@ export interface PreviewContext {
     all: CharacterSnapshot[]
     profile: DeityPrayerProfile
     options: PrayerPreviewOptions
+}
+
+export interface PreviewTarget {
+    id: string
+    mode: Exclude<PrayerMode, 'devotion'>
 }
 
 export interface PrayerParametersSnapshot {

@@ -3,12 +3,15 @@ import {
     type CharacterAutoAction,
     isItemBroken,
     isMotherPrayer,
+    type PrayerTargeting,
 } from '@my-game-ratata/contracts'
 
 type CombatAction = Exclude<
     CharacterAutoAction,
     { kind: 'gather' | 'plant_tree' }
 >
+type PriorityPrayer = Extract<CombatAction, { targeting: PrayerTargeting }>
+type PinnedAction = Exclude<CombatAction, PriorityPrayer>
 
 import type { AbilityContext } from './abilityContext'
 import { activeBarrier, knowsAbility } from './abilityState'
@@ -16,30 +19,21 @@ import { resolvedActionCosts } from './autoActionCosts'
 import {
     availableActor,
     legalPrayerTarget,
+    reachedAutoActionTarget,
     untargetedAction,
     visibleTarget,
 } from './autoActionTargets'
-import {
-    autoWorldTarget,
-    legalAutoWorldTarget,
-    reachedAutoWorldTarget,
-} from './autoActionWorldTargets'
+import { autoWorldTarget, legalAutoWorldTarget } from './autoActionWorldTargets'
 import type { GameCharacter } from './character'
-import { availableToAttack, isTargetInAttackRange } from './combat'
-import { sniperAttackGeometry } from './combatArchery'
-import {
-    buildAbilityAttackZones,
-    isInAttackGeometry,
-    isInZones,
-} from './combatGeometry'
+import { availableToAttack } from './combat'
 import { canUseCombat } from './combatPermission'
 import { canAttackCharacter } from './combatTargets'
-import { effectiveAbility } from './effectiveParameters'
 import { activeMagicChannel } from './magicState'
-import { distance } from './math'
 import { planMotherPrayer } from './motherPrayerPlan'
+import { canStartPrayer } from './prayerCastStart'
 import { prayerHarmTargets } from './prayerContext'
-import { prayerAvailableAt, prayerParameters } from './prayerParameters'
+import { prayerAvailableAt } from './prayerParameters'
+import { resolveMotherPrayerPriority } from './prayerSelection'
 
 export type AutoActionStatus = 'stop' | 'ready' | NonNullable<AutoActionWaiting>
 export function autoTargetId(action: CharacterAutoAction): string | undefined {
@@ -50,7 +44,7 @@ export function autoTargetId(action: CharacterAutoAction): string | undefined {
         return undefined
     }
     return action.kind === 'prayer'
-        ? 'targetId' in action.intent
+        ? 'intent' in action
             ? action.intent.targetId
             : undefined
         : action.targetId
@@ -63,6 +57,15 @@ export function autoActionStatus(
     if (!available(actor, action, context.now)) {
         return 'stop'
     }
+    return 'targeting' in action
+        ? priorityPrayerStatus(actor, action, context)
+        : pinnedActionStatus(actor, action, context)
+}
+function pinnedActionStatus(
+    actor: GameCharacter,
+    action: PinnedAction,
+    context: AbilityContext
+): AutoActionStatus {
     const targetId = autoTargetId(action)
     const target =
         targetId === undefined
@@ -81,7 +84,7 @@ export function autoActionStatus(
     if (pendingAction(actor, action, context.now)) {
         return 'action'
     }
-    if (!reached(actor, action, target, context)) {
+    if (!reachedAutoActionTarget(actor, action, target, context)) {
         return 'range'
     }
     if (cooldownAt(actor, action) > context.now) {
@@ -94,6 +97,36 @@ export function autoActionStatus(
         return 'cooldown'
     }
     return 'ready'
+}
+function priorityPrayerStatus(
+    actor: GameCharacter,
+    action: PriorityPrayer,
+    context: AbilityContext
+): AutoActionStatus {
+    if (pendingAction(actor, action, context.now)) {
+        return 'action'
+    }
+    if (cooldownAt(actor, action) > context.now) {
+        return 'cooldown'
+    }
+    if (!canStartPrayer(actor, context.now, action.abilityId)) {
+        return 'action'
+    }
+    const intent = resolveMotherPrayerPriority(
+        actor,
+        context,
+        action.abilityId,
+        action.targeting.preferredTargetId,
+        { automatic: true }
+    )
+    if (intent.mode === 'devotion') {
+        return 'target'
+    }
+    const plan = planMotherPrayer(actor, intent, context, action.abilityId, {
+        priority: true,
+        automatic: true,
+    })
+    return plan === undefined ? 'resources' : 'ready'
 }
 function pendingAction(
     actor: GameCharacter,
@@ -112,7 +145,7 @@ function pendingAction(
 }
 function hasResources(
     actor: GameCharacter,
-    action: CombatAction,
+    action: PinnedAction,
     context: AbilityContext
 ): boolean {
     if (action.kind === 'attack' && action.once === true) {
@@ -129,7 +162,7 @@ function isBarrierAction(action: CombatAction): boolean {
 }
 function legalAutoTarget(
     actor: GameCharacter,
-    action: CombatAction,
+    action: PinnedAction,
     target: GameCharacter | undefined,
     context: AbilityContext
 ): boolean {
@@ -156,63 +189,6 @@ function legalAutoTarget(
         canAttackCharacter(actor, target, context.now) &&
         !(weaponAction && weapon !== undefined && isItemBroken(weapon))
     )
-}
-function reached(
-    actor: GameCharacter,
-    action: CombatAction,
-    target: GameCharacter | undefined,
-    context: AbilityContext
-): boolean {
-    if (autoWorldTarget(action) !== undefined) {
-        return reachedAutoWorldTarget(actor, action, context)
-    }
-    if (target === undefined) {
-        return true
-    }
-    actor.updateFacing({
-        x: target.position.x - actor.position.x,
-        y: target.position.y - actor.position.y,
-    })
-    if (action.kind === 'attack') {
-        return isTargetInAttackRange(
-            actor,
-            target,
-            context.navigation.grid.tileWidth
-        )
-    }
-    if (action.kind === 'prayer') {
-        return (
-            distance(actor.position, target.position) <=
-            prayerParameters(
-                actor,
-                context.navigation.grid.tileWidth,
-                action.abilityId ?? 'pray'
-            ).radius
-        )
-    }
-    const id = action.abilityId
-    if (id === 'sniper_shot') {
-        return isInAttackGeometry(
-            target.position,
-            sniperAttackGeometry(
-                actor.position,
-                effectiveAbility(actor, id, context.navigation.grid.tileWidth)
-                    .range
-            )
-        )
-    }
-    return id === 'shot' || id === 'spark' || id === 'skeleton_strike'
-        ? isInZones(
-              target,
-              buildAbilityAttackZones(
-                  actor,
-                  id,
-                  context.navigation.grid.tileWidth
-              )
-          )
-        : distance(actor.position, target.position) <=
-              effectiveAbility(actor, id, context.navigation.grid.tileWidth)
-                  .range
 }
 function cooldownAt(actor: GameCharacter, action: CombatAction): number {
     if (action.kind === 'attack') {
@@ -241,7 +217,7 @@ function cooldownAt(actor: GameCharacter, action: CombatAction): number {
 }
 function refusesAutoCombat(
     actor: GameCharacter,
-    action: CombatAction,
+    action: PinnedAction,
     context: AbilityContext
 ): boolean {
     if (canUseCombat(actor)) {

@@ -151,12 +151,17 @@ it('binds four separate slots and pins the school in single and repeated prayer 
             await view.vm.edit(index)
             await view.findAll('.hotbar-picker [data-dialog-action]')[index]!.trigger('click')
             view.vm.activate(index)
-            const intent =
-                abilityId === 'pray_road'
-                    ? { mode: 'restore', targetId: player.id }
-                    : { mode: 'devotion' }
+            const prayer =
+                abilityId === 'pray'
+                    ? { targeting: { mode: 'triage' } }
+                    : {
+                          intent:
+                              abilityId === 'pray_road'
+                                  ? { mode: 'restore', targetId: player.id }
+                                  : { mode: 'devotion' },
+                      }
             expect(view.emitted('command')?.at(-1)).toEqual([
-                { type: 'use_ability', abilityId, intent },
+                { type: 'use_ability', abilityId, ...prayer },
             ])
         }
         const abilityId: PrayerAbilityId = 'pray_grave'

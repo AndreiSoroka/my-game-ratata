@@ -1,13 +1,16 @@
-import type {
-    PrayerActionId,
-    PrayerIntent,
-    Vector2,
+import {
+    ABILITY_DEFINITIONS,
+    type PrayerActionId,
+    type PrayerIntent,
+    type Vector2,
 } from '@my-game-ratata/contracts'
 
 import type { AbilityContext } from './abilityContext'
 import type { GameCharacter } from './character'
 import { canObserveRoomCharacter } from './characterSight'
+import { canUseCombat } from './combatPermission'
 import { constellationModifiers } from './constellationModifiers'
+import { hasStar } from './constellations'
 import { canPurifyGrave } from './gravePrayer'
 import { distance } from './math'
 import { prayerTargetNearby, validPrayerIntent } from './prayerContext'
@@ -19,6 +22,7 @@ export interface MotherPrayerTarget {
 export interface MotherTargetSelection {
     ordered: MotherPrayerTarget[]
     chosen: MotherPrayerTarget | undefined
+    kara: MotherPrayerTarget[]
 }
 export interface MotherTargetBudget {
     mana: number
@@ -27,22 +31,46 @@ export interface MotherTargetBudget {
     selfId: string
     limit: number
 }
+export interface MotherPrayerOptions {
+    priority?: boolean
+    automatic?: boolean
+}
 
-/** Candidate priority is stable: fallen allies, living allies, self, undead, then graves. */
+/** Priority casts rank party support before nearby allies and keep deterministic ties. */
 export function motherPrayerCandidates(
     actor: GameCharacter,
     context: AbilityContext,
-    action: PrayerActionId
+    action: PrayerActionId,
+    priority = false
 ): MotherPrayerTarget[] {
     const ordered = [
         ...new Map(
             [...context.characters, actor].map((target) => [target.id, target])
         ).values(),
     ].sort((a, b) => byDistance(actor.position, a, b))
-    const targets = [
-        ...allyTargets(actor, context, action, ordered, 'revive'),
-        ...allyTargets(actor, context, action, ordered, 'restore'),
-    ]
+    const fallen = allyTargets(actor, context, action, ordered, 'revive')
+    const wounded = allyTargets(
+        actor,
+        context,
+        action,
+        priority ? [...ordered].sort(byHealthPercent) : ordered,
+        'restore',
+        priority
+    )
+    if (priority) {
+        const party = (target: MotherPrayerTarget): boolean =>
+            target.id === actor.id ||
+            context.sameParty?.(actor.id, target.id) === true
+        return [
+            ...fallen.filter(party),
+            ...wounded.filter(party),
+            ...fallen.filter((target) => !party(target)),
+            ...wounded.filter((target) => !party(target)),
+            ...undeadTargets(actor, context, action, ordered),
+            ...graveTargets(actor, context),
+        ]
+    }
+    const targets = [...fallen, ...wounded]
     if (
         validPrayerIntent(
             actor,
@@ -65,16 +93,62 @@ export function selectMotherPrayerTargets(
     intent: PrayerIntent,
     context: AbilityContext,
     action: PrayerActionId,
-    lastLight: boolean
+    lastLight: boolean,
+    options: MotherPrayerOptions
 ): MotherTargetSelection | undefined {
-    const candidates = motherPrayerCandidates(actor, context, action)
+    const candidates = motherPrayerCandidates(
+        actor,
+        context,
+        action,
+        options.priority
+    ).filter(
+        (target) => options.automatic !== true || target.kind !== 'purify_grave'
+    )
     const chosen = targetForIntent(intent, candidates)
-    if (!chosenTargetPerceives(actor, intent, context, chosen)) {
-        return undefined
-    }
     if (intent.mode !== 'devotion' && chosen === undefined) {
         return undefined
     }
+    const separateKara = usesSeparateKara(
+        intent,
+        lastLight,
+        options.priority === true
+    )
+    const areaKara = separateKara && intent.mode === 'harm'
+    const kara =
+        separateKara && canUseCombat(actor)
+            ? candidates.filter((target) => target.kind === 'harm')
+            : []
+    const main = separateKara
+        ? candidates.filter((target) => target.kind !== 'harm')
+        : candidates
+    const ordered = orderMainTargets(
+        actor,
+        action,
+        main,
+        areaKara ? undefined : chosen,
+        lastLight
+    )
+    return ordered === undefined ? undefined : { ordered, chosen, kara }
+}
+
+function usesSeparateKara(
+    intent: PrayerIntent,
+    lastLight: boolean,
+    priority: boolean
+): boolean {
+    return intent.mode === 'harm'
+        ? intent.targetId === undefined
+        : intent.mode === 'purify_grave' ||
+              (priority && (intent.mode !== 'devotion' || lastLight))
+}
+
+function orderMainTargets(
+    actor: GameCharacter,
+    action: PrayerActionId,
+    candidates: readonly MotherPrayerTarget[],
+    chosen: MotherPrayerTarget | undefined,
+    lastLight: boolean
+): MotherPrayerTarget[] | undefined {
     const ordered: MotherPrayerTarget[] = []
     if (lastLight) {
         const self = candidates.find(
@@ -87,24 +161,15 @@ export function selectMotherPrayerTargets(
     }
     const mixed = action === 'pray_woven'
     const kind = lastLight ? 'restore' : chosen?.kind
-    appendChosenTarget(ordered, chosen, kind, mixed)
-    if (intent.mode !== 'devotion' || lastLight) {
+    if (chosen !== undefined && (mixed || chosen.kind === kind)) {
+        ordered.push(chosen)
+    }
+    if (chosen !== undefined || lastLight) {
         ordered.push(
             ...candidates.filter((target) => mixed || target.kind === kind)
         )
     }
-    return { ordered, chosen }
-}
-
-function appendChosenTarget(
-    ordered: MotherPrayerTarget[],
-    chosen: MotherPrayerTarget | undefined,
-    kind: MotherPrayerTarget['kind'] | undefined,
-    mixed: boolean
-): void {
-    if (chosen !== undefined && (mixed || chosen.kind === kind)) {
-        ordered.push(chosen)
-    }
+    return ordered
 }
 
 /** Read-only affordable target allocation; an unaffordable mandatory self-heal rejects the action. */
@@ -128,7 +193,7 @@ export function affordableMotherPrayerTargets(
         const cost =
             budget.lastLight && target.kind === 'restore'
                 ? budget.maxMana * 0.3
-                : 5
+                : ABILITY_DEFINITIONS.pray.mana
         if (remaining + 1e-9 < cost) {
             if (budget.lastLight && target.id === budget.selfId) {
                 return undefined
@@ -147,12 +212,13 @@ function allyTargets(
     context: AbilityContext,
     action: PrayerActionId,
     ordered: readonly GameCharacter[],
-    kind: 'restore' | 'revive'
+    kind: 'restore' | 'revive',
+    includeSelf = false
 ): MotherPrayerTarget[] {
     return ordered
         .filter(
             (target) =>
-                !(kind === 'restore' && target.id === actor.id) &&
+                (includeSelf || kind !== 'restore' || target.id !== actor.id) &&
                 validPrayerIntent(
                     actor,
                     { mode: kind, targetId: target.id },
@@ -168,7 +234,7 @@ function undeadTargets(
     action: PrayerActionId,
     ordered: readonly GameCharacter[]
 ): MotherPrayerTarget[] {
-    const harm = actor.progression.constellations.opened.has('prayer.harm')
+    const harm = hasStar(actor, 'prayer.harm')
     if (!harm && constellationModifiers(actor).prayerWardRank <= 0) {
         return []
     }
@@ -178,9 +244,18 @@ function undeadTargets(
                 target.id !== actor.id &&
                 target.alive &&
                 target.creatureType === 'undead' &&
-                prayerTargetNearby(actor, target, context, action)
+                prayerTargetNearby(actor, target, context, action) &&
+                canObserveRoomCharacter(
+                    actor,
+                    target,
+                    context.navigation,
+                    context.now
+                )
         )
         .map((target) => ({ kind: harm ? 'harm' : 'ward', id: target.id }))
+}
+function byHealthPercent(a: GameCharacter, b: GameCharacter): number {
+    return a.hp / Math.max(1, a.maxHp) - b.hp / Math.max(1, b.maxHp)
 }
 function graveTargets(
     actor: GameCharacter,
@@ -212,23 +287,5 @@ function targetForIntent(
         (target) =>
             target.kind === intent.mode &&
             (id === undefined || target.id === id)
-    )
-}
-function chosenTargetPerceives(
-    actor: GameCharacter,
-    intent: PrayerIntent,
-    context: AbilityContext,
-    chosen: MotherPrayerTarget | undefined
-): boolean {
-    if (chosen === undefined || chosen.kind === 'purify_grave') {
-        return true
-    }
-    const target = context.characters.find(
-        (candidate) => candidate.id === chosen.id
-    )
-    return (
-        target === undefined ||
-        intent.targetId === undefined ||
-        canObserveRoomCharacter(actor, target, context.navigation, context.now)
     )
 }

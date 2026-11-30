@@ -2,6 +2,7 @@
 import {
     type CharacterSnapshot,
     type ClientMessage,
+    type PartyMemberSnapshot,
     type ProjectilePath,
     type WorldGraveSnapshot,
 } from '@my-game-ratata/contracts'
@@ -27,6 +28,8 @@ import GameMenuButton from './GameMenuButton.vue'
 const props = defineProps<{
     player: CharacterSnapshot
     target?: CharacterSnapshot
+    prayerFocusId?: string
+    partyMembers?: readonly PartyMemberSnapshot[]
     grave?: WorldGraveSnapshot
     approachGrave?: boolean
     graves?: WorldGraveSnapshot[]
@@ -59,6 +62,9 @@ const {
     active,
     waiting,
     resetGesture,
+    resetSelectionGesture,
+    hasTriageRepeat,
+    isTriageSlot,
     hasPendingAttack,
 } = useHotbarActions(props, emit)
 const actions = computed(() => bindings.value.map(describeAction))
@@ -153,7 +159,16 @@ function close(): void {
     document.querySelector<HTMLCanvasElement>('[data-game-canvas]')?.focus()
 }
 useDialogEscape(picker, close)
-defineExpose({ activate, edit, assignItem, resetGesture, hasPendingAttack })
+defineExpose({
+    activate,
+    edit,
+    assignItem,
+    resetGesture,
+    resetSelectionGesture,
+    hasTriageRepeat,
+    isTriageSlot,
+    hasPendingAttack,
+})
 </script>
 <template>
     <div class="hotbar">

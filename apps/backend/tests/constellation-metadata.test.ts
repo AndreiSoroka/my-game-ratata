@@ -197,17 +197,17 @@ describe('dynamic active card capabilities', () => {
         expect(card().effects).toEqual([
             'Лечит вас или союзника.',
             'Очищает могилы от тёмных сил.',
-            'За одну молитву действует на одну выбранную цель.',
+            'Основное чудо действует на одну цель за молитву.',
             'Воскрешает павших товарищей, душа которых ещё не ушла в мир иной.',
         ])
         expect(JSON.stringify(card())).not.toContain('кар')
         actor.progression.constellations.opened.add('prayer.harm')
         expect(card().effects).toContain(
-            'Наносит урон нежити в радиусе молитвы.'
+            'Кара автоматически задевает нежить в радиусе молитвы, включая союзную. Стоит 5 маны за цель сверх цены основного чуда.'
         )
         actor.progression.constellations.opened.delete('prayer.harm')
         expect(card().effects).not.toContain(
-            'Наносит урон нежити в радиусе молитвы.'
+            'Кара автоматически задевает нежить в радиусе молитвы, включая союзную. Стоит 5 маны за цель сверх цены основного чуда.'
         )
         const unknown = requiredCard(actor, 'prayer.harm')
         expect(unknown.unlocked).toBe(false)
@@ -223,7 +223,7 @@ describe('dynamic active card capabilities', () => {
         expect(card.effects).toEqual([
             'Лечит вас или союзника.',
             'Очищает могилы от тёмных сил.',
-            'За одну молитву действует на одну выбранную цель.',
+            'Основное чудо действует на одну цель за молитву.',
         ])
         const revive = requiredCard(actor, 'prayer.revive')
         expect(revive.unlocked).toBe(false)
@@ -258,7 +258,7 @@ describe('known prayer school cards', () => {
                 'Лечит вас или союзника.',
                 'Очищает могилы от тёмных сил.',
                 'Воскрешает павших товарищей, душа которых ещё не ушла в мир иной.',
-                'Наносит урон нежити в радиусе молитвы.',
+                'Кара автоматически задевает нежить в радиусе молитвы, включая союзную. Стоит 5 маны за цель сверх цены основного чуда.',
             ])
         )
         const revive = snapshot.nodes.find(

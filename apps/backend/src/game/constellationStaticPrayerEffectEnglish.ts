@@ -29,7 +29,10 @@ export const constellationStaticPrayerEffectEnglish: Readonly<
     ],
     'prayer.gift1': ['Prayer heals for 130% more.'],
     'prayer.gift2': ['Prayer heals for an additional 250%.'],
-    'prayer.harm': ['You can direct your prayer against undead within range.'],
+    'prayer.harm': [
+        'Prayer automatically hits undead within range, including allies.',
+        'Costs 5 mana per target after the primary miracle.',
+    ],
     'prayer.harm1': ['Smite damage increases by 130%.'],
     'prayer.harm2': ['Smite damage increases by an additional 330%.'],
     'prayer.hasty_harm': [
@@ -44,8 +47,8 @@ export const constellationStaticPrayerEffectEnglish: Readonly<
         'Prayer and Woven prayer can affect fifteen more targets, for a total of twenty.',
     ],
     'prayer.area': [
-        'You combine different miracles in one prayer: healing the living, resurrecting fallen allies, smiting undead and cleansing graves.',
-        'The number of targets depends on your rank.',
+        'You combine healing the living, resurrecting fallen allies and cleansing graves in one prayer.',
+        'The number of primary targets depends on your rank.',
     ],
     'prayer.ward1': [
         'While you pray, undead within range deal minimum damage.',
