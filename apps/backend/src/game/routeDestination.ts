@@ -92,16 +92,17 @@ function compareDestinations(
     return a.y !== b.y ? a.y - b.y : a.x - b.x
 }
 
-function nearbyDestinations(
+export function nearbyDestinations(
     point: Vector2,
     navigation: NavigationService,
-    throughUnlockedDoors: boolean
+    throughUnlockedDoors: boolean,
+    radius = ROUTE_FALLBACK_CELLS
 ): Vector2[] {
     const tile = navigation.worldToTile(point)
     const { tileWidth, tileHeight } = navigation.grid
     const candidates: Vector2[] = []
-    for (let y = -ROUTE_FALLBACK_CELLS; y <= ROUTE_FALLBACK_CELLS; y++) {
-        for (let x = -ROUTE_FALLBACK_CELLS; x <= ROUTE_FALLBACK_CELLS; x++) {
+    for (let y = -radius; y <= radius; y++) {
+        for (let x = -radius; x <= radius; x++) {
             const candidateTile = { x: tile.x + x, y: tile.y + y }
             const candidate = navigation.tileToWorld(candidateTile)
             const cellsSquared =
@@ -109,7 +110,7 @@ function nearbyDestinations(
                 ((candidate.y - point.y) / tileHeight) ** 2
             if (
                 !navigation.isPathBlocked(candidate, throughUnlockedDoors) &&
-                cellsSquared <= ROUTE_FALLBACK_CELLS ** 2
+                cellsSquared <= radius ** 2
             ) {
                 candidates.push(candidate)
             }

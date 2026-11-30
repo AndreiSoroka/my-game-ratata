@@ -27,6 +27,7 @@ import { applyAgentRoute } from './agentRoute'
 import { agentSpeech } from './agentSpeech'
 export { parseAgentDecision } from './agentDecisionParsing'
 import type { GameCharacter } from './character'
+import type { PortalTravelActions } from './cityPortals'
 import { cancelSniperAimForMovement } from './combatArchery'
 import { isAdventureCommand } from './extraCommands'
 import { cancelMagicChannel, cancelMagicForMovement } from './magicState'
@@ -41,7 +42,7 @@ import { isAutomationDecision } from './scenarioCommands'
 import { isTheftCommand } from './theftCommands'
 import type { PickupRequest } from './worldPickup'
 
-export interface CompanionWorld {
+export interface CompanionWorld extends PortalTravelActions {
     requestAutomation?(
         actor: GameCharacter,
         message: AutomationCommand,
@@ -71,11 +72,6 @@ export interface CompanionWorld {
     ): boolean
 
     requestPickup?: PickupRequest
-    requestPortalUse?(
-        actor: GameCharacter,
-        endpointId: string,
-        now: number
-    ): GameEventPayload[]
     chestActions?: {
         handleResult?(
             actor: GameCharacter,

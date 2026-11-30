@@ -261,6 +261,7 @@ export class WorldLocations {
             passage.destination.position,
             now
         )
+        this.portals.recordCrossing(character, passage)
         recordPursuitPortalEntry(character, passage, now)
         return notice
     }
@@ -272,6 +273,7 @@ export class WorldLocations {
         now: number
     ): TravelNotice {
         this.closeChestViews(character.id)
+        this.portals.forgetCrossing(character)
         markPositionDiscontinuity(character)
         character.clearPendingAttackHit()
         character.position = { ...position }

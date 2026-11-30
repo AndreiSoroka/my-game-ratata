@@ -268,6 +268,7 @@ export class GameRoom {
     public readonly charactersFor = this.combat.charactersFor
     public readonly abilityContextFor = this.combat.contextFor
     public readonly portalPassageFor = this.combat.portalPassageFor
+    public readonly followedPortalFor = this.combat.followedPortalFor
     public readonly requestPortalUse = this.combat.requestPortalUse
     public readonly magicEffectsFor = this.combat.magicEffectsFor
     public readonly advanceMagicProjectiles =

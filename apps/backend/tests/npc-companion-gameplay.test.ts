@@ -1,15 +1,20 @@
 import {
+    ABILITY_DEFINITIONS,
     CENTER_LOCATION_ID,
+    type HeroClass,
     worldLocationNeighbor,
 } from '@my-game-ratata/contracts'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { parseNpcAiConfig } from '../src/ai/config'
+import { portalReach } from '../src/game/cityPortals'
 import { kaplyaSafetyActive } from '../src/game/companionSafety'
 import { hasStar } from '../src/game/constellations'
 import { distance } from '../src/game/math'
 import { NavigationService } from '../src/game/navigation'
 import { GameRoom } from '../src/game/room'
+import { WorldMaps } from '../src/game/worldMaps'
+import { outsideUnchosenPassages } from '../src/game/worldPassages'
 import { existingNpc, waitForNpcAi } from './npcAiRoomHelpers'
 import { joinScenarioRoom } from './scenarioRoomHelpers'
 
@@ -27,17 +32,20 @@ afterEach(() => {
     vi.unstubAllGlobals()
 })
 
-function fixture(id: string) {
-    const navigation = new NavigationService({
-        height: 20,
-        id: 'companion-test',
-        solid: Array<boolean>(400).fill(false),
-        solidLayerNames: [],
-        tileHeight: 16,
-        tileWidth: 16,
-        width: 20,
-    })
+function fixture(id: string, heroClass?: HeroClass, worldMaps?: WorldMaps) {
+    const navigation =
+        worldMaps?.navigation(CENTER_LOCATION_ID) ??
+        new NavigationService({
+            height: 20,
+            id: 'companion-test',
+            solid: Array<boolean>(400).fill(false),
+            solidLayerNames: [],
+            tileHeight: 16,
+            tileWidth: 16,
+            width: 20,
+        })
     const room = new GameRoom(navigation, {
+        ...(worldMaps === undefined ? {} : { worldMaps }),
         ai: {
             config: parseNpcAiConfig(
                 {
@@ -71,7 +79,7 @@ function fixture(id: string) {
         },
     })
     rooms.push(room)
-    const player = joinScenarioRoom(room, 'Спутник')
+    const player = joinScenarioRoom(room, 'Спутник', heroClass)
     const npc = existingNpc(room, id)
     return { player, npc, room }
 }
@@ -112,6 +120,159 @@ it('lets Leia cast the Road prayer while following a depleted ally', async () =>
     expect(npc.position).not.toEqual(position)
     expect(npc.abilities.casting?.abilityId).toBe('pray_road')
     expect(npc.abilities.known.has('pray')).toBe(false)
+})
+
+function stairPortalPositions(navigation: NavigationService) {
+    const stair = navigation.grid.dungeonPassages?.find(
+        ({ direction }) => direction === 'down'
+    )
+    if (stair === undefined) {
+        throw new Error('Missing staircase at the portal')
+    }
+    const contact = navigation.findWalkableTileNear(
+        navigation.worldToTile(stair.position),
+        (tile) => {
+            const point = navigation.tileToWorld(tile)
+            const range = distance(point, stair.position)
+            return (
+                range >= 40 &&
+                range <= 47 &&
+                outsideUnchosenPassages(navigation, tile) &&
+                navigation.hasLineOfSight(point, stair.position)
+            )
+        }
+    )
+    if (contact === undefined) {
+        throw new Error('Missing walkable staircase approach')
+    }
+    // Keep room for the first following step while staying within dialogue reach.
+    const tileCenter = navigation.tileToWorld(contact)
+    const scale = 47 / distance(tileCenter, stair.position)
+    return {
+        mage: stair.position,
+        leia: {
+            x: stair.position.x + (tileCenter.x - stair.position.x) * scale,
+            y: stair.position.y + (tileCenter.y - stair.position.y) * scale,
+        },
+    }
+}
+
+async function leiaPortalFixture(where: 'field' | 'staircase' = 'field') {
+    const maps =
+        where === 'staircase'
+            ? new WorldMaps({ seed: 'dungeon-832' })
+            : undefined
+    const { player, npc, room } = fixture('npc_princess_1', 'arcanist', maps)
+    const from =
+        where === 'staircase'
+            ? 'dungeon-small'
+            : worldLocationNeighbor(CENTER_LOCATION_ID, 'west')?.id
+    if (from === undefined) {
+        throw new Error('The city needs a western route')
+    }
+
+    // Set up an already-trained mage and Leia outside the city before starting the room.
+    player.actor.abilities.known.add('city_portal')
+    player.actor.locationId = from
+    npc.locationId = from
+    const positions =
+        where === 'staircase'
+            ? stairPortalPositions(room.navigationFor(npc))
+            : { mage: { x: 152, y: 152 }, leia: { x: 105, y: 152 } }
+    player.actor.position = { ...positions.mage }
+    npc.position = positions.leia
+    for (const enemy of room.charactersFor(npc)) {
+        if (enemy.faction === 'monsters') {
+            enemy.tags.add('offline')
+        }
+    }
+    room.start()
+    player.send({ type: 'use_ability', abilityId: 'city_portal' })
+    await vi.advanceTimersByTimeAsync(ABILITY_DEFINITIONS.city_portal.windupMs)
+    const source = room.snapshot(room.gameplayNow(), from).portals?.[0]
+    const city = room.snapshot(room.gameplayNow(), CENTER_LOCATION_ID)
+        .portals?.[0]
+    if (source === undefined || city === undefined) {
+        throw new Error('The mage did not open a two-way portal')
+    }
+
+    player.send({ type: 'interact', targetId: npc.id })
+    await vi.advanceTimersByTimeAsync(150)
+    player.send({ type: 'dialogue_choice', choiceId: 'close' })
+    player.send({
+        type: 'companion_request',
+        targetId: npc.id,
+        request: 'follow',
+    })
+    await waitForNpcAi(
+        () => npc.soul.companion?.leaderId === player.actor.id,
+        1_000
+    )
+    return { player, npc, room, source, city }
+}
+
+it('lets Leia approach the same portal and follow the mage through both ends', async () => {
+    const { player, npc, room, source, city } = await leiaPortalFixture()
+    expect(distance(npc.position, source.position)).toBeGreaterThan(
+        portalReach(room.navigationFor(npc))
+    )
+
+    player.send({ type: 'use_portal', endpointId: source.id })
+    expect(player.actor.locationId).toBe(CENTER_LOCATION_ID)
+    expect(npc.locationId).toBe(source.locationId)
+    await waitForNpcAi(() => npc.locationId === CENTER_LOCATION_ID, 1_000)
+    expect(distance(npc.position, city.position)).toBeLessThan(16)
+
+    player.send({ type: 'use_portal', endpointId: city.id })
+    expect(player.actor.locationId).toBe(source.locationId)
+    await waitForNpcAi(() => npc.locationId === source.locationId, 1_000)
+    expect(distance(npc.position, source.position)).toBeLessThan(16)
+    expect(npc.soul.companion).toMatchObject({
+        leaderId: player.actor.id,
+        order: 'follow',
+    })
+})
+
+it('falls back to the road when the mage’s portal expires before Leia can enter', async () => {
+    const { player, npc, room, source, city } = await leiaPortalFixture()
+    vi.setSystemTime(Date.now() + source.expiresAt - room.gameplayNow() - 1)
+    player.send({ type: 'use_portal', endpointId: source.id })
+    expect(player.actor.locationId).toBe(CENTER_LOCATION_ID)
+    expect(npc.locationId).toBe(source.locationId)
+
+    await vi.advanceTimersByTimeAsync(100)
+    expect(
+        room.snapshot(room.gameplayNow(), source.locationId).portals
+    ).toBeUndefined()
+    expect(npc.locationId).toBe(source.locationId)
+
+    await waitForNpcAi(() => npc.locationId === CENTER_LOCATION_ID, 5_000)
+    expect(distance(npc.position, city.position)).toBeGreaterThan(16)
+    expect(npc.soul.companion).toMatchObject({
+        leaderId: player.actor.id,
+        order: 'follow',
+    })
+})
+
+it('lets Leia approach a portal from safe ground when it overlaps a dungeon staircase', async () => {
+    const { player, npc, room, source, city } =
+        await leiaPortalFixture('staircase')
+    const navigation = room.navigationFor(npc)
+    expect(
+        outsideUnchosenPassages(
+            navigation,
+            navigation.worldToTile(source.position)
+        )
+    ).toBe(false)
+    expect(distance(npc.position, source.position)).toBeGreaterThan(
+        portalReach(navigation)
+    )
+
+    player.send({ type: 'use_portal', endpointId: source.id })
+    expect(player.actor.locationId).toBe(CENTER_LOCATION_ID)
+    expect(npc.locationId).toBe(source.locationId)
+    await waitForNpcAi(() => npc.locationId === CENTER_LOCATION_ID, 1_000)
+    expect(distance(npc.position, city.position)).toBeLessThan(16)
 })
 
 it('sends Kaplya through an ordinary border and back home once the leader dies', async () => {

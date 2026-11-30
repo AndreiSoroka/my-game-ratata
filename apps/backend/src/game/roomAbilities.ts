@@ -183,6 +183,8 @@ function roomPortalActions(
             endpointId: string,
             now: number
         ) => world().portals.passage(endpointId, actor.locationId, now),
+        followedPortalFor: (leader: GameCharacter, from: string, now: number) =>
+            world().portals.followedPassage(leader, from, now),
         requestPortalUse: (
             actor: GameCharacter,
             endpointId: string,

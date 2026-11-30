@@ -1,4 +1,5 @@
 import {
+    type GameEventPayload,
     PORTAL_INTERACTION_TILES,
     PORTAL_LIFETIME_MS,
     type PortalEndpointSnapshot,
@@ -16,8 +17,22 @@ export interface PortalPassage {
     destination: PortalEndpointSnapshot
 }
 
+export interface PortalTravelActions {
+    followedPortalFor?(
+        leader: GameCharacter,
+        from: string,
+        now: number
+    ): PortalPassage | undefined
+    requestPortalUse?(
+        actor: GameCharacter,
+        endpointId: string,
+        now: number
+    ): GameEventPayload[]
+}
+
 export class CityPortals {
     private readonly passages = new Map<string, PortalPassage>()
+    private readonly crossings = new WeakMap<GameCharacter, string>()
     private sequence = 0
 
     public constructor(
@@ -70,6 +85,29 @@ export class CityPortals {
             : undefined
     }
 
+    public recordCrossing(actor: GameCharacter, passage: PortalPassage): void {
+        this.crossings.set(actor, passage.source.id)
+    }
+
+    public forgetCrossing(actor: GameCharacter): void {
+        this.crossings.delete(actor)
+    }
+
+    public followedPassage(
+        leader: GameCharacter,
+        from: string,
+        now: number
+    ): PortalPassage | undefined {
+        const endpointId = this.crossings.get(leader)
+        if (endpointId === undefined) {
+            return undefined
+        }
+        const passage = this.passage(endpointId, from, now)
+        return passage?.destination.locationId === leader.locationId
+            ? passage
+            : undefined
+    }
+
     public reachable(actor: GameCharacter, passage: PortalPassage): boolean {
         const navigation = this.locations.get(
             passage.source.locationId
@@ -80,11 +118,10 @@ export class CityPortals {
         return (
             navigation !== undefined &&
             destinationNav !== undefined &&
-            distance(actor.position, passage.source.position) <=
-                portalReach(navigation) &&
-            navigation.hasLineOfSight(
+            withinPortalReach(
                 actor.position,
-                passage.source.position
+                passage.source.position,
+                navigation
             ) &&
             walkable(destinationNav, passage.destination.position)
         )
@@ -178,6 +215,17 @@ export function portalReach(navigation: NavigationService): number {
     return (
         PORTAL_INTERACTION_TILES *
         Math.min(navigation.grid.tileWidth, navigation.grid.tileHeight)
+    )
+}
+
+export function withinPortalReach(
+    from: Vector2,
+    endpoint: Vector2,
+    navigation: NavigationService
+): boolean {
+    return (
+        distance(from, endpoint) <= portalReach(navigation) &&
+        navigation.hasLineOfSight(from, endpoint)
     )
 }
 

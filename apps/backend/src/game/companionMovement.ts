@@ -49,8 +49,7 @@ export function advanceCompanionIntent(
         return []
     }
     if (leader !== undefined && needsCrossing(character, leader, state)) {
-        advanceCompanionTravel(character, leader.locationId, state, world, now)
-        return []
+        return advanceCompanionTravel(character, leader, state, world, now)
     }
     const target = state.profile.canFight
         ? world.findVisibleTarget(
