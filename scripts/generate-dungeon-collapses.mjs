@@ -4,8 +4,6 @@ import { seededRoll, walkDistances } from './generate-dungeons.mjs'
 export const dungeonHoleGid = 2048 + 9 * 32 + 6
 export const alternateStairGid = 2437
 export const alternateAscentGid = 3232
-const wallFaceGid = 2048 + 32 + 2
-const wallCapGid = 2048 + 2
 const alternateAscentTileset = {
     firstgid: alternateAscentGid,
     source: 'tilesets/Novogorod/dungeon-compact-ascent.json',
@@ -32,7 +30,6 @@ function layout({ id, map }) {
         at(Math.floor(x / tilewidth), Math.floor(y / tileheight))
     const solid = layer(map, 'Collision').data
     const stone = layer(map, 'Stone floor').data
-    const walls = layer(map, 'Dungeon walls').data
     const surfaces = layer(map, 'Footstep surfaces').data
     const furnishing = layer(map, 'Exit arch and wall torches').data
     const closedDoors = new Set()
@@ -83,7 +80,6 @@ function layout({ id, map }) {
         cell,
         solid,
         stone,
-        walls,
         surfaces,
         furnishing,
         reserved,
@@ -448,17 +444,11 @@ function chooseAscentSite(floor, seed) {
 }
 
 function ascentClearance(floor, point) {
-    const { width, solid, walls, furnishing, reserved, cell } = floor
+    const { width, solid, furnishing, reserved, cell } = floor
     const index = cell(point)
-    // Keep an intact wall on each side and behind the opening, including its cap.
+    // Keep the opening enclosed by solid masonry on three sides.
     for (const wall of [index - 1, index, index + 1, index - width]) {
-        const gid = wall === index - width ? wallCapGid : wallFaceGid
-        if (
-            solid[wall] !== 1 ||
-            walls[wall] !== gid ||
-            furnishing[wall] ||
-            reserved.has(wall)
-        ) {
+        if (solid[wall] !== 1 || furnishing[wall] || reserved.has(wall)) {
             return false
         }
     }
@@ -598,7 +588,6 @@ function stampAlternateStair(floor, { x, y }, target, direction, kind) {
         return
     }
     floor.solid[index] = 0
-    floor.walls[index] = 0
     floor.surfaces[index] = floor.surfaces[index + floor.width]
     floor.furnishing[index] = alternateAscentGid
     floor.walkable++

@@ -1,0 +1,15 @@
+{
+    "columns": 8,
+    "image": "../../assets/Novogorod/dungeon-masonry.svg",
+    "imageheight": 16,
+    "imagewidth": 128,
+    "margin": 0,
+    "name": "Dungeon masonry",
+    "spacing": 0,
+    "tilecount": 8,
+    "tiledversion": "1.11.2",
+    "tileheight": 16,
+    "tilewidth": 16,
+    "type": "tileset",
+    "version": "1.10"
+}

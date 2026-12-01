@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {
     CENTER_LOCATION_ID,
     DEBUG_PROCEDURAL_CAVE_ID,
+    DUNGEON_MASONRY,
+    DUNGEON_MASONRY_SOURCE,
     REGION_NAME,
 } from '@my-game-ratata/contracts'
 import { expect, it } from 'vitest'
@@ -138,28 +140,48 @@ it.each(['ratata-debug', 'deep-spikes-a', 'deep-spikes-b'])(
     }
 )
 
-it('draws both sides of the chamber walls and joins them to the south cap', () => {
+it('gives both sides of the chamber walls the same rails and mirrored joints', () => {
     const maps = new WorldMaps({ profile: 'debug', seed: 'ratata-debug' })
     const asset = maps.asset(maps.epoch, DEBUG_PROCEDURAL_CAVE_ID)
     assert(asset !== undefined)
-    const map = readTiledMap(JSON.parse(asset.body))
+    const raw = JSON.parse(asset.body) as {
+        tilesets: Array<{ source: string; firstgid: number }>
+    }
+    const wallTiles = raw.tilesets.find(
+        ({ source }) => source === DUNGEON_MASONRY_SOURCE
+    )
+    const map = readTiledMap(raw)
     const chamber = map.layers.find(({ name }) => name === 'Dungeon chambers')
         ?.objects?.[0]
     const walls = map.layers.find(({ name }) => name === 'Dungeon walls')?.data
     const collision = map.layers.find(({ name }) => name === 'Collision')?.data
     assert(
-        chamber !== undefined && walls !== undefined && collision !== undefined
+        chamber !== undefined &&
+            walls !== undefined &&
+            collision !== undefined &&
+            wallTiles !== undefined
     )
 
     const left = chamber.x / map.tilewidth - 1
     const right = (chamber.x + chamber.width) / map.tilewidth
     const top = chamber.y / map.tileheight
     const base = (chamber.y + chamber.height) / map.tileheight - 1
-    for (let row = top; row <= base; row++) {
-        for (const column of [left, right]) {
+    const { horizontal, west, east } = DUNGEON_MASONRY
+    for (const [column, outside] of [
+        [left, west],
+        [right, east],
+    ] as const) {
+        for (let row = top; row <= base; row++) {
             const cell = row * map.width + column
             expect(collision.slice(cell - 1, cell + 2)).toEqual([0, 1, 0])
-            expect(walls[cell]).toBe(row === base ? 3176 : 3175)
+            expect(walls[cell]).toBe(wallTiles.firstgid + (west | east))
+        }
+        for (const row of [top - 1, base + 1]) {
+            const corner = row * map.width + column
+            expect(collision[corner]).toBe(1)
+            expect(walls[corner]).toBe(
+                wallTiles.firstgid + (horizontal | outside)
+            )
         }
     }
 })

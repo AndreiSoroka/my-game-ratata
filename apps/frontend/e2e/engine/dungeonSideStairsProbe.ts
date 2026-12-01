@@ -38,9 +38,9 @@ export async function verifyDungeonSideStairs(views: SideStairView[]) {
                 columns.map((dx) => Math.max(...rows.map((dy) => colorAt(x + dx, y + dy)[0]!)))
             captures.push({
                 imageUrl,
-                upperCap: pixels([5, 14, 21, 28], [-19, -18, -17]),
-                upperMasonry: pixels([5, 14, 21, 28], [-12, -9, -5]),
-                lowerCap: pixels([7, 14, 23, 30], [29, 30, 31, 33, 35, 36]),
+                upperCap: pixels([3, 14, 19, 28], [-15, -14, -13, -12]),
+                upperMasonry: pixels([5, 14, 21, 28], [-8, -7, -4]),
+                lowerCap: pixels([7, 14, 23, 30], [32, 33, 34, 35]),
                 lowerMasonry: pixels([5, 14, 21, 28], [37, 40, 44]),
                 outside: pixels([east ? -10 : 41], [7, 9]),
             })

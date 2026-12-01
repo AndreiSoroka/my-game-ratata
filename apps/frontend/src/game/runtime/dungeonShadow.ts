@@ -1,7 +1,7 @@
 import type { Vector2, ViewportBounds, WorldObjectBounds } from '@my-game-ratata/contracts'
+import { DUNGEON_MASONRY } from '@my-game-ratata/contracts'
 
 import { blocksLight, columnFootprint, dungeonRayDistance, rayTolerance } from './dungeonLightRay'
-import type { DungeonWallFaces } from './mapDungeonWallTrim'
 import type { MapVisibility } from './mapVisibility'
 
 const lightRays = Array.from({ length: 256 }, (_, index) => {
@@ -30,10 +30,10 @@ export interface DungeonOcclusion {
 }
 
 const wallDirections = [
-    { name: 'west', x: -1, y: 0 },
-    { name: 'east', x: 1, y: 0 },
-    { name: 'north', x: 0, y: -1 },
-    { name: 'south', x: 0, y: 1 },
+    { piece: DUNGEON_MASONRY.west, x: -1, y: 0 },
+    { piece: DUNGEON_MASONRY.east, x: 1, y: 0 },
+    { piece: DUNGEON_MASONRY.horizontal, x: 0, y: -1 },
+    { piece: DUNGEON_MASONRY.horizontal, x: 0, y: 1 },
 ] as const
 
 export function dungeonOcclusion(
@@ -83,46 +83,44 @@ function projectWallCell(
     walls: Map<number, WallFace>
 ): void {
     const cell = row * map.width + column
-    const firstFace = cell * (wallDirections.length + 1)
-    const trim = visibleWallTrim(map, point, radius, column, row)
-    if (trim) walls.set(firstFace + wallDirections.length, trim)
-    if (!blocksLight(map, column, row)) return
+    const firstFace = cell * wallDirections.length
+    const flushPassage = map.dungeonMasonry?.passageTiles.get(cell) === 'facade'
+    if (!flushPassage && !blocksLight(map, column, row)) return
 
     const { tileWidth: width, tileHeight: height } = map
     const bounds = { x: column * width, y: row * height, width, height }
-    const faces = wallFacesAt(map, cell)
     for (const [side, direction] of wallDirections.entries()) {
-        if (blocksLight(map, column + direction.x, row + direction.y)) continue
-        const art = wallArt(map, faces, column, row, direction.name)
-        if (faces && !art) continue
+        if (flushPassage && direction.y !== 1) continue
+        if (!wallEdgeExposed(map, column + direction.x, row + direction.y, direction.y !== 0))
+            continue
+        const art = wallFaceArt(map, cell, direction)
+        if (!art) continue
         const face = visibleWallFace(map, point, radius, bounds, direction, art)
         if (face) walls.set(firstFace + side, face)
     }
 }
 
-function wallFacesAt(map: MapVisibility, cell: number) {
-    const masonry = map.dungeonWallTrim
-    return masonry?.stairBacks?.get(cell) ?? masonry?.faces?.get(masonry.walls[cell]!)
+function wallEdgeExposed(map: MapVisibility, x: number, y: number, horizontal: boolean): boolean {
+    if (blocksLight(map, x, y)) return false
+    const passage = map.dungeonMasonry?.passageTiles.get(y * map.width + x)
+    // A flush stair has a facade in this cell, so it leaves no floor facing the rear wall.
+    return passage === undefined || (passage === 'facade' && !horizontal)
 }
 
-function wallArt(
+function wallFaceArt(
     map: MapVisibility,
-    faces: DungeonWallFaces | undefined,
-    column: number,
-    row: number,
-    side: (typeof wallDirections)[number]['name']
-) {
-    const art = faces?.[side]
-    // Thin masonry is exposed on both faces. Keep the reverse face anchored to
-    // its own floor edge so neither light nor visibility crosses the wall.
-    if (
-        !art &&
-        side === 'north' &&
-        faces?.reversibleSouthFace &&
-        !blocksLight(map, column, row + 1)
-    )
-        return faces.south
-    return art
+    cell: number,
+    direction: (typeof wallDirections)[number]
+): WorldObjectBounds | undefined {
+    const { dungeonMasonry: masonry, tileWidth: width, tileHeight: height } = map
+    const fullFace = { x: 0, y: 0, width, height }
+    if (!masonry) return fullFace
+    const mask = (masonry.walls[cell] ?? 0) - masonry.firstgid
+    // Doors are solid at runtime and use their full footprint to anchor the arch.
+    if (mask <= 0) return map.resourceBase?.[cell] ? undefined : fullFace
+    if ((mask & direction.piece) === 0) return
+    if (direction.x === 0) return fullFace
+    return { x: direction.x < 0 ? 0 : width - 5, y: 0, width: 5, height }
 }
 
 // Let tall sprites receive light from the visible face of their grounded footprint.
@@ -159,7 +157,7 @@ function columnSurfaceSides(
 function raisedSurfaceSides(cells: readonly number[], walls: ReadonlyMap<number, WallFace>) {
     let sides = 0
     for (const cell of cells) {
-        const firstFace = cell * (wallDirections.length + 1)
+        const firstFace = cell * wallDirections.length
         for (let side = 0; side < wallDirections.length; side++) {
             if (walls.has(firstFace + side)) sides |= 1 << side
         }
@@ -189,42 +187,6 @@ function visibleWallFace(
     })
     if (visible.some(Boolean)) {
         return { ...art, x: x + art.x, y: y + art.y, vertical, visible }
-    }
-}
-
-function visibleWallTrim(
-    map: MapVisibility,
-    point: Vector2,
-    radius: number,
-    column: number,
-    row: number
-): WallFace | undefined {
-    const trim = map.dungeonWallTrim
-    if (!trim) return
-    const cell = row * map.width + column
-    const shape = trim.passageTrim?.get(cell) ?? trim.tiles.get(trim.walls[cell] ?? 0)
-    if (!shape) return
-
-    const { floorOffset, left, top, width, height } = shape
-    const floorColumn = column + floorOffset.x
-    const floorRow = row + floorOffset.y
-    if (blocksLight(map, floorColumn, floorRow)) return
-    if (floorOffset.x === 0 && point.y < floorRow * map.tileHeight) return
-
-    // Project the visible near edge of the floor onto the decorative masonry above it.
-    const floorX = floorColumn * map.tileWidth + (floorOffset.x < 0 ? map.tileWidth - width : 0)
-    const floorY = floorRow * map.tileHeight + (floorOffset.y > 0 ? 0.5 : map.tileHeight - 0.5)
-    const visible = Array.from({ length: width }, (_, index) =>
-        reachesWall(map, point, radius, floorX + index + 0.5 - point.x, floorY - point.y)
-    )
-    if (!visible.some(Boolean)) return
-    return {
-        x: column * map.tileWidth + left,
-        y: row * map.tileHeight + top,
-        width,
-        height,
-        vertical: false,
-        visible,
     }
 }
 

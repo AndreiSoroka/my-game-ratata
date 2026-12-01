@@ -11,8 +11,8 @@ import type { MapDepthProp } from './mapDepthProps'
 import { type DungeonDoorArt, readDungeonArt } from './mapDungeonArt'
 import { type DungeonFixtures, readDungeonFixtures } from './mapDungeonFixtures'
 import { type DungeonLight, readDungeonLights } from './mapDungeonLights'
+import { setDungeonMasonry } from './mapDungeonMasonry'
 import { createDungeonRevealUpdater } from './mapDungeonReveals'
-import { setDungeonWallArt } from './mapDungeonWallTrim'
 import type { TiledLandmark } from './mapLandmarks'
 import { type FootstepMap, readFootstepLegend, readFootstepMap } from './mapSurfaces'
 import { type MapVisibility, readMapVisibility } from './mapVisibility'
@@ -201,9 +201,7 @@ function dungeonUpdater(
     const walls = map.layers.find(({ name }) => name === 'Dungeon walls')?.data
     if (!floor || !walls) return undefined
     const furnishings = map.layers.find(({ name }) => name === 'Exit arch and wall torches')?.data
-    const passages = map.layers.find(({ name }) => name === 'Dungeon passages')?.objects
-    const coping = map.layers.find(({ name }) => name === 'Dungeon stair coping')?.data
-    setDungeonWallArt(visibility, walls, map.tilesets, furnishings, passages, coping)
+    setDungeonMasonry(visibility, walls, map.tilesets, furnishings)
     const surfaces = map.layers.find(({ name }) => name === 'Footstep surfaces')?.properties
     return createDungeonRevealUpdater({
         floor,

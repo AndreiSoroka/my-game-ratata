@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="16" viewBox="0 0 128 16" shape-rendering="crispEdges">
+  <defs>
+    <!-- The 0x72 low wall and side rail, arranged in one-cell combinations. -->
+    <g id="horizontal">
+      <path fill="#222222" d="M0 0h16v16H0z"/>
+      <path fill="#aa8d7a" d="M0 1h4v1h1v2H0zM6 0h4v4H6zM11 1h5v3h-5z"/>
+      <path fill="#d3bfa9" d="M0 4h5v1H0zM6 4h4v1H6zM11 4h5v1h-5z"/>
+      <path fill="#775c55" d="M0 5h5v1H0zM6 5h4v1H6zM11 5h5v1h-5zM0 8h3v1H0zM4 8h10v1H4zM15 8h1v1h-1zM1 12h7v1H1zM9 12h7v1H9z"/>
+      <path fill="#483b3a" d="M0 6h5v1H0zM6 6h4v1H6zM11 6h5v1h-5zM0 9h3v2H0zM4 9h10v1H4zM4 10h3v1H4zM8 10h6v1H8zM15 9h1v2h-1zM1 13h7v1H1zM1 14h1v1H1zM3 14h5v1H3zM9 13h7v2H9z"/>
+    </g>
+    <g id="west">
+      <path fill="#222222" d="M0 0h5v16H0z"/>
+      <path fill="#aa8d7a" d="M1 0h3v1H1zM1 3h3v7H1zM1 11h3v5H1z"/>
+      <path fill="#d3bfa9" d="M1 1h3v1H1z"/>
+    </g>
+    <use id="east" href="#west" transform="translate(16 0) scale(-1 1)"/>
+  </defs>
+  <use href="#horizontal" x="16"/>
+  <use href="#west" x="32"/>
+  <g transform="translate(48 0)">
+    <use href="#horizontal"/>
+    <use href="#west"/>
+  </g>
+  <use href="#east" x="64"/>
+  <g transform="translate(80 0)">
+    <use href="#horizontal"/>
+    <use href="#east"/>
+  </g>
+  <g transform="translate(96 0)">
+    <use href="#west"/>
+    <use href="#east"/>
+  </g>
+  <g transform="translate(112 0)">
+    <use href="#horizontal"/>
+    <use href="#west"/>
+    <use href="#east"/>
+  </g>
+</svg>

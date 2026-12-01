@@ -34,8 +34,6 @@ export function wideStairShape(room, { at }, entrySide, start) {
         arrivalY: frontY - dy,
         approach: [cell(0, -1), cell(1, -1)],
         arch,
-        backing,
-        flanks,
         wall: [...backing, ...flanks.flat()],
     }
 }

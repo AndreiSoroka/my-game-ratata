@@ -44,15 +44,15 @@ export async function verifyDungeonWallJunctions(views: WallJunctionView[]) {
             const { imageUrl, colorAt } = await dungeonFrame(run)
             const sample = (dx: number, dy: number) => colorAt(x + dx, y + dy)[0]!
             const wall = side === 'east' ? 2 : 13
-            const edge = side === 'east' ? 13 : 2
+            const edge = currentMap.map.tileWidth - 1 - wall
             captures.push({
                 name: `${continues ? 'continuing-rail' : 'wall-end'}-${side}-${row}`,
                 imageUrl,
                 cap: sample(wall, 4),
                 masonry: sample(wall, 12),
                 rails: approachX === undefined ? [sample(edge, 14)] : [],
-                rearCorners: continues ? [] : [sample(edge, 20)],
-                void: continues ? [] : [sample(wall, 20)],
+                rearCap: continues ? [] : [sample(side === 'east' ? 19 : -3, 20)],
+                void: continues ? [] : [sample(wall, 20), sample(edge, 20)],
             })
         }
         return { ...run.contextStatus(), captures }

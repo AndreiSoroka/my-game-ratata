@@ -11,7 +11,10 @@ import {
     debugDungeonDefinitions,
     generateDebugDungeonMap,
 } from '../../../../scripts/generate-debug-dungeons.mjs'
-import { generateDungeonFloors } from '../../../../scripts/generate-dungeons.mjs'
+import {
+    generateDungeonFloors,
+    generateDungeonMap,
+} from '../../../../scripts/generate-dungeons.mjs'
 import type {} from './harness'
 
 test('lights both faces of an interior room partition from its walkable sides', async ({
@@ -57,5 +60,45 @@ test('lights both faces of an interior room partition from its walkable sides', 
         await info.attach(side, { path, contentType: 'image/png' })
         expect(Math.min(...brickwork), side).toBeGreaterThan(45)
         expect(oppositeFloor, side).toBeLessThan(15)
+    }
+})
+
+test('keeps straight masonry visible from either walkable side without lighting through it', async ({
+    page,
+}, info) => {
+    const [floor] = generateDungeonFloors(debugDungeonDefinitions(CENTER_LOCATION_ID)[0]!)
+    const map = generateDungeonMap({ ...floor!, floorCount: 1 }, 'ratata-debug', REGION_NAME, {
+        width: 24,
+        height: 22,
+        rooms: [{ x: 4, y: 5, width: 10, height: 7, centerX: 9, centerY: 8 }],
+        corridors: [
+            { x: 8, y: 13, width: 4, height: 4 },
+            { x: 11, y: 12, width: 1, height: 2 },
+            { x: 15, y: 7, width: 4, height: 5 },
+            { x: 13, y: 6, width: 4, height: 1 },
+        ],
+    })
+    await page.route('**/game/map/debug-wall-strips.json', (route) =>
+        route.fulfill({
+            json: { ...map, layers: map.layers.filter(({ name }) => name !== 'Dungeon lights') },
+        })
+    )
+    await page.goto('/e2e/engine/')
+    await page.getByRole('button', { name: 'Enable engine audio' }).click()
+    const result = await page.evaluate(() => window.engineHarness.dungeonWallStrips())
+    expect(result).toMatchObject({ webgl2: true, lost: false, lostEvents: 0, preserve: false })
+    for (const { name, imageUrl } of [...result.horizontal, ...result.vertical]) {
+        const path = info.outputPath(`wall-${name}.png`)
+        await writeFile(path, Buffer.from(imageUrl.split(',')[1]!, 'base64'))
+        await info.attach(name, { path, contentType: 'image/png' })
+    }
+    for (const { name, cap, masonry, far } of result.horizontal) {
+        expect.soft(Math.min(...cap), `${name} cap: ${cap}`).toBeGreaterThan(75)
+        expect.soft(Math.min(...masonry), `${name} masonry: ${masonry}`).toBeGreaterThan(45)
+        expect.soft(Math.max(...far), `${name} far side`).toBeLessThan(15)
+    }
+    for (const { name, edge, far } of result.vertical) {
+        expect.soft(Math.min(...edge), `${name} rail: ${edge}`).toBeGreaterThan(65)
+        expect.soft(far, `${name} far floor`).toBeLessThan(15)
     }
 })

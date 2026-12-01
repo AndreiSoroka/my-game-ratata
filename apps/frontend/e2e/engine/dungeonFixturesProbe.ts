@@ -36,12 +36,14 @@ export async function verifyDungeonExit() {
 
 async function captureExit(run: TestEngine) {
     const { imageUrl, colorAt } = await dungeonFrame(run)
+    const capAt = (x: number) => Math.max(...[65, 66, 67, 68].map((y) => colorAt(x, y)[0]!))
     return {
         imageUrl,
-        cap: [338, 342, 350, 354, 362, 365].map((x) => colorAt(x, 63)[0]!),
+        cap: [338, 342, 350, 354, 361, 365].map(capAt),
         jambs: [342, 362].map((x) => colorAt(x, 70)[0]!),
         tread: colorAt(352, 79)[0]!,
-        walls: [330, 373].map((x) => colorAt(x, 63)[0]!),
+        walls: [332, 374].map(capAt),
+        above: [332, 350, 374].map((x) => colorAt(x, 62)[0]!),
     }
 }
 

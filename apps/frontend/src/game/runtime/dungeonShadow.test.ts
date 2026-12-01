@@ -53,6 +53,21 @@ describe('dungeon light rays', () => {
     })
 })
 
+it('lights a flush staircase without exposing the wall above it', () => {
+    vi.stubGlobal('Path2D', RecordedPath)
+    const map = mapWithWall(2, 1)
+    const walls = Array<number>(20).fill(0)
+    // The solid tile also borders a room to the north.
+    walls[7] = 3162
+    walls[12] = 3162
+    map.resourceBase = map.solid.slice()
+    map.dungeonMasonry = { firstgid: 3161, walls, passageTiles: new Map([[12, 'facade']]) }
+
+    const from = (y: number) => dungeonOcclusion(map, { x: 40, y }, 64)
+    expect([...from(56).walls.values()].map(({ y }) => y)).toEqual([32])
+    expect([...from(8).walls.values()].map(({ y }) => y)).toEqual([16])
+})
+
 it('projects opaque upper pixels on visible columns and closed arches without opening sight', () => {
     vi.stubGlobal('Path2D', RecordedPath)
     const drawImage = vi.fn<CanvasRenderingContext2D['drawImage']>()
@@ -73,6 +88,8 @@ it('projects opaque upper pixels on visible columns and closed arches without op
         tileWidth: 16,
         tileHeight: 16,
         solid: Array.from({ length: 81 }, (_, index) => [38, 39, 42].includes(index)),
+        resourceBase: Array.from({ length: 81 }, (_, index) => index === 42),
+        dungeonMasonry: { firstgid: 3161, walls: [], passageTiles: new Map() },
     }
     const bitmap = document.createElement('canvas')
     bitmap.width = 16

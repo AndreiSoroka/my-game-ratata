@@ -56,11 +56,77 @@ export async function verifyDungeonPartition() {
             facade.push({
                 side,
                 imageUrl,
-                brickwork: [709, 713, 716].map((row) => colorAt(1032, row)[0]!),
+                brickwork: [708, 712, 716].map((row) => colorAt(1033, row)[0]!),
                 oppositeFloor: colorAt(1034, side === 'north' ? 737 : 687)[0]!,
             })
         }
         return { ...run.contextStatus(), captures, top, facade }
+    } finally {
+        await run.owner.cancel()
+    }
+}
+
+export async function verifyDungeonWallStrips() {
+    const run = mountEngine()
+    let position = { x: 0, y: 0 }
+    const scene = new SceneMapView(run.engine, () => position)
+    run.owner.addCleanup(() => scene.dispose())
+    try {
+        const map = await loadRenderedTiledMap('/game/map', 'debug-wall-strips.json')
+        await startEngine(run)
+        scene.setMap(map)
+        run.engine.currentScene.camera.zoom = 2
+        const observer = characterFixture('dungeon-wall-observer', { lightSource: 'lantern' })
+        const horizontal = []
+        for (const [name, column, row, side] of [
+            ['outer-north', 6, 4, 'south'],
+            ['outer-south', 6, 12, 'north'],
+            ['shared-north', 9, 12, 'north'],
+            ['shared-south', 9, 12, 'south'],
+        ] as const) {
+            const x = column * map.tileWidth + 8
+            const y = row * map.tileHeight
+            const north = side === 'north'
+            position = { x, y: y + (north ? -24 : 40) }
+            run.engine.currentScene.camera.pos = vec(x, y + 8)
+            scene.updateLighting([{ ...observer, facing: north ? 'down' : 'up' }], observer.id)
+            const { imageUrl, colorAt } = await dungeonFrame(run)
+            const brightness = (dx: number, dy: number) => colorAt(x + dx, y + dy)[0]!
+            horizontal.push({
+                name,
+                imageUrl,
+                cap: [
+                    [-7, -6, -5],
+                    [-2, 0, 2],
+                    [4, 5, 6],
+                ].map((columns) =>
+                    Math.max(
+                        ...columns.flatMap((dx) => [0, 1, 2, 3].map((dy) => brightness(dx, dy)))
+                    )
+                ),
+                masonry: [4, 8, 12].map((dy) =>
+                    Math.max(...[-4, 0, 4].map((dx) => brightness(dx, dy)))
+                ),
+                far: [2, 8].map((dy) => brightness(0, north ? 16 + dy : -dy)),
+            })
+        }
+        const vertical = []
+        for (const side of ['east', 'west'] as const) {
+            const x = 14 * map.tileWidth
+            const y = 9 * map.tileHeight + 8
+            const west = side === 'west'
+            position = { x: x + (west ? -24 : 40), y }
+            run.engine.currentScene.camera.pos = vec(x + 8, y)
+            scene.updateLighting([{ ...observer, facing: west ? 'right' : 'left' }], observer.id)
+            const { imageUrl, colorAt } = await dungeonFrame(run)
+            vertical.push({
+                name: `shared-${side}`,
+                imageUrl,
+                edge: [-5, 0, 5].map((dy) => colorAt(x + (west ? 2 : 13), y + dy)[0]!),
+                far: colorAt(x + (west ? 24 : -8), y)[0]!,
+            })
+        }
+        return { ...run.contextStatus(), horizontal, vertical }
     } finally {
         await run.owner.cancel()
     }

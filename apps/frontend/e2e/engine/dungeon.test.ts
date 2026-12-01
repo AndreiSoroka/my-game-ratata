@@ -51,6 +51,7 @@ test('shades the surface exit like the surrounding masonry', async ({ page }, in
         expect(Math.min(...side.cap, ...side.jambs)).toBeGreaterThan(55)
         expect(Math.min(...side.walls)).toBeGreaterThan(75)
     }
+    expect(Math.max(...lit.above, ...left.above, ...right.above)).toBeLessThan(15)
 })
 
 test('joins the masonry to both side walls at the wide descent', async ({ page }, info) => {
@@ -174,7 +175,7 @@ test('lights the full brick courses at mirrored room and corridor junctions', as
         await info.attach(name, { path, contentType: 'image/png' })
         expect(capture.cap, name).toBeGreaterThan(75)
         expect(capture.masonry, name).toBeGreaterThan(55)
-        expect(Math.min(...capture.rails, ...capture.rearCorners), name).toBeGreaterThan(75)
+        expect(Math.min(...capture.rails, ...capture.rearCap), name).toBeGreaterThan(75)
         expect(Math.max(...capture.void), name).toBeLessThan(15)
     }
 })
@@ -216,8 +217,8 @@ test('lights the compact wall ascent and masonry around the wide stairs', async 
         await info.attach(name, { path: frame, contentType: 'image/png' })
     }
     expect(result).toMatchObject(webgl2)
-    expect(Math.min(...wide.rearCorners)).toBeGreaterThan(80)
-    expect(Math.max(...wide.voidBesideCorners)).toBeLessThan(15)
+    expect(Math.min(...wide.rearCap)).toBeGreaterThan(80)
+    expect(Math.max(...wide.voidBesideCap)).toBeLessThan(15)
     expect(Math.min(...insideBacking.wall, ...outsideBacking.wall)).toBeGreaterThan(80)
     for (const side of [left, right]) {
         expect(Math.min(...side.cap)).toBeGreaterThan(70)
@@ -254,6 +255,17 @@ test('lights a revealed secret corridor from the correct sides of the walls', as
     expect(Math.min(...south.shoulders)).toBeGreaterThan(35)
     expect(south.flame[0]).toBeGreaterThan(210)
     expect(Math.min(...chamber.joined)).toBeGreaterThan(70)
+    for (const { side, imageUrl, cap, masonry, far } of result.pillars) {
+        const frame = info.outputPath(`chest-room-pillar-from-${side}.png`)
+        await writeFile(frame, Buffer.from(imageUrl.split(',')[1]!, 'base64'))
+        await info.attach(`chest room masonry from ${side}`, {
+            path: frame,
+            contentType: 'image/png',
+        })
+        expect(cap, side).toBeGreaterThan(75)
+        expect(Math.min(...masonry), side).toBeGreaterThan(45)
+        expect(far, side).toBeLessThan(15)
+    }
 })
 
 test('animates dungeon springs and spikes, and extinguishes a removed wall torch', async ({

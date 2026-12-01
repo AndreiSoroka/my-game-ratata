@@ -307,4 +307,5 @@ export type ClientMessage =
     | PickupItemClientMessage
 
 export * from './bladeTechniques'
+export * from './dungeonMasonry'
 export * from './weapons'
