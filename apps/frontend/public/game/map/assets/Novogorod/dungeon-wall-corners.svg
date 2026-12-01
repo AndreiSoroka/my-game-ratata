@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="96" height="16" viewBox="0 0 96 16" shape-rendering="crispEdges">
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="16" viewBox="0 0 128 16" shape-rendering="crispEdges">
   <defs>
     <g id="north-cap">
       <path fill="#222222" d="M11 12h5v4h-5z"/>
@@ -16,6 +16,17 @@
       <path fill="#775c55" d="M12 1h1v1h-1zM12 5h4v1h-4zM12 8h4v1h-4zM12 12h4v1h-4z"/>
       <path fill="#483b3a" d="M12 6h4v1h-4zM12 9h4v2h-4zM12 13h4v2h-4z"/>
     </g>
+    <g id="mouth-side">
+      <path fill="#222222" d="M11 0h5v12h-5z"/>
+      <path fill="#aa8d7a" d="M12 0h3v2h-3zM12 3h3v7h-3zM12 11h3v1h-3z"/>
+      <path fill="#d3bfa9" d="M12 1h3v1h-3zM12 9h3v1h-3z"/>
+    </g>
+    <g id="mouth-cap">
+      <path fill="#222222" d="M0 12h16v4H0z"/>
+      <path fill="#aa8d7a" d="M0 13h2v2H0zM3 13h6v2H3zM10 13h3v2h-3zM14 13h2v2h-2z"/>
+      <path fill="#d3bfa9" d="M0 15h2v1H0zM3 15h6v1H3zM10 15h3v1h-3zM14 15h2v1h-2z"/>
+      <path fill="#483b3a" d="M3 13h1v1H3zM7 15h1v1H7z"/>
+    </g>
   </defs>
   <use href="#north-cap"/>
   <use href="#north-cap" transform="translate(32 0) scale(-1 1)"/>
@@ -23,4 +34,12 @@
   <use href="#north-facade" transform="translate(64 0) scale(-1 1)"/>
   <use href="#south-corner" transform="translate(64 0)"/>
   <use href="#south-corner" transform="translate(96 0) scale(-1 1)"/>
+  <g transform="translate(96 0)">
+    <use href="#mouth-side"/>
+    <use href="#mouth-cap"/>
+  </g>
+  <g transform="translate(112 0)">
+    <use href="#mouth-side" transform="translate(16 0) scale(-1 1)"/>
+    <use href="#mouth-cap"/>
+  </g>
 </svg>

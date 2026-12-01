@@ -1,9 +1,11 @@
+import type { WorldObjectSnapshot } from '@my-game-ratata/contracts'
 import { Actor, Color, ImageSource, vec } from 'excalibur'
 
 import { MagicViews } from '../../src/game/runtime/magicViews'
 import { readDungeonWallTrim } from '../../src/game/runtime/mapDungeonWallTrim'
 import type { MapVisibility } from '../../src/game/runtime/mapVisibility'
 import { SceneDungeonLighting } from '../../src/game/runtime/sceneDungeonLighting'
+import { SignReadingViews } from '../../src/game/runtime/signReadingViews'
 import { characterFixture, worldFixture } from '../../src/game/testing/characterFixture'
 import { capture, mountEngine, pixel, startEngine } from './engineSupport'
 
@@ -73,6 +75,7 @@ export async function verifyDungeonLighting() {
             wallFaces,
             corner: await captureCorner(run, traveler),
             exit: await captureExitFacade(run, traveler),
+            sign: await captureSignHint(run, traveler),
             portal,
             surface: { ground: pixel(surface, 52, 60), marker: pixel(surface, 104, 60) },
         }
@@ -163,6 +166,55 @@ async function captureExitFacade(
             blocked: pixel(occluded, 80, 46)[0],
         }
     } finally {
+        lighting.dispose()
+    }
+}
+
+async function captureSignHint(
+    run: ReturnType<typeof mountEngine>,
+    traveler: ReturnType<typeof characterFixture>
+) {
+    const position = { x: 104, y: 104 }
+    const reader = { ...traveler, position, facing: 'up' as const }
+    const signs = new SignReadingViews(run.engine)
+    const lighting = new SceneDungeonLighting(run.engine, () => position)
+    const visibility: MapVisibility = {
+        width: 10,
+        height: 8,
+        tileWidth: 16,
+        tileHeight: 16,
+        solid: Array<boolean>(80).fill(false),
+    }
+    const sign: WorldObjectSnapshot = {
+        id: 'test-sign',
+        kind: 'sign',
+        name: 'SIGN',
+        position: { x: 104, y: 84 },
+        bounds: { x: 96, y: 76, width: 16, height: 16 },
+        depleted: false,
+    }
+    try {
+        signs.setMap(visibility)
+        lighting.setMap([], visibility)
+        lighting.sync([reader], reader.id)
+        signs.update([sign], reader, () => true)
+        const frame = await capture(run, 16)
+        signs.update([sign], { ...reader, facing: 'down' }, () => true)
+        const lookingAway = await capture(run, 16)
+        return {
+            background: pixel(frame, 104, 59),
+            glyph: Math.max(
+                ...Array.from({ length: 8 }, (_, row) =>
+                    Array.from(
+                        { length: 24 },
+                        (_, column) => pixel(frame, 92 + column, 61 + row)[0]!
+                    )
+                ).flat()
+            ),
+            lookingAway: pixel(lookingAway, 104, 59),
+        }
+    } finally {
+        signs.dispose()
         lighting.dispose()
     }
 }

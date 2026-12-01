@@ -54,12 +54,32 @@ it('loads reciprocal passages on the same generated maps and only crosses during
         ({ direction }) => direction === 'up'
     )
     assert(tower !== undefined && exit !== undefined)
-    expect(tower.triggerRadius).toBe(7)
+    expect(tower.triggerBounds).toEqual({
+        x: tower.position.x - 8,
+        y: tower.position.y - 8,
+        width: 16,
+        height: 16,
+    })
     expect(exit.triggerRadius).toBe(12)
     expect(exit.arrival.y - exit.position.y).toBe(
         dungeon.navigation.grid.tileHeight
     )
     const north = { x: 0, y: -1 }
+    const surface = world.get().navigation
+    for (const offset of [-9, -7.5, 0, 7.5, 9]) {
+        const from = { x: tower.position.x + offset, y: tower.arrival.y }
+        const movement: Array<{ from: typeof from; to: typeof from }> = []
+        const to = surface.moveWithCollision(
+            from,
+            { x: 0, y: -23 },
+            (from, to) => {
+                movement.push({ from, to })
+            }
+        )
+        expect(crossedDungeonPassage(surface, movement, to, north)).toBe(
+            Math.abs(offset) < 8 ? tower : undefined
+        )
+    }
     for (const side of [-1, 1]) {
         const offset = (side * dungeon.navigation.grid.tileWidth) / 2
         expect(

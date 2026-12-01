@@ -16,6 +16,7 @@ import { distance } from './math'
 interface SoundSource {
     sourceActorId?: string
     sourceBounds?: WorldObjectBounds
+    personalFor?: string
 }
 
 interface WorldSound {
@@ -57,11 +58,26 @@ export function projectWorldSound(
 ): WorldAudioCue | undefined {
     const sound = sounds.get(event)
     const listener = view.observer
-    if (sound === undefined || !activeSoundListener(listener)) {
+    if (sound === undefined || listener === undefined) {
         return undefined
     }
     const { cue, source } = sound
+    if (source.personalFor !== undefined) {
+        return isPersonalSoundListener(event, listener, source.personalFor)
+            ? cue
+            : undefined
+    }
+    return projectSpatialSound(event, sound, listener, view)
+}
+
+function projectSpatialSound(
+    event: GameEventPayload,
+    { cue, source }: WorldSound,
+    listener: GameCharacter,
+    view: CombatObserver
+): WorldAudioCue | undefined {
     if (
+        !activeSoundListener(listener) ||
         event.audienceIds?.includes(listener.id) === false ||
         listener.locationId !== cue.locationId ||
         distance(listener.position, cue.position) >=
@@ -80,6 +96,19 @@ export function projectWorldSound(
         false
         ? { ...cue, obstructed: true }
         : cue
+}
+
+function isPersonalSoundListener(
+    event: GameEventPayload,
+    listener: GameCharacter,
+    personalFor: string
+): boolean {
+    return (
+        listener.id === personalFor &&
+        listener.connected &&
+        !listener.tags.has('offline') &&
+        event.audienceIds?.includes(listener.id) === true
+    )
 }
 
 function activeSoundListener(

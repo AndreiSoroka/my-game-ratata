@@ -18,6 +18,7 @@ import {
     normalize,
     zeroVector,
 } from './math'
+import type { MovementLeg } from './movement'
 import type { NavigationService } from './navigation'
 import { markPositionDiscontinuity } from './positionDiscontinuity'
 import {
@@ -57,12 +58,14 @@ export function resolveFatZombieMeleeHit(
     const length =
         fatZombieBonuses(actor).pushTiles *
         Math.min(navigation.grid.tileWidth, navigation.grid.tileHeight)
+    const movement: MovementLeg[] = []
     const destination = resolvePush(
         target,
         { x: direction.x * length, y: direction.y * length },
         navigation,
         activeTravelZones(context, navigation),
-        now
+        now,
+        movement
     )
     if (distance(target.position, destination) <= zoneClearance) {
         return []
@@ -74,7 +77,10 @@ export function resolveFatZombieMeleeHit(
     target.clearPath()
     target.movement.dashUntil = 0
     markPositionDiscontinuity(target)
-    return interruptDisplacedAttack(target, now)
+    return [
+        ...interruptDisplacedAttack(target, now),
+        ...(context.onShove?.(target, movement) ?? []),
+    ]
 }
 
 function activeTravelZones(
@@ -105,7 +111,8 @@ function resolvePush(
     delta: Vector2,
     navigation: NavigationService,
     protectedZones: readonly TravelZone[],
-    now: number
+    now: number,
+    movement: MovementLeg[]
 ): Vector2 {
     let destination = target.position
     let stopped = false
@@ -115,6 +122,9 @@ function resolvePush(
         }
         const outside = stopBeforeZone(from, to, protectedZones)
         destination = limitMovementByChains(target, outside, now, from)
+        if (destination.x !== from.x || destination.y !== from.y) {
+            movement.push({ from, to: destination })
+        }
         stopped =
             destination !== to ||
             magicRootedUntil(target, now, destination) > now

@@ -8,6 +8,7 @@ import {
 
 import type { CorpseWallet } from './corpseWallet'
 import { debugChests } from './debugWorldData'
+import { DungeonCollapse } from './dungeonCollapse'
 import { DungeonSecrets } from './dungeonSecrets'
 import { loadNavigationService, NavigationService } from './navigation'
 import { WorldInventory } from './worldInventory'
@@ -18,6 +19,7 @@ export interface LocationState {
     inventory: WorldInventory
     navigation: NavigationService
     secrets?: DungeonSecrets
+    collapse?: DungeonCollapse
 }
 
 export function createLocationState(
@@ -29,6 +31,7 @@ export function createLocationState(
     const { id, biome } = definition
     const navigation = navigationForLocation(definition, center, maps)
     const definitions = maps?.secretDefinitions(id)
+    const collapse = createDungeonCollapse(maps, id, navigation)
     const inventory = new WorldInventory(
         navigation,
         id,
@@ -55,8 +58,20 @@ export function createLocationState(
                       inventory
                   ),
               }),
+        ...(collapse === undefined ? {} : { collapse }),
         navigation,
     }
+}
+
+function createDungeonCollapse(
+    maps: WorldMaps | undefined,
+    id: string,
+    navigation: NavigationService
+): DungeonCollapse | undefined {
+    const definition = maps?.collapseDefinitions(id)[0]
+    return definition === undefined
+        ? undefined
+        : new DungeonCollapse(definition, navigation)
 }
 
 function navigationForLocation(

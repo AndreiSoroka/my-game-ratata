@@ -372,7 +372,7 @@ it('finishes a forest gust fade indoors and stops any remaining gust when the ma
     expect(second?.isStopped).toBe(true)
 })
 
-it('uses one quiet cave wind loop and reverses its fade when the draft returns', async () => {
+it('uses one louder cave wind loop and reverses its fade when the draft returns', async () => {
     const test = setup()
     const draft = { ...snapshot(), dungeonDraft: true }
     test.observe(draft)
@@ -393,7 +393,7 @@ it('uses one quiet cave wind loop and reverses its fade when the draft returns',
         volume: 0,
     })
     const [track] = wind.voices
-    expect(track?.volume).toBe(0.42)
+    expect(track?.volume).toBe(0.65)
     expect(wind.sound.volume).toBe(0.13)
 
     test.observe(snapshot())
@@ -403,7 +403,7 @@ it('uses one quiet cave wind loop and reverses its fade when the draft returns',
     expect(track?.isStopped).toBe(false)
     test.observe(draft)
     await test.step()
-    expect(track?.volume).toBe(0.42)
+    expect(track?.volume).toBe(0.65)
     expect(wind.start).toHaveBeenCalledOnce()
     await test.step(500)
     expect(track?.volume).toBe(0)

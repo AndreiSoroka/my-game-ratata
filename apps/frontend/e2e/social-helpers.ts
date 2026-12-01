@@ -1,12 +1,20 @@
+import type { HeroClass } from '@my-game-ratata/contracts'
 import { expect as baseExpect, type Page } from '@playwright/test'
 
 export const socialExpect = baseExpect.configure({ timeout: 10_000 })
 const expect = socialExpect
 
-export async function joinSocial(page: Page, nickname: string): Promise<string> {
+export async function joinSocial(
+    page: Page,
+    nickname: string,
+    heroClass: HeroClass = 'vanguard'
+): Promise<string> {
     await page.goto('/?test=1')
     await page.waitForFunction(() => Boolean(window.__ratataTest))
-    await page.evaluate((name) => window.__ratataTest!.join(name, 'vanguard'), nickname)
+    await page.evaluate(
+        ({ nickname, heroClass }) => window.__ratataTest!.join(nickname, heroClass),
+        { nickname, heroClass }
+    )
     await expect(page.locator('canvas[data-game-canvas=true]')).toBeVisible()
     return page.evaluate(() => window.__ratataTest!.getState().localPlayerId!)
 }

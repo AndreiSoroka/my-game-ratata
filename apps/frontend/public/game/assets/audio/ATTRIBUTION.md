@@ -57,6 +57,10 @@
 - License: CC0 1.0
 - Used file: `ambience/spark-flight.mp3`, a short excerpt with fades. [089_bzz_t3.wav](https://freesound.org/people/freesound/sounds/50277/)
 
+## Dropping Rocks
+
+- The unmodified high-quality MP3 preview is used as `sfx/dungeon-fall.mp3`. [Dropping Rocks by iwanPlays](https://freesound.org/people/iwanPlays/sounds/567250/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+
 ## Original game effects
 
 - `sfx/memory-bell.wav` and `sfx/door-knock.wav` were synthesized for the game.

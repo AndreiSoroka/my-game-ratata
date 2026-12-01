@@ -76,7 +76,7 @@ const profiles = {
 const dungeonTypes = ['small', 'large', 'medium-1', 'medium-2']
 const floorCountThresholds = [30, 55, 80, 92, 100]
 
-function seededRoll(seed) {
+export function seededRoll(seed) {
     let state = 2166136261
     for (const character of String(seed)) {
         state = Math.imul(state ^ character.charCodeAt(0), 16777619) >>> 0
@@ -188,11 +188,15 @@ function passage(id, link, x, y, arrivalY, trigger = []) {
 
 function stairTrigger(arch, width) {
     const topLeft = Math.min(...arch)
+    return rectangularTrigger(topLeft % width, Math.floor(topLeft / width), 2)
+}
+
+function rectangularTrigger(x, y, tiles) {
     return [
-        prop('triggerX', 'int', (topLeft % width) * tileSize),
-        prop('triggerY', 'int', Math.floor(topLeft / width) * tileSize),
-        prop('triggerWidth', 'int', 2 * tileSize),
-        prop('triggerHeight', 'int', 2 * tileSize),
+        prop('triggerX', 'int', x * tileSize),
+        prop('triggerY', 'int', y * tileSize),
+        prop('triggerWidth', 'int', tiles * tileSize),
+        prop('triggerHeight', 'int', tiles * tileSize),
     ]
 }
 
@@ -355,7 +359,8 @@ export function createDungeonTowerPassage(definition, x, y, id) {
         },
         x,
         y,
-        y + 1
+        y + 1,
+        rectangularTrigger(x, y, 1)
     )
 }
 
@@ -592,7 +597,12 @@ function passageTiles(link) {
         : [stairGid + 6, stairGid + 7, stairGid + 2, stairGid + 3]
 }
 
-function wallGids({ width, height, at, solid }, upperSteps, passageCells) {
+function wallGids(
+    { width, height, at, solid },
+    upperSteps,
+    passageCells,
+    secretMouths
+) {
     const walls = Array(solid.length).fill(0)
     // The upper steps sit behind the wall face and must not interrupt its cap.
     const open = (x, y) => solid[at(x, y)] === 0 && !upperSteps.has(at(x, y))
@@ -604,6 +614,17 @@ function wallGids({ width, height, at, solid }, upperSteps, passageCells) {
                 walls[cell] =
                     wallTile(open, x, y) || cornerWallTile(open, floor, x, y)
         }
+    for (const { x, y } of secretMouths) {
+        if (!open(x, y) || !open(x, y - 1)) continue
+        // A newly exposed side face must retain the room's cap along its base.
+        for (const [index, side] of [-1, 1].entries()) {
+            const column = x + side
+            const cell = at(column, y - 1)
+            const sideWall = originalTile(side === -1 ? 3 : 2, 10)
+            if (walls[cell] === sideWall && open(column, y + 1))
+                walls[cell] = wallCornerGid + 6 + index
+        }
+    }
     return walls
 }
 
@@ -645,7 +666,8 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
     const [upstairs] = entrances
     const upperSteps = new Set(upstairs.arch.slice(0, 2))
     const passageCells = new Set(entrances.flatMap(({ arch }) => arch))
-    const buildWalls = (layout) => wallGids(layout, upperSteps, passageCells)
+    const buildWalls = (layout, secretMouths = []) =>
+        wallGids(layout, upperSteps, passageCells, secretMouths)
     const walls = buildWalls(grid)
     const floorVariants = [
         [1, 4],
@@ -736,7 +758,9 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
         }
     }
     const guardRooms = distantRooms.filter(
-        (room) => !entrances.some((entrance) => entrance.room === room)
+        (room) =>
+            !room.noSpawns &&
+            !entrances.some((entrance) => entrance.room === room)
     )
     const spawnCount = Math.min(
         guardRooms.length,

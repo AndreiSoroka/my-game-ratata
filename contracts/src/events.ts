@@ -20,6 +20,7 @@ export const WORLD_SOUND_RADII = {
     doorOpen: 160,
     doorClose: 160,
     doorKnock: 160,
+    dungeonFall: 80,
 } as const
 
 export type WorldSoundEffect = keyof typeof WORLD_SOUND_RADII
@@ -56,6 +57,7 @@ export type GameEventKind =
     | 'farm_harvest'
     | 'damage'
     | 'world_damage'
+    | 'dungeon_fall'
     | 'grave_ruined'
     | 'grave_purified'
     | 'grave_purification_progress'

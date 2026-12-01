@@ -29,6 +29,7 @@ interface FixedDungeonLayout {
     rooms: readonly (DungeonRoomBounds & {
         centerX: number
         centerY: number
+        noSpawns?: boolean
     })[]
     secret?: {
         entry: DungeonTilePoint
@@ -42,6 +43,8 @@ interface FixedDungeonLayout {
 }
 
 export const towerTileset: { firstgid: number; source: string }
+
+export function seededRoll(seed: string | number): (limit: number) => number
 
 export function createDungeonTowerPassage(
     definition: DungeonDefinition,

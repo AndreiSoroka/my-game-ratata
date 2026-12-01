@@ -41,6 +41,7 @@ export interface MapGrid extends CityMapMetadata {
     doors?: AuthoredDoor[]
     encounters?: AuthoredEncounters
     dungeonPassages?: readonly DungeonPassage[]
+    openDungeonHole?: number
     dungeonSkeletons?: readonly Vector2[]
     dungeonFatZombies?: readonly Vector2[]
     training?: TrainingMapData

@@ -17,6 +17,32 @@ const ordinaryRoom = {
     centerX: 12,
     centerY: 17,
 }
+const landingRoom = {
+    x: 4,
+    y: 7,
+    width: 5,
+    height: 6,
+    centerX: 6,
+    centerY: 10,
+    noSpawns: true,
+}
+export const debugDungeonCollapses = {
+    'dungeon-debug-deep': {
+        position: { x: 136, y: 296 },
+        destination: { x: 136, y: 168 },
+        minimumWeightKg: 60,
+    },
+    'dungeon-debug-deepest': {
+        position: { x: 136, y: 296 },
+        destination: { x: 136, y: 168 },
+        minimumWeightKg: 70,
+    },
+    'dungeon-debug-deepest-floor-2': {
+        position: { x: 136, y: 264 },
+        destination: { x: 248, y: 264 },
+        minimumWeightKg: 60,
+    },
+}
 const secret = {
     entry: { x: 17, y: 13 },
     rooms: [{ x: 14, y: 3, width: 7, height: 7 }],
@@ -71,7 +97,10 @@ export function generateDebugDungeonMap(definition, lootSeed, regionName) {
     const map = generateDungeonMap(definition, lootSeed, regionName, {
         width: 25,
         height: 25,
-        rooms: [ordinaryRoom],
+        rooms:
+            definition.floor === 2
+                ? [ordinaryRoom, landingRoom]
+                : [ordinaryRoom],
         ...(finalFloor ? { secret } : {}),
     })
     const furnishings = map.layers.find(
@@ -96,49 +125,64 @@ export function generateDebugDungeonMap(definition, lootSeed, regionName) {
         })
     }
     map.nextobjectid = 112
-    if (finalFloor) addSecretSign(map, furnishings, definition.id)
+    if (finalFloor)
+        addSign(map, furnishings, {
+            x: secret.entry.x + 1,
+            y: secret.entry.y + 1,
+            id: `${definition.id}:secret-sign`,
+            content: mapObjectContent('debugSecret.name', 'debugSecret.name'),
+        })
+    const collapse = debugDungeonCollapses[definition.id]
+    if (collapse)
+        addSign(map, furnishings, {
+            x: Math.floor(collapse.position.x / tileSize) - 1,
+            y: Math.floor(collapse.position.y / tileSize),
+            id: `${definition.id}:collapse-sign`,
+            content: mapObjectContent(
+                'debugCollapse.name',
+                `debugCollapse${collapse.minimumWeightKg}.text`
+            ),
+        })
     return map
 }
 
-function addSecretSign(map, furnishings, floorId) {
-    const x = secret.entry.x + 1
-    const y = secret.entry.y + 1
-    const content = mapObjectContent('debugSecret.name', 'debugSecret.name')
+function addSign(map, furnishings, { x, y, id, content }) {
     const name = mapMessageText(content.nameKey)
     furnishings[y * map.width + x] = signTileset.firstgid + 83
-    map.tilesets.push(signTileset)
-    map.tilesets.sort((a, b) => a.firstgid - b.firstgid)
-    map.layers.push({
-        id: 11,
-        name: 'World interactions',
-        type: 'objectgroup',
-        draworder: 'topdown',
-        opacity: 1,
-        visible: false,
-        objects: [
+    let layer = map.layers.find(({ name }) => name === 'World interactions')
+    if (layer === undefined) {
+        map.tilesets.push(signTileset)
+        map.tilesets.sort((a, b) => a.firstgid - b.firstgid)
+        layer = {
+            id: map.nextlayerid++,
+            name: 'World interactions',
+            type: 'objectgroup',
+            draworder: 'topdown',
+            opacity: 1,
+            visible: false,
+            objects: [],
+        }
+        map.layers.push(layer)
+    }
+    layer.objects.push({
+        id: map.nextobjectid++,
+        name,
+        type: 'sign',
+        x: x * tileSize,
+        y: y * tileSize,
+        width: tileSize,
+        height: tileSize,
+        rotation: 0,
+        visible: true,
+        properties: [
+            { name: 'interactionId', type: 'string', value: id },
+            { name: 'action', type: 'string', value: 'read' },
             {
-                id: 112,
-                name,
-                type: 'sign',
-                x: x * tileSize,
-                y: y * tileSize,
-                width: tileSize,
-                height: tileSize,
-                rotation: 0,
-                visible: true,
-                properties: [
-                    {
-                        name: 'interactionId',
-                        type: 'string',
-                        value: `${floorId}:secret-sign`,
-                    },
-                    { name: 'action', type: 'string', value: 'read' },
-                    { name: 'text', type: 'string', value: name },
-                    ...mapTextProperties(content),
-                ],
+                name: 'text',
+                type: 'string',
+                value: mapMessageText(content.textKey),
             },
+            ...mapTextProperties(content),
         ],
     })
-    map.nextlayerid = 12
-    map.nextobjectid = 113
 }

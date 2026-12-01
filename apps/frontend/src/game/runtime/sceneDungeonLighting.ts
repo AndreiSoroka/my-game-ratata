@@ -20,6 +20,7 @@ const maxCarriedLights = 24
 const footingRadius = 24
 const portalRadius = 34
 const shade = 'rgba(4, 3, 8, 0.985)'
+export const dungeonDarknessDepth = 20_000
 
 interface LightMask extends DungeonLight {
     occlusion?: DungeonOcclusion
@@ -33,7 +34,7 @@ interface DungeonFrame {
     lights: LightMask[]
 }
 
-/** Draw after all world-space effects so floating labels and markers share the same darkness. */
+/** Shade the world and its markers below the nearby sign hint. */
 export class SceneDungeonLighting {
     private visibility: MapVisibility | undefined
     private wallLights: LightMask[] = []
@@ -91,7 +92,7 @@ export class SceneDungeonLighting {
         this.updateMask(mask, bounds)
 
         ctx.save()
-        ctx.z = 20_000
+        ctx.z = dungeonDarknessDepth
         ctx.scale(width / mask.width, height / mask.height)
         mask.draw(ctx, 0, 0)
         ctx.restore()

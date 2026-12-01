@@ -174,20 +174,18 @@ function dungeonView(
     observer: GameCharacter | undefined,
     now: number
 ): Pick<WorldSnapshot, 'dungeonReveals' | 'dungeonDraft'> {
-    const secrets = location.secrets
-    if (secrets === undefined) {
-        return {}
-    }
-    const dungeonReveals = secrets.snapshot
+    const { secrets, collapse } = location
+    const secretReveals = secrets?.snapshot ?? []
+    const opened = collapse?.reveal
+    const dungeonReveals =
+        opened === undefined ? secretReveals : [...secretReveals, opened]
+    const hearsDraft =
+        isDraftListener(location.description.id, observer, now) &&
+        (secrets?.draftAt(observer.position) === true ||
+            collapse?.draftAt(observer.position) === true)
     return {
         ...(dungeonReveals.length === 0 ? {} : { dungeonReveals }),
-        ...(isDraftListener(location.description.id, observer, now) &&
-        secrets.draftAt(
-            observer.position,
-            Math.hypot(observer.velocity.x, observer.velocity.y) > 0.0001
-        )
-            ? { dungeonDraft: true }
-            : {}),
+        ...(hearsDraft ? { dungeonDraft: true } : {}),
     }
 }
 

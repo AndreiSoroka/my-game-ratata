@@ -14,16 +14,11 @@ import {
     type WorldLocationDefinition,
 } from '@my-game-ratata/contracts'
 
-import {
-    debugDungeonDefinitions,
-    generateDebugDungeonMap,
-} from '../../../../scripts/generate-debug-dungeons.mjs'
+import { debugDungeonDefinitions } from '../../../../scripts/generate-debug-dungeons.mjs'
 import { generateDebugSurface } from '../../../../scripts/generate-debug-map.mjs'
 import {
     type DungeonDefinition,
     type DungeonFloorDefinition,
-    generateDungeonFloors,
-    generateDungeonMap,
     generateDungeonRegion,
 } from '../../../../scripts/generate-dungeons.mjs'
 import {
@@ -38,6 +33,10 @@ import {
     debugRegionName,
     debugSurfaceDefinition,
 } from './debugWorldData'
+import {
+    buildDungeonFloorMaps,
+    type DungeonCollapseLookup,
+} from './dungeonCollapseData'
 import {
     type DungeonSecretDefinition,
     dungeonSecretLayer,
@@ -95,6 +94,7 @@ export class WorldMaps {
     public readonly surfaceGridSize: number
     public readonly regionName: string
     public readonly dungeons: readonly DungeonLocationDefinition[]
+    public readonly collapseDefinitions: DungeonCollapseLookup
     private readonly entries = new Map<string, Entry>()
     private readonly secrets = new Map<
         string,
@@ -120,12 +120,16 @@ export class WorldMaps {
             debugSurface === undefined
                 ? this.addStandardSurface(options)
                 : this.addDebugSurface(debugSurface)
-        const generateFloor = debug
-            ? generateDebugDungeonMap
-            : generateDungeonMap
-        this.dungeons = dungeons
-            .flatMap(generateDungeonFloors)
-            .map((floor) => this.addFloor(floor, generateFloor))
+        const { floors, collapseDefinitions } = buildDungeonFloorMaps(
+            dungeons,
+            this.seed,
+            this.regionName,
+            debug
+        )
+        this.collapseDefinitions = collapseDefinitions
+        this.dungeons = floors.map(({ definition, map }) =>
+            this.addFloor(definition, map)
+        )
     }
 
     private addDebugSurface(definition: WorldLocationDefinition) {
@@ -166,7 +170,7 @@ export class WorldMaps {
 
     private addFloor(
         dungeon: DungeonFloorDefinition,
-        generate: typeof generateDebugDungeonMap
+        map: TiledMap
     ): DungeonLocationDefinition {
         const surface = this.surfaceLocations.find(
             ({ id }) => id === dungeon.surfaceLocationId
@@ -176,7 +180,7 @@ export class WorldMaps {
                 `Unknown dungeon surface: ${dungeon.surfaceLocationId}`
             )
         }
-        this.add(dungeon.id, generate(dungeon, this.seed, this.regionName))
+        this.add(dungeon.id, map)
         return {
             id: dungeon.id,
             name: dungeon.name,

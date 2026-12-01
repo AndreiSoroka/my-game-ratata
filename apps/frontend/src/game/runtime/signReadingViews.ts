@@ -4,6 +4,7 @@ import { Actor, Canvas, type Engine, vec } from 'excalibur'
 import { tLocalized } from '@/shared/lib/i18n'
 
 import type { MapVisibility } from './mapVisibility'
+import { dungeonDarknessDepth } from './sceneDungeonLighting'
 import { nearestReadableSign } from './signReading'
 
 /** One nearby reading hint, never a permanent map label or an automatic dialogue. */
@@ -13,7 +14,7 @@ export class SignReadingViews {
     private map: MapVisibility | undefined
 
     public constructor(engine: Engine) {
-        this.label = new Actor({ z: 10_000 })
+        this.label = new Actor({ z: dungeonDarknessDepth + 1 })
         this.label.graphics.anchor = vec(0.5, 1)
         this.clear()
         engine.add(this.label)
@@ -71,7 +72,7 @@ function readingGraphic(text: string): Canvas {
             const textWidth = Math.min(width - 10, Math.ceil(context.measureText(text).width))
             context.fillStyle = '#172318'
             context.fillRect((width - textWidth - 10) / 2, 0, textWidth + 10, height)
-            context.fillStyle = '#fff0c5'
+            context.fillStyle = 'rgba(255, 240, 197, 0.85)'
             context.fillText(text, width / 2, height / 2, width - 10)
         },
     })

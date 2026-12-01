@@ -298,3 +298,21 @@ it('keeps surface contents and all placements fixed while the world seed changes
         expect(first.world.get(id).inventory.snapshotChests()).toEqual([])
     }
 })
+
+it('publishes the debug hint sign but keeps the collapse definition server-only', () => {
+    const { maps } = fixture()
+    const id = 'dungeon-debug-deep'
+    const [collapse] = maps.collapseDefinitions(id)
+    const map = maps.asset(maps.epoch, id)
+    assert(collapse !== undefined && map !== undefined)
+    expect(collapse).toMatchObject({
+        minimumWeightKg: 60,
+        position: { x: 136, y: 296 },
+        destinationLocationId: 'dungeon-debug-deep-floor-2',
+        destination: { x: 136, y: 168 },
+    })
+    expect(maps.navigation(id).grid.solid[collapse.cell]).toBe(false)
+    expect(map.body).toContain(`"${id}:collapse-sign"`)
+    expect(map.body).not.toContain(`"${collapse.id}"`)
+    expect(map.body).not.toContain('"minimumWeightKg"')
+})

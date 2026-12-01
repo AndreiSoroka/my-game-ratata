@@ -1,21 +1,19 @@
 import {
     authoredPhrase,
     CENTER_LOCATION_ID,
-    localizedTextPair,
+    type GameEventPayload,
     type Vector2,
     WORLD_LOCATION_DEFINITIONS,
-    worldLocationEnglishName,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import { CityPortals, type PortalPassage } from './cityPortals'
-import { clearCombatTransient } from './combatState'
 import type { CorpseWallet } from './corpseWallet'
+import type { DungeonCollapseDefinition } from './dungeonCollapseData'
 import { validateDungeonLinks } from './dungeonLinks'
 import type { DungeonPassage } from './dungeonMapData'
 import type { NavigationService } from './navigation'
 import { npcModelRole } from './npcRoster'
-import { markPositionDiscontinuity } from './positionDiscontinuity'
 import { returnFromPursuit } from './pursuitState'
 import {
     canPursuitTravel,
@@ -27,6 +25,7 @@ import { edgeExitDirection, surfaceArrival } from './regionalNavigation'
 import { parkCart } from './worldCart'
 import { transferSurfaceCart } from './worldCartTravel'
 import { createLocationState, type LocationState } from './worldLocationState'
+import { resolveDungeonFall, transferCharacter } from './worldLocationTransfer'
 export type { LocationState } from './worldLocationState'
 import type { WorldMaps } from './worldMaps'
 import {
@@ -139,6 +138,22 @@ export class WorldLocations {
         return current.description.biome === 'dungeon'
             ? undefined
             : this.travelSurface(character, intent, current, now)
+    }
+
+    public fallThrough(
+        actor: GameCharacter,
+        { destination, destinationLocationId }: DungeonCollapseDefinition,
+        amount: number,
+        now: number
+    ): GameEventPayload[] {
+        return resolveDungeonFall(actor, amount, now, () =>
+            this.transfer(
+                actor,
+                this.get(destinationLocationId),
+                destination,
+                now
+            )
+        )
     }
 
     private travelSurface(
@@ -278,29 +293,8 @@ export class WorldLocations {
     ): TravelNotice {
         this.closeChestViews(character.id)
         this.portals.forgetCrossing(character)
-        markPositionDiscontinuity(character)
-        character.clearPendingAttackHit()
-        character.position = { ...position }
-        character.locationId = next.description.id
-        character.clearPath()
-        clearCombatTransient(character, now)
-        character.attackZones = []
-        character.attackZoneUntil = 0
-        character.velocity = { x: 0, y: 0 }
         this.blockedEdges.delete(character.id)
-        const { dungeonId, floor, floorCount, id, name, nameMessage } =
-            next.description
-        const english = worldLocationEnglishName(dungeonId ?? id, name)
-        const labels = {
-            location: nameMessage ?? localizedTextPair(name, english),
-        }
-        return floor === undefined || floorCount === undefined
-            ? authoredPhrase('world.locationArrival', undefined, labels)
-            : authoredPhrase(
-                  'world.dungeonFloorArrival',
-                  { floor, floorCount },
-                  labels
-              )
+        return transferCharacter(character, next, position, now)
     }
 }
 

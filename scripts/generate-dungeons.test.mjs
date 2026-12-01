@@ -8,10 +8,15 @@ import {
     WORLD_LOCATION_DEFINITIONS,
 } from '../contracts/src/world.ts'
 import {
+    debugDungeonCollapses,
     debugDungeonDefinitions,
     debugDungeonEntrance,
     generateDebugDungeonMap,
 } from './generate-debug-dungeons.mjs'
+import {
+    dungeonHoleGid,
+    generateDungeonCollapses,
+} from './generate-dungeon-collapses.mjs'
 import {
     generateDungeonFloors,
     generateDungeonMap,
@@ -450,7 +455,10 @@ test('debug caves have fixed floors, marked final passages, and seed-dependent t
             }
             assert.equal(map.width, 25)
             assert.equal(map.height, 25)
-            assert.equal(layer(map, 'Dungeon rooms').objects.length, 1)
+            assert.equal(
+                layer(map, 'Dungeon rooms').objects.length,
+                floor.floor === 2 ? 2 : 1
+            )
             assert.deepEqual(
                 map,
                 generateDebugDungeonMap(floor, 'loot-0', REGION_NAME)
@@ -496,6 +504,146 @@ test('debug caves have fixed floors, marked final passages, and seed-dependent t
     }
 })
 
+test('collapsing floors keep exact stair offsets, use ordinary rooms and preserve routes', () => {
+    const weights = new Set()
+    for (let index = 0; index < 12; index++) {
+        const seed = `collapse-sweep-${index}`
+        const floors = generateDungeonRegion(seed, WORLD_LOCATION_DEFINITIONS)
+            .flatMap(generateDungeonFloors)
+            .map((floor) => ({
+                id: floor.id,
+                map: generateDungeonMap(floor, seed, REGION_NAME),
+            }))
+        const byId = new Map(floors.map(({ id, map }) => [id, map]))
+        const traps = generateDungeonCollapses(floors, seed)
+        assert.deepEqual(traps, generateDungeonCollapses(floors, seed))
+        assert.equal(
+            new Set(traps.map(({ locationId }) => locationId)).size,
+            traps.length
+        )
+        for (const trap of traps) {
+            weights.add(trap.minimumWeightKg)
+            assert.ok(trap.minimumWeightKg >= 55 && trap.minimumWeightKg <= 75)
+            assert.equal(trap.holeGid, 2342)
+            const upper = byId.get(trap.locationId)
+            const lower = byId.get(trap.destinationLocationId)
+            const down = layer(upper, 'Dungeon passages').objects.find(
+                (passage) => property(passage, 'direction') === 'down'
+            )
+            const [up] = layer(lower, 'Dungeon passages').objects
+            assert.deepEqual(trap.destination, {
+                x: trap.position.x - down.x + up.x,
+                y: trap.position.y - down.y + up.y,
+            })
+            assert.equal(
+                property(down, 'destinationPassageId'),
+                property(up, 'id')
+            )
+            for (const [map, point] of [
+                [upper, trap.position],
+                [lower, trap.destination],
+            ]) {
+                const index = cellAt(map, point.x, point.y)
+                const collision = layer(map, 'Collision').data
+                const stone = layer(map, 'Stone floor').data
+                const rooms = layer(map, 'Dungeon rooms').objects
+                assert.equal(collision[index], 0)
+                assert.notEqual(stone[index], dungeonHoleGid)
+                const sides = [-16, 16]
+                const hasRoomSquare = sides.some((dx) =>
+                    sides.some((dy) =>
+                        rooms.some((room) =>
+                            [
+                                [0, 0],
+                                [dx, 0],
+                                [0, dy],
+                                [dx, dy],
+                            ].every(([ox, oy]) => {
+                                const x = point.x + ox
+                                const y = point.y + oy
+                                const cell = cellAt(map, x, y)
+                                return (
+                                    x >= room.x &&
+                                    x < room.x + room.width &&
+                                    y >= room.y &&
+                                    y < room.y + room.height &&
+                                    collision[cell] === 0 &&
+                                    stone[cell] > 0
+                                )
+                            })
+                        )
+                    )
+                )
+                assert.ok(hasRoomSquare)
+            }
+            assert.ok(
+                !traps.some(
+                    (other) =>
+                        other.locationId === trap.destinationLocationId &&
+                        other.position.x === trap.destination.x &&
+                        other.position.y === trap.destination.y
+                )
+            )
+            const collision = layer(upper, 'Collision').data
+            const walkable = collision.filter((tile) => tile === 0).length
+            const start = cellAt(
+                upper,
+                property(down, 'arrivalX'),
+                property(down, 'arrivalY')
+            )
+            collision[trap.cell] = 1
+            assert.equal(connectedFloor(upper, start).size, walkable - 1)
+        }
+    }
+    assert.ok(weights.size > 1)
+})
+
+test('debug cave signs mark fixed traps with the correct weights and signed landings', () => {
+    const floors = debugDungeonDefinitions(CENTER_LOCATION_ID)
+        .flatMap(generateDungeonFloors)
+        .map((floor) => ({
+            id: floor.id,
+            map: generateDebugDungeonMap(floor, 'loot-0', REGION_NAME),
+        }))
+    const traps = generateDungeonCollapses(
+        floors,
+        'loot-0',
+        debugDungeonCollapses
+    )
+    assert.deepEqual(
+        traps.map(({ locationId, position, destination, minimumWeightKg }) => [
+            locationId,
+            position.x,
+            position.y,
+            destination.x,
+            destination.y,
+            minimumWeightKg,
+        ]),
+        [
+            ['dungeon-debug-deep', 136, 296, 136, 168, 60],
+            ['dungeon-debug-deepest', 136, 296, 136, 168, 70],
+            ['dungeon-debug-deepest-floor-2', 136, 264, 248, 264, 60],
+        ]
+    )
+    for (const trap of traps) {
+        const { map } = floors.find(({ id }) => id === trap.locationId)
+        const [sign] = layer(map, 'World interactions').objects
+        assert.equal(sign.x + 24, trap.position.x)
+        assert.equal(sign.y + 8, trap.position.y)
+        assert.equal(
+            property(sign, 'textMessageKey'),
+            `authored.map.debugCollapse${trap.minimumWeightKg}.text`
+        )
+        assert.match(
+            property(sign, 'text'),
+            new RegExp(
+                `восточная.*${trap.minimumWeightKg} кг.*без оружия.*по воздуху`,
+                'iu'
+            )
+        )
+    }
+})
+
 test('secret walls share the closed wall art and open one connected cluster with a single guarded reward', () => {
     const counts = new Set()
     let floorCount = 0
@@ -530,6 +678,32 @@ test('secret walls share the closed wall art and open one connected cluster with
         clusterCount / floorCount > 0.2 && clusterCount / floorCount < 0.4
     )
     assert.ok(nestedCount > 0 && nestedCount < clusterCount)
+})
+
+test('only the secret opening interrupts the top course of the wall', () => {
+    const [cave] = debugDungeonDefinitions(CENTER_LOCATION_ID)
+    const [floor] = generateDungeonFloors(cave)
+    const map = generateDebugDungeonMap(floor, 'secret-mouth', REGION_NAME)
+    const [secret] = layer(map, 'Dungeon secrets').objects
+    const walls = layer(map, 'Dungeon walls').data
+    const collision = layer(map, 'Collision').data
+    const cap = cellAt(map, secret.x, secret.y) - map.width
+    const patch = new Map(
+        JSON.parse(property(secret, 'tiles')).map((cell) => [cell.index, cell])
+    )
+    const cells = [cap - 1, cap, cap + 1]
+    assert.deepEqual(
+        cells.map((cell) => walls[cell]),
+        [2050, 2050, 2050]
+    )
+    assert.deepEqual(
+        cells.map((cell) => patch.get(cell)?.wallGid ?? walls[cell]),
+        [3167, 0, 3168]
+    )
+    assert.deepEqual(
+        cells.map((cell) => patch.get(cell)?.solid ?? collision[cell] === 1),
+        [true, false, true]
+    )
 })
 
 function checkSecrets(map, secrets) {
@@ -635,6 +809,12 @@ test('tower thresholds and arrival cells reach the ordinary surface roads', () =
             )
             assert.ok(
                 !passage.properties.some(({ name }) => name === 'triggerRadius')
+            )
+            assert.deepEqual(
+                ['triggerX', 'triggerY', 'triggerWidth', 'triggerHeight'].map(
+                    (name) => property(passage, name)
+                ),
+                [passage.x - 8, passage.y - 8, 16, 16]
             )
             const reachable = connectedFloor(map, cellAt(map, 48 * 16, 3 * 16))
             assert.ok(

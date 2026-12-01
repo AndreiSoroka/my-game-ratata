@@ -53,3 +53,37 @@ it('uses only valid wall and gate footprints and is symmetric across each side',
     expect(isNearFortification(terrain, { x: 320, y: 108 }, size, 4)).toBe(true)
     expect(distanceToWater(terrain, { x: 16, y: 24 }, size, 5)).toBe(Infinity)
 })
+
+it('reads exterior cave mouths from authored passage points and skips dungeon stairs', () => {
+    const entrance = {
+        type: 'dungeon_passage',
+        point: true,
+        x: 72,
+        y: 56,
+        properties: [{ name: 'direction', value: 'down' }],
+    }
+    const map = {
+        width: 25,
+        height: 25,
+        layers: [
+            {
+                type: 'objectgroup',
+                name: 'Dungeon passages',
+                objects: [
+                    entrance,
+                    { ...entrance, x: 200 },
+                    { ...entrance, x: Infinity },
+                    { ...entrance, point: false },
+                    { ...entrance, properties: [{ name: 'direction', value: 'up' }] },
+                ],
+            },
+        ],
+    }
+    expect(readAmbientTerrain(map).caveEntrances).toEqual([
+        { x: 72, y: 56 },
+        { x: 200, y: 56 },
+    ])
+    expect(
+        readAmbientTerrain({ ...map, properties: [{ name: 'dungeon', value: true }] }).caveEntrances
+    ).toEqual([])
+})

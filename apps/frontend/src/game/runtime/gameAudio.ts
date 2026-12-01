@@ -152,7 +152,7 @@ export class GameAudio {
         if (this.stopped) return
         const underground = dungeonLights !== undefined
         this.music.setProfile(resolveMusicProfile(locationId, underground))
-        this.invalidateWorld()
+        this.invalidateWorld('map')
         this.characterAudio?.casts.reset()
         this.characterAudio?.deaths.reset()
         this.surfaceMap = footsteps
@@ -171,15 +171,18 @@ export class GameAudio {
 
     public suspendWorld(): void {
         this.worldSuspended = true
-        this.invalidateWorld()
+        this.invalidateWorld('map')
     }
 
     public resumeWorld(): void {
         this.worldSuspended = false
     }
 
-    public invalidateWorld(keepDeathVoice = false): void {
-        this.clearWorldSounds(keepDeathVoice)
+    public invalidateWorld(cause?: 'death' | 'map'): void {
+        this.clearWorldSounds({
+            keepDeathVoice: cause === 'death',
+            keepFallSound: cause !== undefined,
+        })
         this.npcVoice.clear()
         this.voiceWorld = { snapshot: undefined, playerId: undefined }
     }
@@ -194,12 +197,15 @@ export class GameAudio {
         }
     }
 
-    private clearWorldSounds(keepDeathVoice = false): void {
+    private clearWorldSounds({
+        keepDeathVoice = false,
+        keepFallSound = false,
+    }: { keepDeathVoice?: boolean; keepFallSound?: boolean } = {}): void {
         this.battleMusic.clear()
         this.music.resetBattle()
         this.footsteps.reset()
         this.footstepAudio.stop()
-        this.eventAudio.stop()
+        this.eventAudio.stop(keepFallSound)
         this.ambience?.clear()
         this.characterAudio?.casts.clear()
         if (keepDeathVoice) this.characterAudio?.deaths.clearObservation()
@@ -225,6 +231,12 @@ export class GameAudio {
         if (this.stopped) return
         if (event.kind === 'chat') {
             this.npcVoice.receive(event)
+            return
+        }
+        if (event.kind === 'dungeon_fall' && event.actorId !== undefined) {
+            // The private cue can arrive while either floor is still loading.
+            if (!document.hidden && !isAudioMuted())
+                this.eventAudio.playOwnFall(event.actorId, event.audioCue)
             return
         }
         if (serverTime === undefined) return
@@ -274,7 +286,10 @@ export class GameAudio {
         if (map === undefined || document.hidden || isAudioMuted()) return
         const listener = snapshot.characters.find((actor) => actor.id === localPlayerId)
         if (!listener?.alive) {
-            this.clearWorldSounds(listener !== undefined)
+            this.clearWorldSounds({
+                keepDeathVoice: listener !== undefined,
+                keepFallSound: listener !== undefined,
+            })
             return
         }
         if (isPositionVisible) this.ambience?.observeWorld(snapshot, listener.id, isPositionVisible)

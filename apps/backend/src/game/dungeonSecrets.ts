@@ -2,7 +2,6 @@ import type { DungeonRevealSnapshot, Vector2 } from '@my-game-ratata/contracts'
 
 import type { DungeonSecretDefinition } from './dungeonSecretData'
 import { createItemInstance } from './inventory'
-import { distance } from './math'
 import type { MapGrid, NavigationService } from './navigation'
 import { firstSolidImpact } from './tileRay'
 import type { WorldInventory } from './worldInventory'
@@ -28,12 +27,12 @@ export class DungeonSecrets {
         return this.opened
     }
 
-    public draftAt(position: Vector2, walking: boolean): boolean {
+    public draftAt(position: Vector2): boolean {
         const wall = this.closedWall
         const { grid } = this.navigation
         if (
             wall === undefined ||
-            !withinDraftRange(position, wall.position, grid, walking) ||
+            !withinDungeonDraftRange(position, wall.position, grid) ||
             this.navigation.isSolidTile(this.navigation.worldToTile(position))
         ) {
             return false
@@ -67,21 +66,18 @@ export class DungeonSecrets {
     }
 }
 
-function withinDraftRange(
+export function withinDungeonDraftRange(
     listener: Vector2,
-    wall: Vector2,
-    { tileWidth, tileHeight }: Pick<MapGrid, 'tileWidth' | 'tileHeight'>,
-    walking: boolean
+    source: Vector2,
+    { tileWidth, tileHeight }: Pick<MapGrid, 'tileWidth' | 'tileHeight'>
 ): boolean {
-    const tileSize = Math.min(tileWidth, tileHeight)
-    if (walking) {
-        return distance(listener, wall) <= 2 * tileSize
-    }
-
-    const fromFaceX = Math.max(0, Math.abs(listener.x - wall.x) - tileWidth / 2)
-    const fromFaceY = Math.max(
+    const fromEdgeX = Math.max(
         0,
-        Math.abs(listener.y - wall.y) - tileHeight / 2
+        Math.abs(listener.x - source.x) / tileWidth - 0.5
     )
-    return Math.hypot(fromFaceX, fromFaceY) <= tileSize / 2 + 1e-4
+    const fromEdgeY = Math.max(
+        0,
+        Math.abs(listener.y - source.y) / tileHeight - 0.5
+    )
+    return Math.hypot(fromEdgeX, fromEdgeY) <= 2
 }

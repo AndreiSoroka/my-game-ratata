@@ -160,7 +160,6 @@ function readTravelZone(
         return { position, triggerRadius: readTriggerRadius(object, mapId) }
     }
     if (
-        !isDungeonMap(map) ||
         property(object, 'triggerRadius') !== undefined ||
         !inside(origin, map) ||
         !positiveDimension(width) ||
@@ -171,10 +170,29 @@ function readTravelZone(
         throw new Error(`Invalid dungeon passage bounds on ${mapId}`)
     }
     const zone = { position, triggerBounds: { ...origin, width, height } }
-    if (!isInsideTravelZone(position, zone)) {
+    if (
+        !isInsideTravelZone(position, zone) ||
+        (!isDungeonMap(map) &&
+            !matchesSurfaceDoorway(map, position, zone.triggerBounds))
+    ) {
         throw new Error(`Invalid dungeon passage bounds on ${mapId}`)
     }
     return zone
+}
+
+function matchesSurfaceDoorway(
+    map: TiledMap,
+    position: Vector2,
+    bounds: { x: number; y: number; width: number; height: number }
+): boolean {
+    return (
+        bounds.width === map.tilewidth &&
+        bounds.height === map.tileheight &&
+        bounds.x % map.tilewidth === 0 &&
+        bounds.y % map.tileheight === 0 &&
+        position.x === bounds.x + bounds.width / 2 &&
+        position.y === bounds.y + bounds.height / 2
+    )
 }
 
 function positiveDimension(value: unknown): value is number {

@@ -1,12 +1,14 @@
 import {
     CENTER_LOCATION_ID,
+    type GameEventPayload,
+    WORLD_SOUND_RADII,
     type WorldLocation,
     type WorldSnapshot,
 } from '@my-game-ratata/contracts'
 import { AudioContextFactory, type Sound, type SoundTrack } from 'excalibur'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-import { soundCatalog } from '../assets/soundCatalog'
+import { type GameSoundId, soundCatalog } from '../assets/soundCatalog'
 import { characterFixture, worldFixture } from '../testing/characterFixture'
 import { isAudioMuted, setAudioMuted } from './audioPreference'
 import type { Footstep } from './footsteps'
@@ -129,7 +131,78 @@ it('keeps inventory feedback personal and plays a bulk chest transfer once', () 
     }
 })
 
-function setupEventAudio(id: 'attack' | 'pickup') {
+it('plays the private fall once across a floor load and stops it on mute or invalidation', () => {
+    const { audio, start } = setupEventAudio('dungeonFall')
+    const stop = vi.fn<() => void>()
+    start.mockReturnValue({ stop, done: new Promise(() => undefined) } as unknown as SoundTrack)
+    const below = 'dungeon-floor-below'
+    const fall = {
+        kind: 'dungeon_fall',
+        actorId: 'hero',
+        audioCue: {
+            id: 'my-fall',
+            effect: 'dungeonFall',
+            locationId: below,
+            position: { x: 100, y: 100 },
+        },
+    } as const satisfies GameEventPayload
+    try {
+        audio.suspendWorld()
+        audio.playEventSound({ ...fall, actorId: 'other' })
+        expect(start).not.toHaveBeenCalled()
+        audio.playEventSound(fall)
+        audio.setMap({ footsteps: footstepsMap }, below)
+        audio.playEventSound(fall, 1)
+        audio.invalidateWorld('death')
+        audio.observeWorld(
+            {
+                ...snapshot(100),
+                characters: [characterFixture('hero', { alive: false })],
+                location: { id: below } as WorldLocation,
+            },
+            'hero'
+        )
+        expect(start).toHaveBeenCalledExactlyOnceWith({ volume: 1 })
+        expect(stop).not.toHaveBeenCalled()
+        setAudioMuted(true)
+        expect(stop).toHaveBeenCalledOnce()
+        audio.playEventSound({ ...fall, audioCue: { ...fall.audioCue, id: 'muted-fall' } })
+        expect(start).toHaveBeenCalledOnce()
+        setAudioMuted(false)
+        audio.observeWorld({ ...snapshot(100), location: { id: below } as WorldLocation }, 'hero')
+        audio.playEventSound({ ...fall, audioCue: { ...fall.audioCue, id: 'later-fall' } })
+        audio.invalidateWorld()
+        expect(start).toHaveBeenCalledTimes(2)
+        expect(stop).toHaveBeenCalledTimes(2)
+    } finally {
+        audio.stop()
+    }
+})
+
+it('attenuates the public collapse on its source floor and cancels map-suspended playback', () => {
+    const { audio, start } = setupEventAudio('dungeonFall')
+    const cue = {
+        id: 'nearby-collapse',
+        effect: 'dungeonFall',
+        locationId: CENTER_LOCATION_ID,
+        position: { x: 8 + WORLD_SOUND_RADII.dungeonFall / 2, y: 8 },
+    } as const
+    const event = { kind: 'dungeon_fall', audioCue: cue } as const
+    try {
+        audio.playEventSound({ ...event, audioCue: { ...cue, locationId: 'other-floor' } }, 1)
+        expect(start).not.toHaveBeenCalled()
+        audio.playEventSound(event, 2)
+        audio.playEventSound(event, 3)
+        audio.playEventSound({ ...event, audioCue: { ...cue, id: 'wall', obstructed: true } }, 4)
+        audio.suspendWorld()
+        audio.playEventSound({ ...event, audioCue: { ...cue, id: 'suspended' } }, 5)
+        expect(start.mock.calls).toEqual([[{ volume: 0.25 }], [{ volume: 0.125 }]])
+    } finally {
+        audio.stop()
+    }
+})
+
+function setupEventAudio(id: GameSoundId) {
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
     const start = vi.fn<Sound['start']>().mockReturnValue(null)
     const sample = { ...clip(soundCatalog[id].volume), start, isLoaded: true }

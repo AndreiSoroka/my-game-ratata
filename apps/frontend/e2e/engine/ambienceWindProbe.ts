@@ -1,5 +1,43 @@
 import type { AmbienceProbe } from './ambienceProbe'
-import { waitForEngine } from './engineSupport'
+import { stepUntil, waitForEngine } from './engineSupport'
+
+export const caveEntranceTerrain = {
+    width: 80,
+    height: 80,
+    water: new Uint8Array(),
+    fortifications: [],
+    caveEntrances: [
+        { x: 64, y: 80 },
+        { x: 128, y: 80 },
+    ],
+}
+
+export async function checkForest(probe: AmbienceProbe) {
+    const startsBeforeForest = probe.gains.size
+    const cues = () => Array.from(probe.gains.keys()).slice(startsBeforeForest)
+    probe.observe({ wooded: true, portal: false })
+    probe.advance(4_999)
+    const beforeDelay = cues().length
+    probe.advance(1)
+    const first = cues()[0]
+    if (!first) throw new Error('Forest cue did not start')
+    probe.advance(40_000)
+    const duringFirstCue = cues().length
+    await stepUntil(first.done, probe.run.clock)
+    probe.advance()
+    probe.advance(15_999)
+    const beforeCooldown = cues().length
+    probe.advance(1)
+    const afterCooldown = cues().length
+    probe.observe({ portal: false })
+    return {
+        beforeDelay,
+        duringFirstCue,
+        beforeCooldown,
+        afterCooldown,
+        stoppedOnLeavingForest: cues().every((track) => track.isStopped),
+    }
+}
 
 export async function checkWind(probe: AmbienceProbe) {
     const sound = probe.sounds.get('forest-wind.mp3')
@@ -41,10 +79,45 @@ export async function checkWind(probe: AmbienceProbe) {
     }
 }
 
+export async function checkCaveEntranceWind(probe: AmbienceProbe) {
+    const sound = probe.sounds.get('forest-wind.mp3')
+    if (!sound) throw new Error('Wind clip did not decode')
+    probe.setMap(false, caveEntranceTerrain)
+    const before = probe.gains.size
+    probe.observe({ portal: false, x: 0 })
+    const outsideRange = probe.gains.size - before
+
+    probe.observe({ portal: false, x: 16 })
+    const track = sound.instances.find(({ isPlaying }) => isPlaying)
+    const gain = track && probe.gains.get(track)
+    if (!track || !gain) throw new Error('Cave entrance wind did not start')
+    await waitForEngine(probe.run, () => gain.value > 0.063)
+    const farGain = gain.value * sound.volume
+    probe.observe({ portal: false, x: 128 })
+    await waitForEngine(probe.run, () => gain.value > 0.58)
+    const nearGain = gain.value * sound.volume
+
+    probe.observe({ portal: false, x: 192 })
+    await waitForEngine(probe.run, () => gain.value < 0.12)
+    probe.advance(399)
+    const heldDuringFade = track.isPlaying
+    probe.advance(1)
+
+    return {
+        outsideRange,
+        started: probe.gains.size - before,
+        loop: track.loop,
+        farGain,
+        nearGain,
+        heldDuringFade,
+        stopped: track.isStopped,
+    }
+}
+
 export async function checkDungeonDraft(probe: AmbienceProbe) {
     const sound = probe.sounds.get('forest-wind.mp3')
     if (!sound) throw new Error('Wind clip did not decode')
-    probe.setUnderground(true)
+    probe.setMap(true)
     const before = probe.gains.size
     const underground = { wooded: true, portal: false }
     probe.observe(underground)
@@ -56,7 +129,7 @@ export async function checkDungeonDraft(probe: AmbienceProbe) {
     const gain = track && probe.gains.get(track)
     if (!track || !gain) throw new Error('Dungeon draft did not start')
     const attackGain = gain.value
-    await waitForEngine(probe.run, () => gain.value > 0.36)
+    await waitForEngine(probe.run, () => gain.value > 0.58)
     const audibleGain = gain.value * sound.volume
     probe.observe(underground)
     await waitForEngine(probe.run, () => gain.value < 0.12)

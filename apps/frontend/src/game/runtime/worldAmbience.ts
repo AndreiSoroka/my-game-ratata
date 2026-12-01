@@ -30,6 +30,9 @@ interface PortalVoice {
 const portalFullVolumeRadius = 3
 const portalBoostRadius = 6
 const portalFadeRadius = 12
+const entranceFullVolumeRadius = 1
+const entranceFadeRadius = 4
+const caveWindGain = 0.65
 
 function portalGain(distance: number): number {
     const attenuation = Math.min(
@@ -42,6 +45,17 @@ function portalGain(distance: number): number {
     )
     // At six tiles and beyond, the higher asset gain is offset by the track gain.
     return attenuation ** 2 * ((2 + proximity) / 3)
+}
+
+function entranceGain(entrances: readonly Vector2[], listener: Vector2, map: AmbienceMap): number {
+    let nearest = entranceFadeRadius
+    for (const entrance of entrances)
+        nearest = Math.min(nearest, distanceInTiles(listener, entrance, map))
+    const attenuation = Math.min(
+        1,
+        (entranceFadeRadius - nearest) / (entranceFadeRadius - entranceFullVolumeRadius)
+    )
+    return caveWindGain * attenuation ** 2
 }
 
 /** Client-only sounds derived from the local player's current view. */
@@ -119,7 +133,7 @@ export class WorldAmbience {
             return [{ id: portal.id, expiresAt: portal.expiresAt, distance }]
         })
         this.terrain.observe(snapshot, listener.position, map, now)
-        this.observeDungeonDraft(map, snapshot, now)
+        this.observeCaveWind(map, listener.position, snapshot.dungeonDraft === true, now)
     }
 
     /** Invalidate observations and voices while keeping the applied map available for resume. */
@@ -170,10 +184,21 @@ export class WorldAmbience {
         this.dungeonDraft.update(now)
     }
 
-    private observeDungeonDraft(map: AmbienceMap, snapshot: WorldSnapshot, now: number): void {
-        if (!map.underground) return
-        this.dungeonDraft.observe(snapshot.dungeonDraft === true, now)
-        // Cache the clip before a short pass, once audio can play on this floor.
+    private observeCaveWind(
+        map: AmbienceMap,
+        listener: Vector2,
+        draft: boolean,
+        now: number
+    ): void {
+        const entrances = map.ambientTerrain?.caveEntrances ?? []
+        if (!map.underground && entrances.length === 0) return
+        const gain = map.underground
+            ? draft
+                ? caveWindGain
+                : 0
+            : entranceGain(entrances, listener, map)
+        this.dungeonDraft.observe(gain, now)
+        // Cache the clip before a short pass, once audio can play in this location.
         if (this.audioContext().state === 'running') this.sounds.request('wind')
     }
 

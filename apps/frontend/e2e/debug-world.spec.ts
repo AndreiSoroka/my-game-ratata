@@ -3,13 +3,17 @@ import assert from 'node:assert/strict'
 import {
     CENTER_LOCATION_ID,
     type GameEventPayload,
+    healthNeedsRestoration,
+    healthPercent,
     HERB_ITEM_IDS,
     HERB_KINDS,
     HERBALIST_MERCHANT_ID,
     type ServerMessage,
+    type Vector2,
 } from '@my-game-ratata/contracts'
 import { expect, type Page, test } from '@playwright/test'
 
+import { dungeonHoleGid } from '../../../scripts/generate-dungeon-collapses.mjs'
 import { WorldMaps } from '../../backend/src/game/worldMaps'
 import { exerciseDebugBellAndMerchant } from './debug-world-merchant'
 import {
@@ -18,6 +22,8 @@ import {
     expectViewportFor,
     mapObjects,
     openDungeonContainer,
+    type Passage,
+    passageBounds,
     property,
 } from './dungeon-navigation'
 import { joinSocial, socialMenu } from './social-helpers'
@@ -65,6 +71,116 @@ test('walks to the open corner and stays on the debug map', async ({ page }) => 
         return { position: player?.position, locationId: location?.id }
     })
     expect(state).toEqual({ position: corner, locationId: CENTER_LOCATION_ID })
+})
+
+test('enters a tower northbound at either edge without taking a passing character inside', async ({
+    page,
+}) => {
+    const destination = 'dungeon-debug-deep'
+    await joinSocial(page, 'debug-tower-flanks')
+    const tower = await debugPassage(page, destination)
+    const bounds = passageBounds(tower)
+    assert(bounds, 'The tower has a rectangular entrance')
+    const south = bounds.y + bounds.height
+
+    await walkTo(page, { x: bounds.x - 6, y: south + 2 }, 1)
+    await page.evaluate(() => window.__ratataTest!.moveFor({ x: 1, y: 0 }, 550))
+    await expectViewportFor(page, CENTER_LOCATION_ID)
+    const passed = await page.evaluate(() => window.__ratataTest!.getState().player!.position)
+    expect(passed.x).toBeGreaterThan(bounds.x + bounds.width)
+    expect(passed.y).toBeCloseTo(south + 2, 0)
+
+    for (const x of [bounds.x + 2, bounds.x + bounds.width - 2]) {
+        await walkTo(page, { x, y: south + 7 }, 1)
+        await page.evaluate(() => window.__ratataTest!.moveFor({ x: 0, y: -1 }, 300))
+        await expectViewportFor(page, destination)
+        await crossDebugPassage(page, CENTER_LOCATION_ID)
+    }
+})
+
+const firstCollapsePosition = { x: 136, y: 296 }
+const firstCollapseLanding = { x: 136, y: 168 }
+
+test('opens a shared fragile floor with a keyboard swing and keeps the hole after returning', async ({
+    browser,
+    page,
+}) => {
+    const upper = 'dungeon-debug-deep'
+    const below = `${upper}-floor-2`
+    const id = `${upper}:collapse`
+    const events = recordEvents(page)
+    const striker = await joinSocial(page, 'debug-pit-striker')
+    const other = await browser.newContext()
+    try {
+        const peer = await other.newPage()
+        const peerEvents = recordEvents(peer)
+        const walker = await joinSocial(peer, 'debug-pit-walker', 'cleric')
+        await crossDebugPassage(peer, upper)
+        await stageByFirstCollapse(peer)
+        expect(await collapsePatch(peer, id)).toBeUndefined()
+
+        await page.bringToFront()
+        await crossDebugPassage(page, upper)
+        await stageByFirstCollapse(page)
+        const { layers, width, tilewidth, tileheight } = await debugMap(page)
+        const { x, y } = firstCollapsePosition
+        const index = Math.floor(y / tileheight) * width + Math.floor(x / tilewidth)
+        const normalFloor = layers.find(({ name }) => name === 'Stone floor')?.data?.[index]
+        expect(normalFloor).toBeGreaterThan(0)
+        expect(normalFloor).not.toBe(dungeonHoleGid)
+        expect(await collapsePatch(page, id)).toBeUndefined()
+        await expect
+            .poll(() => page.evaluate(() => window.__ratataTest!.getState().snapshot?.dungeonDraft))
+            .toBe(true)
+
+        await page.locator('canvas[data-game-canvas=true]').focus()
+        await page.keyboard.press('Digit1')
+        await expect
+            .poll(() =>
+                events.find(({ actorId, kind }) => actorId === striker && kind === 'attack')
+            )
+            .toMatchObject({ attackOrigin: 'basic', delivery: 'melee_physical' })
+        const attack = events.find(({ actorId, kind }) => actorId === striker && kind === 'attack')
+        expect(attack?.targetId).toBeUndefined()
+        expect(attack?.target).toBeUndefined()
+        await expect
+            .poll(() => collapsePatch(page, id))
+            .toMatchObject({ id, cells: [{ index, floorGid: dungeonHoleGid, solid: false }] })
+        const opened = await collapsePatch(page, id)
+        await expect.poll(() => collapsePatch(peer, id)).toEqual(opened)
+        await expectViewportFor(page, upper)
+        await expectViewportFor(peer, upper)
+
+        await peer.bringToFront()
+        await cross(peer, firstCollapsePosition)
+        // A full-health cleric survives a deliberate fall, where a 30-point hit would be fatal.
+        await expectPitLanding(peer, below, firstCollapseLanding, peerEvents, walker)
+        await expectViewportFor(page, upper)
+        expect(await collapsePatch(page, id)).toEqual(opened)
+        await crossDebugPassage(peer, upper)
+        await expect.poll(() => collapsePatch(peer, id)).toEqual(opened)
+    } finally {
+        await other.close()
+    }
+})
+
+test('a heavy character collapses intact floor underfoot and falls to the linked landing', async ({
+    page,
+}) => {
+    const upper = 'dungeon-debug-deepest'
+    const below = `${upper}-floor-2`
+    const id = `${upper}:collapse`
+    const events = recordEvents(page)
+    const walker = await joinSocial(page, 'debug-pit-weight', 'ranger')
+    await crossDebugPassage(page, upper)
+    await stageByFirstCollapse(page)
+    expect(await collapsePatch(page, id)).toBeUndefined()
+
+    await cross(page, firstCollapsePosition)
+    // At 40 starting HP, a ranger ends in the lowest health band after the original collapse.
+    await expectPitLanding(page, below, firstCollapseLanding, events, walker)
+    await crossDebugPassage(page, upper)
+    await expect.poll(() => collapsePatch(page, id)).toMatchObject({ id })
 })
 
 test('collects four kinds, learns from Zlata and harvests after regrowth', async ({ page }) => {
@@ -249,12 +365,70 @@ async function attackFromHotbar(page: Page, keyboard: boolean): Promise<void> {
 }
 
 async function crossDebugPassage(page: Page, destination: string): Promise<void> {
+    await cross(page, await debugPassage(page, destination))
+    await expectViewportFor(page, destination)
+}
+
+async function debugPassage(page: Page, destination: string): Promise<Passage> {
     const door = mapObjects(await debugMap(page), 'Dungeon passages').find(
         (object) => property(object, 'destinationLocationId') === destination
     )
     assert(door, `Authored passage to ${destination}`)
-    await cross(page, door)
-    await expectViewportFor(page, destination)
+    return door
+}
+
+async function stageByFirstCollapse(page: Page): Promise<void> {
+    const { x, y } = firstCollapsePosition
+    await walkTo(page, { x: x + 48, y: y + 32 }, 1)
+    await walkTo(page, { x, y: y + 32 }, 1)
+    await walkTo(page, { x, y: y + 11 }, 1)
+    await expect
+        .poll(() =>
+            page.evaluate(() => {
+                const { facing, health, path, velocity } = window.__ratataTest!.getState().player!
+                return { facing, health, path, velocity }
+            })
+        )
+        .toMatchObject({
+            facing: 'up',
+            health: { percent: 100 },
+            path: [],
+            velocity: { x: 0, y: 0 },
+        })
+}
+
+function collapsePatch(page: Page, id: string) {
+    return page.evaluate(
+        (id) =>
+            window
+                .__ratataTest!.getState()
+                .snapshot?.dungeonReveals?.find((patch) => patch.id === id),
+        id
+    )
+}
+
+async function expectPitLanding(
+    page: Page,
+    floor: string,
+    point: Vector2,
+    events: GameEventPayload[],
+    playerId: string
+): Promise<void> {
+    await expectViewportFor(page, floor)
+    const player = await page.evaluate(() => window.__ratataTest!.getState().player!)
+    expect(player.position).toEqual(point)
+    expect(player.alive).toBe(true)
+    expect(healthNeedsRestoration(player.health)).toBe(true)
+    expect(healthPercent(player.health)).toBeLessThanOrEqual(40)
+    await expect
+        .poll(
+            () =>
+                events.filter(
+                    ({ kind, targetId, damageKind }) =>
+                        kind === 'damage' && targetId === playerId && damageKind === 'physical'
+                ).length
+        )
+        .toBe(1)
 }
 
 async function debugMap(page: Page): Promise<DungeonMap> {

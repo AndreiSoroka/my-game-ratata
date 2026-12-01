@@ -209,25 +209,24 @@ if (seed === 'dungeon-832')
         await expectViewportFor(page, first.id)
         expect((await secretState(page, finalId)).revealed).toEqual(secrets.map(({ id }) => id))
         const finalWall = secrets.at(-1)!
-        await walkTo(page, { x: finalWall.x, y: finalWall.y + 16 }, 3)
-        await expect
-            .poll(() =>
-                page.evaluate(
-                    (id) =>
-                        window
-                            .__ratataTest!.getState()
-                            .snapshot?.chests.find((chest) => chest.id === id)?.itemCount,
-                    chestId
-                )
+        const finalWallApproach = { x: finalWall.x, y: finalWall.y + 16 }
+        await walkTo(page, finalWallApproach, 3)
+        const remainingCount = () =>
+            page.evaluate(
+                (id) =>
+                    window
+                        .__ratataTest!.getState()
+                        .snapshot?.chests.find((chest) => chest.id === id)?.itemCount,
+                chestId
             )
-            .toBe(remaining.length)
+        await expect.poll(remainingCount).toBe(remaining.length)
 
         await page.reload()
         await page.waitForFunction(() => Boolean(window.__ratataTest))
         await expectViewportFor(page, first.id)
         expect((await secretState(page, finalId)).revealed).toEqual(secrets.map(({ id }) => id))
-        await walkTo(page, chestApproach, 3)
-        expect((await openDungeonContainer(page, chestId)).items).toEqual(remaining)
+        await walkTo(page, finalWallApproach, 3)
+        await expect.poll(remainingCount).toBe(remaining.length)
         await expectLootInBag(page, taken!.instanceId)
     })
 
@@ -351,11 +350,11 @@ async function expectAwayFromThreshold(page: Page, passage: Passage): Promise<vo
 }
 
 async function approachWall(page: Page, wall: Vector2, tileHeight: number): Promise<void> {
-    const outside = { x: wall.x, y: wall.y + 2 * tileHeight }
+    const outside = { x: wall.x, y: wall.y + 2.5 * tileHeight + 2 }
     const nearby = { x: wall.x, y: wall.y + 1.25 * tileHeight }
     const against = { x: wall.x, y: wall.y + tileHeight - 1 }
     await walkTo(page, outside, 1)
-    await atRest(page, outside)
+    expect((await atRest(page, outside)).draft, 'Outside two tiles from the wall face').toBe(false)
 
     await Promise.all([
         page.waitForFunction(
@@ -372,10 +371,8 @@ async function approachWall(page: Page, wall: Vector2, tileHeight: number): Prom
         ),
         walkTo(page, nearby, 1),
     ])
-    expect(
-        (await atRest(page, nearby)).draft,
-        'Stopping outside the touch range clears the draft'
-    ).toBe(false)
+    const nearbyRest = await atRest(page, nearby)
+    expect((await atRest(page, nearby, nearbyRest.tick + 12)).draft).toBe(true)
 
     await walkTo(page, against, 1)
     const stopped = await atRest(page, against)

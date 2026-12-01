@@ -112,6 +112,10 @@ test('renders dungeon darkness, moving lantern light and wall shadows in WebGL2'
     expect(result.exit.masonry).toBeGreaterThan(180)
     expect(result.exit.beyondMasonry).toBeLessThan(15)
     expect(result.exit.blocked).toBeLessThan(15)
+    expect(result.sign.background).toEqual([23, 35, 24])
+    expect(result.sign.glyph).toBeGreaterThan(150)
+    expect(result.sign.glyph).toBeLessThan(230)
+    expect(Math.max(...result.sign.lookingAway)).toBeLessThan(15)
 })
 
 test('animates the shoreline of shipped ponds and lakes in WebGL2', async ({ page }) => {
@@ -198,6 +202,13 @@ test('plays isolated real tracks and restores one music track when visible', asy
             beforeTravel: 1,
             afterTravel: 0,
         },
+        fallSound: {
+            path: '/game/assets/audio/sfx/dungeon-fall.mp3',
+            observerVolume: 0.25,
+            ownerVolume: 1,
+            afterTravel: 1,
+            afterInvalidation: 0,
+        },
         footsteps: {
             voices: 8,
             completed: Array.from({ length: 8 }, () => true),
@@ -218,6 +229,7 @@ test('plays isolated real tracks and restores one music track when visible', asy
     expect(result.menuOpen.duration).toBeCloseTo(0.28, 1)
     expect(result.worldSounds.bellDuration).toBeCloseTo(3.8, 1)
     expect(result.worldSounds.knockDuration).toBeCloseTo(0.38, 1)
+    expect(result.fallSound.duration).toBeCloseTo(4.2, 1)
     const [near, far] = result.footsteps.settings
     expect(near).toEqual([0.8, 0.96])
     expect(far?.[0]).toBeCloseTo(0.3)
@@ -250,6 +262,13 @@ test('plays attenuated portal and dungeon loops and spaces real forest cues with
             startsBeforeNextCue: 0,
             nextCue: 1,
         },
+        entranceWind: {
+            outsideRange: 0,
+            started: 1,
+            loop: true,
+            heldDuringFade: true,
+            stopped: true,
+        },
         draft: {
             beforeWalking: 0,
             started: 1,
@@ -269,9 +288,13 @@ test('plays attenuated portal and dungeon loops and spaces real forest cues with
     expect(result.wind.attackRatio).toBeLessThan(0.1)
     expect(result.wind.releaseRatio).toBeLessThan(0.1)
     expect(result.wind.fadedGain).toBeLessThan(0.3)
-    expect(result.draft.attackGain).toBeLessThan(0.18)
-    expect(result.draft.audibleGain).toBeGreaterThan(0.045)
-    expect(result.draft.audibleGain).toBeLessThan(0.06)
+    expect(result.entranceWind.farGain).toBeGreaterThan(0.008)
+    expect(result.entranceWind.farGain).toBeLessThan(0.01)
+    expect(result.entranceWind.nearGain).toBeGreaterThan(0.075)
+    expect(result.entranceWind.nearGain).toBeLessThan(0.085)
+    expect(result.draft.attackGain).toBeLessThan(0.28)
+    expect(result.draft.audibleGain).toBeGreaterThan(0.075)
+    expect(result.draft.audibleGain).toBeLessThan(0.085)
     expect(result.draft.fadedGain).toBeLessThan(0.12)
 })
 

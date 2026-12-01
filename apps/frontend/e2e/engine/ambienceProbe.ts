@@ -11,13 +11,20 @@ import { Future, Sound, type SoundTrack } from 'excalibur'
 
 import { setAudioMuted } from '../../src/game/runtime/audioPreference'
 import { GameAudio } from '../../src/game/runtime/gameAudio'
+import type { AmbientTerrain } from '../../src/game/runtime/mapAmbientTerrain'
 import { WorldAmbience } from '../../src/game/runtime/worldAmbience'
 import {
     adventureFixture,
     characterFixture,
     worldFixture,
 } from '../../src/game/testing/characterFixture'
-import { checkDungeonDraft, checkWind } from './ambienceWindProbe'
+import {
+    caveEntranceTerrain,
+    checkCaveEntranceWind,
+    checkDungeonDraft,
+    checkForest,
+    checkWind,
+} from './ambienceWindProbe'
 import { mountEngine, startEngine, stepUntil, waitForEngine } from './engineSupport'
 
 const listenerId = 'listener'
@@ -42,6 +49,7 @@ export async function verifyAmbience(context: AudioContext) {
         const portal = await checkPortal(probe)
         const forest = await checkForest(probe)
         const wind = await checkWind(probe)
+        const entranceWind = await checkCaveEntranceWind(probe)
         const draft = await checkDungeonDraft(probe)
         return {
             startedWhileMuted,
@@ -49,6 +57,7 @@ export async function verifyAmbience(context: AudioContext) {
             portal,
             forest,
             wind,
+            entranceWind,
             draft,
             decoded: [...probe.sounds.keys()].sort(),
         }
@@ -64,9 +73,10 @@ export async function verifyForcedSilentAmbience(context: AudioContext) {
     try {
         await probe.start()
         setAudioMuted(false)
+        probe.setMap(false, caveEntranceTerrain)
         probe.observe({ wooded: true })
         probe.advance(40_000)
-        probe.setUnderground(true)
+        probe.setMap(true)
         probe.observe({ portal: false, dungeonDraft: true })
         return { requests: probe.loadRequests, tracks: probe.gains.size }
     } finally {
@@ -149,10 +159,10 @@ function createProbe(context: AudioContext) {
         },
         async start() {
             await startEngine(run)
-            this.setUnderground(false)
+            this.setMap(false)
             audio.startWorldAmbience()
         },
-        setUnderground(underground: boolean) {
+        setMap(underground: boolean, ambientTerrain?: AmbientTerrain) {
             audio.setMap(
                 {
                     footsteps: {
@@ -163,6 +173,7 @@ function createProbe(context: AudioContext) {
                         surfaces: [],
                     },
                     buildings: [],
+                    ...(ambientTerrain && { ambientTerrain }),
                     ...(underground ? { dungeonLights: [] } : {}),
                 },
                 locationId
@@ -213,33 +224,6 @@ async function checkPortal(probe: AmbienceProbe) {
         closestVolume,
         canceledFade,
         expiredWithoutSnapshot: first.isStopped,
-    }
-}
-
-async function checkForest(probe: AmbienceProbe) {
-    const startsBeforeForest = probe.gains.size
-    const cues = () => Array.from(probe.gains.keys()).slice(startsBeforeForest)
-    probe.observe({ wooded: true, portal: false })
-    probe.advance(4_999)
-    const beforeDelay = cues().length
-    probe.advance(1)
-    const first = cues()[0]
-    if (!first) throw new Error('Forest cue did not start')
-    probe.advance(40_000)
-    const duringFirstCue = cues().length
-    await stepUntil(first.done, probe.run.clock)
-    probe.advance()
-    probe.advance(15_999)
-    const beforeCooldown = cues().length
-    probe.advance(1)
-    const afterCooldown = cues().length
-    probe.observe({ portal: false })
-    return {
-        beforeDelay,
-        duringFirstCue,
-        beforeCooldown,
-        afterCooldown,
-        stoppedOnLeavingForest: cues().every((track) => track.isStopped),
     }
 }
 

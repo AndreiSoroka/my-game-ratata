@@ -8,33 +8,23 @@ import { resolvePendingAttackHit } from './combat'
 import { takeProjectileInterruptions } from './combatInterruption'
 import type { CompanionService } from './companions'
 import type { CharacterController } from './controllers'
-import { recordMovementNoise, recordProjectileNoise } from './hearing'
-import { harvestHerbsWhileWalking } from './herbAutoHarvest'
-import { idleSideStep } from './idleNpcSpacing'
+import { recordProjectileNoise } from './hearing'
 import { advanceMagicChannel } from './magicAbilities'
 import { magicChannelFor } from './magicState'
-import { advanceCharacter } from './movement'
 import { observeNecromancerScene } from './necromancerTactics'
 import type { PartyService } from './parties'
 import { validatePrayerChannel } from './prayer'
 import { trackRoadPrayerRecovery } from './roadPrayerRecovery'
 import type { GameRoom } from './room'
+import { advanceWorldCharacter } from './roomCharacterMovement'
 import { advanceControllers } from './roomControllers'
 import { resourceOccupants } from './roomEconomy'
 import type { RoomLife } from './roomLife'
 import type { RoomSocket } from './roomMessaging'
 import { publishRoomSnapshots } from './roomSnapshotPublication'
 import { prepareRoomStopCorrections } from './roomStopCorrections'
-import {
-    characterMovementIntent,
-    sendTravelNotice,
-    stairMovementSteps,
-    travelRoomCharacter,
-} from './roomTravel'
 import { advanceSavvaTerritory, SAVVA_ID } from './savvaTerritory'
 import { slimeFeedingFor } from './slimeFeeding'
-import { advanceCharacterPoison } from './slimePoison'
-import { practiceStealthMovement } from './stealthPractice'
 import type { TheftService } from './theft'
 import type { WorldLocations } from './worldLocations'
 
@@ -162,83 +152,6 @@ function reconcileRoomConversations(
     )
 }
 
-function advanceWorldCharacter(
-    character: GameCharacter,
-    context: SimulationContext,
-    yielding: ReadonlySet<string>,
-    onEnergyRegen?: Parameters<typeof advanceCharacter>[0]['onEnergyRegen'],
-    onMotionResolved?: Parameters<
-        typeof advanceCharacter
-    >[0]['onMotionResolved']
-): void {
-    const { now, deltaMs, world, onEvents } = context
-    const poison = advanceCharacterPoison(character, now, deltaMs)
-    if (poison.length > 0) {
-        onEvents(poison)
-    }
-    const intent = characterMovementIntent(character, now, deltaMs)
-    const before = { ...character.position }
-    const navigation = world.get(character.locationId).navigation
-    const travelSteps = stairMovementSteps(navigation)
-    const idleDestination = yielding.has(character.id)
-        ? idleSideStep(
-              character,
-              context.room.charactersFor(character),
-              yielding,
-              navigation,
-              now
-          )
-        : undefined
-    const event = advanceCharacter({
-        character,
-        deltaMs,
-        now,
-        ...(idleDestination === undefined ? {} : { idleDestination }),
-        ...(onMotionResolved === undefined ? {} : { onMotionResolved }),
-        travelSteps,
-        navigation,
-        onEvents,
-        onOrdinaryWalk: (origin) =>
-            harvestHerbsWhileWalking(
-                context.room,
-                character,
-                navigation,
-                origin,
-                now
-            ),
-        ...(onEnergyRegen === undefined ? {} : { onEnergyRegen }),
-        onNoise: (noise) =>
-            recordMovementNoise(
-                context.room,
-                noise,
-                context.characters.values()
-            ),
-    })
-    if (event !== undefined) {
-        onEvents([event])
-    }
-    onEvents(
-        practiceStealthMovement(
-            character,
-            before,
-            context.characters.values(),
-            navigation,
-            now
-        )
-    )
-    const notice = travelRoomCharacter(
-        character,
-        intent,
-        world,
-        context.characters,
-        now,
-        travelSteps ?? before
-    )
-    if (notice !== undefined) {
-        sendTravelNotice(character, notice, context)
-    }
-}
-
 function resolveWorldCombatAndLife(context: SimulationContext): void {
     const { characters, life, room, now, onEvents } = context
     for (const character of characters.values()) {
@@ -271,6 +184,7 @@ function resolveWorldAttack(
         return
     }
     const location = world.get(character.locationId)
+    const { collapse } = location
     const targets = [...characters.values()].filter(
         (target) =>
             target.locationId === character.locationId &&
@@ -280,6 +194,20 @@ function resolveWorldAttack(
         actor: character,
         graves: context.life.graveRules,
         secrets: location.secrets,
+        hitFragileFloor:
+            collapse === undefined
+                ? undefined
+                : (geometry) => collapse.strike(character, geometry, context),
+        onShove:
+            collapse === undefined
+                ? undefined
+                : (target, movement) =>
+                      collapse.resolveMovement(
+                          target,
+                          movement,
+                          true,
+                          context
+                      ) ?? [],
         portals: world.portals,
         now,
         respawnDelayMsFor: resolveRespawnDelayMs,

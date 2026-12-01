@@ -2,13 +2,13 @@ import type { SoundTrack } from 'excalibur'
 
 import type { WorldAmbienceSounds } from './worldAmbienceSounds'
 
-const draftGain = 0.42
 const draftFadeMs = 400
 const snapshotGraceMs = 500
 
-/** One quiet hint driven by the latest private observation on the current floor. */
+/** One wind loop driven by the listener's most recent cave observation. */
 export class DungeonDraftAmbience {
     private audibleUntil: number | undefined
+    private gain = 0
     private track: SoundTrack | undefined
     private stopAt: number | undefined
     private startFailed = false
@@ -19,8 +19,9 @@ export class DungeonDraftAmbience {
         return this.audibleUntil !== undefined || this.track !== undefined
     }
 
-    public observe(audible: boolean, now: number): void {
-        this.audibleUntil = audible ? now + snapshotGraceMs : undefined
+    public observe(gain: number, now: number): void {
+        this.gain = gain
+        this.audibleUntil = gain > 0 ? now + snapshotGraceMs : undefined
     }
 
     public update(now: number): void {
@@ -35,7 +36,7 @@ export class DungeonDraftAmbience {
         if (this.track?.isStopped) this.track = undefined
         this.track ??= this.start()
         // Excalibur ramps the live track gain over the playing source.
-        if (this.track && this.track.volume !== draftGain) this.track.volume = draftGain
+        if (this.track && this.track.volume !== this.gain) this.track.volume = this.gain
     }
 
     public clear(): void {

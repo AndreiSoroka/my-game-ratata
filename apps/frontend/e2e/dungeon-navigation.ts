@@ -10,6 +10,7 @@ export interface Passage extends Vector2 {
 export interface DungeonMap {
     width: number
     tileheight: number
+    tilewidth: number
     layers: { name: string; objects?: Passage[]; data?: number[] }[]
 }
 
@@ -106,7 +107,7 @@ export async function openDungeonContainer(
         chestId
     )
     expect(result.status, result.reason).toBe('condition_met')
-    const chest = await currentDungeonContainer(page)
+    const chest = result.observation.chest
     assert(chest?.chestId === chestId, 'The requested container is open')
     return chest
 }

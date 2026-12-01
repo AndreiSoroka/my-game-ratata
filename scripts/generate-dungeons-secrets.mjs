@@ -32,6 +32,8 @@ export function createSecretLayerObjects(options) {
             : fixedSecret(grid, layout)
     if (secret === undefined) return []
     const { split, rooms } = secret
+    const mouths = [secret.entry]
+    if (secret.nested !== undefined) mouths.push(secret.nested.entry)
     const roomCount = rooms.length
     const base = { solid: grid.solid, floor, walls, surfaces }
     const newFloors = secret.opened.map((blocked, index) =>
@@ -41,7 +43,7 @@ export function createSecretLayerObjects(options) {
     )
     const unchangedWalls = options.wallGids(grid)
     const stageTiles = (solid) => {
-        const naturalWalls = options.wallGids({ ...grid, solid })
+        const naturalWalls = options.wallGids({ ...grid, solid }, mouths)
         return {
             solid,
             floor: newFloors.map((gid, index) => (solid[index] ? 0 : gid)),

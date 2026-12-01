@@ -57,7 +57,7 @@ export interface WorldSnapshot {
     portals?: PortalEndpointSnapshot[]
     /** Permanent openings on this floor, in the order they were revealed. */
     dungeonReveals?: DungeonRevealSnapshot[]
-    /** The local player hears a closed wall's draft. No source coordinates. */
+    /** The local player hears a dungeon draft. No source coordinates. */
     dungeonDraft?: boolean
     chest?: ChestContainerSnapshot | null
     party?: PartySnapshot

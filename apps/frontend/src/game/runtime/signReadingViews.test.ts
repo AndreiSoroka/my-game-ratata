@@ -76,7 +76,7 @@ describe('sign reading presentation lifetime', () => {
         expect(graphic.options.cache).toBe(true)
         expect(draws).toEqual([
             { kind: 'background', color: '#172318' },
-            { kind: 'text', color: '#fff0c5', text: sign.name },
+            { kind: 'text', color: 'rgba(255, 240, 197, 0.85)', text: sign.name },
         ])
         expect(context.strokeText).not.toHaveBeenCalled()
 
@@ -86,7 +86,11 @@ describe('sign reading presentation lifetime', () => {
         expect(label.graphics.use).toHaveBeenCalledTimes(2)
         const englishGraphic = label.graphics.use.mock.calls[1]![0] as typeof graphic
         englishGraphic.options.draw(context as unknown as CanvasRenderingContext2D)
-        expect(draws.at(-1)).toEqual({ kind: 'text', color: '#fff0c5', text: 'Seekers’ Guild' })
+        expect(draws.at(-1)).toEqual({
+            kind: 'text',
+            color: 'rgba(255, 240, 197, 0.85)',
+            text: 'Seekers’ Guild',
+        })
     })
     it('shows only a nearby name and removes it as soon as the player leaves or disappears', () => {
         const { views, label, sign, player } = setup()

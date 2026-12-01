@@ -3,6 +3,11 @@ import type {
     DungeonDefinition,
     DungeonFloorDefinition,
 } from './generate-dungeons.mjs'
+import type { DebugDungeonCollapseFixture } from './generate-dungeon-collapses.mjs'
+
+export const debugDungeonCollapses: Readonly<
+    Record<string, DebugDungeonCollapseFixture>
+>
 
 export function debugDungeonDefinitions(
     surfaceLocationId: string

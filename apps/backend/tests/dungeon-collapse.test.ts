@@ -1,0 +1,309 @@
+import assert from 'node:assert/strict'
+
+import {
+    CENTER_LOCATION_ID,
+    type CharacterArchetype,
+    type ServerMessage,
+    type Vector2,
+} from '@my-game-ratata/contracts'
+import { afterEach, expect, it, vi } from 'vitest'
+
+import { GameCharacter } from '../src/game/character'
+import { attemptAttack, resolvePendingAttackHit } from '../src/game/combat'
+import { resolveFatZombieMeleeHit } from '../src/game/combatHitDisplacement'
+import { createItemInstance } from '../src/game/inventory'
+import { GameRoom } from '../src/game/room'
+import { resolveRouteDestination } from '../src/game/routeDestination'
+import { WorldLocations } from '../src/game/worldLocations'
+import { WorldMaps } from '../src/game/worldMaps'
+import { joinChestRoom } from './chestTestHelpers'
+
+const now = 10_000
+const deep = 'dungeon-debug-deep'
+const deepest = 'dungeon-debug-deepest'
+
+function fallSounds(messages: readonly ServerMessage[]) {
+    return messages.flatMap((message) =>
+        message.type === 'event' && message.event.kind === 'dungeon_fall'
+            ? [message.event]
+            : []
+    )
+}
+
+afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+})
+
+function fixture(floor = deep) {
+    const maps = new WorldMaps({ profile: 'debug', seed: 'dungeon-collapse' })
+    const world = new WorldLocations(
+        maps.navigation(CENTER_LOCATION_ID),
+        undefined,
+        maps
+    )
+    const { collapse: authoredCollapse, navigation } = world.get(floor)
+    assert(authoredCollapse !== undefined)
+    const collapse = authoredCollapse
+    const { position, destination, destinationLocationId } = collapse.definition
+    const approach = {
+        x: position.x,
+        y: position.y + navigation.grid.tileHeight,
+    }
+    const characters = new Map<string, GameCharacter>()
+    function create(
+        archetype: CharacterArchetype,
+        id = String(characters.size),
+        spawnPosition = approach
+    ) {
+        const actor = new GameCharacter({
+            archetype,
+            controllerKind:
+                archetype === 'human' ? 'network_player' : 'scripted',
+            id,
+            nickname: id,
+            spawnPosition,
+            locationId: floor,
+        })
+        characters.set(id, actor)
+        return actor
+    }
+    function cross(actor: GameCharacter) {
+        const from = { ...actor.position }
+        const to = { x: position.x, y: position.y - 10 }
+        actor.position = { ...to }
+        return collapse.resolveMovement(actor, [{ from, to }], false, {
+            world,
+            characters,
+            now,
+        })
+    }
+    function attackContext(actor: GameCharacter, timestamp = now) {
+        return {
+            actor,
+            now: timestamp,
+            navigation,
+            targets: [],
+            respawnDelayMsFor: () => 5000,
+            tileSize: navigation.grid.tileWidth,
+            hitFragileFloor: (
+                geometry: Parameters<typeof collapse.strike>[1]
+            ) =>
+                collapse.strike(actor, geometry, {
+                    world,
+                    characters,
+                    now: timestamp,
+                }),
+        }
+    }
+    return {
+        maps,
+        world,
+        navigation,
+        collapse,
+        position,
+        destination,
+        destinationLocationId,
+        approach,
+        characters,
+        create,
+        cross,
+        attackContext,
+    }
+}
+
+it('uses the weight threshold before collapse and transfers each occupant only once', () => {
+    const high = fixture(deepest)
+    expect(high.collapse.definition.minimumWeightKg).toBe(70)
+    const skeleton = high.create('skeleton')
+    const slime = high.create('slime')
+    expect(high.cross(skeleton)).toBeUndefined()
+    expect(high.cross(slime)).toBeUndefined()
+    expect(high.collapse.reveal).toBeUndefined()
+    expect(skeleton.locationId).toBe(deepest)
+    slime.position = { ...high.position }
+
+    const human = high.create('human')
+    const before = human.hp
+    const events = high.cross(human)
+    expect(events?.filter(({ kind }) => kind === 'damage')).toMatchObject([
+        { targetId: human.id, damageKind: 'physical', amount: 30 },
+        { targetId: slime.id, damageKind: 'physical', amount: 18 },
+    ])
+    expect(human.hp).toBe(before - 30)
+    expect(human.position).toEqual(high.destination)
+    expect(slime.locationId).toBe(high.destinationLocationId)
+    expect(skeleton.locationId).toBe(deepest)
+    expect(high.collapse.reveal).toMatchObject({
+        id: high.collapse.definition.id,
+    })
+
+    const low = fixture()
+    expect(low.collapse.definition.minimumWeightKg).toBe(60)
+    const lightSkeleton = low.create('skeleton')
+    lightSkeleton.hp = 25
+    low.cross(lightSkeleton)
+    expect(lightSkeleton).toMatchObject({
+        locationId: low.destinationLocationId,
+        alive: false,
+        hp: 0,
+    })
+    expect(lightSkeleton.position).toEqual(low.destination)
+})
+
+it('opens the cell directly ahead only on an ordinary validated targetless hit', () => {
+    const f = fixture()
+    const actor = f.create('human')
+    const slime = f.create('slime', 'Kaplya', f.position)
+    actor.facing = 'right'
+    expect(attemptAttack(f.attackContext(actor))[0]?.kind).toBe('attack')
+    expect(
+        resolvePendingAttackHit(f.attackContext(actor, now + 600))
+    ).toMatchObject([{ kind: 'miss' }])
+    expect(f.collapse.reveal).toBeUndefined()
+
+    actor.facing = 'up'
+    const attackAt = now + 2000
+    expect(attemptAttack(f.attackContext(actor, attackAt))[0]?.kind).toBe(
+        'attack'
+    )
+    assert(actor.pendingAttack !== undefined)
+    const { hitAt } = actor.pendingAttack
+    expect(resolvePendingAttackHit(f.attackContext(actor, hitAt - 1))).toEqual(
+        []
+    )
+    expect(f.collapse.reveal).toBeUndefined()
+    const events = resolvePendingAttackHit(f.attackContext(actor, hitAt))
+    expect(events.filter(({ kind }) => kind === 'damage')).toMatchObject([
+        { kind: 'damage', amount: 18, targetId: slime.id },
+    ])
+    expect(
+        events.filter(
+            ({ kind, actorId }) =>
+                kind === 'dungeon_fall' && actorId === undefined
+        )
+    ).toHaveLength(1)
+    expect(actor.position).toEqual(f.approach)
+    const receipt = f.collapse.reveal
+    expect(receipt).toBeDefined()
+    expect(resolvePendingAttackHit(f.attackContext(actor, hitAt + 1))).toEqual(
+        []
+    )
+    expect(f.collapse.reveal).toBe(receipt)
+})
+
+it('applies armor to voluntary falls and treats a real shove across the hole as forced', () => {
+    const f = fixture()
+    f.cross(f.create('human'))
+    const volunteer = f.create('human')
+    volunteer.equipment.body = createItemInstance('chainmail')
+    const before = volunteer.hp
+    const voluntaryEvents = f.cross(volunteer)
+    expect(
+        voluntaryEvents?.filter(({ kind }) => kind === 'damage')
+    ).toMatchObject([{ kind: 'damage', damageKind: 'physical', amount: 16 }])
+    expect(volunteer.hp).toBe(before - 16)
+
+    const target = f.create('human', 'shoved', {
+        x: f.position.x,
+        y: f.position.y + 10,
+    })
+    const zombie = f.create('fat_zombie', 'zombie', {
+        x: f.position.x,
+        y: f.position.y + 22,
+    })
+    zombie.facing = 'up'
+    expect(attemptAttack(f.attackContext(zombie))[0]?.kind).toBe('attack')
+    assert(zombie.pendingAttack !== undefined)
+    const events = resolveFatZombieMeleeHit(
+        {
+            ...f.attackContext(zombie),
+            onShove: (actor, movement) =>
+                f.collapse.resolveMovement(actor, movement, true, {
+                    world: f.world,
+                    characters: f.characters,
+                    now,
+                }) ?? [],
+        },
+        zombie.pendingAttack,
+        target
+    )
+    expect(events.filter(({ kind }) => kind === 'damage')).toMatchObject([
+        { kind: 'damage', damageKind: 'physical', amount: 30 },
+    ])
+    expect(target.position).toEqual(f.destination)
+    expect(target.locationId).toBe(f.destinationLocationId)
+})
+
+it('routes around an open pit and still accepts a click directly into it', () => {
+    const f = fixture()
+    const across: Vector2 = { x: f.position.x, y: f.position.y - 16 }
+    f.cross(f.create('human'))
+    const route = resolveRouteDestination(f.approach, across, f.navigation)
+    expect(route?.destination).toEqual(across)
+    expect(route?.path).not.toContainEqual(f.position)
+    expect(
+        resolveRouteDestination(f.approach, f.position, f.navigation)?.path
+    ).toEqual([f.position])
+})
+
+it('keeps the warning private and plays the fall for the victim and nearby listeners', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(now)
+    vi.stubGlobal('Bun', { env: {} })
+    const { maps, position, destinationLocationId, collapse } = fixture()
+    const room = new GameRoom(maps.navigation(CENTER_LOCATION_ID), {
+        worldMaps: maps,
+    })
+    try {
+        const { actor, sent } = joinChestRoom(room, 'Falling listener')
+        const nearby = joinChestRoom(room, 'Nearby listener')
+        const distant = joinChestRoom(room, 'Distant listener')
+        const lower = joinChestRoom(room, 'Other floor listener')
+        nearby.actor.locationId = deep
+        nearby.actor.position = { x: position.x + 24, y: position.y }
+        distant.actor.locationId = deep
+        distant.actor.position = { x: position.x + 96, y: position.y }
+        lower.actor.locationId = destinationLocationId
+        lower.actor.position = { ...collapse.definition.destination }
+        actor.locationId = deep
+        actor.position = { x: position.x, y: position.y + 38 }
+        actor.hp = 25
+        const tick = room.gameplayNow()
+        expect(room.snapshot(tick, deep, actor.id)).toMatchObject({
+            dungeonDraft: true,
+        })
+        expect(room.snapshot(tick, deep).dungeonDraft).toBeUndefined()
+        expect(room.snapshot(tick, deep).dungeonReveals).toBeUndefined()
+        actor.setMoveInput({ x: 0, y: -1 })
+        room.start()
+        vi.advanceTimersByTime(600)
+        expect(actor.locationId).toBe(destinationLocationId)
+        expect(actor.alive).toBe(false)
+        expect(fallSounds(sent)).toMatchObject([
+            {
+                actorId: actor.id,
+                audioCue: {
+                    effect: 'dungeonFall',
+                    locationId: destinationLocationId,
+                },
+            },
+        ])
+        expect(fallSounds(nearby.sent)).toMatchObject([
+            {
+                locationId: deep,
+                audioCue: { effect: 'dungeonFall', locationId: deep, position },
+            },
+        ])
+        expect(fallSounds(distant.sent)).toEqual([])
+        expect(fallSounds(lower.sent)).toEqual([])
+        const reveals = room.snapshot(room.gameplayNow(), deep).dungeonReveals
+        expect(reveals).toMatchObject([{ id: collapse.definition.id }])
+        expect(
+            room.snapshot(room.gameplayNow(), destinationLocationId, actor.id)
+                .dungeonReveals
+        ).toBeUndefined()
+    } finally {
+        room.stop()
+    }
+})

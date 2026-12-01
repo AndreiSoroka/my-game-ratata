@@ -42,6 +42,7 @@ export interface CharacterConfig {
     hpRegenIdlePerSec: number
     hpRegenMovePerSec: number
     moveSpeed: number
+    weightKg: number
     resources: CharacterResourceStats
 }
 
@@ -68,6 +69,7 @@ export const CHARACTER_CONFIG: Record<CharacterArchetype, CharacterConfig> = {
         hpRegenIdlePerSec: 0.8,
         hpRegenMovePerSec: 0.35,
         moveSpeed: 90,
+        weightKg: 75,
         resources: {
             attackEnergyCost: HUMAN_MELEE_RULES.energy,
             attackManaCost: 0,
@@ -101,6 +103,7 @@ export const CHARACTER_CONFIG: Record<CharacterArchetype, CharacterConfig> = {
         hpRegenIdlePerSec: 0.45,
         hpRegenMovePerSec: 0.18,
         moveSpeed: 82,
+        weightKg: 65,
         resources: {
             attackEnergyCost: 12,
             attackManaCost: 0,
@@ -134,6 +137,7 @@ export const CHARACTER_CONFIG: Record<CharacterArchetype, CharacterConfig> = {
         hpRegenIdlePerSec: 0.35,
         hpRegenMovePerSec: 0.15,
         moveSpeed: 58,
+        weightKg: 140,
         resources: {
             attackEnergyCost: 10,
             attackManaCost: 0,
@@ -167,6 +171,7 @@ export const CHARACTER_CONFIG: Record<CharacterArchetype, CharacterConfig> = {
         hpRegenIdlePerSec: 0.45,
         hpRegenMovePerSec: 0.18,
         moveSpeed: 82,
+        weightKg: 15,
         resources: {
             attackEnergyCost: 12,
             attackManaCost: 0,

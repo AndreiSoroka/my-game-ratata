@@ -85,7 +85,7 @@ remain in their windows. Gold and item condition are shown in the inventory.
 
 ## Dungeons
 
-Walk through a stone tower's open doorway to reach the first floor. The short
+Follow the wind to a stone tower and walk through its open doorway to reach the first floor. The short
 staircase in the brick arch leads back to that tower. Walk onto the stone stairs
 to move between floors.
 Each dungeon has one to five floors, with a separate room count and layout on
@@ -94,11 +94,19 @@ with up to two medium dungeons. Rooms range from 3×3 to 30×30 tiles and connec
 via corridors.
 
 Some floors hide extra rooms behind ordinary-looking masonry. Listen for a
-quiet draft as you walk nearby or stand right against the wall. Melee strikes,
+draft within two tiles as you walk along the wall or stop nearby. Melee strikes,
 arrows and damaging spells can open a passage. A secret room may hide another
 wall. Two skeletons guard a shared chest in the last room. Opened passages,
 remaining loot and permanent defeats persist for the world session, including
 when you leave a floor or refresh the browser.
+
+Some rooms have a concealed weak tile with a draft. A heavy enough creature
+breaks the tile by stepping onto it. An untargeted melee strike can also break
+the tile directly ahead. The pit stays open for the world session and drops
+creatures onto the corresponding spot one floor down. An unexpected or forced
+fall deals 30 base physical damage. Stepping into an open pit deals 20. Physical
+protection applies to both. The debug dungeons with two or three floors have
+signs next to the weak tiles.
 
 Fat zombies can appear in spacious rooms from the second floor onward.
 They have ten times a dungeon skeleton's health and their slow melee hit

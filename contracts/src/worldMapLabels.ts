@@ -86,6 +86,18 @@ export const worldMapLabels = {
         'Floors: 3. There is a secret passage on the final floor.',
     ],
     'debugSecret.name': ['Тут скрытый проход', 'Secret Passage Here'],
+    'debugCollapse.name': [
+        'Осторожно, непрочный пол',
+        'Warning: Fragile Floor',
+    ],
+    'debugCollapse60.text': [
+        'Восточная клетка проваливается под весом от 60 кг. Пол можно проломить ударом без оружия или ударом по воздуху.',
+        'The tile immediately east collapses under 60 kg or more. Break it with an unarmed hit or a strike into empty space.',
+    ],
+    'debugCollapse70.text': [
+        'Восточная клетка проваливается под весом от 70 кг. Пол можно проломить ударом без оружия или ударом по воздуху.',
+        'The tile immediately east collapses under 70 kg or more. Break it with an unarmed hit or a strike into empty space.',
+    ],
 } as const satisfies Record<string, MapTextPair>
 
 export type WorldMapLabel = keyof typeof worldMapLabels

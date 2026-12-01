@@ -3,6 +3,7 @@ import type { Vector2 } from '@my-game-ratata/contracts'
 import { findTowPath } from './doorNavigation'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
+import { isOpenDungeonHole } from './pathfinding'
 import {
     isInsideDungeonPassage,
     outsideUnchosenPassages,
@@ -108,6 +109,7 @@ export function nearbyDestinations(
                 ((candidate.y - point.y) / tileHeight) ** 2
             if (
                 !navigation.isPathBlocked(candidate, throughUnlockedDoors) &&
+                !isOpenDungeonHole(navigation.grid, candidateTile) &&
                 cellsSquared <= radius ** 2
             ) {
                 candidates.push(candidate)

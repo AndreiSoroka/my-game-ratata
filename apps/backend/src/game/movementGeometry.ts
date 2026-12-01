@@ -241,9 +241,7 @@ function resolveLeg(
     result.traveled += traveled
     if (traveled > 0) {
         result.facing = { x: position.x - before.x, y: position.y - before.y }
-        if (!result.forced && context.idleDestination === undefined) {
-            context.travelSteps?.push({ from: before, to: position })
-        }
+        recordMovementLeg(context, before, position, result.forced)
     }
     if (desired.x !== actual.x || desired.y !== actual.y) {
         result.clipping = { desired, actual }
@@ -251,6 +249,22 @@ function resolveLeg(
     }
     if (desired === before && next !== before) {
         result.halted = true
+    }
+}
+
+function recordMovementLeg(
+    context: MovementContext,
+    from: Vector2,
+    to: Vector2,
+    forced: boolean
+): void {
+    const yielding = context.idleDestination !== undefined
+    context.onFallMovement?.(
+        { from, to },
+        yielding || (forced && context.character.combat.lunge === undefined)
+    )
+    if (!forced && !yielding) {
+        context.travelSteps?.push({ from, to })
     }
 }
 

@@ -320,23 +320,22 @@ it('слышен только у ближайшей нераскрытой ст�
     const inner = { ...secretWall('inner', 8), reward }
     const { navigation, secrets } = wallFixture('vanguard', [outer, inner])
 
-    expect(secrets.draftAt({ x: 115, y: 104 }, true)).toBe(true)
-    expect(secrets.draftAt({ x: 104, y: 84 }, true)).toBe(false)
-    expect(secrets.draftAt(outer.position, true)).toBe(false)
-    expect(secrets.draftAt({ x: 104, y: 103 }, false)).toBe(false)
-    expect(secrets.draftAt({ x: 104, y: 104 }, false)).toBe(true)
-    expect(secrets.draftAt({ x: 111, y: 104 }, false)).toBe(true)
-    expect(secrets.draftAt({ x: 112, y: 120 }, false)).toBe(true)
+    expect(secrets.draftAt({ x: 104, y: 80 })).toBe(true)
+    expect(secrets.draftAt({ x: 104, y: 79 })).toBe(false)
+    expect(secrets.draftAt({ x: 122, y: 84 })).toBe(true)
+    expect(secrets.draftAt({ x: 132, y: 84 })).toBe(false)
+    expect(secrets.draftAt(outer.position)).toBe(false)
+    expect(secrets.draftAt({ x: 112, y: 120 })).toBe(true)
     navigation.grid.solid[6 * 32 + 6] = true
-    expect(secrets.draftAt({ x: 104, y: 94 }, true)).toBe(false)
+    expect(secrets.draftAt({ x: 104, y: 94 })).toBe(false)
 
     secrets.damage(outer.id, 1)
-    expect(secrets.draftAt({ x: 104, y: 120 }, false)).toBe(true)
+    expect(secrets.draftAt({ x: 104, y: 120 })).toBe(true)
     secrets.damage(inner.id, 1)
-    expect(secrets.draftAt({ x: 104, y: 120 }, false)).toBe(false)
+    expect(secrets.draftAt({ x: 104, y: 120 })).toBe(false)
 })
 
-it('передаёт сквозняк идущему рядом или стоящему вплотную игроку', () => {
+it('передаёт сквозняк только слушателю в пределах двух клеток от грани', () => {
     vi.stubGlobal('Bun', { env: {} })
     const maps = new WorldMaps({ seed: 'dungeon-832' })
     const room = new GameRoom(maps.navigation('map-2-2'), { worldMaps: maps })
@@ -348,10 +347,10 @@ it('передаёт сквозняк идущему рядом или стоя�
         }
         const { actor } = joinChestRoom(room, 'Draft walker')
         const { actor: other } = joinChestRoom(room, 'Draft observer')
-        for (const player of [actor, other]) {
-            player.locationId = floor
-            player.position = { x: wall.x, y: wall.y + 22 }
-        }
+        actor.locationId = floor
+        actor.position = { x: wall.x, y: wall.y + 22 }
+        other.locationId = floor
+        other.position = { x: wall.x, y: wall.y + 41 }
         const now = room.gameplayNow()
         actor.velocity = { x: 1, y: 0 }
         const snapshot = room.snapshot(now, floor, actor.id)
@@ -365,8 +364,6 @@ it('передаёт сквозняк идущему рядом или стоя�
         expect(room.snapshot(now, floor, actor.id).dungeonDraft).toBeUndefined()
         actor.movement.dashUntil = 0
         actor.velocity = { x: 0, y: 0 }
-        expect(room.snapshot(now, floor, actor.id).dungeonDraft).toBeUndefined()
-        actor.position = { x: wall.x, y: wall.y + 16 }
         expect(room.snapshot(now, floor, actor.id).dungeonDraft).toBe(true)
         actor.connected = false
         expect(room.snapshot(now, floor, actor.id).dungeonDraft).toBeUndefined()

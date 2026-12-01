@@ -21,6 +21,7 @@ const receiptLimit = 128
 
 export class WorldEventAudio {
     private readonly voices = new SoundVoices(12)
+    private readonly fallVoices = new SoundVoices(2)
     private readonly receipts = new Set<string>()
     private epoch: string | undefined
     private playerId: string | undefined
@@ -47,20 +48,32 @@ export class WorldEventAudio {
         }
     }
 
+    public playOwnFall(actorId: string, cue: WorldAudioCue | undefined): void {
+        if (actorId !== this.playerId || cue?.effect !== 'dungeonFall' || !this.recordCue(cue.id))
+            return
+        this.fallVoices.play(this.sounds.get(cue.effect), { volume: 1 })
+    }
+
     private playCue(cue: WorldAudioCue, locationId: string, listener: Vector2): void {
-        if (cue.locationId !== locationId || this.receipts.has(cue.id)) return
+        if (cue.locationId !== locationId) return
         const radius = WORLD_SOUND_RADII[cue.effect]
         const distance = Math.hypot(listener.x - cue.position.x, listener.y - cue.position.y)
-        if (!Number.isFinite(distance) || !(radius > 0)) return
-        this.receipts.add(cue.id)
-        if (this.receipts.size > receiptLimit) {
-            this.receipts.delete(this.receipts.values().next().value!)
-        }
+        if (!Number.isFinite(distance) || !(radius > 0) || !this.recordCue(cue.id)) return
         const volume = footstepGain(distance, radius) * (cue.obstructed ? 0.5 : 1)
         if (volume > 0) this.voices.play(this.sounds.get(cue.effect), { volume })
     }
 
-    public stop(): void {
+    private recordCue(id: string): boolean {
+        if (this.receipts.has(id)) return false
+        this.receipts.add(id)
+        if (this.receipts.size > receiptLimit) {
+            this.receipts.delete(this.receipts.values().next().value!)
+        }
+        return true
+    }
+
+    public stop(keepFallSound = false): void {
         this.voices.stop()
+        if (!keepFallSound) this.fallVoices.stop()
     }
 }

@@ -33,6 +33,15 @@ function isBlocked(grid: MapGrid, tile: TileCoordinate): boolean {
     return grid.solid[tile.y * grid.width + tile.x] === true
 }
 
+export function isOpenDungeonHole(
+    grid: MapGrid,
+    { x, y }: TileCoordinate
+): boolean {
+    return (
+        x >= 0 && x < grid.width && grid.openDungeonHole === y * grid.width + x
+    )
+}
+
 function unwindPath(node: PathNode): TileCoordinate[] {
     const path: TileCoordinate[] = []
     let current: PathNode | undefined = node
@@ -51,8 +60,12 @@ export function findPath(
     end: TileCoordinate,
     canVisit?: (tile: TileCoordinate) => boolean
 ): TileCoordinate[] {
+    const bypassHole =
+        grid.openDungeonHole !== undefined && !isOpenDungeonHole(grid, end)
     const blocked = (tile: TileCoordinate) =>
-        isBlocked(grid, tile) || canVisit?.(tile) === false
+        isBlocked(grid, tile) ||
+        (bypassHole && isOpenDungeonHole(grid, tile)) ||
+        canVisit?.(tile) === false
     if (blocked(end)) {
         return []
     }

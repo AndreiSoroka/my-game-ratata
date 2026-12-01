@@ -10,18 +10,18 @@ export interface DungeonWallTrim {
     height: number
 }
 
+const northCap: DungeonWallTrim = {
+    floorOffset: { x: 0, y: 2 },
+    left: 0,
+    top: 12,
+    width: 16,
+    height: 4,
+}
+
 export function readDungeonWallTrim(tilesets: readonly TiledTilesetRef[]) {
     const trim = new Map<number, DungeonWallTrim>()
     const stone = tilesets.find(({ source }) => source === 'tilesets/0x72Dungeon/dungeon.json')
-    if (stone) {
-        trim.set(stone.firstgid + 2, {
-            floorOffset: { x: 0, y: 2 },
-            left: 0,
-            top: 12,
-            width: 16,
-            height: 4,
-        })
-    }
+    if (stone) trim.set(stone.firstgid + 2, northCap)
     const corners = tilesets.find(
         ({ source }) => source === 'tilesets/Novogorod/dungeon-wall-corners.json'
     )
@@ -37,6 +37,8 @@ export function readDungeonWallTrim(tilesets: readonly TiledTilesetRef[]) {
                 })
             }
         }
+        trim.set(corners.firstgid + 6, northCap)
+        trim.set(corners.firstgid + 7, northCap)
     }
     return trim
 }

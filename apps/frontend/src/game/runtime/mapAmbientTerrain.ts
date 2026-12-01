@@ -1,5 +1,7 @@
 import type { Vector2 } from '@my-game-ratata/contracts'
 
+import type { TiledLandmark } from './mapLandmarks'
+
 interface MapRectangle extends Vector2 {
     width: number
     height: number
@@ -10,16 +12,18 @@ export interface AmbientTerrain {
     height: number
     water: Uint8Array
     fortifications: MapRectangle[]
+    caveEntrances?: Vector2[]
 }
 
 interface AmbientTerrainSource {
     width: number
     height: number
+    properties?: { name: string; value: unknown }[]
     layers: {
         name: string
         type: string
         data?: number[]
-        objects?: (Vector2 & { type?: string; width?: number; height?: number })[]
+        objects?: Omit<TiledLandmark, 'name'>[]
     }[]
 }
 
@@ -51,6 +55,7 @@ export function readAmbientTerrain(
         width,
         height,
         water: readWaterCells(cells, width * height, waterTileset),
+        caveEntrances: readCaveEntrances(map),
         fortifications: (fortifications ?? []).flatMap((object) => {
             const { x, y, width, height } = object
             if (object.type !== 'wall' && object.type !== 'gate') return []
@@ -59,6 +64,24 @@ export function readAmbientTerrain(
             return [{ x, y, width, height }]
         }),
     }
+}
+
+function readCaveEntrances(map: AmbientTerrainSource): Vector2[] {
+    if (map.properties?.some(({ name, value }) => name === 'dungeon' && value === true)) return []
+    const passages = map.layers.find(
+        ({ type, name }) => type === 'objectgroup' && name === 'Dungeon passages'
+    )?.objects
+    return (passages ?? []).flatMap(({ type, point, x, y, properties }) => {
+        if (
+            type !== 'dungeon_passage' ||
+            point !== true ||
+            !Number.isFinite(x) ||
+            !Number.isFinite(y) ||
+            !properties?.some(({ name, value }) => name === 'direction' && value === 'down')
+        )
+            return []
+        return [{ x, y }]
+    })
 }
 
 function readWaterCells(

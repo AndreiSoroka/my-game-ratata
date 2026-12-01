@@ -42,6 +42,9 @@ export function observeCombatEvent(
     if (projected !== undefined) {
         const cue = projectWorldSound(event, view)
         if (cue === undefined) {
+            if (event.kind === 'dungeon_fall') {
+                return undefined
+            }
             delete projected.audioCue
         } else {
             projected.audioCue = cue

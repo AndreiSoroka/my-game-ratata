@@ -37,12 +37,24 @@ export async function verifyAudio(context: AudioContext) {
     const chest = resources.sounds.get('chestOpen')
     const bell = resources.sounds.get('bell')
     const knock = resources.sounds.get('doorKnock')
+    const fall = resources.sounds.get('dungeonFall')
     if (!menuOpen || !bookClose || !slotSelect || !equipment)
         throw new Error('Interface sample is missing')
-    if (!chest || !bell || !knock) throw new Error('World sample is missing')
+    if (!chest || !bell || !knock || !fall) throw new Error('World sample is missing')
     const music = new Sound(musicCatalog.adventureBegins.src)
     const loader = new DefaultLoader({
-        loadables: [sample, menuOpen, bookClose, slotSelect, equipment, chest, bell, knock, music],
+        loadables: [
+            sample,
+            menuOpen,
+            bookClose,
+            slotSelect,
+            equipment,
+            chest,
+            bell,
+            knock,
+            fall,
+            music,
+        ],
     })
     let audioBeforeLoad: AudioContextState | undefined
     loader.on('beforeload', () => {
@@ -60,7 +72,7 @@ export async function verifyAudio(context: AudioContext) {
         gameAudio.setMap(map, CENTER_LOCATION_ID)
         gameAudio.observeWorld(world, listener.id, () => false)
         const worldSounds = checkWorldSounds(gameAudio, chest, bell, knock)
-        gameAudio.setMap(map, CENTER_LOCATION_ID)
+        const fallSound = checkFallSound(gameAudio, fall)
         gameAudio.observeWorld(world, listener.id, () => false)
         gameAudio.playMusic()
         await waitForEngine(run, () => bank.isReady('adventureBegins'))
@@ -81,6 +93,7 @@ export async function verifyAudio(context: AudioContext) {
                 )
             ),
             worldSounds,
+            fallSound,
             footsteps: await checkFootsteps(sample),
             music: checkMusic(gameAudio, music),
         }
@@ -152,6 +165,47 @@ function checkWorldSounds(audio: GameAudio, chest: Sound, bell: Sound, knock: So
         afterTravel: chest.playingCount(),
         bellDuration: bell.data.duration,
         knockDuration: knock.data.duration,
+    }
+}
+
+function checkFallSound(audio: GameAudio, sound: Sound) {
+    audio.observeWorld(
+        { ...world, location: { id: WESTERN_RUINS_LOCATION_ID } as WorldLocation },
+        listener.id
+    )
+    const nearby = {
+        kind: 'dungeon_fall',
+        audioCue: {
+            id: 'public-fall',
+            effect: 'dungeonFall',
+            locationId: WESTERN_RUINS_LOCATION_ID,
+            position: {
+                x: listener.position.x + WORLD_SOUND_RADII.dungeonFall / 2,
+                y: listener.position.y,
+            },
+        },
+    } as const
+    audio.playEventSound(nearby, world.serverTime)
+    const observer = sound.instances.find(({ isPlaying }) => isPlaying)
+    audio.suspendWorld()
+    const ownFall = {
+        ...nearby,
+        actorId: listener.id,
+        audioCue: { ...nearby.audioCue, id: 'own-fall', locationId: CENTER_LOCATION_ID },
+    }
+    audio.playEventSound(ownFall)
+    const owner = sound.instances.find(({ isPlaying }) => isPlaying)
+    audio.setMap(map, CENTER_LOCATION_ID)
+    audio.playEventSound(ownFall, world.serverTime)
+    const afterTravel = sound.playingCount()
+    audio.invalidateWorld()
+    return {
+        path: sound.path,
+        duration: sound.data.duration,
+        observerVolume: observer?.volume,
+        ownerVolume: owner?.volume,
+        afterTravel,
+        afterInvalidation: sound.playingCount(),
     }
 }
 

@@ -247,7 +247,7 @@ export class RatataGame {
     private invalidateAudioSnapshot(motion?: 'resetMotion' | 'holdMotion'): void {
         if (motion) this.view?.sceneActors[motion]()
         this.audioSnapshotValid = false
-        this.view?.audio.invalidateWorld(motion === undefined)
+        this.view?.audio.invalidateWorld(motion === undefined ? 'death' : undefined)
     }
 
     public readonly retryMap = (): void => this.world.retryMap()
