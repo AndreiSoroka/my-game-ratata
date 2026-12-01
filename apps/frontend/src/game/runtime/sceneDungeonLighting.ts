@@ -225,7 +225,7 @@ export class SceneDungeonLighting {
             context.globalCompositeOperation = 'destination-out'
             revealLight(
                 context,
-                { ...observer, radius: masonryReflectionRadius, strength: 0.18 },
+                { ...observer, radius: masonryReflectionRadius, strength: 0.8 },
                 wallEdge
             )
         }

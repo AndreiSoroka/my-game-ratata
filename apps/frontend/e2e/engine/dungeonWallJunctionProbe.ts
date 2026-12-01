@@ -100,8 +100,9 @@ async function captureShadowWallEdge(run: TestEngine) {
         Math.max(...[788, 792, 796, 797].map((y) => colorAt(x, y)[0]!))
     return {
         imageUrl,
-        edge: [508, 509, 510, 511].map(columnPeak),
-        adjacentBrick: [504, 505, 506, 507].map(columnPeak),
+        edge: [507, 508, 509, 510, 511].map(columnPeak),
+        edgeMortar: [787, 791, 795, 799].map((y) => colorAt(510, y)[0]!),
+        adjacentBrick: [503, 504, 505, 506].map(columnPeak),
         visibleRail: colorAt(509, 767)[0]!,
         shadowedFloor: colorAt(465, 809)[0]!,
     }

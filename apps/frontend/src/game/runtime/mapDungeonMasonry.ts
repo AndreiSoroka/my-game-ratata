@@ -128,20 +128,18 @@ export function dungeonWallEdgeArea(
     view: DungeonOcclusion
 ): Path2D | undefined {
     const { dungeonMasonry: masonry, tileWidth, tileHeight } = map
-    const edgeWidth = masonry?.overhang?.height
-    if (!masonry || !edgeWidth) return
+    const capHeight = masonry?.overhang?.height
+    if (!masonry || !capHeight) return
 
     let path: Path2D | undefined
     for (const face of view.walls.values()) {
-        if (!face.vertical || face.height !== edgeWidth) continue
-        const top = face.y + edgeWidth
+        if (!face.vertical || face.height !== capHeight) continue
+        const top = face.y + capHeight
         const column = Math.floor(face.x / tileWidth)
         const cell = (top / tileHeight) * map.width + column
         if (masonry.furnishings?.[cell]) continue
-        const wallLeft = column * tileWidth
-        const left = face.x === wallLeft ? wallLeft : wallLeft + tileWidth - edgeWidth
         path ??= new Path2D()
-        path.rect(left, top, edgeWidth, tileHeight)
+        path.rect(face.x, top, face.width, tileHeight)
     }
     return path
 }

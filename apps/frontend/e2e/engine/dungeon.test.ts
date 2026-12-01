@@ -217,8 +217,14 @@ test('joins the exit rail and reveals just the narrow strip below the visible wa
     expect
         .soft(Math.min(...wallRaw.adjacentBrick), 'bare bricks beside the edge')
         .toBeGreaterThan(65)
-    expect.soft(Math.min(...wallLit.edge), `reflected edge ${wallLit.edge}`).toBeGreaterThan(9)
-    expect.soft(Math.max(...wallLit.edge), 'subtle edge').toBeLessThan(45)
+    expect
+        .soft(Math.min(...wallLit.edge), `five-pixel brick edge ${wallLit.edge}`)
+        .toBeGreaterThanOrEqual(64)
+    expect.soft(Math.max(...wallLit.edge), 'shaded brick edge').toBeLessThan(85)
+    expect.soft(Math.min(...wallLit.edgeMortar), 'visible mortar on the edge').toBeGreaterThan(14)
+    expect
+        .soft(Math.min(...wallLit.edge) - Math.max(...wallLit.edgeMortar), 'brick course contrast')
+        .toBeGreaterThan(30)
     expect.soft(Math.max(...wallLit.adjacentBrick), 'brick body beside the edge').toBeLessThan(9)
     expect.soft(wallLit.visibleRail, 'directly lit rail').toBeGreaterThan(75)
     expect.soft(wallLit.shadowedFloor, 'actual floor behind the wall').toBeLessThan(9)

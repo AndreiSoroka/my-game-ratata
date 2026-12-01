@@ -119,7 +119,7 @@ it('reveals a diagonal corner return from its floor anchor while the wall stays 
     expect(mapHasLineOfSight(map, observer, { x: 24, y: 8 })).toBe(false)
 })
 
-it('reveals only a cap-width strip of brick beside a visible wall end', () => {
+it('reveals only a strip of brick as wide as the visible side rail', () => {
     vi.stubGlobal('Path2D', RecordedPath)
     const map = mapWithWall(2, 1)
     const walls = Array<number>(20).fill(0)
@@ -139,13 +139,13 @@ it('reveals only a cap-width strip of brick beside a visible wall end', () => {
         )?.rects
 
     walls[7] = sideCap + (DUNGEON_MASONRY.horizontal | DUNGEON_MASONRY.east)
-    expect(reflected(56)).toEqual([[44, 16, 4, 16]])
+    expect(reflected(56)).toEqual([[43, 16, 5, 16]])
     expect(reflected(24)).toBeUndefined()
     furnishings[7] = 1
     expect(reflected(56)).toBeUndefined()
     furnishings[7] = 0
     walls[7] = sideCap + (DUNGEON_MASONRY.horizontal | DUNGEON_MASONRY.west)
-    expect(reflected(24)).toEqual([[32, 16, 4, 16]])
+    expect(reflected(24)).toEqual([[32, 16, 5, 16]])
 })
 
 it('lights the available side rail of an exit recess without blocking the passage', () => {
