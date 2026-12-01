@@ -283,11 +283,11 @@ it('позволяет открыть тестовый сундук из кор�
         maps
     )
     const approach = { x: 280, y: 168 }
-    const finalFloors = maps.dungeons.filter(
-        ({ floor, floorCount }) => floor === floorCount
-    )
-    expect(finalFloors).toHaveLength(3)
-    for (const { id } of finalFloors) {
+    for (const id of [
+        'dungeon-debug-shallow',
+        'dungeon-debug-deep-floor-2',
+        'dungeon-debug-deepest-floor-3',
+    ]) {
         const { navigation, secrets } = world.get(id)
         const secret = secrets?.closedWall
         if (secret?.reward === undefined) {

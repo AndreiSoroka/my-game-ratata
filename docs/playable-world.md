@@ -116,7 +116,7 @@ fall deals 30 base physical damage. Stepping into an open pit deals 20. Physical
 protection applies to both. The debug dungeons with two or three floors have
 signs next to the weak tiles.
 
-Fat zombies can appear in spacious rooms from the second floor onward.
+In procedurally generated dungeons, fat zombies can appear in spacious rooms from the second floor onward.
 They have ten times a dungeon skeleton's health and their slow melee hit
 pushes surviving targets away. Each starts with part of the Heavy Flesh
 constellation unlocked. A killing blow against a living enemy opens one more
@@ -457,16 +457,18 @@ port 3000. The debug server runs with scripted NPCs and resets the shared world
 on restart. The standard build and startup commands select the regular world.
 
 The 50×50 surface has open edges and movement stops at the map boundary.
-Signs point to a fenced skeleton fight, Savva's refuge,
-Zlata's herb garden, the Bell, the merchants and three cave entrances. The eastern
+Signs point to an open training yard with a practice dummy, Savva's refuge,
+Zlata's herb garden, the Bell, the merchants and four cave entrances. The eastern
 side has four ponds and a small grove with both trunk widths, apple trees and pines.
 The southwest storage area has a chest and all five furniture containers for testing transfers.
 The debug-only Mega Merchant sells every inventory item for zero gold, including
 bones and the three slime hearts for Mira's Bell delivery. Whisper to Mira to
 accept and turn in «Сердца для колокола памяти». The regular shop opens after
 the Bell rings. The four kinds of plants regrow in ten seconds.
-Each cave has a sign by its final floor's hidden wall. Attack the wall to open
-the secret and find its guarded chest.
+The Combat Cave has one floor with four labeled doors. From left to right, the doors lead
+to a sword-wielding skeleton, a fat zombie, a slime and an unarmed skeleton.
+The three other caves have signs by their final floors' hidden walls. Attack a
+wall to open the secret and find its guarded chest.
 
 Set `GAME_DEBUG_LOOT_SEED` on `bun run debug:start` to reproduce the additional
 chest items. The default is `ratata-debug`. The seed only affects those items.

@@ -6,12 +6,21 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
-import { createDungeonFatZombies } from './dungeonFatZombies'
+import {
+    createDungeonFatZombie,
+    createDungeonFatZombies,
+} from './dungeonFatZombies'
 import { createDungeonSkeletons } from './dungeonSkeletons'
+import type { DebugCombatSpawns } from './dungeonSpawnData'
 import { graveChildTile, slimeHabitatTile } from './encounterPlacement'
 import type { NavigationService } from './navigation'
 import { initializeSlimeStars } from './slimeProgression'
-import { createSkeleton, createSlime, type SpawnedCharacter } from './spawns'
+import {
+    createSkeleton,
+    createSlime,
+    createSlimeAt,
+    type SpawnedCharacter,
+} from './spawns'
 
 const encounterTiles = [
     { x: 60, y: 36 },
@@ -32,12 +41,23 @@ export function createLocationEnemies(
         Pick<WorldLocation, 'dungeonSize' | 'floor'>,
     worldSeed = 'authored-test-world'
 ): LocationEnemy[] {
+    const debugSpawns = navigation.grid.debugCombatSpawns
+    if (debugSpawns !== undefined) {
+        return createDebugCombatEnemies(navigation, debugSpawns, worldSeed)
+    }
     if (location.dungeonSize !== undefined) {
         return [
             ...createDungeonSkeletons(navigation, location.dungeonSize),
             ...createDungeonFatZombies(navigation, location.floor, worldSeed),
         ]
     }
+    return createSurfaceEnemies(navigation, location)
+}
+
+function createSurfaceEnemies(
+    navigation: NavigationService,
+    location: WorldLocationDefinition
+): LocationEnemy[] {
     const difficulty = encounterDifficulty(location.dangerLevel)
     const result: LocationEnemy[] = []
     const graves = navigation.grid.encounters?.graves ?? []
@@ -85,6 +105,39 @@ export function createLocationEnemies(
         result.push(spawn)
     }
     return result
+}
+
+function createDebugCombatEnemies(
+    navigation: NavigationService,
+    spawns: DebugCombatSpawns,
+    worldSeed: string
+): LocationEnemy[] {
+    const { id } = navigation.grid
+    const { skeleton, fatZombie, slime, unarmedSkeleton } = spawns
+    const skeletonTile = navigation.worldToTile(skeleton)
+    const unarmedTile = navigation.worldToTile(unarmedSkeleton)
+    if (
+        [skeleton, fatZombie, slime, unarmedSkeleton].some((position) =>
+            navigation.isSolidTile(navigation.worldToTile(position))
+        )
+    ) {
+        throw new Error(`Dungeon enemy inside a wall in ${id}`)
+    }
+    return [
+        createSkeleton(navigation, `_${id}_1`, skeletonTile),
+        // The first tier of dungeon fat zombies normally appears on floor two.
+        createDungeonFatZombie(navigation, fatZombie, 2, worldSeed, 1),
+        createSlimeAt(navigation, slime, `_${id}_1`),
+        createSkeleton(
+            navigation,
+            `_${id}_2`,
+            unarmedTile,
+            'automatic',
+            false,
+            true,
+            null
+        ),
+    ]
 }
 
 export function applyEncounterDifficulty(

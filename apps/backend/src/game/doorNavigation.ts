@@ -1,4 +1,4 @@
-import type { Vector2 } from '@my-game-ratata/contracts'
+import { DEBUG_COMBAT_CAVE_ID, type Vector2 } from '@my-game-ratata/contracts'
 
 import { canTowThroughTile, cartFits } from './cartMovement'
 import type { GameCharacter } from './character'
@@ -19,7 +19,9 @@ function scriptedDoorControl(actor: GameCharacter): boolean {
         actor.soul.controlSource === 'script' &&
         ((actor.controllerKind === 'scripted' &&
             actor.creatureType === 'humanoid') ||
-            (actor.controllerKind === 'mob1' && actor.archetype === 'skeleton'))
+            (actor.controllerKind === 'mob1' &&
+                actor.archetype === 'skeleton' &&
+                actor.spawnLocationId !== DEBUG_COMBAT_CAVE_ID))
     )
 }
 

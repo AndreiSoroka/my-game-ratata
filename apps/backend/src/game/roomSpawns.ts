@@ -7,7 +7,6 @@ import type { GameCharacter } from './character'
 import type { CityWorldState } from './cityWorldState'
 import type { CompanionService } from './companions'
 import type { CharacterController } from './controllers'
-import { debugSurfaceSkeletonTiles } from './debugWorldData'
 import type { NavigationService } from './navigation'
 import { spawnNecromancer } from './necromancerSpawn'
 import {
@@ -22,7 +21,7 @@ import {
     type CharacterRegistrationEnvironment,
     registerRoomCharacter,
 } from './roomCharacterRegistration'
-import { createFriendlyGirl, createSkeleton } from './spawns'
+import { createFriendlyGirl } from './spawns'
 import { createSupportNpcs } from './supportNpcs'
 import { createTrainingTargets } from './trainingTargets'
 import { createEconomyWorkers } from './workerSpawns'
@@ -31,7 +30,7 @@ import {
     type LocationState,
     type WorldLocations,
 } from './worldLocations'
-import { createLocationEnemies, type LocationEnemy } from './worldSpawns'
+import { createLocationEnemies } from './worldSpawns'
 
 export interface GraveRegistration {
     source: GraveSourceDefinition
@@ -89,11 +88,7 @@ function spawnLocationCharacters(
     const { navigation, description } = location
     const isCenter = description.id === centerLocationId
     const debugSurface = debug && isCenter
-    const enemies: LocationEnemy[] = debugSurface
-        ? debugSurfaceSkeletonTiles.map((tile, index) =>
-              createSkeleton(navigation, `_debug_${String(index + 1)}`, tile)
-          )
-        : createLocationEnemies(navigation, description, worldSeed)
+    const enemies = createLocationEnemies(navigation, description, worldSeed)
     const necromancer = spawnNecromancer(location, debugSurface)
     const graves = (navigation.grid.encounters?.graves ?? []).map((source) => ({
         source,

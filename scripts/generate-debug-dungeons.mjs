@@ -1,3 +1,4 @@
+import { DEBUG_COMBAT_CAVE_ID } from '../contracts/src/worldMapLabels.ts'
 import {
     createDungeonTowerPassage,
     generateDungeonMap,
@@ -26,6 +27,56 @@ const landingRoom = {
     centerX: 6,
     centerY: 10,
     noSpawns: true,
+}
+const combatCaveEncounters = [
+    {
+        doorX: 6,
+        type: 'skeleton',
+        doorName: 'debugCombatCave.armedSkeletonDoor.name',
+    },
+    {
+        doorX: 16,
+        type: 'fat_zombie',
+        doorName: 'debugCombatCave.fatZombieDoor.name',
+    },
+    { doorX: 26, type: 'slime', doorName: 'debugCombatCave.slimeDoor.name' },
+    {
+        doorX: 36,
+        type: 'unarmed_skeleton',
+        doorName: 'debugCombatCave.unarmedSkeletonDoor.name',
+    },
+]
+const combatCaveLayout = {
+    width: 45,
+    height: 25,
+    rooms: [
+        { x: 4, y: 5, width: 37, height: 5, centerX: 22, centerY: 7 },
+        ...combatCaveEncounters.map(({ doorX }) => ({
+            x: doorX - 2,
+            y: 15,
+            width: 7,
+            height: 7,
+            centerX: doorX + 1,
+            centerY: 18,
+        })),
+    ],
+    corridors: combatCaveEncounters.map(({ doorX }) => ({
+        x: doorX,
+        y: 10,
+        width: 2,
+        height: 5,
+    })),
+    doors: combatCaveEncounters.map(({ doorX, doorName }) => ({
+        x: doorX,
+        y: 12,
+        kind: 'corridor',
+        ...mapObjectContent(doorName),
+    })),
+    spawns: combatCaveEncounters.map(({ doorX, type }) => ({
+        x: doorX + 1,
+        y: 18,
+        type,
+    })),
 }
 export const debugDungeonCollapses = {
     'dungeon-debug-deep': {
@@ -67,43 +118,43 @@ const signTileset = {
 
 export function debugDungeonDefinitions(surfaceLocationId) {
     return [
-        ['dungeon-debug-shallow', 'small'],
-        ['dungeon-debug-deep', 'medium'],
-        ['dungeon-debug-deepest', 'large'],
-    ].map(([id, size], index) => ({
+        ['dungeon-debug-shallow', 'small', 1],
+        ['dungeon-debug-deep', 'medium', 2],
+        ['dungeon-debug-deepest', 'large', 3],
+        [DEBUG_COMBAT_CAVE_ID, 'small', 1],
+    ].map(([id, size, floorCount], index) => ({
         id,
         name: mapMessageText(mapObjectContent(`${id}.name`).nameKey),
         size,
         surfaceLocationId,
         dangerLevel: 0,
-        towerVariant: index,
-        floorCount: index + 1,
+        towerVariant: index % 3,
+        floorCount,
     }))
 }
 
-export function debugDungeonEntrance(definition, x, y) {
+export function debugDungeonEntrance(definition, x, y, index) {
     return {
-        ...createDungeonTowerPassage(
-            definition,
-            x,
-            y,
-            70_000 + definition.towerVariant
-        ),
+        ...createDungeonTowerPassage(definition, x, y, 70_000 + index),
         name: definition.name,
     }
 }
 
 export function generateDebugDungeonMap(definition, lootSeed, regionName) {
+    const combatCave = definition.id === DEBUG_COMBAT_CAVE_ID
     const finalFloor = definition.floor === definition.floorCount
-    const map = generateDungeonMap(definition, lootSeed, regionName, {
-        width: 25,
-        height: 25,
-        rooms:
-            definition.floor === 2
-                ? [ordinaryRoom, landingRoom]
-                : [ordinaryRoom],
-        ...(finalFloor ? { secret } : {}),
-    })
+    const layout = combatCave
+        ? combatCaveLayout
+        : {
+              width: 25,
+              height: 25,
+              rooms:
+                  definition.floor === 2
+                      ? [ordinaryRoom, landingRoom]
+                      : [ordinaryRoom],
+              ...(finalFloor ? { secret } : {}),
+          }
+    const map = generateDungeonMap(definition, lootSeed, regionName, layout)
     const layer = (name) => map.layers.find((layer) => layer.name === name)
     const furnishings = layer('Exit arch and wall torches').data
     const lights = layer('Dungeon lights')
@@ -114,12 +165,16 @@ export function generateDebugDungeonMap(definition, lootSeed, regionName) {
         furnishings,
         layer('Dungeon secrets')?.objects ?? []
     )
-    const y = ordinaryRoom.y
+    const [entry] = layout.rooms
+    const { y } = entry
     const mountColumns = Array.from(
-        { length: ordinaryRoom.width - 2 },
-        (_, index) => ordinaryRoom.x + index + 1
+        { length: entry.width - 2 },
+        (_, index) => entry.x + index + 1
     )
-    for (const [index, preferred] of [7, 16].entries()) {
+    const preferredColumns = combatCave
+        ? [entry.centerX - 10, entry.centerX + 10]
+        : [7, 16]
+    for (const [index, preferred] of preferredColumns.entries()) {
         const x = mountColumns
             .filter((x) => canMountTorch(x, y))
             .sort(
@@ -141,11 +196,11 @@ export function generateDebugDungeonMap(definition, lootSeed, regionName) {
             properties: [{ name: 'radius', type: 'int', value: 110 }],
         })
     }
-    map.nextobjectid = 112
-    if (finalFloor)
+    map.nextobjectid = Math.max(map.nextobjectid, 112)
+    if (layout.secret)
         addSign(map, furnishings, {
-            x: secret.entry.x + 1,
-            y: secret.entry.y + 1,
+            x: layout.secret.entry.x + 1,
+            y: layout.secret.entry.y + 1,
             id: `${definition.id}:secret-sign`,
             content: mapObjectContent('debugSecret.name', 'debugSecret.name'),
         })

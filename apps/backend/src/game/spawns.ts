@@ -73,6 +73,22 @@ export function createSlime(
     idSuffix = '',
     spawnTile?: TileCoordinate
 ): SpawnedCharacter {
+    return createSlimeAt(
+        navigation,
+        spawnPosition(
+            navigation,
+            { x: 11, y: 5 },
+            spawnTile ?? { x: 55, y: 50 }
+        ),
+        idSuffix
+    )
+}
+
+export function createSlimeAt(
+    navigation: NavigationService,
+    position: Vector2,
+    idSuffix: string
+): SpawnedCharacter {
     const slime = new Character({
         archetype: 'slime',
         creatureType: 'ooze',
@@ -81,11 +97,7 @@ export function createSlime(
         faction: 'monsters',
         id: `${GENERATED_NPC_ID_PREFIXES.slime}${idSuffix}`,
         nickname: GENERATED_NPC_NAMES.slime[0],
-        spawnPosition: spawnPosition(
-            navigation,
-            { x: 11, y: 5 },
-            spawnTile ?? { x: 55, y: 50 }
-        ),
+        spawnPosition: position,
     })
 
     return {

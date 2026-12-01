@@ -16,7 +16,8 @@ export function debugDungeonDefinitions(
 export function debugDungeonEntrance(
     definition: DungeonDefinition,
     x: number,
-    y: number
+    y: number,
+    index: number
 ): ReturnType<typeof createDungeonTowerPassage>
 
 export function generateDebugDungeonMap(

@@ -1,4 +1,5 @@
 import {
+    DEBUG_COMBAT_CAVE_ID,
     type Vector2,
     WORLD_DIRECTIONS,
     type WorldDirection,
@@ -33,6 +34,10 @@ export function canUsePassage(character: GameCharacter, now: number): boolean {
     return (
         available(character) &&
         character.trainingTarget === undefined &&
+        !(
+            character.faction === 'monsters' &&
+            character.spawnLocationId === DEBUG_COMBAT_CAVE_ID
+        ) &&
         character.stunUntil <= now &&
         !character.isActionLocked(now) &&
         !sparkBlocksTravel(character) &&

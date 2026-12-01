@@ -10,15 +10,11 @@ import {
 } from '@my-game-ratata/contracts'
 
 import { createItemInstance } from './inventory'
-import type { NavigationService, TileCoordinate } from './navigation'
+import type { NavigationService } from './navigation'
 import type { WorldChest } from './worldChest'
 import { addAuthoredChests } from './worldChestPlacement'
 
 export const debugRegionName = worldMapLabels['debugOrientation.name'][0]
-export const debugSurfaceSkeletonTiles: readonly TileCoordinate[] = [
-    { x: 3, y: 10 },
-    { x: 5, y: 10 },
-]
 
 export function debugSurfaceDefinition(): WorldLocationDefinition {
     const city = getWorldLocationDefinition(CENTER_LOCATION_ID)

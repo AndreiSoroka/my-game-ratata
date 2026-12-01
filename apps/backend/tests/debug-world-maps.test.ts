@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 
 import {
+    ASH_RITE_RULES,
     CENTER_LOCATION_ID,
     CHEST_CAPACITY,
+    DEBUG_COMBAT_CAVE_ID,
     DEBUG_MERCHANT_ID,
     formatAuthoredText,
     HERB_KINDS,
@@ -11,12 +13,8 @@ import {
 } from '@my-game-ratata/contracts'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { resolveCharacterDamage } from '../src/game/abilityDamage'
-import { AdventureService } from '../src/game/adventure'
+import { ashBoundSkeletons } from '../src/game/ashSkeletonState'
 import { GameCharacter } from '../src/game/character'
-import { resolveRespawnDelayMs } from '../src/game/characterDamage'
-import { tickCharacterTimedState } from '../src/game/characterRecovery'
-import { debugSurfaceSkeletonTiles } from '../src/game/debugWorldData'
 import { GameRoom } from '../src/game/room'
 import { SAVVA_ID } from '../src/game/savvaTerritory'
 import { playerSpawn } from '../src/game/spawns'
@@ -35,9 +33,9 @@ function fixture(seed = 'surface-setup') {
     }
 }
 
-it('serves a single 50 by 50 surface with three reachable cave entrances', () => {
+it('serves a single 50 by 50 surface with four reachable cave entrances', () => {
     const { maps, navigation, world } = fixture()
-    expect(world.locations.size).toBe(7)
+    expect(world.locations.size).toBe(8)
     expect(world.get().description).toMatchObject({
         column: 0,
         row: 0,
@@ -48,7 +46,10 @@ it('serves a single 50 by 50 surface with three reachable cave entrances', () =>
     })
     const start = playerSpawn(navigation, 1)
     const entrances = navigation.grid.dungeonPassages ?? []
-    expect(entrances).toHaveLength(3)
+    expect(entrances).toHaveLength(4)
+    expect(
+        entrances.map(({ destinationLocationId }) => destinationLocationId)
+    ).toContain(DEBUG_COMBAT_CAVE_ID)
     for (const entrance of entrances) {
         expect(navigation.findPathWorld(start, entrance.position)).not.toEqual(
             []
@@ -161,45 +162,20 @@ it('names the debug hub when leaving a cave even though it shares the city ident
     )
 })
 
-it('keeps combat behind an operable gate and makes every herb and service reachable', () => {
+it('keeps the training dummy, herbs and services reachable', () => {
     const { maps, navigation } = fixture()
     const data = maps.adventureData()
     const start = playerSpawn(navigation, 1)
-    const skeletons = debugSurfaceSkeletonTiles.map((tile) =>
-        navigation.tileToWorld(tile)
-    )
-    const approach = navigation.tileToWorld({ x: 8, y: 16 })
-    expect(navigation.findPathWorld(start, approach).at(-1)).toEqual(approach)
-    const actor = new GameCharacter({
-        id: 'tester',
-        nickname: 'Tester',
-        archetype: 'human',
-        controllerKind: 'network_player',
-        spawnPosition: approach,
+    const [dummy] = navigation.grid.training?.targets ?? []
+    assert(dummy !== undefined)
+    expect(dummy).toMatchObject({
+        id: 'debug:training-dummy',
+        visualId: 'training_dummy',
     })
-    const adventure = new AdventureService(data)
-    for (const position of skeletons) {
-        expect(navigation.findPathWorld(start, position)).toEqual([])
-    }
-    expect(
-        adventure.handleResult(
-            actor,
-            {
-                type: 'world_interact',
-                objectId: 'debug:combat-gate',
-                doorAction: 'open',
-            },
-            [],
-            navigation,
-            10_000
-        ).events
-    ).toMatchObject([{ kind: 'door_interact', objectId: 'debug:combat-gate' }])
-    for (const position of skeletons) {
-        expect(navigation.findPathWorld(start, position)).toContainEqual({
-            x: 136,
-            y: 248,
-        })
-    }
+    expect(navigation.door('debug:combat-gate')).toBeUndefined()
+    expect(navigation.findPathWorld(start, dummy.position).at(-1)).toEqual(
+        dummy.position
+    )
 
     const herbs = (data.resourceNodes ?? []).filter(
         ({ kind }) => kind === 'herbs'
@@ -227,7 +203,7 @@ it('keeps combat behind an operable gate and makes every herb and service reacha
     }
 })
 
-it('spawns the test NPCs and returns the two regular skeletons at the standard respawn deadline', () => {
+it('spawns the training dummy and test NPCs without free-roaming hostiles', () => {
     vi.stubGlobal('Bun', { env: {} })
     const now = 10_000
     const maps = new WorldMaps({ profile: 'debug', seed: 'surface-setup' })
@@ -254,43 +230,18 @@ it('spawns the test NPCs and returns the two regular skeletons at the standard r
         ).toMatchObject({
             interactions: { aiDialogue: false, whisper: true },
         })
+        const savva = room.getCharacter(SAVVA_ID)
+        assert(savva !== undefined)
         const skeletons = characters
             .filter(({ archetype }) => archetype === 'skeleton')
-            .flatMap(({ id }) => {
-                const character = room.getCharacter(id)
-                return character?.respawnPolicy === 'automatic'
-                    ? [character]
-                    : []
-            })
-        expect(skeletons.map(({ id }) => id)).toEqual([
-            'mob_skeleton_1_debug_1',
-            'mob_skeleton_1_debug_2',
-        ])
-        const actor = new GameCharacter({
-            id: 'tester',
-            nickname: 'Tester',
-            archetype: 'human',
-            controllerKind: 'network_player',
-            spawnPosition: playerSpawn(navigation, 1),
-        })
-        for (const skeleton of skeletons) {
-            const delay = resolveRespawnDelayMs(skeleton)
-            resolveCharacterDamage({
-                actor,
-                target: skeleton,
-                amount: skeleton.maxHp * 10,
-                damageKind: 'physical',
-                respawnDelayMs: delay,
-                now,
-                random: () => 0.5,
-            })
-            expect(skeleton.respawnAt).toBe(now + delay)
-            tickCharacterTimedState(skeleton, now + delay - 1)
-            expect(skeleton.alive).toBe(false)
-            tickCharacterTimedState(skeleton, now + delay)
-            expect(skeleton.alive).toBe(true)
-            expect(skeleton.position).toEqual(skeleton.spawnPosition)
-        }
+            .map(({ id }) => id)
+            .sort()
+        const guards = ashBoundSkeletons(savva)
+        expect(guards).toHaveLength(ASH_RITE_RULES.orderSlots)
+        expect(skeletons).toEqual(guards.map(({ id }) => id).sort())
+        expect(
+            room.getCharacter('debug:training-dummy')?.trainingTarget
+        ).toBeDefined()
     } finally {
         room.stop()
     }

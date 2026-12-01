@@ -1,5 +1,7 @@
 export type MapTextPair = readonly [russian: string, english: string]
 
+export const DEBUG_COMBAT_CAVE_ID = 'dungeon-debug-combat'
+
 export const worldDungeonNames = {
     'dungeon-small': ['Старый склеп', 'Old Crypt'],
     'dungeon-medium-1': ['Подземелье дозорных', 'Watchers’ Dungeon'],
@@ -8,6 +10,7 @@ export const worldDungeonNames = {
     'dungeon-debug-shallow': ['Пещера в одну комнату', 'Single-Room Cave'],
     'dungeon-debug-deep': ['Глубокая пещера', 'Deep Cave'],
     'dungeon-debug-deepest': ['Очень глубокая пещера', 'Very Deep Cave'],
+    [DEBUG_COMBAT_CAVE_ID]: ['Боевая пещера', 'Combat Cave'],
 } as const satisfies Record<string, MapTextPair>
 
 export const worldMapLabels = {
@@ -50,16 +53,15 @@ export const worldMapLabels = {
     'weaverHouse.name': ['Дом ткача', 'Weaver’s House'],
     'farmBarn.name': ['Фермерский амбар', 'Farm Barn'],
     'furnace.name': ['Печь', 'Furnace'],
-    'debugCombatGate.name': ['Калитка боевого загона', 'Combat Yard Gate'],
     'debugOrientation.name': ['Полигон', 'Proving Grounds'],
     'debugOrientation.text': [
-        'Север: пещеры, торговцы и Колокол. Запад: скелеты и Савва. Восток: травы и водоёмы. Юго-восток: роща. Юго-запад: хранилища.',
-        'North: caves, merchants, and the Bell. West: skeletons and Savva. East: herbs and ponds. Southeast: grove. Southwest: storage.',
+        'Север: пещеры, торговцы и Колокол. Запад: тренировочная площадка и Савва. Восток: травы и водоёмы. Юго-восток: роща. Юго-запад: хранилища.',
+        'North: caves, merchants, and the Bell. West: training yard and Savva. East: herbs and ponds. Southeast: grove. Southwest: storage.',
     ],
-    'debugCombat.name': ['Скелеты', 'Skeletons'],
+    'debugCombat.name': ['Тренировочная площадка', 'Training Yard'],
     'debugCombat.text': [
-        'За калиткой два скелета и тренировочный манекен.',
-        'Two skeletons and a training dummy stand beyond the gate.',
+        'На площадке можно отрабатывать удары на манекене.',
+        'Practice your attacks on the dummy in the yard.',
     ],
     'debugHerbs.name': ['Травы', 'Herbs'],
     'debugHerbs.text': [
@@ -83,6 +85,21 @@ export const worldMapLabels = {
     'dungeon-debug-shallow.name': worldDungeonNames['dungeon-debug-shallow'],
     'dungeon-debug-deep.name': worldDungeonNames['dungeon-debug-deep'],
     'dungeon-debug-deepest.name': worldDungeonNames['dungeon-debug-deepest'],
+    [`${DEBUG_COMBAT_CAVE_ID}.name`]: worldDungeonNames[DEBUG_COMBAT_CAVE_ID],
+    'debugCombatCave.text': [
+        'За четырьмя дверями слева направо — скелет, жирный зомби, слизень и скелет без оружия.',
+        'Behind the four doors from left to right are a skeleton, a fat zombie, a slime, and an unarmed skeleton.',
+    ],
+    'debugCombatCave.armedSkeletonDoor.name': [
+        'Скелет с мечом',
+        'Sword-Wielding Skeleton',
+    ],
+    'debugCombatCave.fatZombieDoor.name': ['Жирный зомби', 'Fat Zombie'],
+    'debugCombatCave.slimeDoor.name': ['Слизень', 'Slime'],
+    'debugCombatCave.unarmedSkeletonDoor.name': [
+        'Скелет без оружия',
+        'Unarmed Skeleton',
+    ],
     'debugDungeon1.text': [
         'Этажей: 1. На последнем этаже есть скрытый проход.',
         'Floors: 1. There is a secret passage on the final floor.',

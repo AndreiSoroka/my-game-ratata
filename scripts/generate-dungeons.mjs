@@ -1,3 +1,4 @@
+import { GENERATED_NPC_NAMES } from '../contracts/src/npcNames.ts'
 import { worldDungeonNames } from '../contracts/src/worldMapLabels.ts'
 import { recordProp } from './generate-depth.mjs'
 import {
@@ -83,6 +84,12 @@ const profiles = {
 }
 const dungeonTypes = ['small', 'large', 'medium-1', 'medium-2']
 const floorCountThresholds = [30, 55, 80, 92, 100]
+const spawnNames = {
+    skeleton: GENERATED_NPC_NAMES.skeleton[0],
+    fat_zombie: GENERATED_NPC_NAMES.fatZombie[0],
+    slime: GENERATED_NPC_NAMES.slime[0],
+    unarmed_skeleton: GENERATED_NPC_NAMES.skeleton[0],
+}
 
 export function seededRoll(seed) {
     let state = 2166136261
@@ -666,10 +673,10 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
         solid[at(x, y)] = 0
     }
     const open = (x, y) => solid[at(x, y)] === 0
-    for (const room of rooms)
+    for (const room of [...rooms, ...(fixedLayout?.corridors ?? [])])
         for (let y = room.y; y < room.y + room.height; y++)
             for (let x = room.x; x < room.x + room.width; x++) carve(x, y)
-    connectRooms(rooms, carve, roll)
+    if (fixedLayout?.corridors === undefined) connectRooms(rooms, carve, roll)
     const grid = { width, height, at, solid }
     const entry = rooms[0]
     const entrances = carvePassages(links, rooms, grid)
@@ -764,14 +771,15 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
             options.sort((a, b) => separation(b) - separation(a))[0]
         )
     }
-    const spawns = spawnRooms.map((room, index) =>
-        point(
-            35 + index,
-            'Скелет',
-            'skeleton',
-            tileCenter(room.centerX),
-            tileCenter(room.centerY)
-        )
+    const spawnTiles =
+        fixedLayout?.spawns ??
+        spawnRooms.map(({ centerX, centerY }) => ({
+            x: centerX,
+            y: centerY,
+            type: 'skeleton',
+        }))
+    const spawns = spawnTiles.map(({ x, y, type }, index) =>
+        point(35 + index, spawnNames[type], type, tileCenter(x), tileCenter(y))
     )
     const stoneSurface = originalTile(1, 4)
     const surfaces = solid.map((blocked) => (blocked ? 0 : stoneSurface))
@@ -851,7 +859,10 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
     if (nearEntryTorch !== undefined)
         furnishings[at(nearEntryTorch, entry.y - 1)] = propGid
     const chamber = architecture?.chamber
-    const doors = dungeonDoorObjects(id, architecture?.doors ?? [])
+    const doors = dungeonDoorObjects(
+        id,
+        fixedLayout?.doors ?? architecture?.doors ?? []
+    )
     const columns = architecture
         ? addDungeonColumns({
               grid,
@@ -881,7 +892,7 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
               })
             : []
     const fatZombies = fatZombiePositions.map(({ x, y }, index) =>
-        point(70 + index, 'Жирный зомби', 'fat_zombie', x, y)
+        point(70 + index, spawnNames.fat_zombie, 'fat_zombie', x, y)
     )
     const tileLayer = (
         layerId,

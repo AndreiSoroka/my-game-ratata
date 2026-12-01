@@ -1,4 +1,5 @@
 import { GENERATED_NPC_NAMES } from '../contracts/src/npcNames.ts'
+import { DEBUG_COMBAT_CAVE_ID } from '../contracts/src/worldMapLabels.ts'
 import {
     createDepthProps,
     pruneOverwrittenProps,
@@ -88,10 +89,14 @@ export function generateDebugSurface(definition, dungeons, regionName) {
         }
         for (const dy of [0, 1]) terrain[at(x, y + dy)] = pavingGid
         recordProp(context, x - 1, y - 2, 3, 3, tiles, 'dungeon tower')
-        return debugDungeonEntrance(dungeon, x, y)
+        return debugDungeonEntrance(dungeon, x, y, index)
     })
 
     const trainingAreaId = 'debug:combat-yard'
+    const trainingText = mapObjectContent(
+        'debugCombat.name',
+        'debugCombat.text'
+    )
     const signs = [
         [
             'orientation',
@@ -99,12 +104,7 @@ export function generateDebugSurface(definition, dungeons, regionName) {
             13,
             10,
         ],
-        [
-            'combat',
-            mapObjectContent('debugCombat.name', 'debugCombat.text'),
-            10,
-            16,
-        ],
+        ['combat', trainingText, 10, 16],
         [
             'herbs',
             mapObjectContent('debugHerbs.name', 'debugHerbs.text'),
@@ -119,7 +119,12 @@ export function generateDebugSurface(definition, dungeons, regionName) {
         ],
         ...dungeons.map(({ id, floorCount }, index) => [
             id,
-            mapObjectContent(`${id}.name`, `debugDungeon${floorCount}.text`),
+            mapObjectContent(
+                `${id}.name`,
+                id === DEBUG_COMBAT_CAVE_ID
+                    ? 'debugCombatCave.text'
+                    : `debugDungeon${floorCount}.text`
+            ),
             3 + index * 8,
             4,
         ]),
@@ -147,7 +152,6 @@ export function generateDebugSurface(definition, dungeons, regionName) {
             ]
         )
     })
-    const gateText = mapObjectContent('debugCombatGate.name')
     const bellText = mapObjectContent('bell.name', 'debugBell.text')
     // The ash grave and its two clues use the ordinary landmark and corpse art.
     objects[at(4, 18)] = signGid + 6
@@ -189,20 +193,6 @@ export function generateDebugSurface(definition, dungeons, regionName) {
                 ...storage.interactions,
                 ...ponds,
                 bounds(
-                    2050,
-                    mapMessageText(gateText.nameKey),
-                    'door',
-                    8,
-                    15,
-                    1,
-                    1,
-                    [
-                        property('interactionId', 'debug:combat-gate'),
-                        property('doorState', 'closed'),
-                        ...mapTextProperties(gateText),
-                    ]
-                ),
-                bounds(
                     2051,
                     mapMessageText(bellText.nameKey),
                     'bell',
@@ -227,9 +217,16 @@ export function generateDebugSurface(definition, dungeons, regionName) {
             objectLayer(8, 'Dungeon passages', entrances),
             objectLayer(9, 'Ash refuge', ashRefuge()),
             objectLayer(10, 'Training grounds', [
-                bounds(40000, 'Боевой загон', 'training_area', 2, 9, 8, 6, [
-                    property('areaId', trainingAreaId),
-                ]),
+                bounds(
+                    40000,
+                    mapMessageText(trainingText.nameKey),
+                    'training_area',
+                    2,
+                    9,
+                    8,
+                    6,
+                    [property('areaId', trainingAreaId)]
+                ),
                 point(
                     40001,
                     GENERATED_NPC_NAMES.trainingDummy[0],
@@ -245,7 +242,7 @@ export function generateDebugSurface(definition, dungeons, regionName) {
             ]),
         ],
         nextlayerid: 17,
-        nextobjectid: 70003,
+        nextobjectid: 70_000 + dungeons.length,
         orientation: 'orthogonal',
         properties: [
             property('locationId', definition.id),

@@ -9,6 +9,7 @@ import type {
 } from '@my-game-ratata/contracts'
 
 import type { DungeonPassage } from './dungeonMapData'
+import type { DungeonSpawnData } from './dungeonSpawnData'
 import type { AuthoredEncounters } from './encounterData'
 import type { MapBuildingDefinition } from './mapBuildings'
 import type { CityMapMetadata } from './mapCityAnchors'
@@ -33,7 +34,7 @@ export interface TileCoordinate {
     y: number
 }
 
-export interface MapGrid extends CityMapMetadata {
+export interface MapGrid extends CityMapMetadata, DungeonSpawnData {
     asset?: MapSummary['asset']
     landmarks?: MapLandmarkDefinition[]
     buildings?: MapBuildingDefinition[]
@@ -42,8 +43,6 @@ export interface MapGrid extends CityMapMetadata {
     encounters?: AuthoredEncounters
     dungeonPassages?: readonly DungeonPassage[]
     openDungeonHole?: number
-    dungeonSkeletons?: readonly Vector2[]
-    dungeonFatZombies?: readonly Vector2[]
     training?: TrainingMapData
     /** Terrain and walls, excluding authored harvestable obstacles. */
     baseSolid?: boolean[]

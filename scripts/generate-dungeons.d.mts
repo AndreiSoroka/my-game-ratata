@@ -1,3 +1,5 @@
+import type { WorldMapLabel } from '../contracts/src/worldMapLabels.ts'
+
 export interface DungeonDefinition {
     id: string
     name: string
@@ -23,6 +25,8 @@ interface DungeonRoomBounds extends DungeonTilePoint {
     height: number
 }
 
+type DungeonSpawnType = 'skeleton' | 'fat_zombie' | 'slime' | 'unarmed_skeleton'
+
 interface FixedDungeonLayout {
     width: number
     height: number
@@ -31,6 +35,12 @@ interface FixedDungeonLayout {
         centerY: number
         noSpawns?: boolean
     })[]
+    corridors?: readonly DungeonRoomBounds[]
+    doors?: readonly (DungeonTilePoint & {
+        kind: 'corridor' | 'chamber'
+        nameKey?: `authored.map.${WorldMapLabel}`
+    })[]
+    spawns?: readonly (DungeonTilePoint & { type: DungeonSpawnType })[]
     secret?: {
         entry: DungeonTilePoint
         rooms: readonly DungeonRoomBounds[]

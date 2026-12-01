@@ -2,12 +2,14 @@ import assert from 'node:assert/strict'
 
 import {
     CENTER_LOCATION_ID,
+    DEBUG_COMBAT_CAVE_ID,
     type GameEventPayload,
     healthNeedsRestoration,
     healthPercent,
     HERB_ITEM_IDS,
     HERB_KINDS,
     HERBALIST_MERCHANT_ID,
+    readTrainingMapData,
     type ServerMessage,
     type Vector2,
 } from '@my-game-ratata/contracts'
@@ -15,6 +17,7 @@ import { expect, type Page, test } from '@playwright/test'
 
 import { dungeonHoleGid } from '../../../scripts/generate-dungeon-collapses.mjs'
 import { WorldMaps } from '../../backend/src/game/worldMaps'
+import { exerciseCombatCave } from './debug-world-combat'
 import { exerciseDebugGrove } from './debug-world-forest'
 import { exerciseDebugBellAndMerchant } from './debug-world-merchant'
 import { exerciseDebugPonds } from './debug-world-ponds'
@@ -214,7 +217,9 @@ test('drinks from both small debug lakes through their ordinary shore interactio
 test('collects four kinds, learns from Zlata and harvests after regrowth', async ({ page }) => {
     await joinSocial(page, 'debug-herbalist')
     const world = new WorldMaps({ profile: 'debug', seed: 'ratata-debug' })
-    const plants = world.adventureData().resourceNodes ?? []
+    const plants = (world.adventureData().resourceNodes ?? []).filter(
+        ({ kind }) => kind === 'herbs'
+    )
     expect(plants).toHaveLength(32)
     const samples = HERB_KINDS.map((kind) => {
         const matching = plants.filter(({ herbKind }) => herbKind === kind)
@@ -332,55 +337,56 @@ for (const [depth, floors] of [
     })
 }
 
-test('opens the combat pen and fights an ordinary hostile skeleton', async ({ page }) => {
+test('uses the open training yard and hits its dummy without reducing its health', async ({
+    page,
+}) => {
     const events = recordEvents(page)
-    const playerId = await joinSocial(page, 'debug-fighter')
-    const gateId = 'debug:combat-gate'
-    const gateState = () =>
+    const playerId = await joinSocial(page, 'debug-training-dummy')
+    await expectViewportFor(page, CENTER_LOCATION_ID)
+    const {
+        targets: [dummy],
+    } = readTrainingMapData(await debugMap(page), CENTER_LOCATION_ID)
+    assert(dummy, 'The training yard has an authored dummy')
+    const dummyState = () =>
         page.evaluate(
             (id) =>
                 window
                     .__ratataTest!.getState()
-                    .snapshot?.adventure?.worldObjects?.find((object) => object.id === id)?.door
-                    ?.state,
-            gateId
+                    .snapshot?.characters.find((actor) => actor.id === id),
+            dummy.id
         )
     await walkTo(page, { x: 136, y: 264 }, 3)
-    await expect.poll(gateState).toBe('closed')
-    await page.evaluate(
-        (objectId) =>
-            window.__ratataTest!.send({ type: 'world_interact', objectId, doorAction: 'open' }),
-        gateId
-    )
-    await expect.poll(gateState).toBe('open')
-    await walkTo(page, { x: 136, y: 216 }, 4)
-    const enemy = await page.waitForFunction(() =>
-        window
-            .__ratataTest!.getState()
-            .snapshot?.characters.find(
-                (actor) =>
-                    actor.id.startsWith('mob_skeleton_1_debug_') && actor.relationship === 'hostile'
-            )
-    )
-    const { id } = (await enemy.jsonValue())!
-    await page.evaluate(
-        (targetId) => window.__ratataTest!.send({ type: 'auto_attack', targetId }),
-        id
-    )
+    await walkTo(page, { x: dummy.position.x, y: dummy.position.y + 12 }, 1)
+    const canvas = page.locator('canvas[data-game-canvas=true]')
+    await expect(canvas).toHaveAttribute('data-training-guides', dummy.areaId)
+    const before = await dummyState()
+    assert(before?.alive)
+    await attackFromHotbar(page, true)
     await expect
-        .poll(
-            () =>
-                events.some(
-                    (event) =>
-                        event.kind === 'damage' &&
-                        ((event.actorId === playerId &&
-                            event.targetId?.startsWith('mob_skeleton_1_debug_') === true) ||
-                            (event.targetId === playerId &&
-                                event.actorId?.startsWith('mob_skeleton_1_debug_') === true))
-                ),
-            { timeout: 15_000 }
+        .poll(() =>
+            events.some(
+                ({ kind, actorId, targetId }) =>
+                    kind === 'damage' && actorId === playerId && targetId === dummy.id
+            )
         )
         .toBe(true)
+    expect(await dummyState()).toMatchObject({ alive: true, health: before.health })
+    await walkTo(page, { x: 136, y: 264 }, 3)
+    await expect(canvas).not.toHaveAttribute('data-training-guides')
+})
+
+test('opens the four combat cave rooms separately and leaves the monsters underground', async ({
+    page,
+}) => {
+    const events = recordEvents(page)
+    const playerId = await joinSocial(page, 'debug-combat-cave')
+    await crossDebugPassage(page, DEBUG_COMBAT_CAVE_ID)
+    const encountered = await exerciseCombatCave(page, await debugMap(page), playerId, events)
+    await crossDebugPassage(page, CENTER_LOCATION_ID)
+    const surfaceActors = await page.evaluate(() =>
+        window.__ratataTest!.getState().snapshot!.characters.map(({ id }) => id)
+    )
+    for (const id of encountered) expect(surfaceActors).not.toContain(id)
 })
 
 async function attackFromHotbar(page: Page, keyboard: boolean): Promise<void> {

@@ -1,7 +1,7 @@
 import type { Vector2 } from '@my-game-ratata/contracts'
 
+import { type DungeonSpawnData, readDungeonSpawns } from './dungeonSpawnData'
 import type { EncounterMapObject } from './encounterData'
-import type { MapGrid } from './navigation'
 import type { TiledMap } from './navigationGrid'
 import { isInsideTravelZone, type TravelZone } from './travelZone'
 
@@ -17,15 +17,21 @@ export type DungeonPassage = TravelZone & {
 export function readDungeonMapData(
     map: TiledMap,
     mapId: string
-): Pick<MapGrid, 'dungeonPassages' | 'dungeonSkeletons' | 'dungeonFatZombies'> {
+): DungeonSpawnData & { dungeonPassages?: readonly DungeonPassage[] } {
     const passages = objects(map, 'Dungeon passages').map((object) =>
         readDungeonPassage(object, map, mapId)
     )
-    if (!validPassageSet(passages, isDungeonMap(map))) {
+    const dungeon = isDungeonMap(map)
+    if (!validPassageSet(passages, dungeon)) {
         throw new Error(`Invalid dungeon passage set on ${mapId}`)
     }
     return {
-        ...readDungeonSpawns(map, mapId),
+        ...readDungeonSpawns(
+            objects(map, 'Dungeon spawns'),
+            map,
+            mapId,
+            dungeon
+        ),
         ...(passages.length === 0 ? {} : { dungeonPassages: passages }),
     }
 }
@@ -63,53 +69,6 @@ export function regularDescentFor(
             passage.direction === 'down' &&
             passage.destinationLocationId === alternate.destinationLocationId &&
             passage.destinationPassageId === alternate.destinationPassageId
-    )
-}
-
-function readDungeonSpawns(
-    map: TiledMap,
-    mapId: string
-): Pick<MapGrid, 'dungeonSkeletons' | 'dungeonFatZombies'> {
-    const skeletons: Vector2[] = []
-    const fatZombies: Vector2[] = []
-    const spawnTiles = new Set<number>()
-    const deepDungeon = allowsFatZombies(map)
-    for (const object of objects(map, 'Dungeon spawns')) {
-        const position = { x: object.x, y: object.y }
-        const group =
-            object.type === 'skeleton'
-                ? skeletons
-                : object.type === 'fat_zombie' && deepDungeon
-                  ? fatZombies
-                  : undefined
-        if (group === undefined || !inside(position, map)) {
-            throw new Error(`Invalid dungeon enemy on ${mapId}`)
-        }
-        const tile =
-            Math.floor(position.x / map.tilewidth) +
-            Math.floor(position.y / map.tileheight) * map.width
-        if (spawnTiles.has(tile)) {
-            throw new Error(`Duplicate dungeon spawn tile on ${mapId}`)
-        }
-        spawnTiles.add(tile)
-        group.push(position)
-    }
-    return {
-        ...(skeletons.length === 0 ? {} : { dungeonSkeletons: skeletons }),
-        ...(fatZombies.length === 0 ? {} : { dungeonFatZombies: fatZombies }),
-    }
-}
-
-function allowsFatZombies(map: TiledMap): boolean {
-    const floor = map.properties?.find(
-        ({ name }) => name === 'dungeonFloor'
-    )?.value
-    return (
-        typeof floor === 'number' &&
-        Number.isInteger(floor) &&
-        floor >= 2 &&
-        floor <= 5 &&
-        isDungeonMap(map)
     )
 }
 

@@ -147,8 +147,8 @@ function reachableCount(distances) {
 }
 
 export function dungeonDoorObjects(locationId, doors) {
-    const { nameKey } = mapObjectContent('dungeonDoor.name')
-    return doors.map(({ x, y, kind }, index) => ({
+    const defaultName = mapObjectContent('dungeonDoor.name').nameKey
+    return doors.map(({ x, y, kind, nameKey = defaultName }, index) => ({
         ...doorInteraction(
             120 + index,
             locationId,

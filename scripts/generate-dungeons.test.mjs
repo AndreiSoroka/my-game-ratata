@@ -7,12 +7,14 @@ import {
     WESTERN_RUINS_LOCATION_ID,
     WORLD_LOCATION_DEFINITIONS,
 } from '../contracts/src/world.ts'
+import { DEBUG_COMBAT_CAVE_ID } from '../contracts/src/worldMapLabels.ts'
 import {
     debugDungeonCollapses,
     debugDungeonDefinitions,
     debugDungeonEntrance,
     generateDebugDungeonMap,
 } from './generate-debug-dungeons.mjs'
+import { generateDebugSurface } from './generate-debug-map.mjs'
 import {
     addAlternateDungeonStairs,
     dungeonHoleGid,
@@ -585,13 +587,20 @@ test('cave side walls join the upper and lower masonry at solid corners', () => 
 })
 
 test('debug caves have fixed floors, marked final passages, and seed-dependent treasure only', () => {
-    const definitions = debugDungeonDefinitions(CENTER_LOCATION_ID)
+    const definitions = debugDungeonDefinitions(CENTER_LOCATION_ID).filter(
+        ({ id }) => id !== DEBUG_COMBAT_CAVE_ID
+    )
     assert.deepEqual(
         definitions.map(({ floorCount }) => floorCount),
         [1, 2, 3]
     )
     for (const [index, definition] of definitions.entries()) {
-        const entrance = debugDungeonEntrance(definition, 4 + index * 8, 3)
+        const entrance = debugDungeonEntrance(
+            definition,
+            4 + index * 8,
+            3,
+            index
+        )
         const floors = generateDungeonFloors(definition)
         const maps = floors.map((floor) =>
             generateDebugDungeonMap(floor, 'loot-0', REGION_NAME)
@@ -675,6 +684,83 @@ test('debug caves have fixed floors, marked final passages, and seed-dependent t
             assert.equal(checkSecrets(map, secrets), 1)
         }
     }
+})
+
+test('the debug combat cave has four independently gated encounters and a surface exit', () => {
+    const definitions = debugDungeonDefinitions(CENTER_LOCATION_ID)
+    const definition = definitions.find(({ id }) => id === DEBUG_COMBAT_CAVE_ID)
+    assert.ok(definition)
+    const surface = WORLD_LOCATION_DEFINITIONS.find(
+        ({ id }) => id === CENTER_LOCATION_ID
+    )
+    assert.ok(surface)
+    const hub = generateDebugSurface(surface, definitions, REGION_NAME)
+    const entrances = layer(hub, 'Dungeon passages').objects
+    assert.equal(entrances.length, 4)
+    assert.equal(new Set(entrances.map(({ id }) => id)).size, entrances.length)
+    const entrance = entrances.find(
+        (object) => property(object, 'destinationLocationId') === definition.id
+    )
+    assert.ok(entrance)
+    const [floor] = generateDungeonFloors(definition)
+    const map = generateDebugDungeonMap(floor, 'combat-cave', REGION_NAME)
+    assert.deepEqual(map, generateDebugDungeonMap(floor, 'replay', REGION_NAME))
+    assert.equal(definition.floorCount, 1)
+    assert.equal(layer(map, 'Dungeon secrets'), undefined)
+    const [exit] = layer(map, 'Dungeon passages').objects
+    assert.equal(
+        property(entrance, 'destinationPassageId'),
+        property(exit, 'id')
+    )
+    assert.equal(
+        property(exit, 'destinationPassageId'),
+        property(entrance, 'id')
+    )
+    assert.equal(property(exit, 'destinationLocationId'), CENTER_LOCATION_ID)
+    const start = cellAt(
+        map,
+        property(exit, 'arrivalX'),
+        property(exit, 'arrivalY')
+    )
+    const spawns = layer(map, 'Dungeon spawns').objects
+    assert.deepEqual(
+        spawns.map(({ type }) => type),
+        ['skeleton', 'fat_zombie', 'slime', 'unarmed_skeleton']
+    )
+    const doors = layer(map, 'World interactions').objects
+    assert.equal(doors.length, spawns.length)
+    assert.deepEqual(
+        doors.map((door) => property(door, 'nameMessageKey')),
+        [
+            'authored.map.debugCombatCave.armedSkeletonDoor.name',
+            'authored.map.debugCombatCave.fatZombieDoor.name',
+            'authored.map.debugCombatCave.slimeDoor.name',
+            'authored.map.debugCombatCave.unarmedSkeletonDoor.name',
+        ]
+    )
+    const doorCells = doors.map((door) => {
+        assert.equal(door.type, 'door')
+        assert.equal(property(door, 'doorState'), 'closed')
+        assert.equal(door.width, 32)
+        assert.equal(door.height, 16)
+        const cell = cellAt(map, door.x, door.y)
+        return [cell, cell + 1]
+    })
+    const spawnCells = spawns.map(({ x, y }) => cellAt(map, x, y))
+    const reachable = (closedDoors) =>
+        connectedFloor(map, start, new Set(closedDoors.flat()))
+    assert.deepEqual(
+        spawnCells.filter((cell) => reachable(doorCells).has(cell)),
+        []
+    )
+    for (const [opened, cell] of spawnCells.entries()) {
+        const floor = reachable(doorCells.filter((_, door) => door !== opened))
+        assert.deepEqual(
+            spawnCells.filter((cell) => floor.has(cell)),
+            [cell]
+        )
+    }
+    checkWallTorchMounts(map)
 })
 
 test('a widened debug landing joins its side walls to the corridor shoulders', () => {
