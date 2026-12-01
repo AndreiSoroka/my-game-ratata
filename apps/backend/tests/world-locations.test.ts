@@ -8,8 +8,9 @@ import type {
 import {
     CENTER_LOCATION_ID,
     GRID_SIZE,
+    localizedTextPair,
     WORLD_LOCATION_DEFINITIONS,
-    WORLD_LOCATION_ENGLISH_NAMES,
+    worldLocationEnglishName,
 } from '@my-game-ratata/contracts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -146,10 +147,11 @@ describe('generated Novogorod region', () => {
                 text: `Локация: ${destination.description.name}`,
                 textMessage: {
                     key: 'authored.world.locationArrival',
-                    params: {
-                        location: destination.description.name,
-                        locationEn:
-                            WORLD_LOCATION_ENGLISH_NAMES[actor.locationId],
+                    messageParams: {
+                        location: localizedTextPair(
+                            destination.description.name,
+                            worldLocationEnglishName(actor.locationId)
+                        ),
                     },
                 },
             })
@@ -230,7 +232,11 @@ describe('game room location and life integration', () => {
                 kind: 'notice',
                 actorId: init.playerId,
                 text: 'Локация: Восточные сады',
-                textMessage: { params: { locationEn: 'Eastern Gardens' } },
+                textMessage: {
+                    messageParams: {
+                        location: { params: { text: 'Eastern Gardens' } },
+                    },
+                },
             },
         })
         expect(second.sent.some(arrival)).toBe(false)

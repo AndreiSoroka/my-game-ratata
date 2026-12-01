@@ -8,6 +8,8 @@ import {
     MAGIC_ABILITY_RULES,
 } from '@my-game-ratata/contracts'
 
+import { formatGameNumber, tGame } from '@/shared/lib/i18n'
+
 import { resolveConstellationBonuses } from '../../../../../backend/src/game/constellationBonuses'
 import { resolveConstellationCardEffects } from '../../../../../backend/src/game/constellationCardEffects'
 import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
@@ -29,8 +31,7 @@ export interface ConstellationBuildOptions {
     tileWidth?: number
 }
 type Bonuses = ReturnType<typeof resolveConstellationBonuses>
-const number = (value: number) =>
-    new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 5 }).format(value)
+const number = (value: number) => formatGameNumber(value, { maximumFractionDigits: 5 })
 const multiplier = (value: number) => `×${number(value)}`
 const row = (label: string, value: string | number) => ({ label, value: String(value) })
 
@@ -86,26 +87,40 @@ function fireball(
     options: ConstellationBuildOptions
 ): ConstellationBuildSummary {
     const definition = ABILITY_DEFINITIONS[ability]
-    const name = ability === 'greater_fireball' ? 'Большого огненного шара' : 'Огненной стрелы'
+    const name = tGame(
+        ability === 'greater_fireball'
+            ? 'game.constellationFormula.greaterFireballName'
+            : 'game.constellationFormula.fireboltName'
+    )
     const baseDamage = definition.damage!
     const maxDamage = definition.maxDamage ?? baseDamage
     const damage = (value: number) => Math.round(value * bonuses.fireDamageMultiplier)
     return {
         rows: [
-            row(`Урон ${name}`, `${damage(baseDamage)}–${damage(maxDamage)} HP`),
-            row(`Множитель урона ${name}`, multiplier(bonuses.fireDamageMultiplier)),
-            row(`Дальность ${name}`, constellationDistance(definition.range, 0, options.tileWidth)),
-            row('Радиус взрыва, кл.', MAGIC_ABILITY_RULES[ability].radiusTiles),
-            row('Цена заклинания, MP', spellCost(definition.mana, bonuses)),
-            row('Подготовка заклинания, мс', definition.windupMs),
-            row('Кулдаун заклинания, мс', definition.cooldownMs),
+            row(
+                tGame('game.constellationFormula.spellDamage', { name }),
+                `${damage(baseDamage)}–${damage(maxDamage)} HP`
+            ),
+            row(
+                tGame('game.constellationFormula.spellDamageMultiplier', { name }),
+                multiplier(bonuses.fireDamageMultiplier)
+            ),
+            row(
+                tGame('game.constellationFormula.spellRange', { name }),
+                constellationDistance(definition.range, 0, options.tileWidth)
+            ),
+            row(
+                tGame('game.constellationFormula.blastRadius'),
+                MAGIC_ABILITY_RULES[ability].radiusTiles
+            ),
+            row(tGame('game.constellationFormula.spellCost'), spellCost(definition.mana, bonuses)),
+            row(tGame('game.constellationFormula.spellWindup'), definition.windupMs),
+            row(tGame('game.constellationFormula.spellCooldown'), definition.cooldownMs),
         ],
         effects: [
-            'Урон может быть поглощён Барьером. Отдельных бросков крита и уклонения нет.',
+            tGame('game.constellationFormula.spellDamageDefense'),
             ...(active.has('magic.runic_echo')
-                ? [
-                      'Полезное попадание создаёт заряд «Рунического эха»: следующий Быстрый выстрел на 10% сильнее в течение 5 секунд.',
-                  ]
+                ? [tGame('game.constellationFormula.runicEchoCharge')]
                 : []),
         ],
     }
@@ -120,11 +135,14 @@ function utilitySpell(
         rows: [
             ability === 'city_portal'
                 ? row(
-                      'Цена, % максимальной маны',
+                      tGame('game.constellationFormula.manaFractionCost'),
                       number(CITY_PORTAL_MANA_FRACTION * bonuses.spellManaMultiplier * 100)
                   )
-                : row('Цена применения, MP', spellCost(definition.mana, bonuses)),
-            row('Кулдаун заклинания, мс', definition.cooldownMs),
+                : row(
+                      tGame('game.constellationFormula.castCost'),
+                      spellCost(definition.mana, bonuses)
+                  ),
+            row(tGame('game.constellationFormula.spellCooldown'), definition.cooldownMs),
         ],
         effects: resolveConstellationCardEffects(`magic.${ability}`, active),
     }

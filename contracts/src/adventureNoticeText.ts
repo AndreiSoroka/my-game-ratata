@@ -1,4 +1,33 @@
 export const adventureNoticeLines = {
+    'prayer.preview.cannotCleanse': [
+        'Эта молитва не очищает могилы.',
+        'This prayer cannot cleanse graves.',
+    ],
+    'prayer.preview.targetUnavailable': [
+        'Выбранная цель недоступна для этой молитвы.',
+        'The selected target is unavailable for this prayer.',
+    ],
+    'prayer.preview.notLearned': [
+        'Молитва не изучена.',
+        'You have not learned this prayer.',
+    ],
+    'prayer.preview.cannotPray': [
+        'Персонаж не может молиться сейчас.',
+        'Your character cannot pray right now.',
+    ],
+    'prayer.preview.cooldown': [
+        'Молитва восстанавливается.',
+        'The prayer is on cooldown.',
+    ],
+    'prayer.preview.mana': ['Недостаточно маны.', 'Not enough mana.'],
+    'quest.workerRequestUnavailable': [
+        'Обращение недоступно. Откройте разговор снова.',
+        'This request is unavailable. Reopen the conversation.',
+    ],
+    'quest.nearbyGiverRequired': [
+        'Поговори с заказчиком рядом, чтобы взять или сдать заказ.',
+        'Speak to the nearby quest giver to accept or turn in a contract.',
+    ],
     'world.well': ['Колодец', 'Well'],
     'world.water': ['Чистая вода', 'Fresh water'],
     'world.trough': ['Поилка с водой', 'Water trough'],
@@ -11,14 +40,14 @@ export const adventureNoticeLines = {
     'world.weaverHouse': ['Дом ткача', 'Weaver’s House'],
     'world.farmBarn': ['Фермерский амбар', 'Farm Barn'],
     'world.furnace': ['Печь', 'Furnace'],
-    'world.locationArrival': ['Локация: {location}', 'Location: {locationEn}'],
+    'world.locationArrival': ['Локация: {location}', 'Location: {location}'],
     'world.dungeonFloorArrival': [
         '{location} · этаж {floor} из {floorCount}',
-        '{locationEn} · Floor {floor} of {floorCount}',
+        '{location} · Floor {floor} of {floorCount}',
     ],
     'world.portalOpened': [
         'Портал открыт: {location}.',
-        'Portal opened: {locationEn}.',
+        'Portal opened: {location}.',
     ],
     'world.dragonBoundary': [
         'А там дальше живут драконы',
@@ -171,11 +200,11 @@ export const adventureNoticeLines = {
     ],
     'trade.buy': [
         'Куплено: {item} × {quantity} · {total} золотых.',
-        'Bought {quantity} for {total} gold.',
+        'Bought: {item} × {quantity} · {total} gold.',
     ],
     'trade.sell': [
         'Продано: {item} × {quantity} · {total} золотых.',
-        'Sold {quantity} for {total} gold.',
+        'Sold: {item} × {quantity} · {total} gold.',
     ],
     'trade.repaired': [
         'Снаряжение отремонтировано за {total} золотых.',
@@ -210,49 +239,4 @@ export const adventureNoticeLines = {
         'Собрано зерно +3 и семена пшеницы +{seeds}. Семена пригодятся для нового посева.',
         'Harvested 3 grain and {seeds} wheat seeds for the next crop.',
     ],
-    'resource.nearby': [
-        'Для сбора нужен ресурс поблизости в твоей локации.',
-        'You need a nearby resource in your location.',
-    ],
-    'resource.depleted': [
-        'Этот ресурс исчерпан. Ищи другой источник в соседних землях.',
-        'This resource is depleted. Check nearby lands for another source.',
-    ],
-    'resource.noSpace': [
-        'В рюкзаке нет места для ресурса. Освободи ячейку.',
-        'Your bag is full. Free an inventory slot to gather this resource.',
-    ],
-    'resource.gathered': [
-        'Собрано: {material} +1.',
-        'Gathered one unit of material.',
-    ],
-    'resource.herbRegrowing': [
-        'Это растение ещё не выросло.',
-        'This plant has not regrown yet.',
-    ],
-    'resource.herbTrainingRequired': [
-        'Злата может научить тебя различать травы для готовки.',
-        'Zlata can teach you which herbs to cook with.',
-    ],
-    'resource.unknownHerbGathered': [
-        'Собрано: какая-то трава.',
-        'Gathered an unknown herb.',
-    ],
-    'resource.herbGathered.healing': [
-        'Собрано: лечебная трава ×{quantity}.',
-        'Gathered medicinal herbs ×{quantity}.',
-    ],
-    'resource.herbGathered.poisonous': [
-        'Собрано: ядовитая трава ×{quantity}.',
-        'Gathered poisonous herbs ×{quantity}.',
-    ],
-    'resource.herbGathered.common': [
-        'Собрано: простая трава ×{quantity}.',
-        'Gathered common herbs ×{quantity}.',
-    ],
-    'resource.herbGathered.magical': [
-        'Собрано: магическая трава ×{quantity}.',
-        'Gathered magical herbs ×{quantity}.',
-    ],
-    'resource.crafted': ['Готово: {recipe}.', 'Crafting complete.'],
 } as const

@@ -1,7 +1,7 @@
-import type { GameEventPayload } from '@my-game-ratata/contracts'
+import { type GameEventPayload } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
-import { chestRefusalNotice, transferToChest } from './chestInteraction'
+import { chestNotice, transferToChest } from './chestInteraction'
 import { resetMartyrStreak } from './martyr'
 import { parkCart } from './worldCart'
 import type { WorldChest } from './worldChest'
@@ -13,17 +13,17 @@ export function stashChestItem(
     quantity?: number
 ): GameEventPayload[] {
     if (chest.kind === 'corpse') {
-        return chestRefusalNotice(actor.id, 'В тело нельзя складывать вещи.')
+        return chestNotice(actor.id, 'container.cannotStoreCorpse')
     }
     const item = transferToChest(actor, chest, instanceId, quantity)
     if (item === undefined || item === 'full') {
-        return chestRefusalNotice(
+        return chestNotice(
             actor.id,
             item === 'full'
                 ? chest.kind === 'cart'
-                    ? 'В тележке нет места.'
-                    : 'В сундуке нет места.'
-                : 'Предмета больше нет в сумке.'
+                    ? 'container.cartFull'
+                    : 'container.chestFull'
+                : 'container.itemGone'
         )
     }
     parkCart(actor)

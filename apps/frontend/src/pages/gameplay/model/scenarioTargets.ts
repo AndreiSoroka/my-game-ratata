@@ -5,6 +5,7 @@ import {
     type WorldSnapshot,
 } from '@my-game-ratata/contracts'
 
+import { containerLabel } from '@/entities/items'
 import type { ScenarioVisibleTarget } from '@/entities/scenarios'
 import { herbItemForNode } from '@/game/assets/herbAppearance'
 import { relation } from '@/game/ui/combatTargeting'
@@ -53,9 +54,7 @@ function containerTargets(
                 result.push({
                     kind: 'cart',
                     id: chest.id,
-                    label:
-                        chest.title ??
-                        `${tGame('game.automation.cart')} · ${Math.round(chest.position.x)}, ${Math.round(chest.position.y)}`,
+                    label: `${containerLabel(chest)} · ${Math.round(chest.position.x)}, ${Math.round(chest.position.y)}`,
                 })
             }
             continue
@@ -64,7 +63,7 @@ function containerTargets(
             result.push({
                 kind: 'chest',
                 id: chest.id,
-                label: chest.title ?? tGame('game.world.chest'),
+                label: containerLabel(chest),
                 locationId,
             })
     }

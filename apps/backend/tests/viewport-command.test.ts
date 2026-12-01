@@ -148,7 +148,7 @@ describe('socket viewport ownership', () => {
         expect(sent.at(-1)).toEqual({
             type: 'error',
             code: 'invalid_message',
-            message: 'Invalid viewport hint',
+            textMessage: { key: 'authored.error.invalidMessage' },
         })
         expect(socketViewport(socket, actor.id, actor.locationId)).toEqual(hint)
     })

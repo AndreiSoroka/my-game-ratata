@@ -3,14 +3,16 @@ import type { HeroClass } from '@my-game-ratata/contracts'
 import { computed, nextTick, ref, watch } from 'vue'
 
 import { ConstellationStarCard } from '@/entities/constellations'
+import { backgroundName, masteryName, tGame } from '@/shared/lib/i18n'
 import { UiButton, UiFrame, UiInput, UiSelect } from '@/shared/ui/common'
 import { ConstellationAtlasWidget } from '@/widgets/constellation-atlas'
 
-import { resolveConstellationCardEffects } from '../../../../../backend/src/game/constellationCardEffects'
-import { observedConstellationCardEffects } from '../../../../../backend/src/game/constellationResultDisclosure'
+import { debugCardForBuild } from '../model/constellationDebugData'
 import { debugHeroClasses } from '../model/constellationDebugSettings'
 import {
     type ConstellationDebugOptions,
+    focusDebugList,
+    toggleDebugListStar,
     useConstellationDebug,
 } from '../model/useConstellationDebug'
 import { provideConstellationDebugPanels } from '../model/useConstellationDebugPanels'
@@ -43,6 +45,7 @@ const {
     selectedId,
     selected,
     pathNames,
+    starNames,
     filtered,
     applySeed,
     changeClass,
@@ -53,13 +56,9 @@ const list = ref<HTMLUListElement>()
 const detailsPanel = ref<HTMLElement>()
 const debugPanels = provideConstellationDebugPanels()
 const characterKnowledge = ref(false)
-const selectedCard = computed(() => {
-    const node = selected.value
-    const effects = characterKnowledge.value
-        ? observedConstellationCardEffects(node.id, enabledStarIds.value)
-        : resolveConstellationCardEffects(node.id, enabledStarIds.value)
-    return { ...node, effects: effects ?? [] }
-})
+const selectedCard = computed(() =>
+    debugCardForBuild(selected.value, enabledStarIds.value, characterKnowledge.value)
+)
 function selectNode(id: string): void {
     selectedId.value = id
     clearFeedback()
@@ -76,52 +75,32 @@ async function showSummary(): Promise<void> {
     await nextTick()
     detailsPanel.value?.querySelector('#debug-build-result')?.scrollIntoView?.({ block: 'start' })
 }
-function listToggle(event: KeyboardEvent, id: string): void {
-    if (event.code !== 'Space') return
-    event.preventDefault()
-    event.stopPropagation()
-    if (!event.repeat) toggle(id)
-}
-function listKey(event: KeyboardEvent): void {
-    if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.code)) return
-    const buttons = [...(list.value?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
-    if (!buttons.length) return
-    const current = buttons.findIndex((button) => button === document.activeElement)
-    const next =
-        event.code === 'Home'
-            ? 0
-            : event.code === 'End'
-              ? buttons.length - 1
-              : (current + (event.code === 'ArrowUp' ? -1 : 1) + buttons.length) % buttons.length
-    event.preventDefault()
-    buttons[next]?.focus()
-}
 </script>
 <template>
     <main class="constellation-debug" data-testid="constellation-debug">
         <header class="debug-header">
             <div class="debug-header-line">
-                <h1>Атлас созвездий · Отладка</h1>
-                <a href="/">В игру</a>
+                <h1>{{ tGame('game.constellationDebug.title') }}</h1>
+                <a href="/">{{ tGame('game.constellationDebug.returnToGame') }}</a>
             </div>
-            <p>Всего звёзд: {{ sky.nodes.length }}. Просмотр не меняет развитие героя.</p>
+            <p>{{ tGame('game.constellationDebug.starCount', { count: sky.nodes.length }) }}</p>
         </header>
         <form class="debug-settings" @submit.prevent="applySeed">
             <label
-                >Класс для карты
+                >{{ tGame('game.constellationDebug.mapClass') }}
                 <UiSelect
                     :border-width="4"
                     data-testid="debug-class"
                     :value="settings.heroClass"
                     @change="changeClass(($event.target as HTMLSelectElement).value as HeroClass)"
                 >
-                    <option v-for="hero in debugHeroClasses" :key="hero.id" :value="hero.id">
-                        {{ hero.name }}
+                    <option v-for="hero in debugHeroClasses" :key="hero" :value="hero">
+                        {{ backgroundName(hero) }}
                     </option>
                 </UiSelect>
             </label>
             <label
-                >Seed карты
+                >{{ tGame('game.constellationDebug.mapSeed') }}
                 <UiInput
                     :border-width="4"
                     v-model="draftSeed"
@@ -140,10 +119,10 @@ function listKey(event: KeyboardEvent): void {
                 type="submit"
                 :disabled="!draftSeed.trim()"
             >
-                Применить seed
+                {{ tGame('game.constellationDebug.applySeed') }}
             </UiButton>
             <UiButton size="compact" data-testid="debug-regenerate" @click="newMap">
-                Новая карта
+                {{ tGame('game.constellationDebug.newMap') }}
             </UiButton>
         </form>
         <ConstellationBuildToolbar
@@ -159,10 +138,10 @@ function listKey(event: KeyboardEvent): void {
                 type="checkbox"
                 data-testid="debug-character-knowledge"
             />
-            Карточка: знания персонажа из выбранного набора звёзд
+            {{ tGame('game.constellationDebug.characterKnowledge') }}
         </label>
         <p class="debug-build-help">
-            Seed меняет карту. Класс добавляет стартовые звёзды; набор сохраняется.
+            {{ tGame('game.constellationDebug.buildHelp') }}
         </p>
         <ConstellationAtlasWidget
             ref="atlas"
@@ -176,27 +155,35 @@ function listKey(event: KeyboardEvent): void {
             @activate="toggle"
         >
             <template #sidebar="{ node }">
-                <aside class="debug-sidebar" aria-label="Каталог звёзд">
+                <aside
+                    class="debug-sidebar"
+                    :aria-label="tGame('game.constellationDebug.starCatalog')"
+                >
                     <div
                         ref="detailsPanel"
                         class="debug-selected-details"
                         tabindex="0"
-                        aria-label="Описание выбранной звезды"
+                        :aria-label="tGame('game.constellationDebug.selectedStarDescription')"
                     >
-                        <nav class="debug-card-nav" aria-label="Действия карточки">
+                        <nav
+                            class="debug-card-nav"
+                            :aria-label="tGame('game.constellationDebug.cardActions')"
+                        >
                             <a class="debug-map-link game-frame-host" href="#debug-sky"
-                                ><UiFrame variant="inset" />Показать на карте</a
+                                ><UiFrame variant="inset" />{{
+                                    tGame('game.constellationDebug.showOnMap')
+                                }}</a
                             ><UiButton
                                 size="compact"
                                 class="debug-summary-link"
                                 data-testid="debug-show-summary"
                                 @click="showSummary"
                             >
-                                Сводка
+                                {{ tGame('game.constellationDebug.summary') }}
                             </UiButton>
                         </nav>
                         <ConstellationBuildStatus
-                            :name="selected.name ?? selected.id"
+                            :name="starNames.get(selected.id) ?? selected.id"
                             :enabled="enabledStarIds.has(selectedId)"
                             @toggle="toggle(selectedId)"
                         />
@@ -227,7 +214,7 @@ function listKey(event: KeyboardEvent): void {
                         <UiFrame variant="panel" />
                         <div class="debug-filters">
                             <label
-                                >Искать звезду
+                                >{{ tGame('game.constellationDebug.findStar') }}
                                 <UiInput
                                     :border-width="4"
                                     v-model="query"
@@ -237,15 +224,17 @@ function listKey(event: KeyboardEvent): void {
                                 />
                             </label>
                             <label
-                                >Созвездие
+                                >{{ tGame('game.constellationDebug.constellation') }}
                                 <UiSelect :border-width="4" v-model="path" data-testid="debug-path">
-                                    <option value="">Все созвездия</option>
+                                    <option value="">
+                                        {{ tGame('game.constellationDebug.allConstellations') }}
+                                    </option>
                                     <option
                                         v-for="entry in sky.paths"
                                         :key="entry.id"
                                         :value="entry.id"
                                     >
-                                        {{ entry.name }}
+                                        {{ masteryName(entry.id) }}
                                     </option>
                                 </UiSelect>
                             </label>
@@ -255,8 +244,8 @@ function listKey(event: KeyboardEvent): void {
                             ref="list"
                             data-testid="debug-star-list"
                             class="debug-star-list"
-                            aria-label="Звёзды"
-                            @keydown="listKey"
+                            :aria-label="tGame('game.constellationDebug.stars')"
+                            @keydown="focusDebugList($event, list)"
                         >
                             <li v-for="node in filtered" :key="node.id" class="debug-star-row">
                                 <UiButton
@@ -266,9 +255,9 @@ function listKey(event: KeyboardEvent): void {
                                     :selected="selectedId === node.id"
                                     aria-controls="debug-star-details"
                                     @click="atlas?.focusNode(node.id)"
-                                    @keydown="listToggle($event, node.id)"
+                                    @keydown="toggleDebugListStar($event, node.id, toggle)"
                                 >
-                                    <strong>{{ node.name }}</strong>
+                                    <strong>{{ starNames.get(node.id) }}</strong>
                                     <span>{{ pathNames.get(node.constellationId) }}</span>
                                 </UiButton>
                                 <UiButton
@@ -276,7 +265,11 @@ function listKey(event: KeyboardEvent): void {
                                     role="switch"
                                     class="debug-star-toggle"
                                     :data-star-toggle="node.id"
-                                    :aria-label="`В наборе: ${node.name}`"
+                                    :aria-label="
+                                        tGame('game.constellationDebug.inBuild', {
+                                            name: starNames.get(node.id) ?? node.id,
+                                        })
+                                    "
                                     :aria-checked="enabledStarIds.has(node.id)"
                                     :selected="enabledStarIds.has(node.id)"
                                     @click="toggle(node.id)"
@@ -285,7 +278,9 @@ function listKey(event: KeyboardEvent): void {
                                 </UiButton>
                             </li>
                         </ul>
-                        <p v-else class="debug-empty" role="status">Звёзды не найдены.</p>
+                        <p v-else class="debug-empty" role="status">
+                            {{ tGame('game.constellationDebug.noStars') }}
+                        </p>
                     </section>
                 </aside>
             </template>

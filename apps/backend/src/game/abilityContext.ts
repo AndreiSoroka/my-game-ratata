@@ -1,6 +1,7 @@
 import {
     type AshRiteMessage,
     type AttackAbilityId,
+    type AuthoredPhrase,
     authoredPhrase,
     type AuthoredTextKey,
     type GameEventPayload,
@@ -59,14 +60,14 @@ export function authoredAbilityNotice(
 }
 export function abilityNotice(
     actor: GameCharacter,
-    notice: string | ReturnType<typeof authoredPhrase>
+    notice: AuthoredPhrase
 ): GameEventPayload[] {
     return [
         {
             kind: 'notice',
             actorId: actor.id,
             audienceIds: [actor.id],
-            ...(typeof notice === 'string' ? { text: notice } : notice),
+            ...notice,
         },
     ]
 }

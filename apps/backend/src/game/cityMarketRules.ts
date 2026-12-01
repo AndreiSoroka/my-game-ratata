@@ -1,4 +1,6 @@
 import {
+    authoredPhrase,
+    type AuthoredTextKey,
     type MarketCatalogItemId,
     type MarketClientMessage,
     type MarketRow,
@@ -17,17 +19,18 @@ export function marketTradeRefusal(
     actor: GameCharacter,
     itemId: MarketCatalogItemId,
     now: number
-): string | undefined {
+): AuthoredTextKey | undefined {
     if (!canPerformSkillAction(actor, now)) {
-        return 'Сейчас торговля недоступна.'
+        return 'trade.unavailable'
     }
     return itemId === 'herbs' && !knowsHerbalism(actor)
-        ? 'Сначала научись различать травы у Златы.'
+        ? 'trade.herbKnowledgeRequired'
         : undefined
 }
 
-export function rejected(error: string): MarketResult {
-    return { accepted: false, error }
+export function rejected(key: AuthoredTextKey): MarketResult {
+    const { text, textMessage } = authoredPhrase(key)
+    return { accepted: false, error: text, errorMessage: textMessage }
 }
 
 export function prepareTrade(
@@ -36,26 +39,26 @@ export function prepareTrade(
     row: MarketRow,
     funding: QuestFunding,
     cityId: string
-): { total: number; creditTax: () => void } | string {
+): { total: number; creditTax: () => void } | AuthoredTextKey {
     const quote = quoteMarketTradeBreakdown(row, message.side, message.quantity)
     if (quote === null) {
         return message.side === 'buy'
-            ? 'Товар закончился или количество недоступно.'
-            : 'Город сейчас не покупает столько этого товара.'
+            ? 'trade.quantityUnavailable'
+            : 'trade.cityDemandTooLow'
     }
     const { total } = quote
     if (total !== message.expectedTotal) {
-        return 'Цена изменилась. Проверь новое предложение.'
+        return 'trade.priceChanged'
     }
     if (message.side === 'buy' && availableGold(wallet) < total) {
-        return 'Недостаточно золотых для покупки.'
+        return 'trade.notEnoughGold'
     }
     if (message.side === 'sell' && !Number.isSafeInteger(wallet.gold + total)) {
-        return 'Кошелёк не может принять платёж.'
+        return 'trade.walletFull'
     }
     const creditTax = funding.tradeTaxCredit(cityId, quote.tax)
     return creditTax === undefined
-        ? 'Городская казна не может принять налог.'
+        ? 'trade.taxUnavailable'
         : { total, creditTax }
 }
 

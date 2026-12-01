@@ -4,7 +4,7 @@ import type {
     Vector2,
 } from '@my-game-ratata/contracts'
 
-import { abilityNotice } from './abilityContext'
+import { authoredAbilityNotice } from './abilityContext'
 import type { GameCharacter } from './character'
 import type { PendingAttackHit } from './characterState'
 import type { AttackContext } from './combat'
@@ -82,7 +82,7 @@ export function damageWallInArea(
 }
 
 function wallOpened(actor: GameCharacter): GameEventPayload[] {
-    return abilityNotice(actor, 'Кладка подалась. Открылся проход.')
+    return authoredAbilityNotice(actor, 'combat.secretWallOpened')
 }
 
 function firstWallHit(

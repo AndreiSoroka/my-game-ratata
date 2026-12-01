@@ -1,4 +1,7 @@
 export const characterMessages = {
+    manaCost: ['{amount} MP', '{amount} MP'],
+    energyCost: ['{amount} EN', '{amount} EN'],
+    abilityCost: ['{mana} MP · {energy} EN', '{mana} MP · {energy} EN'],
     inventoryAndEquipment: ['Инвентарь и снаряжение', 'Inventory and equipment'],
     inventoryPanel: ['Инвентарь', 'Inventory'],
     equipment: ['Снаряжение', 'Equipment'],
@@ -18,6 +21,7 @@ export const characterMessages = {
         'Когда другое оружие не выбрано, вы пользуетесь походным ножом. Такой нож есть у каждого героя.',
         'When no other weapon is equipped, you use your backup knife. Every hero has one.',
     ],
+    knifeTooltip: ['{name}. {description}', '{name}. {description}'],
     knifeAttack: ['Удар ножом', 'Knife strike'],
     normalAttack: ['Обычный удар', 'Basic strike'],
     swordAttack: ['Удар мечом', 'Sword strike'],

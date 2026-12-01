@@ -1,4 +1,6 @@
 import type { MapSummary } from './index'
+import type { LocalizedMessage } from './locales'
+import { type MapTextPair, worldDungeonNames } from './worldMapLabels.ts'
 
 export const GRID_SIZE = 5
 export const CENTER_LOCATION_ID = 'map-2-2'
@@ -21,6 +23,7 @@ export interface WorldLocationDefinition {
     municipalQuestGold?: number
     id: string
     name: string
+    nameMessage?: LocalizedMessage
     column: number
     row: number
     dangerLevel: number
@@ -39,75 +42,56 @@ export interface WorldLocation extends WorldLocationDefinition {
     floorCount?: number
 }
 
-const locationNames = [
+const locationNames: ReadonlyArray<readonly MapTextPair[]> = [
     [
-        'Волчьи выси',
-        'Мёртвый бор',
-        'Северная застава',
-        'Костяной овраг',
-        'Сумрачные утёсы',
+        ['Волчьи выси', 'Wolf Heights'],
+        ['Мёртвый бор', 'Dead Pinewood'],
+        ['Северная застава', 'Northern Outpost'],
+        ['Костяной овраг', 'Bone Ravine'],
+        ['Сумрачные утёсы', 'Gloom Cliffs'],
     ],
     [
-        'Гнилые топи',
-        'Старый лес',
-        'Северные предместья',
-        'Забытые курганы',
-        'Каменный разлом',
+        ['Гнилые топи', 'Rotting Fens'],
+        ['Старый лес', 'Old Forest'],
+        ['Северные предместья', 'Northern Outskirts'],
+        ['Забытые курганы', 'Forgotten Barrows'],
+        ['Каменный разлом', 'Stone Rift'],
     ],
     [
-        'Западные руины',
-        'Западные поля',
-        'Новогород',
-        'Восточные сады',
-        'Восточный тракт',
+        ['Западные руины', 'Western Ruins'],
+        ['Западные поля', 'Western Fields'],
+        ['Новогород', 'Novogorod'],
+        ['Восточные сады', 'Eastern Gardens'],
+        ['Восточный тракт', 'Eastern Road'],
     ],
     [
-        'Чёрная трясина',
-        'Пастушьи холмы',
-        'Южные хутора',
-        'Тихие пруды',
-        'Заброшенный форт',
+        ['Чёрная трясина', 'Black Mire'],
+        ['Пастушьи холмы', 'Shepherd Hills'],
+        ['Южные хутора', 'Southern Homesteads'],
+        ['Тихие пруды', 'Still Ponds'],
+        ['Заброшенный форт', 'Abandoned Fort'],
     ],
     [
-        'Край изгнанников',
-        'Пепельная пустошь',
-        'Южная застава',
-        'Дальний карьер',
-        'Проклятая чаща',
+        ['Край изгнанников', 'Exiles’ Reach'],
+        ['Пепельная пустошь', 'Ashen Wastes'],
+        ['Южная застава', 'Southern Outpost'],
+        ['Дальний карьер', 'Distant Quarry'],
+        ['Проклятая чаща', 'Cursed Thicket'],
     ],
 ]
 
-export const WORLD_LOCATION_ENGLISH_NAMES: Readonly<Record<string, string>> = {
-    'map-0-0': 'Wolf Heights',
-    'map-1-0': 'Dead Pinewood',
-    'map-2-0': 'Northern Outpost',
-    'map-3-0': 'Bone Ravine',
-    'map-4-0': 'Gloom Cliffs',
-    'map-0-1': 'Rotting Fens',
-    'map-1-1': 'Old Forest',
-    'map-2-1': 'Northern Outskirts',
-    'map-3-1': 'Forgotten Barrows',
-    'map-4-1': 'Stone Rift',
-    'map-0-2': 'Western Ruins',
-    'map-1-2': 'Western Fields',
-    'map-2-2': 'Novogorod',
-    'map-3-2': 'Eastern Gardens',
-    'map-4-2': 'Eastern Road',
-    'map-0-3': 'Black Mire',
-    'map-1-3': 'Shepherd Hills',
-    'map-2-3': 'Southern Homesteads',
-    'map-3-3': 'Still Ponds',
-    'map-4-3': 'Abandoned Fort',
-    'map-0-4': 'Exiles’ Reach',
-    'map-1-4': 'Ashen Wastes',
-    'map-2-4': 'Southern Outpost',
-    'map-3-4': 'Distant Quarry',
-    'map-4-4': 'Cursed Thicket',
-    'dungeon-small': 'Old Crypt',
-    'dungeon-medium-1': 'Watchers’ Dungeon',
-    'dungeon-medium-2': 'Halls Beneath the Ruins',
-    'dungeon-large': 'Deep Catacombs',
-}
+export const WORLD_LOCATION_ENGLISH_NAMES: Readonly<Record<string, string>> =
+    Object.fromEntries<string>([
+        ...locationNames.flatMap((names, row) =>
+            names.map(
+                ([, english], column) =>
+                    [worldLocationId(column, row), english] as const
+            )
+        ),
+        ...Object.entries(worldDungeonNames).map(
+            ([id, [, english]]) => [id, english] as const
+        ),
+    ])
 
 export function worldLocationEnglishName(id: string, fallback = id): string {
     const nameId = id.replace(/^(dungeon-.+)-floor-\d+$/u, '$1')
@@ -116,7 +100,7 @@ export function worldLocationEnglishName(id: string, fallback = id): string {
 
 export const WORLD_LOCATION_DEFINITIONS: readonly WorldLocationDefinition[] =
     locationNames.flatMap((names, row) =>
-        names.map((name, column) => {
+        names.map(([name], column) => {
             const dangerLevel = Math.abs(column - 2) + Math.abs(row - 2)
             return {
                 id: worldLocationId(column, row),

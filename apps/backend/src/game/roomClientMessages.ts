@@ -1,6 +1,7 @@
-import type {
-    AutomationCommand,
-    ClientMessage,
+import {
+    authoredPhrase,
+    type AutomationCommand,
+    type ClientMessage,
 } from '@my-game-ratata/contracts'
 
 import type { AdventureService } from './adventure'
@@ -37,7 +38,7 @@ export function handleCharacterMessage(
                 kind: 'notice',
                 actorId: player.id,
                 audienceIds: [player.id],
-                text: 'Поговори с заказчиком рядом, чтобы взять или сдать заказ.',
+                ...authoredPhrase('quest.nearbyGiverRequired'),
             },
         ])
         return

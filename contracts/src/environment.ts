@@ -24,7 +24,7 @@ export interface WorldObjectSnapshot {
     furnace?: FurnaceSnapshot
     id: string
     kind: WorldObjectKind
-    name: string
+    name?: string
     nameMessage?: LocalizedMessage
     position: Vector2
     bounds: WorldObjectBounds

@@ -1,4 +1,6 @@
 import {
+    authoredPhrase,
+    type AuthoredTextKey,
     type CraftOrderSnapshot,
     type CraftOrderStatus,
     ITEM_DEFINITIONS,
@@ -107,8 +109,9 @@ export function releaseCustomerOrder(
     order.status = 'released'
 }
 
-export function reject(error: string): MarketResult {
-    return { accepted: false, error }
+export function reject(key: AuthoredTextKey): MarketResult {
+    const { text, textMessage } = authoredPhrase(key)
+    return { accepted: false, error: text, errorMessage: textMessage }
 }
 export function ok(): MarketResult {
     return { accepted: true, error: null }

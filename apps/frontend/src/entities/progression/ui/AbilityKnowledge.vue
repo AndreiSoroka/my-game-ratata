@@ -82,7 +82,7 @@ function manaPrice(id: Parameters<typeof abilityUsage>[1]): string {
             percent: Math.round(100 * usage.manaFraction),
         })
     }
-    return `${usage.mana} MP`
+    return tGame('game.character.manaCost', { amount: usage.mana })
 }
 </script>
 <template>
@@ -95,8 +95,10 @@ function manaPrice(id: Parameters<typeof abilityUsage>[1]): string {
         <ul>
             <li v-for="id in known" :key="id">
                 <strong>{{ abilityName(id) }}</strong> · {{ manaPrice(id) }} ·
-                {{ abilityUsage(player, id).energy }} EN ·
-                {{ abilityUsage(player, id).cooldownMs / 1000 }} {{ tGame('game.knowledge.s') }}
+                {{
+                    tGame('game.character.energyCost', { amount: abilityUsage(player, id).energy })
+                }}
+                · {{ abilityUsage(player, id).cooldownMs / 1000 }} {{ tGame('game.knowledge.s') }}
             </li>
         </ul>
         <div

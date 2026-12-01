@@ -5,7 +5,7 @@ import {
 
 import type { GameCharacter } from './character'
 import { restoreCharacter } from './characterRecovery'
-import { chestRefusalNotice, type WorldChest } from './chestInteraction'
+import { chestNotice, type WorldChest } from './chestInteraction'
 import type { CorpseWallet } from './corpseWallet'
 import type { EquipmentState } from './inventory'
 
@@ -158,10 +158,7 @@ export class CorpseReturns {
             return undefined
         }
         invalidate(chestId)
-        return [
-            ...events,
-            ...chestRefusalNotice(observerId, 'Тело больше недоступно.'),
-        ]
+        return [...events, ...chestNotice(observerId, 'container.corpseGone')]
     }
 
     public advance(

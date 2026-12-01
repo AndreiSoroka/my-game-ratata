@@ -10,8 +10,9 @@ import { chestHasLineOfSight } from './chestInteraction'
 import { type InventoryItemInstance, itemQuantity } from './inventory'
 import type { GameRoom } from './room'
 import { workingApproach } from './scenarioApproach'
+import { scenarioReason } from './scenarioFeedback'
 import type { ScenarioOutcome } from './scenarioNavigation'
-import { retryOutcome } from './scenarioRetries'
+import { retryOutcome, retryScenarioAction } from './scenarioRetries'
 import type { ScenarioRuntime } from './scenarioState'
 import { visibleScenarioTargets } from './scenarioTargets'
 
@@ -29,7 +30,7 @@ export function depositScenario(
     if (!chestLocationMatches(actor, step)) {
         return {
             state: 'blocked',
-            reason: 'Выбранный сундук находится в другой локации.',
+            reason: scenarioReason('scenario.chestOtherLocation'),
         }
     }
     const target = visibleScenarioTargets(
@@ -46,7 +47,7 @@ export function depositScenario(
     if (target === undefined || chest === undefined) {
         return {
             state: 'blocked',
-            reason: 'Выбранный сундук недоступен в области видимости.',
+            reason: scenarioReason('scenario.chestNotVisible'),
         }
     }
     if (!chestReached(actor, room, chest)) {
@@ -63,8 +64,7 @@ export function depositScenario(
     )
     room.publishEvents(opened.events)
     if (!opened.accepted) {
-        run.step.lastFailure = opened.error ?? 'Сундук открыть нельзя.'
-        return retryOutcome(run)
+        return retryScenarioAction(run, 'scenario.chestCannotOpen', opened)
     }
     const quantities = {
         all: itemQuantity(item),
@@ -84,8 +84,7 @@ export function depositScenario(
     room.publishEvents(result.events)
     run.ledger.reconcile(actor.inventory)
     if (!result.accepted) {
-        run.step.lastFailure = result.error ?? 'Не удалось переложить предмет.'
-        return retryOutcome(run)
+        return retryScenarioAction(run, 'scenario.depositFailed', result)
     }
     delete run.step.lastFailure
     return { state: 'progress' }

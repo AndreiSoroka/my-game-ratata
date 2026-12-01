@@ -2,6 +2,8 @@
 import type { ClientMessage, HeroClass } from '@my-game-ratata/contracts'
 import { provide, ref } from 'vue'
 
+import { tGame } from '@/shared/lib/i18n'
+
 import { marketWindowContext } from '../model/marketWindowContext'
 import { useGameplaySession } from '../model/useGameplaySession'
 import AutomationPanels from './AutomationPanels.vue'
@@ -109,7 +111,7 @@ function interact(command: ClientMessage): void {
             :regenerate-name="heroName.regenerate"
         />
 
-        <section v-else class="game-screen" aria-label="Ratata game">
+        <section v-else class="game-screen" :aria-label="tGame('game.join.gameScreen')">
             <div
                 :inert="gameMenu.open.value || windows.characterOpen.value || undefined"
                 style="display: contents"

@@ -3,6 +3,7 @@ import type { AutomationCommand } from '@my-game-ratata/contracts'
 import type { AdventureService } from './adventure'
 import type { GameCharacter } from './character'
 import { canObserveRoomCharacter } from './characterSight'
+import { rejectAssistance } from './companionAssistance'
 import type { CompanionService } from './companions'
 import { knowsHerbalism } from './herbalism'
 import { observeHerbItem } from './herbObservation'
@@ -35,10 +36,7 @@ export function createRoomScenarioService(
     const requireConsent = (owner: GameCharacter, actor: GameCharacter) =>
         hasConsent(owner.id, actor)
             ? undefined
-            : {
-                  accepted: false,
-                  error: 'Попросите спутника согласиться в разговоре.',
-              }
+            : rejectAssistance('scenario.helperConsent')
     return new ScenarioService({
         characters,
         canAssign: (owner, actor, now) =>

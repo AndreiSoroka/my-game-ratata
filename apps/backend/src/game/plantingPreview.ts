@@ -36,5 +36,8 @@ export function plantingPreview(
             actor.alive &&
             !actor.tags.has('state.retired'),
         ...(preview.reason === undefined ? {} : { reason: preview.reason }),
+        ...(preview.reasonMessage === undefined
+            ? {}
+            : { reasonMessage: preview.reasonMessage }),
     }
 }

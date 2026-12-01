@@ -10,11 +10,7 @@ import {
     prayerSchoolId,
 } from '@my-game-ratata/contracts'
 
-import {
-    type AbilityContext,
-    abilityNotice,
-    authoredAbilityNotice,
-} from './abilityContext'
+import { type AbilityContext, authoredAbilityNotice } from './abilityContext'
 import { knowsAbility, nextPrayerReceipt } from './abilityState'
 import { planAshSecondaryHeal } from './ashPrayerTargets'
 import type { GameCharacter } from './character'
@@ -65,10 +61,7 @@ export function beginPrayerCast(
         ? planMotherPrayer(actor, intent, context, abilityId, options)
         : undefined
     if (!validCastPlan(actor, intent, context, abilityId, plan)) {
-        return abilityNotice(
-            actor,
-            'Молитву сейчас нельзя начать: проверьте цель и ману.'
-        )
+        return authoredAbilityNotice(actor, 'combat.prayerInvalidPlan')
     }
     const parameters = prayerParameters(
         actor,

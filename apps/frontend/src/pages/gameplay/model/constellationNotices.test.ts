@@ -90,7 +90,7 @@ describe('private constellation discovery notices', () => {
             name: 'Магия',
         })
         const notice = notices.observe(world(updated), 'self')
-        expect(notice?.notice).toBe(
+        expect(notice?.render()).toBe(
             'Открыто созвездие: «Магия». Открыты звёзды: «Сила», «Стойкость».'
         )
         expect(notice?.noticeId).toContain('constellation:')
@@ -109,16 +109,16 @@ describe('private constellation discovery notices', () => {
             unlocked: false,
         })
         notices.observe(world(initial), 'self')
-        expect(notices.observe(world(sky(['blade'], ['Сила', 'Стойкость'])), 'self')?.notice).toBe(
-            'Открыты звёзды: «Сила», «Стойкость».'
-        )
+        expect(
+            notices.observe(world(sky(['blade'], ['Сила', 'Стойкость'])), 'self')?.render()
+        ).toBe('Открыты звёзды: «Сила», «Стойкость».')
     })
 
     it('retains learned IDs across missing private data, partial skies, travel and temporary death', () => {
         const notices = createConstellationNotices()
         notices.observe(world(sky()), 'self')
         const learned = world(sky(['blade'], ['Сила']))
-        expect(notices.observe(learned, 'self')?.notice).toContain('Сила')
+        expect(notices.observe(learned, 'self')?.render()).toContain('Сила')
         notices.observe(world(undefined), 'self')
         notices.observe(world(sky()), 'self')
         notices.observe({ ...learned, characters: [] }, 'self')

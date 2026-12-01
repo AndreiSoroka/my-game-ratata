@@ -1,13 +1,21 @@
-import type {
-    ConstellationId,
-    ConstellationNodeSnapshot,
-    ConstellationSnapshot,
-    HeroClass,
+import {
+    type ConstellationId,
+    type ConstellationNodeSnapshot,
+    type ConstellationSnapshot,
+    DISCLOSED_AUTHORED_TEXT_KEY,
+    type HeroClass,
+    type LocalizedMessage,
 } from '@my-game-ratata/contracts'
 
+import { tLocalized } from '@/shared/lib/i18n'
+
+import { resolveConstellationCardEffectRows } from '../../../../../backend/src/game/constellationCardEffects'
 import { constellationPaths } from '../../../../../backend/src/game/constellationCatalog'
+import type { EffectRow } from '../../../../../backend/src/game/constellationEffectText'
+import { constellationEnglishText } from '../../../../../backend/src/game/constellationEnglishText'
 import { generateConstellationLayout } from '../../../../../backend/src/game/constellationLayout'
 import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
+import { observedConstellationCardEffectRows } from '../../../../../backend/src/game/constellationResultDisclosure'
 
 interface ConstellationDebugOptions {
     heroClass: HeroClass
@@ -19,6 +27,35 @@ const startingPaths: Record<HeroClass, ConstellationId> = {
     arcanist: 'magic',
     cleric: 'prayer',
     ranger: 'arrow',
+}
+
+function disclosedDebugText(text: string): LocalizedMessage {
+    return { key: DISCLOSED_AUTHORED_TEXT_KEY, params: { text } }
+}
+
+export function debugStarName(id: string, fallback = id): string {
+    const english = constellationEnglishText[id]?.[0]
+    return tLocalized(english === undefined ? undefined : disclosedDebugText(english), fallback)
+}
+
+function debugEffectPreview(rows: readonly EffectRow[] = []) {
+    return {
+        effects: rows.map(([russian]) => russian),
+        effectMessages: rows.map(([russian, english]) =>
+            russian === english ? null : disclosedDebugText(english)
+        ),
+    }
+}
+
+export function debugCardForBuild(
+    node: ConstellationNodeSnapshot,
+    learned: ReadonlySet<string>,
+    characterKnowledge: boolean
+): ConstellationNodeSnapshot {
+    const rows = characterKnowledge
+        ? observedConstellationCardEffectRows(node.id, learned)
+        : resolveConstellationCardEffectRows(node.id, learned)
+    return { ...node, ...debugEffectPreview(rows) }
 }
 
 /** Standalone debug preview: no character identity, learned state, socket or gameplay randomness. */
@@ -36,6 +73,7 @@ export function buildConstellationDebugSnapshot({
         if (position === undefined) {
             throw new Error(`Debug sky is missing a constellation node: ${node.id}`)
         }
+        const english = constellationEnglishText[node.id]
         return {
             id: node.id,
             constellationId: node.constellationId,
@@ -44,6 +82,12 @@ export function buildConstellationDebugSnapshot({
             unlocked: true,
             name: node.name,
             description: node.description,
+            ...(english === undefined
+                ? {}
+                : {
+                      nameMessage: disclosedDebugText(english[0]),
+                      descriptionMessage: disclosedDebugText(english[1]),
+                  }),
             effectType: node.effectType,
             ...((node.results?.length ?? 0) + (node.effects?.length ?? 0) === 0
                 ? {}

@@ -98,7 +98,6 @@ it('sends the failed prayer caption only to the caster and strips the audience',
                 noticeKind: 'prayer_unanswered',
                 actorId: actor.id,
                 abilityId: 'pray',
-                text: 'Божество не ответило',
                 textMessage: { key: 'authored.combat.prayerUnanswered' },
             },
         ])

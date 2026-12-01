@@ -61,6 +61,7 @@ describe('shared chest capacity', () => {
                 actorId: other.id,
                 audienceIds: [other.id],
                 text: 'В сундуке нет места.',
+                textMessage: { key: 'authored.container.chestFull' },
             },
         ])
         expect(other.inventory).toEqual([second])

@@ -1,5 +1,5 @@
-import type { LocalizedMessage } from './locales'
-import { NPC_ENGLISH_NAMES } from './npcNames'
+import { type LocalizedMessage, localizedTextPair } from './locales'
+import { npcNameMessage } from './npcNames'
 import { npcStatusText } from './npcStatusText'
 import type { WorkRequestSnapshot } from './workerRequests'
 import { WORLD_LOCATION_ENGLISH_NAMES } from './world'
@@ -9,12 +9,12 @@ type Pair = readonly [russian: string, english: string]
 export const npcQuestText: Readonly<Record<string, Pair>> = {
     ...npcStatusText,
     'authored.npc.quest.visitObjective': [
-        'Посетить: {placeRu}',
-        'Visit {placeEn}.',
+        'Посетить: {place}',
+        'Visit {place}.',
     ],
     'authored.npc.quest.inspectObjective': [
-        'Расспросить по поручению: {targetRu}{locationRu}{question}. Вернуться с отчётом к {issuerRu}.',
-        'Ask {targetEn}{locationEn}{question}. Report back to {issuerEn}.',
+        'Расспросить по поручению: {target}{location}{question}. Вернуться с отчётом к {issuer}.',
+        'Ask {target}{location}{question}. Report back to {issuer}.',
     ],
     'authored.npc.quest.notOffered': [
         'Этот договор не выдавался этому собеседнику.',
@@ -142,7 +142,7 @@ export const npcQuestText: Readonly<Record<string, Pair>> = {
     ],
     'authored.npc.quest.returnToNamedGiver': [
         'Вернуться к {issuer} и сказать «квест готов».',
-        'Return to {issuerEn} and say “quest complete”.',
+        'Return to {issuer} and say “quest complete”.',
     ],
     'authored.npc.quest.conditions': [
         'Выполнить условия поручения',
@@ -158,23 +158,19 @@ export const npcQuestText: Readonly<Record<string, Pair>> = {
     ],
     'authored.npc.quest.workerTitle': [
         'Вернуть к работе: {worker}',
-        'Back to work: {workerEn}',
+        'Back to work: {worker}',
     ],
     'authored.npc.quest.workerDescription': [
-        '{worker}: {enemy} мешает работе в {locationRu}. Принесите один трофей, сообщите о расчистке, дождитесь проверочного рабочего рейса и возвращения работника.',
-        '{workerEn} cannot work in {locationEn} because of {enemyEn}. Bring one trophy, report that the area is clear, and wait for the worker to check the site and return.',
+        '{worker}: {enemy} мешает работе в {location}. Принесите один трофей, сообщите о расчистке, дождитесь проверочного рабочего рейса и возвращения работника.',
+        '{worker} cannot work in {location} because of {enemy}. Bring one trophy, report that the area is clear, and wait for the worker to check the site and return.',
     ],
     'authored.guild.quest.workerTitle': [
         'Помочь вернуться к работе: {worker}',
-        'Help {workerEn} get back to work',
+        'Help {worker} get back to work',
     ],
     'authored.guild.quest.workerDescription': [
-        '{worker} не может работать в {locationRu}: мешает {enemy}. Принесите один трофей, сообщите о расчистке и дождитесь рабочего рейса.',
-        '{workerEn} cannot work in {locationEn} because of {enemyEn}. Bring one trophy, report that the area is clear, and wait for the worker to check the site.',
-    ],
-    'authored.guild.quest.rewardMissing': [
-        'Обещанная награда недоступна. Можно дождаться её или оставить договор.',
-        'The promised reward is unavailable. You may wait for it or abandon the contract.',
+        '{worker} не может работать в {location}: мешает {enemy}. Принесите один трофей, сообщите о расчистке и дождитесь рабочего рейса.',
+        '{worker} cannot work in {location} because of {enemy}. Bring one trophy, report that the area is clear, and wait for the worker to check the site.',
     ],
     'authored.guild.quest.slimeHuntTitle': [
         'Зачистка троп',
@@ -221,26 +217,31 @@ export function workerQuestMessages(
     request: WorkRequestSnapshot,
     source: 'npc' | 'guild'
 ) {
-    const params = {
-        worker: request.workerName,
-        workerEn: NPC_ENGLISH_NAMES[request.workerId] ?? request.workerName,
-        enemy: request.enemyName,
-        enemyEn:
+    const worker = npcNameMessage(request.workerId, request.workerName)
+    const messageParams = {
+        worker,
+        enemy: localizedTextPair(
+            request.enemyName,
             request.requiredTrophyItemId === 'slime_heart'
                 ? 'a hostile slime'
                 : request.requiredTrophyItemId === 'bone'
                   ? 'a skeleton'
-                  : request.enemyName,
-        locationRu: request.locationName,
-        locationEn:
-            WORLD_LOCATION_ENGLISH_NAMES[request.locationId] ??
+                  : request.enemyName
+        ),
+        location: localizedTextPair(
             request.locationName,
+            WORLD_LOCATION_ENGLISH_NAMES[request.locationId] ??
+                request.locationName
+        ),
     }
     return {
-        titleMessage: { key: `authored.${source}.quest.workerTitle`, params },
+        titleMessage: {
+            key: `authored.${source}.quest.workerTitle`,
+            messageParams: { worker },
+        },
         descriptionMessage: {
             key: `authored.${source}.quest.workerDescription`,
-            params,
+            messageParams,
         },
     }
 }

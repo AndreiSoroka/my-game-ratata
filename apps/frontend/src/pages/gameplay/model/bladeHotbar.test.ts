@@ -3,11 +3,12 @@ import { mount } from '@vue/test-utils'
 import { expect, it } from 'vitest'
 
 import InventoryOverlay from '@/pages/gameplay/ui/InventoryOverlay.vue'
+import { gameLocale, setGameLocale } from '@/shared/lib/i18n'
 
 import { characterFixture } from '../../../game/testing/characterFixture'
 import ActionHotbar from '../ui/ActionHotbar.vue'
 import { bindingUnavailable } from './hotbarActions'
-import { actionTooltip } from './hotbarPresentation'
+import { actionTooltip, bindingLabel } from './hotbarPresentation'
 
 it.each<HeroClass>(['vanguard', 'ranger', 'arcanist', 'cleric'])(
     'names the same backup knife for %s without creating a bag item',
@@ -37,6 +38,26 @@ it('projects the equipped weapon name and prevents a broken weapon from becoming
     expect(
         bindingUnavailable({ kind: 'ability', id: 'wide_swing' }, props, 0, undefined, 0)
     ).toContain('нож или меч')
+})
+
+it('localizes the basic attack picker and tooltip using the equipped weapon kind', () => {
+    const previousLocale = gameLocale.value
+    const player = characterFixture('translated-weapons')
+    const props = { player, characters: [player], blocked: false }
+    const binding = { kind: 'attack' } as const
+    try {
+        player.equipment.weapon = { itemId: 'old_sword', instanceId: 'sword' }
+        setGameLocale('ru')
+        expect(bindingLabel(binding, player)).toBe('Удар мечом')
+        expect(actionTooltip(binding, props)).toBe('Удар мечом')
+        setGameLocale('en')
+        expect(bindingLabel(binding, player)).toBe('Sword strike')
+        expect(actionTooltip(binding, props)).toBe('Sword strike')
+        delete player.equipment.weapon
+        expect(actionTooltip(binding, props)).toContain('Knife strike. When no other weapon')
+    } finally {
+        setGameLocale(previousLocale)
+    }
 })
 
 it('does not submit an untargeted attack with a broken weapon', () => {

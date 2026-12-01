@@ -6,6 +6,7 @@ import type {
 
 import type { GameCharacter } from './character'
 import { cancelCharacterControl } from './characterControl'
+import type { AssistanceResult } from './companionAssistance'
 import type { CharacterController } from './controllers'
 import type { GameRoom } from './room'
 import { releaseScenarioCart } from './scenarioCart'
@@ -39,12 +40,12 @@ export interface ScenarioAccess {
         owner: GameCharacter,
         actor: GameCharacter,
         now: number
-    ): { accepted: boolean; error: string | null }
+    ): AssistanceResult
     claim(
         owner: GameCharacter,
         actor: GameCharacter,
         now: number
-    ): { accepted: boolean; error: string | null }
+    ): AssistanceResult
     hasConsent(ownerId: string, actor: GameCharacter): boolean
     release(ownerId: string, actor: GameCharacter): void
     capabilities(actor: GameCharacter): {

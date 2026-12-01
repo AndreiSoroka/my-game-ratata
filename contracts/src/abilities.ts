@@ -1,6 +1,7 @@
 import { type ArrowAbilityId, arrowAbilityIds } from './arrowAbilities'
 import { type AshRiteId, ashRiteIds, type AshRiteMessage } from './ashRites'
 import { bladeAbilityIds, type BladeAttackAbilityId } from './bladeAbilities'
+import type { LocalizedMessage } from './locales'
 import type { PrayerParametersSnapshot } from './prayerPreviewTypes'
 
 export { ABILITY_DEFINITIONS } from './abilityDefinitions'
@@ -96,6 +97,7 @@ export interface PrayerPreview {
     includesAllies: boolean
     includesSelf: boolean
     unavailableReason: string | null
+    unavailableReasonMessage?: LocalizedMessage
     radius?: number
     durationMs?: number
     cost?: PrayerCostSnapshot

@@ -3,13 +3,15 @@ import {
     type CombatWeapon,
     type ConstellationId,
     DISCLOSED_AUTHORED_TEXT_KEY,
+    type FarmPlotSnapshot,
     type GameLocale,
     getWorldLocationDefinition,
     type HeroClass,
     ITEM_DEFINITIONS,
     type ItemId,
     type LocalizedMessage,
-    NPC_ENGLISH_NAMES,
+    npcDisplayName,
+    type PortalEndpointSnapshot,
     worldLocationEnglishName,
 } from '@my-game-ratata/contracts'
 import { readonly } from 'vue'
@@ -19,6 +21,9 @@ import { automationMessages } from './automationMessages'
 import { canvasMessages } from './canvasMessages'
 import { characterMessages } from './characterMessages'
 import { chatMessages } from './chatMessages'
+import { constellationBladeMessages } from './constellationBladeMessages'
+import { constellationDebugMessages } from './constellationDebugMessages'
+import { constellationFormulaMessages } from './constellationFormulaMessages'
 import { conversationMessages } from './conversationMessages'
 import { joinMessages, menuMessages, worldSettingsMessages } from './coreMessages'
 import {
@@ -41,7 +46,7 @@ import { worldMessages } from './worldMessages'
 
 type MessagePair = readonly [russian: string, english: string]
 type GameMessages = typeof messages
-type GameMessageKey = {
+export type GameMessageKey = {
     [Group in keyof GameMessages]: `game.${Group}.${keyof GameMessages[Group] & string}`
 }[keyof GameMessages]
 type MessageParams = Record<string, string | number>
@@ -54,7 +59,10 @@ const messages = {
     backgroundDescription: backgroundDescriptions,
     canvas: canvasMessages,
     character: characterMessages,
+    constellationDebug: constellationDebugMessages,
+    constellationFormula: constellationFormulaMessages,
     chat: chatMessages,
+    constellationBlade: constellationBladeMessages,
     conversation: conversationMessages,
     deity: deityMessages,
     deityDomain: deityDomains,
@@ -111,7 +119,7 @@ function russianPlural(
 export const gameI18n = createI18n({
     legacy: false,
     locale: 'ru' as GameLocale,
-    fallbackLocale: 'ru',
+    fallbackLocale: false,
     flatJson: true,
     messages: { ru: catalog('ru'), en: catalog('en') },
     pluralRules: { ru: russianPlural },
@@ -132,21 +140,43 @@ export function tGame(key: GameMessageKey, params?: MessageParams | number): str
     return params === undefined ? composer.t(key) : composer.t(key, params)
 }
 
-export function tLocalized(message: LocalizedMessage | undefined, fallback: string): string {
-    if (!message || !composer.te(message.key, gameLocale.value)) return fallback
-    if (fallback && gameLocale.value === 'ru' && message.key.startsWith('authored.'))
-        return fallback
-    return message.params === undefined
-        ? composer.t(message.key)
-        : composer.t(message.key, message.params)
+const missingMessages = new Set<string>()
+
+export function tLocalized(message: LocalizedMessage | undefined, fallback = ''): string {
+    if (!message) return fallback
+    if (message.key === DISCLOSED_AUTHORED_TEXT_KEY && gameLocale.value === 'ru')
+        return String(message.params?.['original'] ?? fallback)
+    if (!composer.te(message.key, gameLocale.value)) {
+        if (!missingMessages.has(message.key)) {
+            missingMessages.add(message.key)
+            console.warn('Unknown game translation key', message.key)
+        }
+        return tGame('game.canvas.unavailableText')
+    }
+    const params = {
+        ...message.params,
+        ...Object.fromEntries(
+            Object.entries(message.messageParams ?? {}).map(([name, value]) => [
+                name,
+                tLocalized(value),
+            ])
+        ),
+    }
+    const text = composer.t(message.key, params)
+    return [text, ...(message.following ?? []).map((part) => tLocalized(part))].join(' ')
 }
 
 export const abilityName = (id: string, fallback = id) =>
-    tLocalized({ key: `game.ability.${id}` }, fallback)
+    composer.te(`game.ability.${id}`, gameLocale.value)
+        ? tLocalized({ key: `game.ability.${id}` })
+        : fallback
 export const backgroundName = (id: HeroClass) => tGame(`game.background.${id}`)
 export const backgroundDescription = (id: HeroClass) => tGame(`game.backgroundDescription.${id}`)
 export const itemName = (id: ItemId) => tGame(`game.item.${id}`)
-export const itemDescription = (id: ItemId) => tLocalized({ key: `game.itemDescription.${id}` }, '')
+export const itemDescription = (id: ItemId) =>
+    composer.te(`game.itemDescription.${id}`, gameLocale.value)
+        ? tLocalized({ key: `game.itemDescription.${id}` })
+        : ''
 export function clothingDescription(id: ItemId): string | undefined {
     const slots = ITEM_DEFINITIONS[id].equipmentSlots
     if (slots?.includes('boots') || slots?.includes('body')) return itemDescription(id)
@@ -156,8 +186,27 @@ export const locationName = (id: string, fallback = id) =>
     gameLocale.value === 'en'
         ? worldLocationEnglishName(id, fallback)
         : (getWorldLocationDefinition(id)?.name ?? fallback)
+
+export function farmPlotName(
+    plot: Pick<FarmPlotSnapshot, 'locationId' | 'name' | 'number'>
+): string {
+    return plot.number === undefined
+        ? plot.name
+        : tGame('game.world.namedFarmPlot', {
+              location: locationName(plot.locationId),
+              number: plot.number,
+          })
+}
+
+export function portalName(portal: PortalEndpointSnapshot): string {
+    const destination = tLocalized(
+        portal.destinationNameMessage,
+        locationName(portal.destinationLocationId, portal.destinationName)
+    )
+    return tGame('game.world.portalDestination', { destination })
+}
 export const characterName = (id: string, fallback = id) =>
-    gameLocale.value === 'en' ? (NPC_ENGLISH_NAMES[id] ?? fallback) : fallback
+    npcDisplayName(id, gameLocale.value) ?? fallback
 export const masteryName = (id: ConstellationId) => tGame(`game.mastery.${id}`)
 
 export function weaponName(kind: CombatWeapon['kind']): string {

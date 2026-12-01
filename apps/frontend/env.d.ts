@@ -21,6 +21,7 @@ declare global {
             renderedCharacters?: () => { id: string; position: { x: number; y: number } }[]
             renderedCartPosition?: (id: string) => Vector2 | undefined
             lastDrawnOwnerPose?: () => DrawnOwnerPose | undefined
+            displayedTargetName?: () => string | undefined
         }
     }
 }

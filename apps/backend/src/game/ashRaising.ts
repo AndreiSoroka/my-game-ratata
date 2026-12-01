@@ -5,7 +5,7 @@ import {
     type Vector2,
 } from '@my-game-ratata/contracts'
 
-import { type AbilityContext, abilityNotice } from './abilityContext'
+import { type AbilityContext, authoredAbilityNotice } from './abilityContext'
 import { ashActorAvailable as available } from './ashSkeletonState'
 import type { AshSummons } from './ashSummons'
 import type { GameCharacter } from './character'
@@ -57,10 +57,7 @@ export class AshRaising {
             remains === undefined ||
             this.spawnPoint(actor, remains) === undefined
         ) {
-            return abilityNotice(
-                actor,
-                'Для подъёма нужны доступные останки, мана и место для скелета.'
-            )
+            return authoredAbilityNotice(actor, 'combat.ashRaiseUnavailable')
         }
         const durationMs = ashParameters(actor).raiseWindupMs
         const cast = {

@@ -96,13 +96,13 @@ export class CustomerOrders {
         }
         const order = this.orders.get(message.orderId)
         if (order?.ownerId !== actor.id || order.npcId !== message.npcId) {
-            return reject('Этот заказ тебе не принадлежит.')
+            return reject('order.notOwned')
         }
         if (message.type === 'craft_order_claim') {
             return this.claim(actor, wallet, order, message.expectedRemaining)
         }
         if (!activeCustomerOrder(order)) {
-            return reject('Этот заказ уже завершён.')
+            return reject('order.alreadyResolved')
         }
         order.status = 'cancelled'
         if (order.output !== undefined) {
@@ -225,29 +225,25 @@ export class CustomerOrders {
             workshop?.cityId !== actor.locationId ||
             !workshop.items.includes(message.itemId)
         ) {
-            return reject('Мастер не принимает такие заказы.')
+            return reject('order.unsupported')
         }
         const market = this.market(workshop.cityId, now)
         const row = market?.rows.find(
             (candidate) => candidate.itemId === message.itemId
         )
         if (row?.stock !== 0) {
-            return reject(
-                'Готовый товар есть в продаже. Заказ нужен только при отсутствии товара.'
-            )
+            return reject('order.inStock')
         }
         if (this.hasActive(actor.id, message.npcId)) {
-            return reject(
-                'Сначала забери или отмени текущий заказ у этого мастера.'
-            )
+            return reject('order.activeOrder')
         }
         const fullPrice = orderPrice(market, message.itemId)
         if (fullPrice === undefined || fullPrice !== message.expectedTotal) {
-            return reject('Цена изменилась. Проверь новое предложение.')
+            return reject('trade.priceChanged')
         }
         const deposit = Math.ceil(fullPrice / 2)
         if (availableGold(wallet) < deposit) {
-            return reject('Недостаточно золотых для предоплаты.')
+            return reject('order.depositRequired')
         }
         const order: CustomerOrder = {
             id: `craft-order-${String(this.nextId++)}`,
@@ -276,16 +272,16 @@ export class CustomerOrders {
         expectedRemaining: number
     ): MarketResult {
         if (order.status !== 'ready' || order.output === undefined) {
-            return reject('Заказ ещё не готов или уже выдан.')
+            return reject('order.notReady')
         }
         if (order.remaining !== expectedRemaining) {
-            return reject('Проверь остаток оплаты заказа.')
+            return reject('order.checkBalance')
         }
         if (availableGold(wallet) < order.remaining) {
-            return reject('Недостаточно золотых для остатка оплаты.')
+            return reject('order.balanceRequired')
         }
         if (!addInventoryItems(actor.inventory, [order.output])) {
-            return reject('Освободи место в рюкзаке. Заказ остаётся у мастера.')
+            return reject('order.noSpace')
         }
         resetMartyrStreak(actor)
         wallet.gold -= order.remaining

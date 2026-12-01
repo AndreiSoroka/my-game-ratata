@@ -6,8 +6,27 @@ import type {
     ItemInstanceSnapshot,
     Vector2,
 } from './index'
+import type { LocalizedMessage } from './locales'
 
 export type ContainerKind = 'chest' | 'barrel' | 'corpse' | 'cart'
+export const containerLabels = {
+    savvaChest: ['Сундук Саввы', 'Savva’s chest'],
+    bones: ['Старые кости', 'Old bones'],
+    remains: ['Останки', 'Remains'],
+    bodyOf: ['Тело: {name}', 'Body: {name}'],
+} as const
+
+export type ContainerLabel =
+    | { kind: Exclude<keyof typeof containerLabels, 'bodyOf'> }
+    | { kind: 'bodyOf'; characterId: string; nickname: string }
+
+export function legacyContainerTitle(label: ContainerLabel): string {
+    const russian = containerLabels[label.kind][0]
+    return label.kind === 'bodyOf'
+        ? russian.replace('{name}', () => label.nickname)
+        : russian
+}
+
 export interface ContainerContentsDefinition {
     itemId: ItemId
     quantity: number
@@ -16,6 +35,7 @@ export interface AuthoredContainerDefinition {
     id: string
     kind: 'barrel'
     title: string
+    titleMessage?: LocalizedMessage
     propId: string
     bounds: WorldObjectBounds
     contents: ContainerContentsDefinition[]
@@ -56,6 +76,8 @@ export interface WorldChestSnapshot {
     facing?: CharacterFacing
     carrierId?: string
     title?: string
+    label?: ContainerLabel
+    titleMessage?: LocalizedMessage
     propId?: string
     bounds?: WorldObjectBounds
     corpse?: CorpseAppearance
@@ -72,6 +94,8 @@ export interface WorldChestSnapshot {
 export interface ChestContainerSnapshot {
     kind?: ContainerKind
     title?: string
+    label?: ContainerLabel
+    titleMessage?: LocalizedMessage
     gold?: number
     capacity?: number
     chestId: string

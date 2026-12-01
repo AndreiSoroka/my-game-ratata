@@ -1,6 +1,9 @@
 import {
     CENTER_LOCATION_ID,
+    GENERATED_NPC_ID_PREFIXES,
+    GENERATED_NPC_NAMES,
     getWorldLocationDefinition,
+    NPC_NAMES,
     type Vector2,
 } from '@my-game-ratata/contracts'
 
@@ -44,8 +47,8 @@ export function createSkeleton(
         revivable,
         locationId: spawnLocationId(navigation),
         faction: 'monsters',
-        id: `mob_skeleton_1${idSuffix}`,
-        nickname: 'Skeleton',
+        id: `${GENERATED_NPC_ID_PREFIXES.skeleton}${idSuffix}`,
+        nickname: GENERATED_NPC_NAMES.skeleton[0],
         spawnPosition: spawnPosition(
             navigation,
             spawnTile ?? { x: 10, y: 5 },
@@ -76,8 +79,8 @@ export function createSlime(
         controllerKind: 'mob1',
         locationId: spawnLocationId(navigation),
         faction: 'monsters',
-        id: `mob_slime_1${idSuffix}`,
-        nickname: 'Slime',
+        id: `${GENERATED_NPC_ID_PREFIXES.slime}${idSuffix}`,
+        nickname: GENERATED_NPC_NAMES.slime[0],
         spawnPosition: spawnPosition(
             navigation,
             { x: 11, y: 5 },
@@ -113,7 +116,7 @@ export function createFriendlyGirl(
         locationId: spawnLocationId(navigation),
         faction: 'peaceful',
         id: `npc_friendly_girl_1${idSuffix}`,
-        nickname: 'Mira',
+        nickname: NPC_NAMES.npc_friendly_girl_1[0],
         soul: companionSoul('npc_friendly_girl_1'),
         spawnPosition:
             navigation.grid.cityAnchors === undefined

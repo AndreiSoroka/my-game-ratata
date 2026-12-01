@@ -8,7 +8,7 @@ import {
     type SkeletonOrder,
 } from '@my-game-ratata/contracts'
 
-import { type AbilityContext, abilityNotice } from './abilityContext'
+import { type AbilityContext, authoredAbilityNotice } from './abilityContext'
 import {
     allowAshSummonWandering,
     applyAshGift,
@@ -53,10 +53,7 @@ export class AshOrders {
             ABILITY_DEFINITIONS.ash_order.range
         )
         if (target === undefined) {
-            return abilityNotice(
-                actor,
-                'Приказать можно только доступному союзному скелету.'
-            )
+            return authoredAbilityNotice(actor, 'combat.ashOrderTarget')
         }
         const ownerId = ashSkeletonOwnerId(target)
         if (sameOrder(actor, target, message.order)) {
@@ -75,7 +72,7 @@ export class AshOrders {
                 ashSkeletonBond(target) === undefined &&
                 this.atOrderLimit(actor)
             ) {
-                return abilityNotice(actor, 'Уже подчинены три скелета.')
+                return authoredAbilityNotice(actor, 'combat.ashOrderLimit')
             }
             setAshSkeletonOrder(target, {
                 ownerId: actor.id,
@@ -125,10 +122,7 @@ export class AshOrders {
             ABILITY_DEFINITIONS[abilityId].range
         )
         if (target === undefined || hasAshGift(target)) {
-            return abilityNotice(
-                actor,
-                'Дар можно передать союзному скелету один раз.'
-            )
+            return authoredAbilityNotice(actor, 'combat.ashGiftOnce')
         }
         const xp = deep ? ASH_RITE_RULES.sacrificeXp : ASH_RITE_RULES.giftXp
         const events = transferMasteryExperience(
@@ -141,7 +135,7 @@ export class AshOrders {
             context.now
         )
         if (events === undefined) {
-            return abilityNotice(actor, 'Для дара не хватает опыта Праха.')
+            return authoredAbilityNotice(actor, 'combat.ashGiftExperience')
         }
         applyAshGift(
             target,

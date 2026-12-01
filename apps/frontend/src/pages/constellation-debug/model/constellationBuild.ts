@@ -1,5 +1,7 @@
 import type { HeroClass } from '@my-game-ratata/contracts'
 
+import { tGame } from '@/shared/lib/i18n'
+
 import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
 import { starterConstellationStars } from '../../../../../backend/src/game/constellationRequirements'
 import { constellationBuildParents } from './constellationMasteryPlan'
@@ -25,7 +27,7 @@ export function enableConstellationStar(
 ): ConstellationBuildChange {
     const result = unchanged(current)
     const star = stars.get(id)
-    if (star === undefined) return { ...result, error: 'Звезда не найдена.' }
+    if (star === undefined) return { ...result, error: tGame('game.constellationDebug.noStar') }
     if (current.has(id)) return result
     const missingParents = constellationBuildParents(id).filter((parent) => !current.has(parent))
     if (missingParents.length > 0) return { ...result, missingParents }
@@ -38,7 +40,7 @@ export function disableConstellationStar(
     id: string
 ): ConstellationBuildChange {
     const result = unchanged(current)
-    if (!stars.has(id)) return { ...result, error: 'Звезда не найдена.' }
+    if (!stars.has(id)) return { ...result, error: tGame('game.constellationDebug.noStar') }
     if (!current.has(id)) return result
     const disabled = new Set([id])
     for (const removed of disabled) {
@@ -61,7 +63,7 @@ export function enableAllConstellationStars(): ReadonlySet<string> {
                 enabled.add(star.id)
         }
         if (enabled.size === previousSize)
-            throw new Error('В графе созвездий есть недоступная зависимость.')
+            throw new Error('Constellation graph contains an unreachable dependency')
     }
     return enabled
 }

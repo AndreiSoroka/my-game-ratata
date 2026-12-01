@@ -130,6 +130,10 @@ export class InteractionTargetViews {
             : undefined
     }
 
+    public get visibleName(): string | undefined {
+        return this.name.graphics.isVisible ? this.name.text : undefined
+    }
+
     public reposition(): void {
         if (this.target) this.set(this.target)
     }

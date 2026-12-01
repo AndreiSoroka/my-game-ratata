@@ -1,4 +1,7 @@
 import {
+    type AuthoredPhrase,
+    authoredPhrase,
+    type AuthoredTextKey,
     CART_CAPACITY,
     CHEST_CAPACITY,
     CHEST_INTERACTION_RANGE,
@@ -38,17 +41,35 @@ export function chestOpenRefusal(
     now: number,
     bounds?: WorldObjectBounds
 ): string | undefined {
+    return chestOpenRefusalPhrase(
+        actor,
+        position,
+        navigation,
+        locationId,
+        now,
+        bounds
+    )?.text
+}
+
+export function chestOpenRefusalPhrase(
+    actor: GameCharacter,
+    position: Vector2,
+    navigation: NavigationService,
+    locationId: string,
+    now: number,
+    bounds?: WorldObjectBounds
+): AuthoredPhrase | undefined {
     if (!canPerformSkillAction(actor, now) || actor.tags.has('state.retired')) {
-        return 'Сейчас сундук открыть нельзя.'
+        return authoredPhrase('container.chestUnavailableNow')
     }
     if (actor.locationId !== locationId) {
-        return 'Сундук недоступен в этой локации.'
+        return authoredPhrase('container.chestOtherLocation')
     }
     if (
         chestInteractionDistance(actor.position, position, bounds) >
         CHEST_INTERACTION_RANGE
     ) {
-        return 'Подойди к сундуку ближе, чтобы открыть его.'
+        return authoredPhrase('container.chestApproach')
     }
     return chestHasLineOfSight(
         actor.position,
@@ -58,7 +79,7 @@ export function chestOpenRefusal(
         bounds
     )
         ? undefined
-        : 'К сундуку нельзя дотянуться через преграду.'
+        : authoredPhrase('container.chestObstructed')
 }
 
 export function chestHasLineOfSight(
@@ -90,11 +111,12 @@ export function chestHasLineOfSight(
     )
 }
 
-export function chestRefusalNotice(
+export function chestNotice(
     actorId: string,
-    text: string
+    notice: AuthoredPhrase | AuthoredTextKey = 'container.chestUnavailable'
 ): GameEventPayload[] {
-    return [{ kind: 'notice', actorId, audienceIds: [actorId], text }]
+    const phrase = typeof notice === 'string' ? authoredPhrase(notice) : notice
+    return [{ kind: 'notice', actorId, audienceIds: [actorId], ...phrase }]
 }
 
 export function fixedLootContainersHitBy(

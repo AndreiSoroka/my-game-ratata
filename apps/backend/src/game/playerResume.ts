@@ -17,8 +17,7 @@ interface ResolvedJoin {
 }
 
 interface RejectedJoin {
-    code: string
-    message: string
+    code: 'name_taken' | 'resume_invalid' | 'resume_busy'
 }
 
 export function resolveJoin(
@@ -53,10 +52,7 @@ export function resolveJoin(
         (message.resumeToken === undefined && savedToken !== undefined) ||
         createOnlyNameTaken(context.characters, nicknameKey, message.createOnly)
     ) {
-        return {
-            code: 'name_taken',
-            message: 'Это имя уже занято. Сгенерируйте другое или введите своё',
-        }
+        return { code: 'name_taken' }
     }
     return { nicknameKey, savedToken, existingCharacter }
 }
@@ -76,16 +72,10 @@ function checkResume(
         actor?.tags.has('state.retired') === true ||
         !timingSafeEqual(Buffer.from(saved), Buffer.from(supplied))
     ) {
-        return {
-            code: 'resume_invalid',
-            message: 'Сохранённый вход в эту жизнь больше недоступен.',
-        }
+        return { code: 'resume_invalid' }
     }
     if (occupied) {
-        return {
-            code: 'resume_busy',
-            message: 'Персонаж ещё подключён в другой вкладке.',
-        }
+        return { code: 'resume_busy' }
     }
     return undefined
 }

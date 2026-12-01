@@ -5,12 +5,16 @@ import {
     HERO_REVIVAL_WINDOW_MS,
 } from '@my-game-ratata/contracts'
 
-import { type AbilityContext, abilityNotice } from './abilityContext'
+import {
+    type AbilityContext,
+    abilityNotice,
+    authoredAbilityNotice,
+} from './abilityContext'
 import type { GameCharacter } from './character'
 import { restoreCharacter } from './characterRecovery'
 import {
     chestHasLineOfSight,
-    chestOpenRefusal,
+    chestOpenRefusalPhrase,
     type WorldChest,
 } from './chestInteraction'
 import { hasStar } from './constellations'
@@ -64,21 +68,18 @@ export class LichReturns {
             !hasStar(actor, 'prayer_grave.heart') ||
             !actor.mortal
         ) {
-            return abilityNotice(
-                actor,
-                'Сердце лича открывается на девятом уровне Праха.'
-            )
+            return authoredAbilityNotice(actor, 'combat.lichHeartLocked')
         }
         if (this.hearts.has(actor)) {
-            return abilityNotice(actor, 'Твоё сердце уже связано с сундуком.')
+            return authoredAbilityNotice(actor, 'combat.lichHeartAlreadyBound')
         }
         const chest = this.world()
             .get(actor.locationId)
             .inventory.containers.ritualChest(chestId)
         if (chest === undefined) {
-            return abilityNotice(actor, 'Для обряда нужен обычный сундук.')
+            return authoredAbilityNotice(actor, 'combat.lichHeartChestRequired')
         }
-        const refusal = chestOpenRefusal(
+        const refusal = chestOpenRefusalPhrase(
             actor,
             chest.position,
             context.navigation,
@@ -92,7 +93,7 @@ export class LichReturns {
 
         const heart = createItemInstance('lich_heart')
         if (!addInventoryItems(chest.contents, [heart], CHEST_CAPACITY)) {
-            return abilityNotice(actor, 'В сундуке нет места.')
+            return authoredAbilityNotice(actor, 'container.chestFull')
         }
         actor.lichHeartBound = true
         this.hearts.set(actor, {
@@ -102,10 +103,7 @@ export class LichReturns {
             locationId: actor.locationId,
         })
         watchHeartSeal(chest, heart.instanceId, () => this.clearBinding(actor))
-        return abilityNotice(
-            actor,
-            'Сердце связано с сундуком. Оно позовёт тебя через десять минут после гибели.'
-        )
+        return authoredAbilityNotice(actor, 'combat.lichHeartBound')
     }
 
     public cancel(actor: GameCharacter): void {

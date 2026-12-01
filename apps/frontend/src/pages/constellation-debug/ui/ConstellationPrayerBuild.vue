@@ -2,20 +2,31 @@
 import type { PrayerBuildResult } from '../model/constellationPrayerBuild'
 
 defineProps<{ result: PrayerBuildResult; passive: boolean }>()
+import { tGame } from '@/shared/lib/i18n'
 </script>
 <template>
     <section
         class="prayer-build"
         data-testid="debug-prayer-build"
-        :aria-label="passive ? 'Эффект навыка' : 'Итог молитвы'"
+        :aria-label="
+            passive
+                ? tGame('game.constellationDebug.skillEffect')
+                : tGame('game.constellationDebug.prayerResult')
+        "
         aria-live="polite"
     >
-        <h4>{{ passive ? 'Эффект навыка' : 'Итог молитвы' }}</h4>
+        <h4>
+            {{
+                passive
+                    ? tGame('game.constellationDebug.skillEffect')
+                    : tGame('game.constellationDebug.prayerResult')
+            }}
+        </h4>
         <p v-if="!result.available" data-testid="debug-prayer-unavailable">
             {{
                 passive
-                    ? 'Навык не включён в набор.'
-                    : 'Молитва не включена в набор. Включите её корень.'
+                    ? tGame('game.constellationDebug.excludedSkill')
+                    : tGame('game.constellationDebug.excludedPrayer')
             }}
         </p>
         <template v-if="result.available || passive">

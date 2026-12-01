@@ -9316,6 +9316,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "Савва торгует к югу от площади, Арен учит магии на северо-востоке."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-2-2.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.legacy-city.text"
                         }
                     ]
                 },
@@ -9340,6 +9350,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "На востоке — Восточные сады."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-2-2-east-road.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-2-2-east-road.text"
                         }
                     ]
                 },
@@ -9364,6 +9384,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "На западе — Западные поля."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-2-2-west-road.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-2-2-west-road.text"
                         }
                     ]
                 },
@@ -9388,6 +9418,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "На севере — Северные предместья."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-2-2-north-road.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-2-2-north-road.text"
                         }
                     ]
                 },
@@ -9412,6 +9452,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "На юге — Южные хутора."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-2-2-south-road.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-2-2-south-road.text"
                         }
                     ]
                 },
@@ -9436,6 +9486,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "Савва продаёт еду, мечи и сапоги."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.shop.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.shop.text"
                         }
                     ]
                 },
@@ -9460,6 +9520,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "Мира ищет три слизневых сердца для колокола памяти."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.guild.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.legacy-guild.text"
                         }
                     ]
                 },
@@ -9484,6 +9554,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "Сестра Вера помогает выбрать покровителя и отпускает грехи за 30 золотых."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.chapel.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.legacy-chapel.text"
                         }
                     ]
                 },
@@ -9508,6 +9588,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "Арен обучает огненному шару. Здесь можно прочесть три главы о магии."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.library.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.library.text"
                         }
                     ]
                 },
@@ -9532,6 +9622,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "Здесь останавливаются Бран и Лея. Познакомьтесь, прежде чем звать их в путь."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.tavern.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.tavern.text"
                         }
                     ]
                 },
@@ -9556,6 +9656,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "Мастерица Мила работает у станка. Волокно для ремесла найдётся у площади."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.workshops.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.workshops.text"
                         }
                     ]
                 },
@@ -9580,6 +9690,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "Здесь работает кузнец Игнат. Металл для ремесла ищите у площади."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.forge.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.forge.text"
                         }
                     ]
                 },
@@ -9604,6 +9724,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "Лавка Саввы — к юго-западу, дом Миры — к северо-западу."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.market.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.legacy-market.text"
                         }
                     ]
                 },
@@ -9628,6 +9758,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "Здесь живёт говорящая слизь Капля. Она тоже может стать спутником."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.garden.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.legacy-garden.text"
                         }
                     ]
                 },
@@ -9652,6 +9792,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "За воротами — Северные предместья."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-2-2-north-gate.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-2-2-north-gate.text"
                         }
                     ]
                 },
@@ -9676,6 +9826,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "За воротами — Южные хутора."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-2-2-south-gate.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-2-2-south-gate.text"
                         }
                     ]
                 },
@@ -9700,6 +9860,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "За воротами — Западные поля."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-2-2-west-gate.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-2-2-west-gate.text"
                         }
                     ]
                 },
@@ -9724,6 +9894,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "За воротами — Восточные сады."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-2-2-east-gate.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-2-2-east-gate.text"
                         }
                     ]
                 },
@@ -9748,6 +9928,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "Стражница Рада принимает жалобы на замеченных воров."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.square.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.square.text"
                         }
                     ]
                 },
@@ -9772,6 +9962,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "Внутри ограды видны области атак и точный урон по манекену."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.training.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.training.text"
                         }
                     ]
                 },
@@ -9806,6 +10006,16 @@
                             "name": "contents",
                             "type": "string",
                             "value": "[{\"itemId\":\"wood\",\"quantity\":1},{\"itemId\":\"fiber\",\"quantity\":1}]"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.text"
                         }
                     ]
                 },
@@ -9840,6 +10050,16 @@
                             "name": "contents",
                             "type": "string",
                             "value": "[{\"itemId\":\"wood\",\"quantity\":1},{\"itemId\":\"fiber\",\"quantity\":1}]"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.text"
                         }
                     ]
                 },
@@ -9874,6 +10094,16 @@
                             "name": "contents",
                             "type": "string",
                             "value": "[{\"itemId\":\"wood\",\"quantity\":1},{\"itemId\":\"fiber\",\"quantity\":1}]"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.text"
                         }
                     ]
                 },
@@ -9902,6 +10132,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "Прохладная вода помогает перевести дух."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.well.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.map.water.text"
                         }
                     ]
                 },
@@ -9936,6 +10176,16 @@
                             "name": "contents",
                             "type": "string",
                             "value": "[{\"itemId\":\"wood\",\"quantity\":1},{\"itemId\":\"fiber\",\"quantity\":1}]"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.text"
                         }
                     ]
                 },
@@ -9970,6 +10220,16 @@
                             "name": "contents",
                             "type": "string",
                             "value": "[{\"itemId\":\"wood\",\"quantity\":1},{\"itemId\":\"fiber\",\"quantity\":1}]"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.text"
                         }
                     ]
                 },
@@ -10004,6 +10264,16 @@
                             "name": "contents",
                             "type": "string",
                             "value": "[{\"itemId\":\"wood\",\"quantity\":1},{\"itemId\":\"fiber\",\"quantity\":1}]"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.text"
                         }
                     ]
                 },
@@ -10038,6 +10308,16 @@
                             "name": "contents",
                             "type": "string",
                             "value": "[{\"itemId\":\"wood\",\"quantity\":1},{\"itemId\":\"fiber\",\"quantity\":1}]"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.text"
                         }
                     ]
                 },
@@ -10072,6 +10352,16 @@
                             "name": "contents",
                             "type": "string",
                             "value": "[{\"itemId\":\"wood\",\"quantity\":1},{\"itemId\":\"fiber\",\"quantity\":1}]"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.text"
                         }
                     ]
                 },
@@ -10096,6 +10386,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "Доска заказов"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.questBoard.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.map.questBoard.name"
                         }
                     ]
                 },
@@ -10119,6 +10419,11 @@
                             "name": "doorState",
                             "type": "string",
                             "value": "open"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.guild.name"
                         }
                     ]
                 },
@@ -10142,6 +10447,11 @@
                             "name": "doorState",
                             "type": "string",
                             "value": "open"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.chapel.name"
                         }
                     ]
                 },
@@ -10165,6 +10475,11 @@
                             "name": "doorState",
                             "type": "string",
                             "value": "open"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.library.name"
                         }
                     ]
                 },
@@ -10188,6 +10503,11 @@
                             "name": "doorState",
                             "type": "string",
                             "value": "open"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.tavern.name"
                         }
                     ]
                 },
@@ -10211,6 +10531,11 @@
                             "name": "doorState",
                             "type": "string",
                             "value": "open"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.workshops.name"
                         }
                     ]
                 },
@@ -10234,6 +10559,11 @@
                             "name": "doorState",
                             "type": "string",
                             "value": "open"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.forge.name"
                         }
                     ]
                 },
@@ -10257,6 +10587,11 @@
                             "name": "doorState",
                             "type": "string",
                             "value": "open"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.shop.name"
                         }
                     ]
                 },
@@ -10280,6 +10615,11 @@
                             "name": "doorState",
                             "type": "string",
                             "value": "open"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.herbalistHouse.name"
                         }
                     ]
                 },
@@ -10303,6 +10643,11 @@
                             "name": "doorState",
                             "type": "string",
                             "value": "closed"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.bakerHouse.name"
                         }
                     ]
                 },
@@ -10326,6 +10671,11 @@
                             "name": "doorState",
                             "type": "string",
                             "value": "open"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.cartographerHouse.name"
                         }
                     ]
                 },
@@ -10349,6 +10699,11 @@
                             "name": "doorState",
                             "type": "string",
                             "value": "closed"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.weaverHouse.name"
                         }
                     ]
                 }
@@ -11294,7 +11649,12 @@
                         { "name": "entryX", "type": "float", "value": 648 },
                         { "name": "entryY", "type": "float", "value": 520 },
                         { "name": "interiorX", "type": "float", "value": 648 },
-                        { "name": "interiorY", "type": "float", "value": 456 }
+                        { "name": "interiorY", "type": "float", "value": 456 },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.guild.name"
+                        }
                     ]
                 },
                 {
@@ -11312,7 +11672,12 @@
                         { "name": "entryX", "type": "float", "value": 888 },
                         { "name": "entryY", "type": "float", "value": 520 },
                         { "name": "interiorX", "type": "float", "value": 888 },
-                        { "name": "interiorY", "type": "float", "value": 440 }
+                        { "name": "interiorY", "type": "float", "value": 440 },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.chapel.name"
+                        }
                     ]
                 },
                 {
@@ -11334,7 +11699,12 @@
                         { "name": "entryX", "type": "float", "value": 1064 },
                         { "name": "entryY", "type": "float", "value": 600 },
                         { "name": "interiorX", "type": "float", "value": 1064 },
-                        { "name": "interiorY", "type": "float", "value": 536 }
+                        { "name": "interiorY", "type": "float", "value": 536 },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.library.name"
+                        }
                     ]
                 },
                 {
@@ -11352,7 +11722,12 @@
                         { "name": "entryX", "type": "float", "value": 456 },
                         { "name": "entryY", "type": "float", "value": 872 },
                         { "name": "interiorX", "type": "float", "value": 440 },
-                        { "name": "interiorY", "type": "float", "value": 808 }
+                        { "name": "interiorY", "type": "float", "value": 808 },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.tavern.name"
+                        }
                     ]
                 },
                 {
@@ -11374,7 +11749,12 @@
                         { "name": "entryX", "type": "float", "value": 344 },
                         { "name": "entryY", "type": "float", "value": 552 },
                         { "name": "interiorX", "type": "float", "value": 344 },
-                        { "name": "interiorY", "type": "float", "value": 504 }
+                        { "name": "interiorY", "type": "float", "value": 504 },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.workshops.name"
+                        }
                     ]
                 },
                 {
@@ -11392,7 +11772,12 @@
                         { "name": "entryX", "type": "float", "value": 1240 },
                         { "name": "entryY", "type": "float", "value": 872 },
                         { "name": "interiorX", "type": "float", "value": 1240 },
-                        { "name": "interiorY", "type": "float", "value": 808 }
+                        { "name": "interiorY", "type": "float", "value": 808 },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.forge.name"
+                        }
                     ]
                 },
                 {
@@ -11410,7 +11795,12 @@
                         { "name": "entryX", "type": "float", "value": 648 },
                         { "name": "entryY", "type": "float", "value": 1032 },
                         { "name": "interiorX", "type": "float", "value": 648 },
-                        { "name": "interiorY", "type": "float", "value": 968 }
+                        { "name": "interiorY", "type": "float", "value": 968 },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.shop.name"
+                        }
                     ]
                 },
                 {
@@ -11428,7 +11818,12 @@
                         { "name": "entryX", "type": "float", "value": 904 },
                         { "name": "entryY", "type": "float", "value": 1032 },
                         { "name": "interiorX", "type": "float", "value": 904 },
-                        { "name": "interiorY", "type": "float", "value": 968 }
+                        { "name": "interiorY", "type": "float", "value": 968 },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.herbalistHouse.name"
+                        }
                     ]
                 },
                 {
@@ -11446,7 +11841,12 @@
                         { "name": "entryX", "type": "float", "value": 424 },
                         { "name": "entryY", "type": "float", "value": 360 },
                         { "name": "interiorX", "type": "float", "value": 424 },
-                        { "name": "interiorY", "type": "float", "value": 296 }
+                        { "name": "interiorY", "type": "float", "value": 296 },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.bakerHouse.name"
+                        }
                     ]
                 },
                 {
@@ -11464,7 +11864,12 @@
                         { "name": "entryX", "type": "float", "value": 1240 },
                         { "name": "entryY", "type": "float", "value": 536 },
                         { "name": "interiorX", "type": "float", "value": 1240 },
-                        { "name": "interiorY", "type": "float", "value": 472 }
+                        { "name": "interiorY", "type": "float", "value": 472 },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.cartographerHouse.name"
+                        }
                     ]
                 },
                 {
@@ -11482,7 +11887,12 @@
                         { "name": "entryX", "type": "float", "value": 1064 },
                         { "name": "entryY", "type": "float", "value": 360 },
                         { "name": "interiorX", "type": "float", "value": 1064 },
-                        { "name": "interiorY", "type": "float", "value": 296 }
+                        { "name": "interiorY", "type": "float", "value": 296 },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.weaverHouse.name"
+                        }
                     ]
                 }
             ]
@@ -11507,7 +11917,17 @@
                     "rotation": 0,
                     "visible": true,
                     "properties": [
-                        { "name": "kind", "type": "string", "value": "shop" }
+                        { "name": "kind", "type": "string", "value": "shop" },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.shop.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.shop.text"
+                        }
                     ]
                 },
                 {
@@ -11522,7 +11942,17 @@
                     "rotation": 0,
                     "visible": true,
                     "properties": [
-                        { "name": "kind", "type": "string", "value": "guild" }
+                        { "name": "kind", "type": "string", "value": "guild" },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.guild.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.guild.text"
+                        }
                     ]
                 },
                 {
@@ -11537,7 +11967,17 @@
                     "rotation": 0,
                     "visible": true,
                     "properties": [
-                        { "name": "kind", "type": "string", "value": "chapel" }
+                        { "name": "kind", "type": "string", "value": "chapel" },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.chapel.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.chapel.text"
+                        }
                     ]
                 },
                 {
@@ -11552,7 +11992,21 @@
                     "rotation": 0,
                     "visible": true,
                     "properties": [
-                        { "name": "kind", "type": "string", "value": "library" }
+                        {
+                            "name": "kind",
+                            "type": "string",
+                            "value": "library"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.library.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.library.text"
+                        }
                     ]
                 },
                 {
@@ -11567,7 +12021,17 @@
                     "rotation": 0,
                     "visible": true,
                     "properties": [
-                        { "name": "kind", "type": "string", "value": "inn" }
+                        { "name": "kind", "type": "string", "value": "inn" },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.tavern.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.tavern.text"
+                        }
                     ]
                 },
                 {
@@ -11586,6 +12050,16 @@
                             "name": "kind",
                             "type": "string",
                             "value": "workshop"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.workshops.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.workshops.text"
                         }
                     ]
                 },
@@ -11601,7 +12075,17 @@
                     "rotation": 0,
                     "visible": true,
                     "properties": [
-                        { "name": "kind", "type": "string", "value": "smithy" }
+                        { "name": "kind", "type": "string", "value": "smithy" },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.forge.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.forge.text"
+                        }
                     ]
                 },
                 {
@@ -11616,7 +12100,17 @@
                     "rotation": 0,
                     "visible": true,
                     "properties": [
-                        { "name": "kind", "type": "string", "value": "market" }
+                        { "name": "kind", "type": "string", "value": "market" },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.market.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.market.text"
+                        }
                     ]
                 },
                 {
@@ -11631,7 +12125,17 @@
                     "rotation": 0,
                     "visible": true,
                     "properties": [
-                        { "name": "kind", "type": "string", "value": "garden" }
+                        { "name": "kind", "type": "string", "value": "garden" },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.garden.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.garden.text"
+                        }
                     ]
                 },
                 {
@@ -11656,6 +12160,16 @@
                             "name": "destinationLocationId",
                             "type": "string",
                             "value": "map-2-1"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-2-2-north-gate.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-2-2-north-gate.text"
                         }
                     ]
                 },
@@ -11681,6 +12195,16 @@
                             "name": "destinationLocationId",
                             "type": "string",
                             "value": "map-2-3"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-2-2-south-gate.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-2-2-south-gate.text"
                         }
                     ]
                 },
@@ -11706,6 +12230,16 @@
                             "name": "destinationLocationId",
                             "type": "string",
                             "value": "map-1-2"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-2-2-west-gate.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-2-2-west-gate.text"
                         }
                     ]
                 },
@@ -11731,6 +12265,16 @@
                             "name": "destinationLocationId",
                             "type": "string",
                             "value": "map-3-2"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-2-2-east-gate.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-2-2-east-gate.text"
                         }
                     ]
                 },
@@ -11746,7 +12290,17 @@
                     "rotation": 0,
                     "visible": true,
                     "properties": [
-                        { "name": "kind", "type": "string", "value": "plaza" }
+                        { "name": "kind", "type": "string", "value": "plaza" },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.square.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.square.text"
+                        }
                     ]
                 },
                 {
@@ -11770,6 +12324,16 @@
                             "name": "interactionId",
                             "type": "string",
                             "value": "map-2-2:training:sign-1"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.training.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.training.text"
                         }
                     ]
                 }

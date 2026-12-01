@@ -59,7 +59,7 @@ export function repairAdventureItems(
 ): MarketResult {
     const ids = new Set(message.instanceIds)
     if (ids.size === 0 || ids.size !== message.instanceIds.length) {
-        return rejected('Выбери повреждённые вещи для ремонта.')
+        return rejected('trade.chooseDamaged')
     }
     const owned = [...actor.inventory, ...Object.values(actor.equipment)]
     const selected = owned.filter((item) => ids.has(item.instanceId))
@@ -67,19 +67,17 @@ export function repairAdventureItems(
         selected.length !== ids.size ||
         selected.some((item) => itemRepairPrice(item) <= 0)
     ) {
-        return rejected(
-            'Одна из выбранных вещей больше не нуждается в ремонте или отсутствует.'
-        )
+        return rejected('trade.repairItemsUnavailable')
     }
     const total = selected.reduce(
         (sum, item) => sum + repairCharge(actor, item),
         0
     )
     if (total !== message.expectedTotal) {
-        return rejected('Стоимость ремонта изменилась. Проверь предложение.')
+        return rejected('trade.repairPriceChanged')
     }
     if (availableGold(state) < total) {
-        return rejected('Недостаточно золотых для ремонта.')
+        return rejected('trade.repairGoldRequired')
     }
     resetMartyrStreak(actor)
     state.gold -= total

@@ -386,7 +386,7 @@ it('freezes edits immediately on confirmation and withdraws consent before allow
             type: 'exchange_decline',
             exchangeId: 'exchange-1',
             revision: 2,
-            reason: 'Хочу изменить предложение.',
+            reasonCode: 'revise',
         })
         expect(wrapper.find('#exchange-grain-1').exists()).toBe(false)
         expect(edit.attributes('aria-disabled')).toBe('true')

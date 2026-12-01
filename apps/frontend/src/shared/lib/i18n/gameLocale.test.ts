@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { gameI18n, gameLocale, initializeGameLocale, itemName, setGameLocale, tGame } from './index'
+import {
+    gameI18n,
+    gameLocale,
+    initializeGameLocale,
+    itemName,
+    setGameLocale,
+    tGame,
+    tLocalized,
+} from './index'
 
 afterEach(() => {
     setGameLocale('ru')
@@ -38,21 +46,49 @@ describe('game locale', () => {
             expect([...english.keys()].sort()).toEqual([...russian.keys()].sort())
             for (const [key, original] of russian) {
                 const translated = english.get(key)!
-                const names = [
-                    ...new Set([
-                        ...interpolationNames(original),
-                        ...interpolationNames(translated),
-                    ]),
-                ]
+                const names = interpolationNames(original)
+                expect({ key, parameters: interpolationNames(translated) }).toEqual({
+                    key,
+                    parameters: names,
+                })
                 const params = Object.fromEntries(names.map((name) => [name, 2]))
                 for (const locale of ['ru', 'en'] as const) {
                     const result = composer.t(key, params, { locale })
-                    expect(result, `${locale} ${key}`).not.toBe(key)
+                    expect(result).not.toBe(key)
+                    expect(result.trim()).not.toBe('')
                 }
             }
             expect(errors.mock.calls).toEqual([])
         } finally {
             errors.mockRestore()
+        }
+    })
+
+    it('formats nested item references and ordered sentences in the selected locale', () => {
+        const message = {
+            key: 'authored.resource.itemReceived',
+            params: { quantity: 1 },
+            messageParams: { item: { key: 'game.item.brushwood' } },
+            following: [{ key: 'authored.resource.stumpRemains' }],
+        }
+        expect(tLocalized(message)).toBe('Хворост +1. Остался пень.')
+        setGameLocale('en')
+        expect(tLocalized(message)).toBe('Brushwood +1. A stump remains.')
+    })
+
+    it('keeps unknown descriptors out of the player’s text and records their key', () => {
+        const warning = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        try {
+            setGameLocale('en')
+            expect(tLocalized({ key: 'authored.unknownExample' }, 'Русский текст')).toBe(
+                'Text unavailable'
+            )
+            expect(warning).toHaveBeenCalledWith(
+                'Unknown game translation key',
+                'authored.unknownExample'
+            )
+        } finally {
+            warning.mockRestore()
         }
     })
 })

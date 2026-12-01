@@ -12605,6 +12605,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "До города: один переход на восток."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-1-2.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-1-2.text"
                         }
                     ]
                 },
@@ -12629,6 +12639,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "На востоке — Новогород."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-1-2-east-road.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-1-2-east-road.text"
                         }
                     ]
                 },
@@ -12653,6 +12673,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "На западе — Западные руины."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-1-2-west-road.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-1-2-west-road.text"
                         }
                     ]
                 },
@@ -12677,6 +12707,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "На севере — Старый лес."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-1-2-north-road.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-1-2-north-road.text"
                         }
                     ]
                 },
@@ -12701,6 +12741,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "На юге — Пастушьи холмы."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-1-2-south-road.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-1-2-south-road.text"
                         }
                     ]
                 },
@@ -12725,6 +12775,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "Созревшую пшеницу можно собрать. Засейте пустую грядку для следующего урожая."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.farm.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.farm.text"
                         }
                     ]
                 },
@@ -12749,6 +12809,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "Общие припасы путников. Открой бочку, чтобы осмотреть или переложить вещи."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.text"
                         },
                         {
                             "name": "propId",
@@ -12785,6 +12855,16 @@
                             "value": "Общие припасы путников. Открой бочку, чтобы осмотреть или переложить вещи."
                         },
                         {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.text"
+                        },
+                        {
                             "name": "propId",
                             "type": "string",
                             "value": "map-1-2:prop:26:46"
@@ -12819,6 +12899,16 @@
                             "value": "Общие припасы путников. Открой бочку, чтобы осмотреть или переложить вещи."
                         },
                         {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.text"
+                        },
+                        {
                             "name": "propId",
                             "type": "string",
                             "value": "map-1-2:prop:40:46"
@@ -12851,6 +12941,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "Общие припасы путников. Открой бочку, чтобы осмотреть или переложить вещи."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.text"
                         },
                         {
                             "name": "propId",
@@ -12889,6 +12989,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "Чистая вода для путников и животных."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.trough.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.map.trough.text"
                         }
                     ]
                 },
@@ -12917,6 +13027,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "У любого доступного берега этого небольшого пруда можно зачерпнуть воды."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.pond.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.map.pond.text"
                         },
                         {
                             "name": "interactionAreas",
@@ -12952,6 +13072,16 @@
                             "value": "У любого доступного берега этого небольшого пруда можно зачерпнуть воды."
                         },
                         {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.pond.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.map.pond.text"
+                        },
+                        {
                             "name": "interactionAreas",
                             "type": "string",
                             "value": "[{\"x\":192,\"y\":1040,\"width\":80,\"height\":16},{\"x\":192,\"y\":1056,\"width\":80,\"height\":16},{\"x\":176,\"y\":1072,\"width\":112,\"height\":16},{\"x\":176,\"y\":1088,\"width\":112,\"height\":16},{\"x\":176,\"y\":1104,\"width\":112,\"height\":16},{\"x\":192,\"y\":1120,\"width\":80,\"height\":16},{\"x\":192,\"y\":1136,\"width\":80,\"height\":16}]"
@@ -12978,6 +13108,11 @@
                             "name": "doorState",
                             "type": "string",
                             "value": "open"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.farmBarn.name"
                         }
                     ]
                 },
@@ -13001,6 +13136,11 @@
                             "name": "doorState",
                             "type": "string",
                             "value": "locked"
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.houseDoor.name"
                         },
                         {
                             "name": "doorAppearance",
@@ -14006,6 +14146,11 @@
                     "visible": true,
                     "properties": [
                         { "name": "kind", "type": "string", "value": "farm" },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.farmBarn.name"
+                        },
                         { "name": "entryX", "type": "float", "value": 392 },
                         { "name": "entryY", "type": "float", "value": 808 },
                         { "name": "interiorX", "type": "float", "value": 392 },
@@ -14034,7 +14179,17 @@
                     "rotation": 0,
                     "visible": true,
                     "properties": [
-                        { "name": "kind", "type": "string", "value": "farm" }
+                        { "name": "kind", "type": "string", "value": "farm" },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.farm.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.farm.text"
+                        }
                     ]
                 }
             ]

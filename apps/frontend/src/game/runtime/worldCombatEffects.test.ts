@@ -1,4 +1,4 @@
-import { ABILITY_DEFINITIONS, authoredPhrase } from '@my-game-ratata/contracts'
+import { ABILITY_DEFINITIONS, authoredPhrase, localizedTextPair } from '@my-game-ratata/contracts'
 import type { Engine } from 'excalibur'
 import { beforeEach, expect, it, vi } from 'vitest'
 
@@ -170,7 +170,7 @@ it('keeps Quick Shot aim over the moving archer and launches from the server pos
 
 it('ends Quick Shot aim without launching and only notifies the shooter', () => {
     const { actor, effects } = setup()
-    const onNotice = vi.fn<(text: string) => void>()
+    const onNotice = vi.fn<(notice: string | (() => string)) => void>()
     const releaseInputs = vi.fn<() => void>()
     const attack = {
         kind: 'attack',
@@ -189,7 +189,9 @@ it('ends Quick Shot aim without launching and only notifies the shooter', () => 
 
     runtimeEventFeedback(interrupted, 'observer', { onNotice }, releaseInputs)
     runtimeEventFeedback(interrupted, actor.id, { onNotice }, releaseInputs)
-    expect(onNotice).toHaveBeenCalledExactlyOnceWith('Быстрый выстрел прерван')
+    expect(onNotice).toHaveBeenCalledOnce()
+    const notice = onNotice.mock.lastCall?.[0]
+    expect(typeof notice === 'function' ? notice() : notice).toBe('Быстрый выстрел прерван')
     expect(releaseInputs).not.toHaveBeenCalled()
     effects.dispose()
 })
@@ -198,7 +200,7 @@ it.each(['Рывок: ещё 2 с.', 'Не хватает энергии'])(
     'shows a single dash caption above the actor and lets ordinary notices reach the HUD',
     (text) => {
         const { actor, effects, frame } = setup()
-        const onNotice = vi.fn<(text: string) => void>()
+        const onNotice = vi.fn<(text: string | (() => string)) => void>()
         const releaseInputs = vi.fn<() => void>()
         const event = {
             kind: 'notice',
@@ -227,24 +229,24 @@ it.each(['Рывок: ещё 2 с.', 'Не хватает энергии'])(
 )
 
 it('formats travel notices with localized destinations and floor numbers', () => {
-    const onNotice = vi.fn<(text: string) => void>()
+    const onNotice = vi.fn<(text: string | (() => string)) => void>()
     const releaseInputs = vi.fn<() => void>()
     const previousLocale = gameLocale.value
     const location = 'Старый склеп'
     const locationEn = 'Old Crypt'
-    const arrival = authoredPhrase('world.dungeonFloorArrival', {
-        location,
-        locationEn,
-        floor: 2,
-        floorCount: 3,
-    })
+    const arrival = authoredPhrase(
+        'world.dungeonFloorArrival',
+        { floor: 2, floorCount: 3 },
+        { location: localizedTextPair(location, locationEn) }
+    )
     const notices = [
-        authoredPhrase('world.locationArrival', {
-            location: 'Восточные сады',
-            locationEn: 'Eastern Gardens',
+        authoredPhrase('world.locationArrival', undefined, {
+            location: localizedTextPair('Восточные сады', 'Eastern Gardens'),
         }),
         arrival,
-        authoredPhrase('world.portalOpened', { location: 'Новогород', locationEn: 'Novogorod' }),
+        authoredPhrase('world.portalOpened', undefined, {
+            location: localizedTextPair('Новогород', 'Novogorod'),
+        }),
         authoredPhrase('world.dragonBoundary'),
         authoredPhrase('world.cityEntryDenied'),
     ]
@@ -259,7 +261,9 @@ it('formats travel notices with localized destinations and floor numbers', () =>
                 releaseInputs
             )
         }
-        expect(onNotice.mock.calls.flat()).toEqual([
+        expect(
+            onNotice.mock.calls.flat().map((text) => (typeof text === 'function' ? text() : text))
+        ).toEqual([
             'Location: Eastern Gardens',
             'Old Crypt · Floor 2 of 3',
             'Portal opened: Novogorod.',
@@ -275,7 +279,8 @@ it('formats travel notices with localized destinations and floor numbers', () =>
             { onNotice },
             releaseInputs
         )
-        expect(onNotice).toHaveBeenLastCalledWith('Старый склеп · этаж 2 из 3')
+        const text = onNotice.mock.lastCall?.[0]
+        expect(typeof text === 'function' ? text() : text).toBe('Старый склеп · этаж 2 из 3')
     } finally {
         setGameLocale(previousLocale)
     }
@@ -283,7 +288,7 @@ it('formats travel notices with localized destinations and floor numbers', () =>
 
 it('replaces the completed prayer caption with one refusal above the caster and no toast', () => {
     const { actor, effects, frame } = setup()
-    const onNotice = vi.fn<(text: string) => void>()
+    const onNotice = vi.fn<(text: string | (() => string)) => void>()
     const releaseInputs = vi.fn<() => void>()
     effects.receive({ kind: 'cast', phase: 'completed', actorId: actor.id, abilityId: 'pray' })
     const completedCaption = rendered.views.find((view) => view.text === 'Молитва')

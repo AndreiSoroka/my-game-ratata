@@ -129,8 +129,7 @@ export function createPartySnapshot(
                       },
                   ]
         }),
-        notice: view.notices.get(playerId) ?? null,
-        noticeId: view.notices.idFor(playerId),
+        ...view.notices.snapshot(playerId),
         partyId: party?.id ?? null,
     })
 }

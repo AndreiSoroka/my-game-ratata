@@ -9,6 +9,7 @@ import {
     type WorldSnapshot,
 } from '@my-game-ratata/contracts'
 
+import { containerLabel, containerOwnerName } from '@/entities/items'
 import { tGame } from '@/shared/lib/i18n'
 
 import { ashChestActions } from './ashActions'
@@ -29,6 +30,7 @@ export function chestActions(
         }))
         .filter((candidate) => candidate.distance <= CHEST_INTERACTION_RANGE)
         .sort((a, b) => a.distance - b.distance)[0]?.item
+    const ownerName = chest?.kind === 'corpse' ? containerOwnerName(chest) : undefined
     return chest
         ? [
               ...(!chest.ashOnly
@@ -37,11 +39,9 @@ export function chestActions(
                             id: `chest:${chest.id}`,
                             label:
                                 chest.kind === 'corpse'
-                                    ? tGame('game.world.searchBody', {
-                                          name:
-                                              chest.title?.replace(/^Тело: /, '') ??
-                                              tGame('game.world.bodyLower'),
-                                      })
+                                    ? ownerName === undefined
+                                        ? tGame('game.world.searchUnnamedBody')
+                                        : tGame('game.world.searchBody', { name: ownerName })
                                     : chest.kind === 'barrel'
                                       ? tGame('game.world.openBarrel')
                                       : tGame('game.world.openChest'),
@@ -104,10 +104,7 @@ export function chestTargets(
         )
         .map((chest) => ({
             key: `chest:${chest.id}`,
-            name:
-                chest.kind === 'cart'
-                    ? tGame('game.world.cart')
-                    : (chest.title ?? tGame('game.world.chest')),
+            name: containerLabel(chest),
             position: chest.position,
             range: CHEST_INTERACTION_RANGE,
             bounds: chest.bounds ?? {

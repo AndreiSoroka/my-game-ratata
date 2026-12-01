@@ -1,38 +1,42 @@
-import type { GameEventPayload } from '@my-game-ratata/contracts'
+import {
+    authoredPhrase,
+    authoredRussian,
+    type GameEventPayload,
+} from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import type { RouteEnqueueResult } from './characterRoute'
 
-export function routeRejectionText(
-    reason: Extract<RouteEnqueueResult, { accepted: false }>['reason']
-): string {
-    switch (reason) {
-        case 'unavailable':
-            return 'Персонаж сейчас не может начать маршрут.'
-        case 'full':
-            return 'Маршрут уже содержит 32 точки.'
-        case 'unreachable':
-            return 'Не удалось поставить точку: рядом нет прохода.'
-    }
-}
+const routeRejectionKeys = {
+    unavailable: 'route.actorUnavailable',
+    full: 'route.full',
+    unreachable: 'route.noApproach',
+} as const satisfies Record<
+    Extract<RouteEnqueueResult, { accepted: false }>['reason'],
+    string
+>
+
+export const routeRejectionText = (
+    reason: keyof typeof routeRejectionKeys
+): string => authoredRussian(routeRejectionKeys[reason])
 
 export function routeCommandFeedback(
     actor: GameCharacter,
     result: RouteEnqueueResult
 ): GameEventPayload[] {
-    const text = result.accepted
+    const notice = result.accepted
         ? result.adjusted
-            ? `Точка ${String(result.point.number)} перенесена на ближайшее доступное место`
+            ? authoredPhrase('route.pointMoved', { point: result.point.number })
             : undefined
-        : routeRejectionText(result.reason)
-    return text === undefined
+        : authoredPhrase(routeRejectionKeys[result.reason])
+    return notice === undefined
         ? []
         : [
               {
                   kind: 'notice',
                   actorId: actor.id,
                   audienceIds: [actor.id],
-                  text,
+                  ...notice,
               },
           ]
 }

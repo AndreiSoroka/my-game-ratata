@@ -73,6 +73,7 @@ export interface PartySnapshot {
     members: PartyMemberSnapshot[]
     noticeId?: number
     notice: string | null
+    noticeMessage?: LocalizedMessage
     partyId: string | null
 }
 import type { LocalizedMessage } from './locales'

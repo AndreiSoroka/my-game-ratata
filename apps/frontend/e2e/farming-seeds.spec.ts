@@ -47,7 +47,7 @@ for (const mobile of [false, true]) {
                 plot: api
                     .getState()
                     .snapshot!.adventure!.farmPlots.find((plot) => plot.id === plotId),
-                notice: api.getState().snapshot!.adventure!.notice,
+                notice: api.getState().notice,
             }
         }, bare.id)
         expect(rejected.action?.disabled).toBe(true)
@@ -78,7 +78,7 @@ for (const mobile of [false, true]) {
             return {
                 action,
                 plot: state.snapshot!.adventure!.farmPlots.find((plot) => plot.id === plotId),
-                notice: state.snapshot!.adventure!.notice,
+                notice: state.notice,
             }
         }, bare.id)
         expect(sow.action?.label).toContain('1 семя · 5 EN · в рюкзаке: 1')
@@ -174,7 +174,7 @@ async function gatherBrushwood(page: Page): Promise<void> {
                         .filter((item) => item.itemId === 'brushwood')
                         .reduce((sum, item) => sum + (item.quantity ?? 1), 0),
                     noticeId: state.snapshot?.adventure?.noticeId,
-                    notice: state.snapshot?.adventure?.notice,
+                    notice: state.notice,
                 }
             }
             for (let attempt = 0; attempt < 3; attempt += 1) {

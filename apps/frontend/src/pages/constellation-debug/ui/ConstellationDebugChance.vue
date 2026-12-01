@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import { tGame } from '@/shared/lib/i18n'
 import { UiFrame } from '@/shared/ui/common'
 
 import { describeConstellationEffectChance } from '../model/constellationEffectChance'
@@ -20,10 +21,10 @@ const longNotes = computed(
             v-if="!chance.deterministic && chance.formulas.length"
             class="debug-effect-chance game-frame-host"
             data-testid="debug-effect-chance"
-            aria-label="Шанс срабатывания эффекта"
+            :aria-label="tGame('game.constellationDebug.effectChance')"
         >
             <summary @keydown.stop @keyup.stop>
-                <UiFrame variant="panel" />Шанс срабатывания эффекта
+                <UiFrame variant="panel" />{{ tGame('game.constellationDebug.effectChance') }}
             </summary>
             <p data-testid="debug-effect-chance-summary">{{ chance.summary }}</p>
             <ConstellationChanceFormulas
@@ -31,8 +32,8 @@ const longNotes = computed(
                 :legacy="chance.formulas"
             />
             <details v-if="chance.examples.length" class="chance-examples">
-                <summary>Готовые примеры расчёта</summary>
-                <table aria-label="Примеры расчёта">
+                <summary>{{ tGame('game.constellationDebug.exampleCalculations') }}</summary>
+                <table :aria-label="tGame('game.constellationDebug.examples')">
                     <tbody>
                         <tr v-for="example in chance.examples" :key="example.label">
                             <th scope="row">{{ example.label }}</th>
@@ -42,13 +43,13 @@ const longNotes = computed(
                 </table>
             </details>
             <details v-if="longNotes" class="chance-notes">
-                <summary>Примечания</summary>
+                <summary>{{ tGame('game.constellationDebug.notes') }}</summary>
                 <ul>
                     <li v-for="note in chance.notes" :key="note">{{ note }}</li>
                 </ul>
             </details>
             <section v-else-if="chance.notes.length" class="chance-notes">
-                <h3>Примечания</h3>
+                <h3>{{ tGame('game.constellationDebug.notes') }}</h3>
                 <ul>
                     <li v-for="note in chance.notes" :key="note">{{ note }}</li>
                 </ul>

@@ -14,6 +14,7 @@ import {
 } from '@my-game-ratata/contracts'
 
 import { itemStackLabel } from '@/entities/items'
+import { characterName } from '@/shared/lib/i18n'
 
 import type { BuildingEntrance } from '../runtime/buildingEntrances'
 import { relation } from '../ui/combatTargeting'
@@ -203,7 +204,7 @@ function characterTargets(
         .map((actor) => ({
             id: actor.id,
             kind: 'character',
-            name: actor.nickname,
+            name: characterName(actor.id, actor.nickname),
             position: actor.position,
             interactionRange: 48,
             details: {

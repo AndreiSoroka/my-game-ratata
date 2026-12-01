@@ -1,4 +1,4 @@
-import { isArrowAbility } from '@my-game-ratata/contracts'
+import { type AbilityId, isArrowAbility } from '@my-game-ratata/contracts'
 
 import { abilityUsage } from '@/entities/progression'
 import { abilityName, tGame } from '@/shared/lib/i18n'
@@ -7,6 +7,11 @@ import { basicAttackLabel, bladeActionTooltip } from './bladeHotbar'
 import { hostileTarget, type HotbarProps } from './hotbarActions'
 import type { HotbarBinding } from './hotbarBindings'
 import { magicActionTooltip } from './magicHotbar'
+
+export function abilityCostLabel(player: HotbarProps['player'], id: AbilityId): string {
+    const { mana, energy } = abilityUsage(player, id)
+    return tGame('game.character.abilityCost', { mana, energy })
+}
 
 export function bindingLabel(
     binding: HotbarBinding | null,

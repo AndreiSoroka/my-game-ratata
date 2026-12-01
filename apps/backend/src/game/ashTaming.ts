@@ -4,7 +4,7 @@ import {
     type GameEventPayload,
 } from '@my-game-ratata/contracts'
 
-import { type AbilityContext, abilityNotice } from './abilityContext'
+import { type AbilityContext, authoredAbilityNotice } from './abilityContext'
 import {
     ashActorAvailable,
     ashBoundSkeletons,
@@ -123,10 +123,7 @@ export class AshTaming {
             target === undefined ||
             !canTameAshSkeleton(actor, target, context)
         ) {
-            return abilityNotice(
-                actor,
-                'Для приручения нужен доступный скелет, свободное место и мана.'
-            )
+            return authoredAbilityNotice(actor, 'combat.ashTameUnavailable')
         }
         const durationMs = ABILITY_DEFINITIONS.ash_tame.windupMs
         const cast: TamingCast = {

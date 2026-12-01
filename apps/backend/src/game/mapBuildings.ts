@@ -1,9 +1,17 @@
-import type { Vector2, WorldObjectBounds } from '@my-game-ratata/contracts'
+import {
+    type LocalizedMessage,
+    type Vector2,
+    worldLandmarkNameMessage,
+    worldMapMessage,
+    type WorldObjectBounds,
+    worldSignMessages,
+} from '@my-game-ratata/contracts'
 
 /** Public map landmarks; these contain no live residents or private stock. */
 export interface MapBuildingDefinition {
     id: string
     name: string
+    nameMessage?: LocalizedMessage
     kind?: string
     bounds: WorldObjectBounds
     entry: Vector2
@@ -51,7 +59,6 @@ export function readMapBuildings(map: BuildingMap): MapBuildingDefinition[] {
         if (
             id.length === 0 ||
             seen.has(id) ||
-            typeof object.name !== 'string' ||
             !validBounds(bounds, map) ||
             !validPoint(entry, map) ||
             !validPoint(interior, map)
@@ -61,13 +68,37 @@ export function readMapBuildings(map: BuildingMap): MapBuildingDefinition[] {
         seen.add(id)
         return {
             id,
-            name: object.name,
+            ...readName(object),
             ...(kind === undefined ? {} : { kind }),
             bounds,
             entry,
             interior,
         }
     })
+}
+
+function readName(
+    object: BuildingObject
+): Pick<MapBuildingDefinition, 'name' | 'nameMessage'> {
+    const key = object.properties?.find(
+        ({ name }) => name === 'nameMessageKey'
+    )?.value
+    const nameMessage =
+        key === undefined
+            ? worldLandmarkNameMessage(object.name ?? '')
+            : worldMapMessage(key)
+    if (
+        typeof object.name !== 'string' ||
+        (key !== undefined && nameMessage === undefined)
+    ) {
+        throw new Error('Invalid authored building name')
+    }
+    return nameMessage === undefined
+        ? { name: object.name }
+        : {
+              name: worldSignMessages[nameMessage.key]?.[0] ?? object.name,
+              nameMessage,
+          }
 }
 
 function buildingKind(object: BuildingObject): string | undefined {

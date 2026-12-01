@@ -1,0 +1,97 @@
+export type MapTextPair = readonly [russian: string, english: string]
+
+export const worldDungeonNames = {
+    'dungeon-small': ['Старый склеп', 'Old Crypt'],
+    'dungeon-medium-1': ['Подземелье дозорных', 'Watchers’ Dungeon'],
+    'dungeon-medium-2': ['Залы под руинами', 'Halls Beneath the Ruins'],
+    'dungeon-large': ['Глубокие катакомбы', 'Deep Catacombs'],
+    'dungeon-debug-shallow': ['Пещера в одну комнату', 'Single-Room Cave'],
+    'dungeon-debug-deep': ['Глубокая пещера', 'Deep Cave'],
+    'dungeon-debug-deepest': ['Очень глубокая пещера', 'Very Deep Cave'],
+} as const satisfies Record<string, MapTextPair>
+
+export const worldMapLabels = {
+    'barrel.name': ['Бочка общих припасов', 'Shared Supplies Barrel'],
+    'barrel.text': [
+        'Общие припасы путников. Открой бочку, чтобы осмотреть или переложить вещи.',
+        'Supplies shared by travelers. Open the barrel to inspect or move items.',
+    ],
+    'well.name': ['Колодец', 'Well'],
+    'water.name': ['Чистая вода', 'Fresh Water'],
+    'water.text': [
+        'Прохладная вода помогает перевести дух.',
+        'Cool water helps you catch your breath.',
+    ],
+    'trough.name': ['Поилка с водой', 'Water Trough'],
+    'trough.text': [
+        'Чистая вода для путников и животных.',
+        'Clean water for travelers and animals.',
+    ],
+    'pond.name': ['Вода у берега', 'Water at the Shore'],
+    'pond.text': [
+        'У любого доступного берега этого небольшого пруда можно зачерпнуть воды.',
+        'Draw water from any accessible part of this small pond’s shore.',
+    ],
+    'questBoard.name': ['Доска заказов', 'Quest Board'],
+    'bell.name': ['Колокол памяти', 'Bell of Memory'],
+    'bell.text': [
+        'Колокол памяти в часовне Новогорода.',
+        'The Bell of Memory in Novogorod’s chapel.',
+    ],
+    'houseDoor.name': ['Дверь дома', 'House Door'],
+    'herbalistHouse.name': ['Дом травницы', 'Herbalist’s House'],
+    'bakerHouse.name': ['Дом пекаря', 'Baker’s House'],
+    'cartographerHouse.name': ['Дом картографа', 'Cartographer’s House'],
+    'weaverHouse.name': ['Дом ткача', 'Weaver’s House'],
+    'farmBarn.name': ['Фермерский амбар', 'Farm Barn'],
+    'furnace.name': ['Печь', 'Furnace'],
+    'debugCombatGate.name': ['Калитка боевого загона', 'Combat Yard Gate'],
+    'debugOrientation.name': ['Полигон', 'Proving Grounds'],
+    'debugOrientation.text': [
+        'Север: пещеры, торговцы и Колокол. Запад: скелеты и Савва. Восток: травы.',
+        'North: caves, merchants, and the Bell. West: skeletons and Savva. East: herbs.',
+    ],
+    'debugCombat.name': ['Скелеты', 'Skeletons'],
+    'debugCombat.text': [
+        'За калиткой два скелета и тренировочный манекен.',
+        'Two skeletons and a training dummy stand beyond the gate.',
+    ],
+    'debugHerbs.name': ['Травы', 'Herbs'],
+    'debugHerbs.text': [
+        'За забором четыре вида трав. Собери по образцу и покажи их Злате.',
+        'Four kinds of herbs grow beyond the fence. Take a sample of each to Zlata.',
+    ],
+    'debugSavva.name': ['Савва', 'Savva'],
+    'debugSavva.text': [
+        'За забором убежище Саввы, его стража и сундук.',
+        'Savva’s refuge, his guards, and a chest lie beyond the fence.',
+    ],
+    'debugBell.text': [
+        'Колокол памяти на полигоне.',
+        'The Bell of Memory at the proving grounds.',
+    ],
+    'dungeon-debug-shallow.name': worldDungeonNames['dungeon-debug-shallow'],
+    'dungeon-debug-deep.name': worldDungeonNames['dungeon-debug-deep'],
+    'dungeon-debug-deepest.name': worldDungeonNames['dungeon-debug-deepest'],
+    'debugDungeon1.text': [
+        'Этажей: 1. На последнем этаже есть скрытый проход.',
+        'Floors: 1. There is a secret passage on the final floor.',
+    ],
+    'debugDungeon2.text': [
+        'Этажей: 2. На последнем этаже есть скрытый проход.',
+        'Floors: 2. There is a secret passage on the final floor.',
+    ],
+    'debugDungeon3.text': [
+        'Этажей: 3. На последнем этаже есть скрытый проход.',
+        'Floors: 3. There is a secret passage on the final floor.',
+    ],
+    'debugSecret.name': ['Тут скрытый проход', 'Secret Passage Here'],
+} as const satisfies Record<string, MapTextPair>
+
+export type WorldMapLabel = keyof typeof worldMapLabels
+
+export function worldMapLabelKey(
+    id: WorldMapLabel
+): `authored.map.${WorldMapLabel}` {
+    return `authored.map.${id}`
+}

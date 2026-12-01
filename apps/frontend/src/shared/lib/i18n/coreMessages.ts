@@ -22,8 +22,13 @@ export const menuMessages = {
 
 export const joinMessages = {
     title: ['Ratata — Земли Новогорода', 'Ratata — Lands of Novogorod'],
+    gameScreen: ['Игра Ratata', 'Ratata game'],
     region: [REGION_NAME, 'Lands of Novogorod'],
     projectLinks: ['Ссылки проекта', 'Project links'],
+    excaliburCredit: ['Excalibur.js', 'Excalibur.js'],
+    mysticWoodsCredit: ['Mystic Woods', 'Mystic Woods'],
+    kenneyCredit: ['Kenney', 'Kenney'],
+    githubCredit: ['GitHub', 'GitHub'],
     locations: [
         '{count} локация | {count} локации | {count} локаций',
         '{count} location | {count} locations',
@@ -64,6 +69,7 @@ export const worldSettingsMessages = {
         'Could not reach the game server.',
     ],
     advanced: ['Дополнительные настройки', 'Advanced settings'],
+    admin: ['Admin', 'Admin'],
     title: ['Настройки мира', 'World settings'],
     close: ['Закрыть настройки мира', 'Close world settings'],
     localChecking: [

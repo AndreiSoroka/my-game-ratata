@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { tGame } from '@/shared/lib/i18n'
+import { farmPlotName, tGame } from '@/shared/lib/i18n'
 import { UiSelect } from '@/shared/ui/common'
 
 import { type ScenarioFarmPlot, scenarioTargetKey } from '../model/scenarioDestination'
@@ -36,7 +36,7 @@ function change(event: Event): void {
                 :key="scenarioTargetKey(plot)"
                 :value="scenarioTargetKey(plot)"
             >
-                {{ plot.name }}
+                {{ farmPlotName(plot) }}
             </option>
         </UiSelect>
     </label>

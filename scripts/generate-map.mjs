@@ -8,6 +8,7 @@ import {
 import { addNovogorod } from './generate-city.mjs'
 import { addHamlets } from './generate-hamlets.mjs'
 import { doorInteraction } from './generate-interiors.mjs'
+import { mapObjectContent } from './generate-sign-text.mjs'
 import { addFarmSettlement } from './generate-farms.mjs'
 import { createSurfaceLayer } from './generate-surfaces.mjs'
 import { removePondFragments } from './generate-terrain.mjs'
@@ -534,7 +535,7 @@ export function generateWorldMap(definition, options = {}) {
                 39001,
                 definition.id,
                 'hamlet',
-                'Дверь дома',
+                mapObjectContent('houseDoor.name').nameKey,
                 lockedDoor,
                 'locked',
                 'facade'

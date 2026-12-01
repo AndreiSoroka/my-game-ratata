@@ -2,7 +2,12 @@ import {
     CENTER_LOCATION_ID,
     QUEST_BOARD_OBJECT_ID,
 } from '../contracts/src/world.ts'
-import { signContent } from './generate-sign-text.mjs'
+import {
+    mapMessageText,
+    mapObjectContent,
+    mapTextProperties,
+    signContent,
+} from './generate-sign-text.mjs'
 import { createPondDrinkingAreas } from './generate-pond-interactions.mjs'
 
 const barrelGids = new Set([198 + 3, 512 + 129, 512 + 130, 768 + 85])
@@ -23,7 +28,7 @@ export function createWorldInteractions(ctx, location, landmarks) {
     const { width, height, at, objects, structures, solid } = ctx
     const result = []
     const inside = (x, y) => x >= 0 && y >= 0 && x < width && y < height
-    function add(type, x, y, w, h, name, text, geometry = {}) {
+    function add(type, x, y, w, h, content, geometry = {}) {
         const action =
             type === 'sign' || type === 'quest_board'
                 ? 'read'
@@ -32,7 +37,7 @@ export function createWorldInteractions(ctx, location, landmarks) {
                   : 'drink'
         result.push({
             id: 2000 + result.length,
-            name,
+            name: mapMessageText(content.nameKey),
             type,
             x: x * 16,
             y: y * 16,
@@ -47,21 +52,12 @@ export function createWorldInteractions(ctx, location, landmarks) {
                     value: geometry.id ?? `${location.id}:${type}:${x}:${y}`,
                 },
                 { name: 'action', type: 'string', value: action },
-                { name: 'text', type: 'string', value: text },
-                ...(geometry.sign && location.id === CENTER_LOCATION_ID
-                    ? [
-                          {
-                              name: 'nameMessageKey',
-                              type: 'string',
-                              value: geometry.sign.nameKey,
-                          },
-                          {
-                              name: 'textMessageKey',
-                              type: 'string',
-                              value: geometry.sign.textKey,
-                          },
-                      ]
-                    : []),
+                {
+                    name: 'text',
+                    type: 'string',
+                    value: mapMessageText(content.textKey ?? content.nameKey),
+                },
+                ...mapTextProperties(content),
                 ...(type === 'barrel'
                     ? [
                           {
@@ -123,13 +119,13 @@ export function createWorldInteractions(ctx, location, landmarks) {
         return false
     }
     const signs = [
-        { name: location.name, x: 45, y: 36 },
-        { name: 'Восточный путь', x: 90, y: 37 },
-        { name: 'Западный путь', x: 5, y: 37 },
-        { name: 'Северный путь', x: 45, y: 5 },
-        { name: 'Южный путь', x: 45, y: 74 },
+        { key: location.id, x: 45, y: 36 },
+        { key: `${location.id}-east-road`, x: 90, y: 37 },
+        { key: `${location.id}-west-road`, x: 5, y: 37 },
+        { key: `${location.id}-north-road`, x: 45, y: 5 },
+        { key: `${location.id}-south-road`, x: 45, y: 74 },
         ...landmarks.map((sign) => ({
-            name: sign.name,
+            key: landmarkSignId(location.id, sign),
             id: sign.properties?.find((entry) => entry.name === 'interactionId')
                 ?.value,
             x: Math.floor(sign.x / 16),
@@ -158,16 +154,12 @@ export function createWorldInteractions(ctx, location, landmarks) {
         }
         if (!point)
             throw new Error(
-                `No reachable sign position: ${location.id}/${sign.name}`
+                `No reachable sign position: ${location.id}/${sign.key}`
             )
         const { x, y } = point
         objects[at(x, y)] = 512 + 83
         placed.add(at(x, y))
-        const content = signContent(location, sign.name)
-        add('sign', x, y, 1, 1, sign.name, content.text, {
-            id: sign.id,
-            sign: content,
-        })
+        add('sign', x, y, 1, 1, signContent(sign.key), { id: sign.id })
     }
     for (let y = 0; y < height; y += 1)
         for (let x = 0; x < width; x += 1) {
@@ -183,8 +175,7 @@ export function createWorldInteractions(ctx, location, landmarks) {
                     y,
                     1,
                     1,
-                    'Бочка общих припасов',
-                    'Общие припасы путников. Открой бочку, чтобы осмотреть или переложить вещи.'
+                    mapObjectContent('barrel.name', 'barrel.text')
                 )
             }
             if (waterGids.has(tile)) {
@@ -198,8 +189,10 @@ export function createWorldInteractions(ctx, location, landmarks) {
                     y,
                     1,
                     1,
-                    tile === 512 + 104 ? 'Колодец' : 'Чистая вода',
-                    'Прохладная вода помогает перевести дух.'
+                    mapObjectContent(
+                        tile === 512 + 104 ? 'well.name' : 'water.name',
+                        'water.text'
+                    )
                 )
             }
             if (tile === 768 + 110 && objects[at(x + 1, y)] === 768 + 111) {
@@ -213,8 +206,7 @@ export function createWorldInteractions(ctx, location, landmarks) {
                     y,
                     2,
                     1,
-                    'Поилка с водой',
-                    'Чистая вода для путников и животных.'
+                    mapObjectContent('trough.name', 'trough.text')
                 )
             }
         }
@@ -225,8 +217,7 @@ export function createWorldInteractions(ctx, location, landmarks) {
             pond.y,
             pond.width,
             pond.height,
-            'Вода у берега',
-            'У любого доступного берега этого небольшого пруда можно зачерпнуть воды.',
+            mapObjectContent('pond.name', 'pond.text'),
             {
                 id: `${location.id}:water:pond:${pond.anchor}`,
                 interactionAreas: pond.interactionAreas,
@@ -257,9 +248,25 @@ export function createWorldInteractions(ctx, location, landmarks) {
             )
         }
         objects[index] = 512 + 83
-        add('quest_board', x, y, 1, 1, 'Доска заказов', 'Доска заказов', {
+        add('quest_board', x, y, 1, 1, mapObjectContent('questBoard.name'), {
             id: QUEST_BOARD_OBJECT_ID,
         })
     }
     return result
+}
+
+const signIdsByLandmarkKind = {
+    inn: 'tavern',
+    workshop: 'workshops',
+    smithy: 'forge',
+    plaza: 'square',
+}
+
+export function landmarkSignId(locationId, landmark) {
+    const property = (key) =>
+        landmark.properties?.find(({ name }) => name === key)?.value
+    const kind = property('kind')
+    return kind === 'gate'
+        ? `${locationId}-${property('direction')}-gate`
+        : (signIdsByLandmarkKind[kind] ?? kind)
 }

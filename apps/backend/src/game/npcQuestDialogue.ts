@@ -1,5 +1,6 @@
 import {
     authoredMessage,
+    authoredPhrase,
     type GameEventPayload,
     npcQuestMessage,
     type WorkRequestSnapshot,
@@ -110,7 +111,7 @@ export function chooseNpcQuestDialogue(
                 kind: 'notice',
                 actorId: actor.id,
                 audienceIds: [actor.id],
-                text: 'Обращение недоступно. Откройте разговор снова.',
+                ...authoredPhrase('quest.workerRequestUnavailable'),
             },
         ]
     }

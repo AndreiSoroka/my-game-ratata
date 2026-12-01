@@ -6,7 +6,7 @@ import {
     type Vector2,
 } from '@my-game-ratata/contracts'
 
-import { type AbilityContext, abilityNotice } from './abilityContext'
+import { type AbilityContext, authoredAbilityNotice } from './abilityContext'
 import { ashExhaustionHostile } from './ashExhaustion'
 import { ashActorAvailable } from './ashSkeletonState'
 import type { GameCharacter } from './character'
@@ -145,9 +145,9 @@ export class AshExhaustionCasts {
             actor.movement.dashUntil > now ||
             target === undefined
         ) {
-            return abilityNotice(
+            return authoredAbilityNotice(
                 actor,
-                'Для Тленного сгустка нужна доступная враждебная цель и мана.'
+                'combat.ashExhaustionUnavailable'
             )
         }
         const { windupMs } = definition

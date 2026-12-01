@@ -38,6 +38,7 @@ describe.each(['player', 'agent'] as const)(
                     actorId: f.actor.id,
                     audienceIds: [f.actor.id],
                     text: 'Не удалось поставить точку: рядом нет прохода.',
+                    textMessage: { key: 'authored.route.noApproach' },
                 }))
             )
             f.command({ x: 80, y: 120 }, true)
@@ -109,6 +110,10 @@ describe.each(['player', 'agent'] as const)(
                     actorId: f.actor.id,
                     audienceIds: [f.actor.id],
                     text: 'Точка 2 перенесена на ближайшее доступное место',
+                    textMessage: {
+                        key: 'authored.route.pointMoved',
+                        params: { point: 2 },
+                    },
                 },
             ])
         })
@@ -128,6 +133,7 @@ describe.each(['player', 'agent'] as const)(
                 actorId: f.actor.id,
                 audienceIds: [f.actor.id],
                 text: 'Маршрут уже содержит 32 точки.',
+                textMessage: { key: 'authored.route.full' },
             })
         })
 

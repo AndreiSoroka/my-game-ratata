@@ -18,9 +18,16 @@ import {
 } from '@my-game-ratata/contracts'
 
 import { graveName } from '@/entities/graves'
-import { itemStackLabel } from '@/entities/items'
+import { containerLabel, itemStackLabel } from '@/entities/items'
 import { abilityUsage } from '@/entities/progression'
-import { characterName, itemName, locationName, tGame, tLocalized } from '@/shared/lib/i18n'
+import {
+    characterName,
+    farmPlotName,
+    itemName,
+    portalName,
+    tGame,
+    tLocalized,
+} from '@/shared/lib/i18n'
 
 import { herbItemForNode } from '../assets/herbAppearance'
 import { relation } from './combatTargeting'
@@ -147,7 +154,7 @@ export function worldTargetCandidates(
                 key: `farm:${plot.id}`,
                 id: plot.id,
                 kind: 'farm',
-                name: plot.name,
+                name: farmPlotName(plot),
                 position: plot.position,
             })),
         ...containerCandidates(snapshot, graves),
@@ -171,9 +178,7 @@ function portalTargets(
             key: `portal:${portal.id}`,
             id: portal.id,
             kind: 'portal',
-            name: tGame('game.world.portalDestination', {
-                destination: locationName(portal.destinationLocationId, portal.destinationName),
-            }),
+            name: portalName(portal),
             position: portal.position,
         }))
 }
@@ -220,15 +225,7 @@ function containerCandidates(
             key: `chest:${chest.id}`,
             id: chest.id,
             kind: 'chest',
-            name:
-                chest.kind === 'cart'
-                    ? tGame('game.world.cart')
-                    : (chest.title ??
-                      (chest.kind === 'corpse'
-                          ? tGame('game.world.body')
-                          : chest.kind === 'barrel'
-                            ? tGame('game.world.barrel')
-                            : tGame('game.world.chest'))),
+            name: containerLabel(chest),
             position: chest.position,
             bounds: chest.bounds ?? containerBounds(chest.position),
         }))

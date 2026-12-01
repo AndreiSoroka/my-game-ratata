@@ -90,7 +90,9 @@ it('fails a refused city crossing after ten seconds instead of claiming continuo
     expect(run.snapshot.results[0]).toMatchObject({
         status: 'failed',
         failures: 1,
+        reasonMessage: { key: 'authored.scenario.crossingPending' },
     })
+    expect(run.snapshot).not.toHaveProperty('reasonMessage')
 })
 
 it('crosses to an adjacent location through ordinary collision-resolved movement', () => {

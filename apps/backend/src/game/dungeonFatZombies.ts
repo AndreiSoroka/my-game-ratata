@@ -1,3 +1,8 @@
+import {
+    GENERATED_NPC_ID_PREFIXES,
+    GENERATED_NPC_NAMES,
+} from '@my-game-ratata/contracts'
+
 import { GameCharacter } from './character'
 import { Mob1Controller } from './controllers'
 import { effectiveMaxEnergy } from './effectiveResources'
@@ -18,10 +23,10 @@ export function createDungeonFatZombies(
         if (navigation.isSolidTile(navigation.worldToTile(position))) {
             throw new Error(`Fat zombie inside a wall in ${locationId}`)
         }
-        const id = `mob_fat_zombie_1_${locationId}_${String(index + 1)}`
+        const id = `${GENERATED_NPC_ID_PREFIXES.fatZombie}_${locationId}_${String(index + 1)}`
         const character = new GameCharacter({
             id,
-            nickname: 'Жирный зомби',
+            nickname: GENERATED_NPC_NAMES.fatZombie[0],
             archetype: 'fat_zombie',
             controllerKind: 'mob1',
             faction: 'monsters',

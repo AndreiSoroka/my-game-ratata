@@ -1,4 +1,5 @@
 import {
+    type AuthoredPhrase,
     type MapSummary,
     type Vector2,
     WORLD_LOCATION_DEFINITIONS,
@@ -10,6 +11,7 @@ import { distance } from './math'
 import { isRoad, type NavigationService } from './navigation'
 import { regionalExit } from './regionalNavigation'
 import type { GameRoom } from './room'
+import { scenarioReason } from './scenarioFeedback'
 import type { ScenarioStepState } from './scenarioState'
 
 interface ScenarioRoute {
@@ -25,7 +27,7 @@ interface ScenarioRoute {
 
 export interface ScenarioOutcome {
     state: 'done' | 'progress' | 'waiting' | 'blocked' | 'skipped'
-    reason?: string
+    reason?: AuthoredPhrase
 }
 /** Crosses authored adjacent locations with ordinary movement; never writes position. */
 export function navigateScenario(
@@ -46,7 +48,7 @@ export function navigateScenario(
         actor.setMoveInput({ x: 0, y: 0 })
         return {
             state: 'blocked',
-            reason: 'Точка находится за доступными границами локации.',
+            reason: scenarioReason('scenario.pointOutOfBounds'),
         }
     }
     const remaining = distance(actor.position, point)
@@ -66,8 +68,8 @@ export function navigateScenario(
     return {
         state: progress ? 'progress' : 'blocked',
         reason: actor.hasPath()
-            ? 'Нет продвижения к цели.'
-            : 'Путь к цели недоступен.',
+            ? scenarioReason('scenario.noProgress')
+            : scenarioReason('scenario.noPath'),
     }
 }
 
@@ -144,7 +146,10 @@ function travelToward(
         (entry) => entry.id === locationId
     )
     if (current === undefined || target === undefined) {
-        return { state: 'blocked', reason: 'Неизвестная локация.' }
+        return {
+            state: 'blocked',
+            reason: scenarioReason('scenario.unknownLocation'),
+        }
     }
     const neighbors = WORLD_LOCATION_DEFINITIONS.filter(
         (entry) =>
@@ -159,7 +164,10 @@ function travelToward(
             (Math.abs(b.column - target.column) + Math.abs(b.row - target.row))
     )[0]
     if (next === undefined) {
-        return { state: 'blocked', reason: 'Нет доступного перехода.' }
+        return {
+            state: 'blocked',
+            reason: scenarioReason('scenario.noCrossing'),
+        }
     }
     const direction = {
         x: next.column - current.column,
@@ -170,19 +178,15 @@ function travelToward(
         return travelCartToward(actor, run, navigation, next.id, direction, now)
     }
     const edge = crossingEdge(actor.position, direction, navigation.summary)
-    if (distance(actor.position, edge) <= 1) {
-        const progressed = madeProgress(
-            actor,
-            run,
-            distance(actor.position, edge)
-        )
+    const remaining = distance(actor.position, edge)
+    const progressed = madeProgress(actor, run, remaining)
+    if (remaining <= 1) {
         actor.setMoveInput(direction)
         return {
             state: progressed ? 'progress' : 'blocked',
-            reason: 'Переход в соседнюю локацию пока не состоялся.',
+            reason: scenarioReason('scenario.crossingPending'),
         }
     }
-    const progressed = madeProgress(actor, run, distance(actor.position, edge))
     if (!actor.hasPath() || now - run.step.lastPlanAt >= 1000) {
         const direct = findActorPath(navigation, actor, edge)
         const exit =
@@ -203,7 +207,7 @@ function travelToward(
     }
     return {
         state: progressed ? 'progress' : 'blocked',
-        reason: 'Не удаётся подойти к выходу.',
+        reason: scenarioReason('scenario.exitUnreachable'),
     }
 }
 
@@ -242,7 +246,10 @@ function travelCartToward(
     if (edge === undefined) {
         actor.clearPath()
         actor.setMoveInput({ x: 0, y: 0 })
-        return { state: 'blocked', reason: 'Нет проезжей дороги для тележки.' }
+        return {
+            state: 'blocked',
+            reason: scenarioReason('scenario.noCartRoad'),
+        }
     }
     const remaining = distance(actor.position, edge)
     const progressed = madeProgress(actor, run, remaining)
@@ -252,7 +259,7 @@ function travelCartToward(
     }
     return {
         state: progressed ? 'progress' : 'blocked',
-        reason: 'Не удаётся провести тележку через переход.',
+        reason: scenarioReason('scenario.cartCrossingFailed'),
     }
 }
 

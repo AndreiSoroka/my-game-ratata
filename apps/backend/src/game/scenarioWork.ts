@@ -15,6 +15,7 @@ import { countInventoryItem } from './inventory'
 import { resourceReachable } from './resourcePlacement'
 import type { GameRoom } from './room'
 import { workingApproach } from './scenarioApproach'
+import { scenarioEventReason, scenarioReason } from './scenarioFeedback'
 import { gatherTarget } from './scenarioGatherTargets'
 import { navigateScenario, type ScenarioOutcome } from './scenarioNavigation'
 import { retryOutcome } from './scenarioRetries'
@@ -48,14 +49,20 @@ export function farmScenario(
     if (plot === undefined) {
         return {
             state: 'blocked',
-            reason: 'Выбранную грядку не видно в этой локации.',
+            reason: scenarioReason('scenario.plotNotVisible'),
         }
     }
     if (step.action === 'sow' && plot.phase === 'growing') {
-        return { state: 'skipped', reason: 'На грядке уже растут посевы.' }
+        return {
+            state: 'skipped',
+            reason: scenarioReason('scenario.plotAlreadySown'),
+        }
     }
     if (step.action === 'harvest' && plot.phase === 'growing') {
-        return { state: 'waiting', reason: 'Посевы ещё не созрели.' }
+        return {
+            state: 'waiting',
+            reason: scenarioReason('scenario.cropsUnripe'),
+        }
     }
     const move = navigateScenario(
         actor,
@@ -80,8 +87,11 @@ export function farmScenario(
     run.step.lastActionAt = now
     room.publishEvents(result.events)
     if (!result.accepted) {
-        run.step.lastFailure =
-            result.error ?? 'Работа на грядке сейчас недоступна.'
+        run.step.lastFailure = scenarioEventReason(
+            'scenario.farmUnavailable',
+            result.events,
+            result.error
+        )
         return retryOutcome(run)
     }
     run.ledger.acquired(before, actor.inventory)
@@ -105,7 +115,7 @@ export function gatherScenario(
             ? { state: 'done' }
             : {
                   state: 'blocked',
-                  reason: 'Подходящего ресурса в области видимости нет.',
+                  reason: scenarioReason('scenario.resourceNotVisible'),
               }
     }
     run.step.targetId = target.id
@@ -163,7 +173,11 @@ function performGather(
     run.step.lastActionAt = now
     room.publishEvents(result.events)
     if (!result.accepted) {
-        run.step.lastFailure = result.error ?? 'Ресурс сейчас добыть нельзя.'
+        run.step.lastFailure = scenarioEventReason(
+            'scenario.gatherUnavailable',
+            result.events,
+            result.error
+        )
         return {
             state: 'blocked',
             reason: run.step.lastFailure,
@@ -209,10 +223,11 @@ function waitForGatherEnergy(
         return undefined
     }
     waitForFieldWorkEnergy(actor, 'scenario', now)
-    return {
-        state: 'waiting',
-        ...(check.reason === undefined ? {} : { reason: check.reason }),
-    }
+    const reason =
+        check.reasonMessage !== undefined && check.reason !== undefined
+            ? { text: check.reason, textMessage: check.reasonMessage }
+            : scenarioReason('scenario.waitForEnergy', check.reason)
+    return { state: 'waiting', reason }
 }
 
 function sourceFinished(
@@ -250,7 +265,10 @@ export function pickupScenario(
         now
     )[0]
     if (target === undefined) {
-        return { state: 'blocked', reason: 'Подходящих предметов не видно.' }
+        return {
+            state: 'blocked',
+            reason: scenarioReason('scenario.itemsNotVisible'),
+        }
     }
     const move = navigateScenario(
         actor,
@@ -270,7 +288,7 @@ export function pickupScenario(
     if (!events.some((event) => event.kind === 'item_pickup')) {
         return {
             state: 'blocked',
-            reason: 'Не удалось подобрать предмет: проверь место в сумке.',
+            reason: scenarioReason('scenario.pickupFailed'),
         }
     }
     run.ledger.acquired(before, actor.inventory)

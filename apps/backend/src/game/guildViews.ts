@@ -1,7 +1,7 @@
 import {
+    authoredPhrase,
     type GuildQuestDefinition,
     type GuildQuestSnapshot,
-    npcQuestMessage,
 } from '@my-game-ratata/contracts'
 
 import { guildRewardUnchanged } from './guildRewards'
@@ -38,9 +38,8 @@ export function viewGuildJob(
 ): GuildQuestSnapshot {
     const missing = rewardMissing(job, funding)
     const rewardNotice = missing
-        ? 'Обещанная награда недоступна. Можно дождаться её или оставить договор.'
-        : (job.rewardNotice ?? null)
-    const rewardNoticeMessage = npcQuestMessage(rewardNotice)
+        ? authoredPhrase('guild.quest.rewardMissing')
+        : job.rewardNotice
     return {
         ...job.definition,
         instanceId: job.id,
@@ -56,10 +55,10 @@ export function viewGuildJob(
                   rewardStatus: missing
                       ? ('missing' as const)
                       : ('reserved' as const),
-                  rewardNotice,
-                  ...(rewardNoticeMessage === undefined
+                  rewardNotice: rewardNotice?.text ?? null,
+                  ...(rewardNotice === undefined
                       ? {}
-                      : { rewardNoticeMessage }),
+                      : { rewardNoticeMessage: rewardNotice.textMessage }),
               }),
         ...(job.completed ? { receiptId: job.id } : {}),
         ...(job.rewardShares === undefined

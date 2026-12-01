@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
     CENTER_LOCATION_ID,
     DEBUG_MERCHANT_ID,
+    formatAuthoredText,
     HERB_KINDS,
     HERBALIST_MERCHANT_ID,
 } from '@my-game-ratata/contracts'
@@ -40,6 +41,7 @@ it('serves a single 25 by 25 surface with three reachable cave entrances', () =>
         row: 0,
         columns: 1,
         rows: 1,
+        nameMessage: { key: 'authored.map.debugOrientation.name' },
         map: { width: 25, height: 25 },
     })
     const start = playerSpawn(navigation, 1)
@@ -60,6 +62,34 @@ it('serves a single 25 by 25 surface with three reachable cave entrances', () =>
         world.nextLocationToward(CENTER_LOCATION_ID, 'map-2-1')
     ).toBeUndefined()
     expect(maps.asset(maps.epoch, 'map-2-1')).toBeUndefined()
+})
+
+it('names the debug hub when leaving a cave even though it shares the city identity', () => {
+    const { maps, world } = fixture()
+    const cave = maps.dungeons.find(({ floor }) => floor === 1)
+    assert(cave !== undefined)
+    const exit = world
+        .get(cave.id)
+        .navigation.grid.dungeonPassages?.find(
+            ({ destinationLocationId }) =>
+                destinationLocationId === CENTER_LOCATION_ID
+        )
+    assert(exit !== undefined)
+    const player = new GameCharacter({
+        id: 'tester',
+        nickname: 'Tester',
+        archetype: 'human',
+        controllerKind: 'network_player',
+        locationId: cave.id,
+        spawnPosition: exit.position,
+    })
+    const notice = world.travel(player, { x: 0, y: -1 }, 10_000, exit.arrival)
+    assert(notice !== undefined)
+    expect(player.locationId).toBe(CENTER_LOCATION_ID)
+    expect(notice.text).toBe('Локация: Полигон')
+    expect(formatAuthoredText(notice.textMessage, 'en')).toBe(
+        'Location: Proving Grounds'
+    )
 })
 
 it('keeps combat behind an operable gate and makes every herb and service reachable', () => {

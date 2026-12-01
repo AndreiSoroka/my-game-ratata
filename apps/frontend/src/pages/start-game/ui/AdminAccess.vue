@@ -62,7 +62,7 @@ function submitCode(): void {
             </div>
         </form>
         <UiButton v-else :disabled="busy" aria-haspopup="dialog" @click="emit('open')">
-            Admin
+            {{ tGame('game.worldSettings.admin') }}
         </UiButton>
         <p v-if="error" class="admin-access__error" role="alert">{{ error }}</p>
     </div>

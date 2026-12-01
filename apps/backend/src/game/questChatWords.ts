@@ -1,5 +1,5 @@
 import {
-    authoredMessages,
+    formatAuthoredText,
     type LocalizedMessage,
     NPC_ENGLISH_NAMES,
 } from '@my-game-ratata/contracts'
@@ -27,10 +27,7 @@ export function localizedQuestText(
     if (message == null) {
         return text
     }
-    return (authoredMessages[locale][message.key] ?? text).replace(
-        /\{(\w+)\}/gu,
-        (source, name: string) => String(message.params?.[name] ?? source)
-    )
+    return formatAuthoredText(message, locale, text)
 }
 
 function normalize(text: string): string {

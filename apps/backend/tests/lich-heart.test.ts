@@ -177,6 +177,7 @@ it('needs a free chest slot to bind a heart and leaves no binding after a refusa
             actorId: hero.id,
             audienceIds: [hero.id],
             text: 'В сундуке нет места.',
+            textMessage: { key: 'authored.container.chestFull' },
         },
     ])
     expect(chest.contents).toEqual(before)

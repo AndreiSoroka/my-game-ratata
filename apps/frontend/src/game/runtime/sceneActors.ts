@@ -223,6 +223,7 @@ export class SceneActors {
     }
 
     public readonly buildingCoverStates = () => this.buildingViews.coverStates()
+    public readonly displayedTargetName = () => this.combatTarget.visibleName
     public readonly prayerAreaStates = () => this.prayerAreas.states()
     public readonly heardFootstepIds = () => this.footsteps.ids()
     public readonly characterOpacity = (id: string) =>

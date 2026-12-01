@@ -3,11 +3,10 @@ import path from 'node:path'
 
 import {
     type AuthoredContainerDefinition,
-    authoredMessage,
-    type AuthoredTextKey,
     type DoorState,
     type LocalizedMessage,
     worldLandmarkNameMessage,
+    worldMapMessage,
     type WorldObjectBounds,
     type WorldObjectKind,
     worldSignMessages,
@@ -78,16 +77,8 @@ export function readWorldObjects(
             return []
         }
         const id = propertyValue(object, 'interactionId')
-        const text =
-            object.type === 'door' || object.type === 'furnace'
-                ? ''
-                : propertyValue(object, 'text')
         const doorState = readDoorState(object)
-        if (
-            typeof id !== 'string' ||
-            typeof text !== 'string' ||
-            !validBounds(object)
-        ) {
+        if (typeof id !== 'string' || !validBounds(object)) {
             throw new Error(`Invalid world interaction in ${locationId}`)
         }
         const interactionAreas = readInteractionAreas(
@@ -95,21 +86,12 @@ export function readWorldObjects(
             object,
             object.type
         )
-        const name = object.name ?? ''
-        const presentation = worldObjectPresentation(
-            object,
-            locationId,
-            name,
-            text
-        )
         return [
             {
                 id,
-                text,
                 locationId,
                 kind: object.type,
-                name,
-                ...presentation,
+                ...readWorldObjectText(object, locationId),
                 ...(doorState === undefined ? {} : { doorState }),
                 ...(interactionAreas === undefined ? {} : { interactionAreas }),
                 bounds: {
@@ -121,6 +103,23 @@ export function readWorldObjects(
             },
         ]
     })
+}
+
+function readWorldObjectText(object: MapObject, locationId: string) {
+    const name = object.name ?? ''
+    const text =
+        object.type === 'door' || object.type === 'furnace'
+            ? ''
+            : propertyValue(object, 'text')
+    if (typeof text !== 'string') {
+        throw new Error(`Invalid world interaction in ${locationId}`)
+    }
+    const presentation = worldObjectPresentation(object, locationId, name, text)
+    return {
+        name: catalogText(presentation?.nameMessage) ?? name,
+        text: catalogText(presentation?.textMessage) ?? text,
+        ...presentation,
+    }
 }
 
 export function readWorldDoors(
@@ -164,53 +163,42 @@ function isWorldObjectKind(type: string): type is WorldObjectKind {
     )
 }
 
-const objectNames: Readonly<Partial<Record<string, AuthoredTextKey>>> = {
-    Колодец: 'world.well',
-    'Чистая вода': 'world.water',
-    'Поилка с водой': 'world.trough',
-    'Вода у берега': 'world.pond',
-    'Колокол памяти': 'world.bell',
-    'Дверь дома': 'world.door',
-    'Дом травницы': 'world.herbalistHouse',
-    'Дом пекаря': 'world.bakerHouse',
-    'Дом картографа': 'world.cartographerHouse',
-    'Дом ткача': 'world.weaverHouse',
-    'Фермерский амбар': 'world.farmBarn',
-    Печь: 'world.furnace',
-}
-
 function worldObjectPresentation(
     object: MapObject,
     locationId: string,
     name: string,
     text: string
 ) {
-    if (object.type === 'quest_board') {
-        return { nameMessage: authoredMessage('world.questBoard') }
-    }
-    if (object.type !== 'sign') {
-        const nameMessage = worldObjectNameMessage(object.type, name)
-        return nameMessage === undefined ? {} : { nameMessage }
-    }
     const nameKey = propertyValue(object, 'nameMessageKey')
     const textKey = propertyValue(object, 'textMessageKey')
-    if (
-        typeof nameKey === 'string' &&
-        worldSignMessages[nameKey]?.[0] === name &&
-        typeof textKey === 'string' &&
-        worldSignMessages[textKey]?.[0] === text
-    ) {
-        return { nameMessage: { key: nameKey }, textMessage: { key: textKey } }
+    if (nameKey !== undefined || textKey !== undefined) {
+        const nameMessage = worldMapMessage(nameKey)
+        const textMessage = worldMapMessage(textKey)
+        if (
+            nameMessage === undefined ||
+            ((object.type === 'sign' || textKey !== undefined) &&
+                textMessage === undefined)
+        ) {
+            throw new Error(`Invalid authored world text in ${locationId}`)
+        }
+        return {
+            nameMessage,
+            ...(textMessage === undefined ? {} : { textMessage }),
+        }
     }
-    return worldSignPresentation(locationId, name, text)
+    if (object.type === 'sign') {
+        return worldSignPresentation(locationId, name, text)
+    }
+    const nameMessage = worldLandmarkNameMessage(name)
+    return nameMessage === undefined ? undefined : { nameMessage }
 }
 
-function worldObjectNameMessage(type: string, name: string) {
-    const key = Object.hasOwn(objectNames, name) ? objectNames[name] : undefined
-    if (key !== undefined) {
-        return authoredMessage(key)
-    }
-    return type === 'door' ? worldLandmarkNameMessage(name) : undefined
+function catalogText(
+    message: LocalizedMessage | undefined
+): string | undefined {
+    return message === undefined
+        ? undefined
+        : worldSignMessages[message.key]?.[0]
 }
 
 export function readWorldContainers(

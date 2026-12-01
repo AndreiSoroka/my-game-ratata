@@ -1,6 +1,7 @@
 import {
     authoredPhrase,
     CENTER_LOCATION_ID,
+    localizedTextPair,
     type Vector2,
     WORLD_LOCATION_DEFINITIONS,
     worldLocationEnglishName,
@@ -287,22 +288,19 @@ export class WorldLocations {
         character.attackZoneUntil = 0
         character.velocity = { x: 0, y: 0 }
         this.blockedEdges.delete(character.id)
-        const {
-            dungeonId,
-            floor,
-            floorCount,
-            id,
-            name: location,
-        } = next.description
-        const locationEn = worldLocationEnglishName(dungeonId ?? id, location)
+        const { dungeonId, floor, floorCount, id, name, nameMessage } =
+            next.description
+        const english = worldLocationEnglishName(dungeonId ?? id, name)
+        const labels = {
+            location: nameMessage ?? localizedTextPair(name, english),
+        }
         return floor === undefined || floorCount === undefined
-            ? authoredPhrase('world.locationArrival', { location, locationEn })
-            : authoredPhrase('world.dungeonFloorArrival', {
-                  location,
-                  locationEn,
-                  floor,
-                  floorCount,
-              })
+            ? authoredPhrase('world.locationArrival', undefined, labels)
+            : authoredPhrase(
+                  'world.dungeonFloorArrival',
+                  { floor, floorCount },
+                  labels
+              )
     }
 }
 

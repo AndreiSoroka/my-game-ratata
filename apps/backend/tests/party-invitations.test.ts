@@ -70,6 +70,7 @@ it('keeps new, reciprocal and repeated invitations in the cards without notice r
             notice: null,
             noticeId: 0,
         })
+        expect(party.snapshot(actor.id)).not.toHaveProperty('noticeMessage')
     }
 })
 
@@ -99,11 +100,22 @@ it.each([
         expect(party.snapshot(friend.id)).toMatchObject({
             invitations: [],
             notice: recipientNotice,
+            noticeMessage: {
+                key: accept
+                    ? 'authored.party.joined'
+                    : 'authored.party.invitationDeclined',
+            },
             noticeId: 1,
         })
         expect(party.snapshot(leader.id)).toMatchObject({
             invitations: [],
             notice: senderNotice,
+            noticeMessage: {
+                key: accept
+                    ? 'authored.party.memberJoined'
+                    : 'authored.party.memberDeclined',
+                params: { player: friend.nickname },
+            },
             noticeId: 1,
         })
         expect(party.snapshot(other.id)).toMatchObject({

@@ -5,12 +5,13 @@ import {
     resolveBladeTechnique,
 } from '@my-game-ratata/contracts'
 
+import { formatGameNumber, tGame } from '@/shared/lib/i18n'
+
 import type { resolveConstellationBonuses } from '../../../../../backend/src/game/constellationBonuses'
 import type { ConstellationBuildSummary } from './constellationBuildSummary'
 
 type Bonuses = ReturnType<typeof resolveConstellationBonuses>
-const number = (value: number) =>
-    new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 }).format(value)
+const number = (value: number) => formatGameNumber(value, { maximumFractionDigits: 3 })
 const row = (label: string, value: string | number) => ({ label, value: String(value) })
 
 /** E is paid and rounded once by the ordinary strike; the shared resolver applies the technique once. */
@@ -23,35 +24,48 @@ export function describeBladeActionBuild(
     if (id === 'defensive_stance') return guardBuild(b)
     return {
         rows: [
-            row('Эффективная цена обычного удара, EN', energy),
-            row('Цена приёма, EN', action.energy),
-            row('Полный цикл приёма, мс', action.cycleMs),
-            row('Момент попадания, мс', action.windupMs),
-            row('Возвращение движения, мс', action.movementMs),
-            row('Отдельный откат, мс', action.cooldownMs),
+            row(tGame('game.constellationBlade.basicEnergy'), energy),
+            row(tGame('game.constellationBlade.techniqueEnergy'), action.energy),
+            row(tGame('game.constellationBlade.techniqueCycle'), action.cycleMs),
+            row(tGame('game.constellationBlade.techniqueWindup'), action.windupMs),
+            row(tGame('game.constellationBlade.techniqueMovement'), action.movementMs),
+            row(tGame('game.constellationBlade.techniqueCooldown'), action.cooldownMs),
             row(
-                'Урон от исходного оружейного',
+                tGame('game.constellationBlade.techniqueDamage'),
                 `×${number(b.swordDamageMultiplier * action.damageMultiplier)}`
             ),
-            row('Радиус попадания, R', number(action.radius)),
+            row(tGame('game.constellationBlade.techniqueRadius'), number(action.radius)),
             ...(action.angleDegrees === undefined
                 ? []
-                : [row('Угол сектора', `${action.angleDegrees}°`)]),
+                : [
+                      row(
+                          tGame('game.constellationBlade.techniqueAngle'),
+                          `${action.angleDegrees}°`
+                      ),
+                  ]),
             ...(action.lungeDistance === undefined
                 ? []
-                : [row('Продвижение за 180 мс, R', number(action.lungeDistance))]),
+                : [
+                      row(
+                          tGame('game.constellationBlade.techniqueLunge'),
+                          number(action.lungeDistance)
+                      ),
+                  ]),
             ...(action.stunMs === undefined
                 ? []
-                : [row('Оглушение до сопротивления, мс', action.stunMs)]),
-            row('Потеря энергии цели, EN', action.targetEnergyDrain),
+                : [row(tGame('game.constellationBlade.techniqueStun'), action.stunMs)]),
+            row(tGame('game.constellationBlade.targetEnergyLoss'), action.targetEnergyDrain),
         ],
         effects: [
-            'R — максимальная радиальная досягаемость серверной геометрии обычного удара.',
-            'Урон округляется после усилений, крита и защиты цели; препятствия и допустимость цели проверяются сервером.',
+            tGame('game.constellationBlade.basicReach'),
+            tGame('game.constellationBlade.damageRounding'),
             ...(action.movementFraction === undefined
                 ? []
                 : [
-                      `С момента попадания до ${action.movementMs} мс доступно движение на ${action.movementFraction * 100}% обычной скорости.`,
+                      tGame('game.constellationBlade.movementAfterHit', {
+                          duration: action.movementMs,
+                          speed: number(action.movementFraction * 100),
+                      }),
                   ]),
         ],
     }
@@ -62,16 +76,14 @@ function guardBuild(b: Bonuses): ConstellationBuildSummary {
     const percent = (value: number) => `${number(value * 100)}%`
     return {
         rows: [
-            row('Снижение ближнего физического урона', percent(defense.meleeReduction)),
-            row('Снижение дальнего физического урона', percent(defense.rangedReduction)),
-            row('Парирование ближнего удара', percent(defense.meleeParryChance)),
-            row('Парирование дальнего удара', percent(defense.rangedParryChance)),
-            row('Минимум энергии и цена принятого удара, EN', defense.hitEnergy),
-            row('Цена парирования, EN', defense.parryEnergy),
-            row('Повторный вход после выхода, мс', defense.reentryMs),
+            row(tGame('game.constellationBlade.meleeReduction'), percent(defense.meleeReduction)),
+            row(tGame('game.constellationBlade.rangedReduction'), percent(defense.rangedReduction)),
+            row(tGame('game.constellationBlade.meleeParry'), percent(defense.meleeParryChance)),
+            row(tGame('game.constellationBlade.rangedParry'), percent(defense.rangedParryChance)),
+            row(tGame('game.constellationBlade.guardHitEnergy'), defense.hitEnergy),
+            row(tGame('game.constellationBlade.guardParryEnergy'), defense.parryEnergy),
+            row(tGame('game.constellationBlade.guardReentry'), defense.reentryMs),
         ],
-        effects: [
-            'Движение, атаки, колдовство и восстановление энергии недоступны. Магия не ослабляется. Уклонение и Контрудар отключены.',
-        ],
+        effects: [tGame('game.constellationBlade.guardRestrictions')],
     }
 }

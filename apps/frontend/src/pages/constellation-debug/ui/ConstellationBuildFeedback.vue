@@ -2,6 +2,7 @@
 import type { ConstellationNodeSnapshot } from '@my-game-ratata/contracts'
 import { computed, nextTick, ref, watch } from 'vue'
 
+import { gameLocale, tGame, tLocalized } from '@/shared/lib/i18n'
 import { UiButton, UiFrame } from '@/shared/ui/common'
 
 import type { BuildCascade, BuildFeedback, BuildNoticePause } from '../model/useConstellationBuild'
@@ -17,11 +18,23 @@ const emit = defineEmits<{
     resume: [reason: BuildNoticePause]
 }>()
 const notice = ref<HTMLElement>()
+function nodeName(id: string): string {
+    const node = props.nodes.find((entry) => entry.id === id)
+    return tLocalized(node?.nameMessage, node?.name ?? id)
+}
 const cascadeNames = computed(() =>
-    props.cascade?.ids
-        .slice(0, 3)
-        .map((id) => props.nodes.find((node) => node.id === id)?.name ?? id)
-        .join(', ')
+    new Intl.ListFormat(gameLocale.value).format(props.cascade?.ids.slice(0, 3).map(nodeName) ?? [])
+)
+const feedbackText = computed(
+    () =>
+        props.feedback?.text ??
+        tGame('game.constellationDebug.needParents', {
+            names: new Intl.ListFormat(gameLocale.value).format(
+                props.feedback?.missingParents.map((id) =>
+                    tGame('game.constellationDebug.quotedStar', { name: nodeName(id) })
+                ) ?? []
+            ),
+        })
 )
 function focusOut(event: FocusEvent): void {
     if (!(event.relatedTarget instanceof Node) || !notice.value?.contains(event.relatedTarget))
@@ -59,7 +72,7 @@ watch(
             role="status"
             data-testid="debug-build-blocked"
         >
-            <p>{{ feedback.text }}</p>
+            <p>{{ feedbackText }}</p>
             <UiButton
                 size="compact"
                 v-for="id in feedback.missingParents"
@@ -67,16 +80,25 @@ watch(
                 :data-find-parent="id"
                 @click="emit('inspect', id)"
             >
-                Показать «{{ nodes.find((node) => node.id === id)?.name ?? id }}»
+                {{ tGame('game.constellationDebug.showParent', { name: nodeName(id) }) }}
             </UiButton>
         </div>
         <div v-else-if="cascade" :key="cascade.id" role="status" data-testid="debug-build-cascade">
-            <strong>Отключено звёзд: {{ cascade.ids.length }}</strong>
+            <strong>{{
+                tGame('game.constellationDebug.disabledStars', { count: cascade.ids.length })
+            }}</strong>
             <p>
-                {{ cascadeNames
-                }}<template v-if="cascade.ids.length > 3">
-                    и ещё {{ cascade.ids.length - 3 }}</template
-                >.
+                {{
+                    tGame(
+                        cascade.ids.length > 3
+                            ? 'game.constellationDebug.extraDisabledStars'
+                            : 'game.constellationDebug.listedDisabledStars',
+                        {
+                            names: cascadeNames,
+                            count: cascade.ids.length - 3,
+                        }
+                    )
+                }}
             </p>
         </div>
     </section>

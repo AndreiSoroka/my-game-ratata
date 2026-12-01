@@ -4,12 +4,7 @@ export interface ConstellationDebugSettings {
     heroClass: HeroClass
     seed: string
 }
-export const debugHeroClasses: { id: HeroClass; name: string }[] = [
-    { id: 'cleric', name: 'Клерик' },
-    { id: 'arcanist', name: 'Маг' },
-    { id: 'vanguard', name: 'Воин' },
-    { id: 'ranger', name: 'Лучник' },
-]
+export const debugHeroClasses: readonly HeroClass[] = ['cleric', 'arcanist', 'vanguard', 'ranger']
 export function readConstellationDebugSettings(url: URL): ConstellationDebugSettings {
     const heroClass = url.searchParams.get('class')
     return {

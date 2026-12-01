@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tGame } from '@/shared/lib/i18n'
 import { UiButton, UiFrame } from '@/shared/ui/common'
 defineProps<{ name: string; enabled: boolean }>()
 const emit = defineEmits<{ toggle: [] }>()
@@ -6,16 +7,24 @@ const emit = defineEmits<{ toggle: [] }>()
 <template>
     <div class="build-status game-frame-host">
         <UiFrame variant="panel" />
-        <span>{{ enabled ? 'Звезда включена в набор' : 'Звезда не включена' }}</span>
+        <span>{{
+            enabled
+                ? tGame('game.constellationDebug.starIncluded')
+                : tGame('game.constellationDebug.starExcluded')
+        }}</span>
         <UiButton
             size="compact"
             role="switch"
             data-testid="selected-star-toggle"
-            :aria-label="`В наборе: ${name}`"
+            :aria-label="tGame('game.constellationDebug.inBuild', { name })"
             :aria-checked="enabled"
             @click="emit('toggle')"
         >
-            {{ enabled ? 'Отключить' : 'Включить' }}
+            {{
+                enabled
+                    ? tGame('game.constellationDebug.disable')
+                    : tGame('game.constellationDebug.enable')
+            }}
         </UiButton>
     </div>
 </template>

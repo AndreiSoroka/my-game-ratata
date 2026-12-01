@@ -56,8 +56,8 @@ export async function startAppRuntime(options: AppRuntimeOptions): Promise<void>
     options.game.value = runtime
     await runtime.start().catch((error: unknown) => {
         if (toRaw(options.game.value) !== runtime) return
-        options.errorMessage.value =
-            error instanceof Error ? error.message : tGame('game.canvas.failedStart')
+        console.warn('Game startup failed', error)
+        options.errorMessage.value = tGame('game.canvas.failedStart')
         options.cleanupFailedJoin()
     })
 }
@@ -75,13 +75,16 @@ function createNoticeObserver(options: Pick<AppRuntimeOptions, 'game' | 'notices
         options.notices.observe('adventure', snapshot.adventure)
         options.notices.observe('party', snapshot.party)
         const exchange = snapshot.social?.exchange
-        if (exchange?.status === 'completed' && exchange.receiptId)
-            options.notices.observe('exchange', {
-                notice: tGame('game.chat.exchangeCompleted'),
-                noticeId: exchange.receiptId,
-            })
+        if (exchange?.status === 'completed' && exchange.receiptId) {
+            options.notices.observeReceipt('exchange', exchange.receiptId, () =>
+                tGame('game.chat.exchangeCompleted')
+            )
+        }
         const outcome = outcomes.observe(snapshot, playerId)
-        options.notices.observe('constellations', outcome?.constellationNotice)
+        if (outcome?.constellationNotice) {
+            const { noticeId, render } = outcome.constellationNotice
+            options.notices.observeReceipt('constellations', noticeId, render)
+        }
         if (outcome?.sound) options.game.value?.playUiSound(outcome.sound)
     }
 }

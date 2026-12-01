@@ -1,11 +1,14 @@
-import type {
-    PartyClientMessage,
-    QuestRewardMode,
+import {
+    authoredPhrase,
+    npcQuestMessage,
+    type PartyClientMessage,
+    type QuestRewardMode,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import type { GuildService } from './guild'
 import type { NegotiatedWorkerReward } from './guildRewards'
+import type { GuildNotice } from './guildWorkerRequests'
 import type { NoticeStore } from './notices'
 import type { NpcQuestResult } from './npcQuestTypes'
 import { available } from './partyRules'
@@ -30,11 +33,11 @@ interface GuildCommandContext {
     issuer?: GameCharacter
 }
 
-export function executeGuildCommand(input: GuildCommandContext): string {
+function executeGuildCommand(input: GuildCommandContext): GuildNotice {
     const { guild, group, actor, message, characters, award, now } = input
     switch (message.type) {
-        case 'guild_accept':
-            return guild.accept(
+        case 'guild_accept': {
+            const { notice, noticeMessage } = guild.accept(
                 group.key,
                 message.questId,
                 actor.id,
@@ -44,7 +47,9 @@ export function executeGuildCommand(input: GuildCommandContext): string {
                 now,
                 undefined,
                 input.issuer?.id
-            ).notice
+            )
+            return localizedGuildNotice(notice, noticeMessage)
+        }
         case 'guild_report':
             return guild.report(group.key, message.instanceId, actor, now)
         case 'guild_abandon':
@@ -62,6 +67,13 @@ export function executeGuildCommand(input: GuildCommandContext): string {
     }
 }
 
+function localizedGuildNotice(
+    text: string,
+    textMessage = npcQuestMessage(text)
+): GuildNotice {
+    return textMessage === undefined ? text : { text, textMessage }
+}
+
 export function handleGuildCommand(
     input: GuildCommandContext & {
         notices: NoticeStore
@@ -72,20 +84,22 @@ export function handleGuildCommand(
     if (input.leaderId !== undefined && input.leaderId !== input.actor.id) {
         input.notices.set(
             input.actor.id,
-            'Договор принимает и сдаёт лидер группы.'
+            authoredPhrase('party.guildLeaderOnly')
         )
         return []
     }
     if (!input.contact) {
         input.notices.set(
             input.actor.id,
-            'Подойди к живому представителю гильдии в пределах видимости.'
+            authoredPhrase('party.guildContactRequired')
         )
         return []
     }
-    const text = executeGuildCommand(input)
+    const result = executeGuildCommand(input)
+    const notice =
+        typeof result === 'string' ? localizedGuildNotice(result) : result
     for (const id of input.group.members) {
-        input.notices.set(id, text)
+        input.notices.set(id, notice)
     }
     return []
 }
@@ -193,7 +207,7 @@ export function createBoardGuildAcceptance(environment: PartyGuildEnvironment) {
                 events: [],
             }
         }
-        const { instanceId, notice } = guild.accept(
+        const { instanceId, notice, noticeMessage } = guild.accept(
             key,
             questId,
             actor.id,
@@ -208,7 +222,10 @@ export function createBoardGuildAcceptance(environment: PartyGuildEnvironment) {
         const accepted = instanceId !== undefined
         if (accepted) {
             for (const id of members) {
-                environment.notices.set(id, notice)
+                environment.notices.set(
+                    id,
+                    localizedGuildNotice(notice, noticeMessage)
+                )
             }
         }
         return { accepted, error: accepted ? null : notice, events: [] }

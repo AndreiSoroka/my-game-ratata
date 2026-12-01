@@ -17,6 +17,7 @@ import { advanceCharacter } from '../src/game/movement'
 import { NavigationService } from '../src/game/navigation'
 import {
     loadWorldObjects,
+    readWorldObjects,
     type WorldObjectDefinition,
 } from '../src/game/worldObjectData'
 
@@ -25,6 +26,45 @@ const locked = { ...doorway, x: 80 }
 const outdoors = { x: 56, y: 56 }
 const indoors = { x: 56, y: 24 }
 const now = 10_000
+
+it('projects names and readings by stable key when Tiled labels are stale', () => {
+    const [sign] = readWorldObjects(
+        {
+            layers: [
+                {
+                    name: 'World interactions',
+                    type: 'objectgroup',
+                    objects: [
+                        {
+                            ...doorway,
+                            name: 'Old Tiled title',
+                            type: 'sign',
+                            properties: [
+                                { name: 'interactionId', value: 'chapel-sign' },
+                                { name: 'text', value: 'Old Tiled text' },
+                                {
+                                    name: 'nameMessageKey',
+                                    value: 'authored.sign.chapel.name',
+                                },
+                                {
+                                    name: 'textMessageKey',
+                                    value: 'authored.sign.chapel.text',
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        },
+        CENTER_LOCATION_ID
+    )
+    expect(sign).toMatchObject({
+        name: 'Часовня памяти',
+        nameMessage: { key: 'authored.sign.chapel.name' },
+        text: authoredMessages.ru['authored.sign.chapel.text'],
+        textMessage: { key: 'authored.sign.chapel.text' },
+    })
+})
 
 it('provides English names for the building entrances on authored maps', () => {
     const mapIds = [...WORLD_LOCATION_DEFINITIONS.map(({ id }) => id), 'map1']

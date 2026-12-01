@@ -3,27 +3,25 @@ import {
     type AdventureTradeItemId,
     authoredMessage,
     authoredRussian,
+    type AuthoredTextKey,
     DEBUG_MERCHANT_ID,
     type GameEventPayload,
     HERBALIST_MERCHANT_ID,
     ITEM_DEFINITIONS,
-    itemIds,
-    MARKET_MAX_TRADE_QUANTITY,
+    type LocalizedMessage,
     type MarketClientMessage,
-    type MarketRow,
     type MarketSnapshot,
-    quoteMarketTrade,
 } from '@my-game-ratata/contracts'
 
 import { adventureNpcRoles, npcMarketItemAllowed } from './adventureContent'
+import { debugMarketRows, takeDebugItem } from './adventureDebugMerchant'
 import { resolveAdventureNpc } from './adventureNpc'
 import { repairAdventureItems } from './adventureRepairs'
 import type { PlayerAdventure } from './adventureState'
 import type { GameCharacter } from './character'
 import type { CityEconomyService } from './cityEconomy'
+import { rejected as marketRejection } from './cityMarketRules'
 import { cityTradeRefusal } from './crimeRules'
-import { addInventoryItems, createItemInstance } from './inventory'
-import { resetMartyrStreak } from './martyr'
 import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
 import { parkCart } from './worldCart'
@@ -33,35 +31,21 @@ export { repairSnapshot } from './adventureRepairs'
 export interface AdventureActionResult {
     accepted: boolean
     error: string | null
+    errorMessage?: LocalizedMessage
     events: GameEventPayload[]
 }
 
-const marketRestriction: Readonly<Record<string, string>> = {
-    [HERBALIST_MERCHANT_ID]: 'Травница покупает только лечебные травы.',
-    [DEBUG_MERCHANT_ID]: 'Мегаторговец только выдаёт вещи.',
+const marketRestriction: Readonly<Partial<Record<string, AuthoredTextKey>>> = {
+    [HERBALIST_MERCHANT_ID]: 'trade.herbalistRestriction',
+    [DEBUG_MERCHANT_ID]: 'trade.debugMerchantRestriction',
 }
-
-const debugMarketRows: MarketRow[] = itemIds.map((itemId) => ({
-    itemId,
-    label: ITEM_DEFINITIONS[itemId].name,
-    stock: MARKET_MAX_TRADE_QUANTITY,
-    capacity: MARKET_MAX_TRADE_QUANTITY,
-    target: MARKET_MAX_TRADE_QUANTITY,
-    basePrice: 0,
-    fixedPrice: true,
-    buyPrice: 0,
-    sellPrice: null,
-    consumptionPer10Minutes: 0,
-    deliveredLast10Minutes: 0,
-    consumedLast10Minutes: 0,
-}))
 
 function marketItemRefusal(
     npcId: string,
     { itemId, side }: Extract<MarketClientMessage, { type: 'market_trade' }>
-): string | undefined {
+): AuthoredTextKey | undefined {
     if (!npcMarketItemAllowed(npcId, itemId, side)) {
-        return marketRestriction[npcId] ?? 'Кузнец продаёт только снаряжение.'
+        return marketRestriction[npcId] ?? 'trade.smithRestriction'
     }
     return undefined
 }
@@ -90,7 +74,7 @@ export function refreshTradeDialogue(
     }
 }
 
-function tradeRefusalMessage(text: string) {
+export function tradeRefusalMessage(text: string) {
     for (const key of ['trade.bellSilent', 'trade.blacklisted'] as const) {
         if (authoredRussian(key) === text) {
             return authoredMessage(key)
@@ -194,7 +178,7 @@ export class AdventureTrading {
         if (previous !== undefined) {
             return previous.signature === signature
                 ? { ...previous.result, events: [] }
-                : rejected('Этот номер запроса уже использован.')
+                : rejected('furnace.requestUsed')
         }
         const result = this.perform(
             actor,
@@ -209,17 +193,30 @@ export class AdventureTrading {
             parkCart(actor)
         }
         if (result.error !== null) {
-            setNotice(state, result.error, tradeRefusalMessage(result.error))
+            setNotice(state, result.error, result.errorMessage)
         } else if (message.type === 'repair_items') {
             setAuthoredNotice(state, 'trade.repaired', {
                 total: message.expectedTotal,
             })
         } else {
-            setAuthoredNotice(state, `trade.${message.side}`, {
-                item: ITEM_DEFINITIONS[message.itemId].name,
+            const key = `trade.${message.side}` as const
+            const params = {
                 quantity: message.quantity,
                 total: message.expectedTotal,
-            })
+            }
+            setNotice(
+                state,
+                authoredRussian(key, {
+                    ...params,
+                    item: ITEM_DEFINITIONS[message.itemId].name,
+                }),
+                {
+                    ...authoredMessage(key, params),
+                    messageParams: {
+                        item: { key: `game.item.${message.itemId}` },
+                    },
+                }
+            )
         }
         return result
     }
@@ -236,7 +233,13 @@ export class AdventureTrading {
             (debugMerchant ? undefined : this.cityRefusal(actor)) ??
             cityTradeRefusal(actor)
         if (refusal !== undefined) {
-            return rejected(refusal)
+            const errorMessage = tradeRefusalMessage(refusal)
+            return {
+                accepted: false,
+                error: refusal,
+                events: [],
+                ...(errorMessage === undefined ? {} : { errorMessage }),
+            }
         }
         const npc = resolveAdventureNpc(
             actor,
@@ -246,11 +249,11 @@ export class AdventureTrading {
             navigation
         )
         if (npc === undefined) {
-            return rejected('Подойди к живому мастеру или торговцу.')
+            return rejected('trade.approachMerchant')
         }
         if (message.type === 'repair_items') {
             if (adventureNpcRoles[npc.id]?.repair !== true) {
-                return rejected('Этот собеседник не ремонтирует вещи.')
+                return rejected('trade.repairsUnsupported')
             }
             return {
                 ...repairAdventureItems(actor, state, message),
@@ -258,7 +261,7 @@ export class AdventureTrading {
             }
         }
         if (!this.canTrade(npc.id)) {
-            return rejected('Этот собеседник не торгует.')
+            return rejected('trade.unsupported')
         }
         const restriction = marketItemRefusal(npc.id, message)
         if (restriction !== undefined) {
@@ -284,31 +287,6 @@ function purchaseEvents(
         : []
 }
 
-function takeDebugItem(
-    actor: GameCharacter,
-    message: Extract<MarketClientMessage, { type: 'market_trade' }>
-) {
-    const row = debugMarketRows.find(({ itemId }) => itemId === message.itemId)
-    if (
-        row === undefined ||
-        quoteMarketTrade(row, message.side, message.quantity) === null
-    ) {
-        return rejected('Товар или количество недоступны.')
-    }
-    if (message.expectedTotal !== row.buyPrice) {
-        return rejected('Цена изменилась. Проверь новое предложение.')
-    }
-    if (
-        !addInventoryItems(actor.inventory, [
-            createItemInstance(message.itemId, message.quantity),
-        ])
-    ) {
-        return rejected('В рюкзаке нет места.')
-    }
-    resetMartyrStreak(actor)
-    return { accepted: true, error: null }
-}
-
-function rejected(error: string): AdventureActionResult {
-    return { accepted: false, error, events: [] }
+function rejected(key: AuthoredTextKey): AdventureActionResult {
+    return { ...marketRejection(key), events: [] }
 }

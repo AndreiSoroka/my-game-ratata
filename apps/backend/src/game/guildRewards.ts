@@ -1,8 +1,10 @@
-import type {
-    ExchangeItemQuantity,
-    GuildQuestDefinition,
-    ItemInstanceSnapshot,
-    QuestRewardShare,
+import {
+    type AuthoredPhrase,
+    authoredPhrase,
+    type ExchangeItemQuantity,
+    type GuildQuestDefinition,
+    type ItemInstanceSnapshot,
+    type QuestRewardShare,
 } from '@my-game-ratata/contracts'
 
 import type { AssetSettlementRequest } from './assetSettlement'
@@ -67,10 +69,10 @@ export function reserveWorkerReward(
     definition: GuildQuestDefinition,
     characters: ReadonlyMap<string, GameCharacter>,
     terms?: NegotiatedWorkerReward
-): GuildRewardPromise | string {
+): GuildRewardPromise | AuthoredPhrase {
     const source = rewardSource(funding, definition, characters, terms)
     if (source === undefined) {
-        return 'Распорядитель или городской фонд обращения недоступен.'
+        return authoredPhrase('guild.notice.rewardSourceUnavailable')
     }
     const { issuer, wallet, cityId } = source
     const gold = terms?.rewardGold ?? definition.rewardGold
@@ -81,7 +83,7 @@ export function reserveWorkerReward(
         gold > 300 ||
         items.length > 10
     ) {
-        return 'Такая награда недоступна.'
+        return authoredPhrase('guild.notice.rewardUnavailable')
     }
     const snapshots = items.flatMap((selected) => {
         const item = issuer.inventory.find(
@@ -100,7 +102,7 @@ export function reserveWorkerReward(
             items
         )
     ) {
-        return 'В городском фонде или сумке заказчика недостаточно свободной награды.'
+        return authoredPhrase('guild.notice.insufficientReward')
     }
     return { issuer, cityId, wallet, gold, items, snapshots }
 }

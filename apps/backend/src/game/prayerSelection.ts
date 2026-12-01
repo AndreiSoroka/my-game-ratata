@@ -8,7 +8,9 @@ import {
     prayerManaCost,
     type PrayerParametersSnapshot,
     type PrayerPreview,
+    prayerPreviewRefusal,
     type PrayerTargeting,
+    type PrayerUnavailableKey,
 } from '@my-game-ratata/contracts'
 
 import type { AbilityContext } from './abilityContext'
@@ -170,11 +172,8 @@ export function previewPrayer(
             (target) =>
                 target.id !== actor.id && target.faction === actor.faction
         ),
-        unavailableReason: prayerUnavailable(
-            actor,
-            context.now,
-            manaCost,
-            abilityId
+        ...prayerPreviewRefusal(
+            prayerUnavailable(actor, context.now, manaCost, abilityId)
         ),
     }
 }
@@ -184,20 +183,20 @@ function prayerUnavailable(
     now: number,
     manaCost: number,
     abilityId: PrayerActionId
-): string | null {
+): PrayerUnavailableKey | null {
     if (!knowsAbility(actor, abilityId)) {
-        return 'Молитва не изучена.'
+        return 'prayer.preview.notLearned'
     }
     if (
         !canPerformSkillAction(actor, now) ||
         actor.abilities.casting !== null
     ) {
-        return 'Персонаж не может молиться сейчас.'
+        return 'prayer.preview.cannotPray'
     }
     if (now < prayerAvailableAt(actor, abilityId)) {
-        return 'Молитва восстанавливается.'
+        return 'prayer.preview.cooldown'
     }
-    return actor.mana < manaCost ? 'Недостаточно маны.' : null
+    return actor.mana < manaCost ? 'prayer.preview.mana' : null
 }
 
 function selectedPrayerIntent(
@@ -260,13 +259,15 @@ function previewMother(
                     (character) => character.id === target.id
                 )?.faction === actor.faction
         ),
-        unavailableReason: motherUnavailable(
-            actor,
-            context,
-            abilityId,
-            selectedTargetId,
-            intent,
-            decorative ? 0 : (plan?.manaCost ?? Number.POSITIVE_INFINITY)
+        ...prayerPreviewRefusal(
+            motherUnavailable(
+                actor,
+                context,
+                abilityId,
+                selectedTargetId,
+                intent,
+                decorative ? 0 : (plan?.manaCost ?? Number.POSITIVE_INFINITY)
+            )
         ),
     }
 }
@@ -288,10 +289,10 @@ function motherUnavailable(
     selected: string | undefined,
     intent: PrayerIntent,
     cost: number
-): string | null {
+): PrayerUnavailableKey | null {
     return selected !== undefined &&
         selected !== actor.id &&
         intent.mode === 'devotion'
-        ? 'Выбранная цель недоступна для этой молитвы.'
+        ? 'prayer.preview.targetUnavailable'
         : prayerUnavailable(actor, context.now, cost, action)
 }

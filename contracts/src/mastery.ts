@@ -98,6 +98,9 @@ const rewardLabels: Record<MasteryRewardId, string> = {
     slimeHerb: 'Съеденная дикая трава',
     slimeCorpse: 'Съеденное тело без учёта унаследованного опыта',
 }
+
+export const masteryRewardLabel = (id: MasteryRewardId): string =>
+    rewardLabels[id]
 const pathRewards: Record<ConstellationId, readonly MasteryRewardId[]> = {
     blade: ['swordHit'],
     magic: [

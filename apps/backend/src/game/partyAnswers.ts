@@ -1,4 +1,8 @@
-import type { PartyInvitationSnapshot } from '@my-game-ratata/contracts'
+import {
+    type AuthoredPhrase,
+    authoredPhrase,
+    type PartyInvitationSnapshot,
+} from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import type { GuildService } from './guild'
@@ -24,18 +28,18 @@ export function answerPartyInvitation(
         guild: GuildService
         notices: NoticeStore
     }
-): string {
+): AuthoredPhrase {
     const invitation = context.invitations.get(invitationId)
     if (invitation?.toId !== actor.id || invitation.expiresAt <= now) {
-        return 'Приглашение недоступно или истекло.'
+        return authoredPhrase('party.invitationUnavailable')
     }
     context.invitations.delete(invitationId)
     if (!accept) {
         context.notices.set(
             invitation.fromId,
-            `${actor.nickname} отклонил приглашение в группу.`
+            authoredPhrase('party.memberDeclined', { player: actor.nickname })
         )
-        return 'Ты отказался от приглашения.'
+        return authoredPhrase('party.invitationDeclined')
     }
     const leader = context.characters.get(invitation.fromId)
     const party = context.parties.get(
@@ -47,10 +51,10 @@ export function answerPartyInvitation(
         party.members.size >= 4 ||
         context.membership.has(actor.id)
     ) {
-        return 'Состав группы изменился. Попроси новое приглашение.'
+        return authoredPhrase('party.membershipChanged')
     }
     if (context.guild.hasActiveJob(`solo:${actor.id}`)) {
-        return 'Сначала заверши свой личный договор, чтобы не потерять его.'
+        return authoredPhrase('party.personalContractActive')
     }
     parkCart(actor)
     resetMartyrStreak(actor)
@@ -58,6 +62,9 @@ export function answerPartyInvitation(
     context.guild.addLateMember(party.id, actor)
     context.membership.set(actor.id, party.id)
     cancelPartyInvitations(context.invitations, actor.id)
-    context.notices.set(leader.id, `${actor.nickname} присоединился к группе.`)
-    return 'Ты вступил в группу по собственной воле.'
+    context.notices.set(
+        leader.id,
+        authoredPhrase('party.memberJoined', { player: actor.nickname })
+    )
+    return authoredPhrase('party.joined')
 }

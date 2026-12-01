@@ -1,7 +1,10 @@
 import {
     type AdventureResourceNode,
+    authoredPhrase,
+    type AuthoredTextKey,
     type GameEventPayload,
     type GatherOperation,
+    type LocalizedMessage,
     TREE_PLANT_ENERGY,
     type Vector2,
     type WorldObjectBounds,
@@ -13,7 +16,6 @@ import { canAutoOpenDoors, findActorPath } from './doorNavigation'
 import { effectiveWorkEnergy } from './effectiveParameters'
 import {
     type HarvestDrops,
-    rejectWork as reject,
     resolveGather,
     stumpBounds,
     TREE_GROW_MS,
@@ -24,7 +26,7 @@ import { consumeInventoryItems } from './inventory'
 import { resetMartyrStreak } from './martyr'
 export { STONE_REGROW_MS, TREE_GROW_MS } from './harvestWork'
 import type { NavigationService } from './navigation'
-import { setNotice } from './notices'
+import { setAuthoredNotice, setNotice } from './notices'
 import {
     canPlantAt,
     occupied,
@@ -40,6 +42,7 @@ export interface PlantInspection {
     bounds: WorldObjectBounds
     available: boolean
     reason?: string
+    reasonMessage?: LocalizedMessage
     approach?: Vector2
 }
 
@@ -125,7 +128,8 @@ export class HarvestResources {
             !validPlantIntent(actor, state, position, now) ||
             navigation === undefined
         ) {
-            return reject(state, 'Сейчас дерево посадить нельзя.')
+            setAuthoredNotice(state, 'planting.unavailable')
+            return []
         }
         const check = this.previewPlant(actor, position, navigation)
         const { position: center, bounds } = check
@@ -134,18 +138,22 @@ export class HarvestResources {
             !resourceReachable(actor, bounds, navigation) ||
             occupied(bounds, [actor], actor.locationId)
         ) {
-            return reject(
-                state,
-                check.reason ?? 'Подойди к свободной точке рядом с участком.'
-            )
+            if (check.reason === undefined) {
+                setAuthoredNotice(state, 'planting.approach')
+            } else {
+                setNotice(state, check.reason, check.reasonMessage)
+            }
+            return []
         }
         const tile = navigation.worldToTile(center)
         const energy = effectiveWorkEnergy(actor, TREE_PLANT_ENERGY)
         if (actor.energy < energy) {
-            return reject(state, `Для посадки нужно ${String(energy)} сил.`)
+            setAuthoredNotice(state, 'planting.energy', { energy })
+            return []
         }
         if (!consumeInventoryItems(actor.inventory, { sapling: 1 })) {
-            return reject(state, 'Нужен саженец в рюкзаке.')
+            setAuthoredNotice(state, 'planting.saplingRequired')
+            return []
         }
         parkCart(actor)
         resetMartyrStreak(actor)
@@ -171,11 +179,11 @@ export class HarvestResources {
         workAnimation(actor, state, now, 2_000)
         this.dirty.add(actor.locationId)
         this.sync(actor.locationId, navigation)
-        const text = setNotice(
-            state,
-            'Дерево посажено. Оно вырастет через 10 минут; за ним могут ухаживать все жители.'
-        )
-        return [{ kind: 'tree_plant', actorId: actor.id, text }]
+        const notice = authoredPhrase('planting.planted', {
+            minutes: TREE_GROW_MS / 60_000,
+        })
+        setNotice(state, notice.text, notice.textMessage)
+        return [{ kind: 'tree_plant', actorId: actor.id, ...notice }]
     }
 
     /** Authoritative geometry shared by preview and final atomic planting. */
@@ -195,14 +203,18 @@ export class HarvestResources {
             width: 48,
             height: 32,
         }
-        const fail = (reason: string): PlantInspection => ({
-            position: center,
-            bounds,
-            available: false,
-            reason,
-        })
+        const fail = (key: AuthoredTextKey): PlantInspection => {
+            const notice = authoredPhrase(key)
+            return {
+                position: center,
+                bounds,
+                available: false,
+                reason: notice.text,
+                reasonMessage: notice.textMessage,
+            }
+        }
         if (!finite || !actor.alive || actor.tags.has('state.retired')) {
-            return fail('Сейчас дерево посадить нельзя.')
+            return fail('planting.unavailable')
         }
         if (
             this.occupants(actor.locationId).some((area) =>
@@ -216,13 +228,11 @@ export class HarvestResources {
                 this.characters.filter((other) => other !== actor)
             )
         ) {
-            return fail(
-                'Нужна свободная земля: убери пень; дороги, вода, грядки, здания и проходы не подходят.'
-            )
+            return fail('planting.openGroundRequired')
         }
         const approach = resourceApproach(actor, bounds, navigation)
         if (approach === undefined) {
-            return fail('К участку нет доступного подхода.')
+            return fail('planting.noApproach')
         }
         return { position: center, bounds, available: true, approach }
     }

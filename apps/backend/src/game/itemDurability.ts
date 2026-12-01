@@ -1,4 +1,6 @@
 import {
+    authoredMessage,
+    authoredRussian,
     type GameEventPayload,
     isItemBroken,
     ITEM_DEFINITIONS,
@@ -105,7 +107,13 @@ export function resolvedWeaponWear(
         {
             kind: 'notice',
             actorId: actor.id,
-            text: `${ITEM_DEFINITIONS[weapon.itemId].name}: предмет сломан. Нужен ремонт у кузнеца.`,
+            text: authoredRussian('equipment.weaponBroke', {
+                item: ITEM_DEFINITIONS[weapon.itemId].name,
+            }),
+            textMessage: {
+                ...authoredMessage('equipment.weaponBroke'),
+                messageParams: { item: { key: `game.item.${weapon.itemId}` } },
+            },
         },
     ]
 }

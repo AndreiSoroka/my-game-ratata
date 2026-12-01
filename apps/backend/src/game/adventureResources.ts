@@ -2,7 +2,7 @@ import {
     type AdventureClientMessage,
     type AdventureRecipeId,
     type AdventureResourceNode,
-    authoredMessage,
+    authoredPhrase,
     type FarmPlotSnapshot,
     type GameEventPayload,
     type GatherOperation,
@@ -23,7 +23,6 @@ import {
 } from './adventureResourceSelection'
 import { resetMartyrStreak } from './martyr'
 export {
-    adventureMaterialLabels,
     adventureRecipes,
     createAdventureResourceNodes,
 } from './adventureResourceData'
@@ -32,6 +31,7 @@ import { AdventureFarming } from './adventureFarming'
 import type { PlayerAdventure } from './adventureState'
 import type { GameCharacter } from './character'
 import { loadHarvestSources } from './harvestData'
+import { genericGatherNotice } from './harvestFeedback'
 import { HarvestResources, type PlantInspection } from './harvestResources'
 import {
     type GatherInspection,
@@ -39,7 +39,6 @@ import {
     inspectGather,
 } from './harvestWork'
 import { canGatherNode, gatherHerb, refreshHerbPlants } from './herbHarvest'
-import { interactionRangeText } from './interactionRangeText'
 import { addInventoryItems, createItemInstance } from './inventory'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
@@ -191,9 +190,11 @@ export class AdventureResources {
         resetMartyrStreak(actor)
         node.remaining -= 1
         state.gatherAllowedAt = now + 800
-        setAuthoredNotice(state, 'resource.gathered', {
-            material: adventureMaterialLabels[node.kind],
-        })
+        const notice = genericGatherNotice(
+            node.kind,
+            adventureMaterialLabels[node.kind]
+        )
+        setNotice(state, notice.text, notice.textMessage)
         return []
     }
 
@@ -215,7 +216,12 @@ export class AdventureResources {
     ): GatherInspection {
         const node = this.nodes.find((candidate) => candidate.id === nodeId)
         if (node === undefined) {
-            return { status: 'stop', reason: 'Источник исчез.' }
+            const notice = authoredPhrase('resource.sourceGone')
+            return {
+                status: 'stop',
+                reason: notice.text,
+                reasonMessage: notice.textMessage,
+            }
         }
         if (node.source !== undefined) {
             return inspectGather(actor, state, node, operation, now, navigation)
@@ -265,11 +271,7 @@ function materialGatherReady(
     navigation: NavigationService | undefined
 ): boolean {
     if (genericResourceUnavailable(actor, node, now, navigation)) {
-        setNotice(
-            state,
-            `Для сбора нужен ресурс ${interactionRangeText(resourceInteractionRange, navigation?.grid.tileWidth)} в твоей локации.`,
-            authoredMessage('resource.nearby')
-        )
+        setAuthoredNotice(state, 'resource.nearby')
     } else if (!canGatherNode(node, now)) {
         setAuthoredNotice(
             state,

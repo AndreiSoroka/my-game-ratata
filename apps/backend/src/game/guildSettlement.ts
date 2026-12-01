@@ -1,6 +1,7 @@
-import type {
-    QuestRewardRequest,
-    QuestRewardResult,
+import {
+    authoredPhrase,
+    type QuestRewardRequest,
+    type QuestRewardResult,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
@@ -16,6 +17,7 @@ import {
 } from './guildRules'
 import {
     checkWorkerTurnIn,
+    type GuildNotice,
     refreshWorkerJob,
     type WorkerGuildGateway,
 } from './guildWorkerRequests'
@@ -86,20 +88,20 @@ function payout(
     return paid ? outcome.result : { ok: false, shares: [] }
 }
 
-export function settleGuildJob(input: GuildSettlement): string | null {
+export function settleGuildJob(input: GuildSettlement): GuildNotice | null {
     const { job, workers, key, now, characters, members, submitterId } = input
     if (
         !refreshWorkerJob(workers, job, key) ||
         job.progress < job.definition.goal
     ) {
-        return 'Условия договора ещё не выполнены.'
+        return authoredPhrase('guild.notice.notReady')
     }
     const error = checkWorkerTurnIn(workers, job, key, now)
     if (error !== null) {
         return error
     }
     if (!rewardAvailable(input)) {
-        return 'Обещанная награда недоступна. Можно дождаться её или оставить договор.'
+        return authoredPhrase('guild.quest.rewardMissing')
     }
     const result = payout(input, {
         receiptId: job.id,
@@ -111,7 +113,7 @@ export function settleGuildJob(input: GuildSettlement): string | null {
         ),
     })
     if (!result.ok) {
-        return 'Передача награды не состоялась. Проверьте её наличие и вместимость сумки.'
+        return authoredPhrase('guild.notice.paymentFailed')
     }
     job.rewardShares = result.shares
     resetSubmitterMartyr(characters, submitterId)

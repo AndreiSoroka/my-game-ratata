@@ -1,10 +1,16 @@
+import {
+    mapMessageText,
+    mapObjectContent,
+    signContent,
+} from './generate-sign-text.mjs'
+
 /** Placement is data-only; rendering cannot make an invalid footprint fit. */
 export const CITY_STYLES = ['grid', 'organic', 'ring']
 export const CITY_GENERATION_VERSION = 9
 export const CITY_BUILDINGS = [
     {
         key: 'guild',
-        name: 'Гильдия искателей',
+        nameKey: signContent('guild').nameKey,
         kind: 'guild',
         w: 11,
         h: 10,
@@ -12,7 +18,7 @@ export const CITY_BUILDINGS = [
     },
     {
         key: 'chapel',
-        name: 'Часовня памяти',
+        nameKey: signContent('chapel').nameKey,
         kind: 'chapel',
         w: 8,
         h: 11,
@@ -21,7 +27,7 @@ export const CITY_BUILDINGS = [
     },
     {
         key: 'library',
-        name: 'Городская библиотека',
+        nameKey: signContent('library').nameKey,
         kind: 'library',
         w: 10,
         h: 9,
@@ -29,27 +35,68 @@ export const CITY_BUILDINGS = [
     },
     {
         key: 'inn',
-        name: 'Таверна «Три дороги»',
+        nameKey: signContent('tavern').nameKey,
         kind: 'inn',
         w: 11,
         h: 9,
         red: true,
     },
-    { key: 'workshop', name: 'Мастерские', kind: 'workshop', w: 8, h: 8 },
-    { key: 'smithy', name: 'Кузница', kind: 'smithy', w: 9, h: 9, stone: true },
-    { key: 'shop', name: 'Лавка Саввы', kind: 'shop', w: 10, h: 8 },
+    {
+        key: 'workshop',
+        nameKey: signContent('workshops').nameKey,
+        kind: 'workshop',
+        w: 8,
+        h: 8,
+    },
+    {
+        key: 'smithy',
+        nameKey: signContent('forge').nameKey,
+        kind: 'smithy',
+        w: 9,
+        h: 9,
+        stone: true,
+    },
+    {
+        key: 'shop',
+        nameKey: signContent('shop').nameKey,
+        kind: 'shop',
+        w: 10,
+        h: 8,
+    },
     {
         key: 'herbalist',
-        name: 'Дом травницы',
+        nameKey: mapObjectContent('herbalistHouse.name').nameKey,
         kind: 'home',
         w: 8,
         h: 8,
         red: true,
     },
-    { key: 'baker', name: 'Дом пекаря', kind: 'home', w: 8, h: 8, red: true },
-    { key: 'cartographer', name: 'Дом картографа', kind: 'home', w: 9, h: 8 },
-    { key: 'weaver', name: 'Дом ткача', kind: 'home', w: 9, h: 8 },
-]
+    {
+        key: 'baker',
+        nameKey: mapObjectContent('bakerHouse.name').nameKey,
+        kind: 'home',
+        w: 8,
+        h: 8,
+        red: true,
+    },
+    {
+        key: 'cartographer',
+        nameKey: mapObjectContent('cartographerHouse.name').nameKey,
+        kind: 'home',
+        w: 9,
+        h: 8,
+    },
+    {
+        key: 'weaver',
+        nameKey: mapObjectContent('weaverHouse.name').nameKey,
+        kind: 'home',
+        w: 9,
+        h: 8,
+    },
+].map((definition) => ({
+    ...definition,
+    name: mapMessageText(definition.nameKey),
+}))
 const templates = {
     chapel: [16, 16, 20, 15],
     training: [65, 16, 15, 14],

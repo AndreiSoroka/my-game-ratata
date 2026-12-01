@@ -283,7 +283,7 @@ function decideSocialExchange(
                         type: 'exchange_decline',
                         exchangeId: exchange.id,
                         revision: exchange.revision,
-                        reason: 'Пока не согласен с условиями. Можно предложить другие.',
+                        reasonCode: 'reconsider',
                     },
                     now
                 ),

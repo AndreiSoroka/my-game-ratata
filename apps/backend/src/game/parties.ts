@@ -1,8 +1,10 @@
-import type {
-    GameEventPayload,
-    PartyClientMessage,
-    PartyInvitationSnapshot,
-    PartySnapshot,
+import {
+    type AuthoredPhrase,
+    authoredPhrase,
+    type GameEventPayload,
+    type PartyClientMessage,
+    type PartyInvitationSnapshot,
+    type PartySnapshot,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
@@ -131,10 +133,7 @@ export class PartyService {
     ): GameEventPayload[] {
         this.update(characters, now)
         if (!available(actor)) {
-            return this.tell(
-                actor.id,
-                'Живой искатель приключений должен быть в игре, чтобы принять решение.'
-            )
+            return this.tell(actor.id, authoredPhrase('party.actorUnavailable'))
         }
         switch (message.type) {
             case 'party_invite':
@@ -160,10 +159,7 @@ export class PartyService {
                     parkCart(actor)
                 }
                 this.remove(actor.id)
-                return this.tell(
-                    actor.id,
-                    'Ты покинул группу. Награда делится между участниками группы на момент сдачи.'
-                )
+                return this.tell(actor.id, authoredPhrase('party.left'))
             case 'guild_accept':
                 return this.guildAction(actor, message, now)
             case 'guild_turn_in':
@@ -310,9 +306,12 @@ export class PartyService {
         )
     }
 
-    private tell(playerId: string, text?: string): GameEventPayload[] {
-        if (text !== undefined) {
-            this.notices.set(playerId, text)
+    private tell(
+        playerId: string,
+        notice?: AuthoredPhrase
+    ): GameEventPayload[] {
+        if (notice !== undefined) {
+            this.notices.set(playerId, notice)
         }
         return []
     }

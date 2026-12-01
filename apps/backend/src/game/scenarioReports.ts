@@ -1,6 +1,7 @@
 import type { ScenarioRunSnapshot } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
+import { projectScenarioReason } from './scenarioFeedback'
 
 /** One final report per helper, addressed only to that assignment's owner. */
 export class ScenarioReports {
@@ -68,14 +69,15 @@ export function hideScenarioReaction(
     if (run.results.length <= mainLength) {
         return run
     }
-    return {
+    const visible = {
         ...run,
         stepIndex: Math.min(run.stepIndex, Math.max(0, mainLength - 1)),
         sequenceId: null,
         sequenceName: null,
         reactionId: null,
         remainingFailureMs: 0,
-        reason: null,
         results: run.results.slice(0, mainLength),
     }
+    projectScenarioReason(visible)
+    return visible
 }

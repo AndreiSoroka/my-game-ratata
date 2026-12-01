@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { type ExchangeOfferSnapshot, ITEM_DEFINITIONS } from '@my-game-ratata/contracts'
 
-import { itemName, tGame } from '@/shared/lib/i18n'
+import { itemName, tGame, tLocalized } from '@/shared/lib/i18n'
 import { itemAssetCatalog } from '@/shared/lib/item-assets'
 import { ItemSlot } from '@/shared/ui/common'
 import { FantasyBorder } from '@/shared/ui/external'
@@ -37,7 +37,7 @@ defineSlots<{ default?: () => unknown; gold?: () => unknown; actions?: () => unk
             <ExchangeConsentIcon v-if="showConsent" :name="title" :accepted="offer.accepted" />
         </header>
         <p v-if="offer.refusal && !terminal" class="exchange-offer__refusal" role="status">
-            {{ offer.refusal.reason }}
+            {{ tLocalized(offer.refusal.reasonMessage, offer.refusal.reason) }}
         </p>
         <slot>
             <ul

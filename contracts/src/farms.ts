@@ -7,8 +7,14 @@ export interface FarmPlotDefinition {
     position: Vector2
     crop: 'wheat'
     name: string
+    number?: number
     initiallyRipe?: boolean
 }
+
+export const farmPlotNameTemplate = [
+    '{location}: грядка {number}',
+    '{location}: plot {number}',
+] as const
 
 export interface FarmSupplyChestDefinition {
     id: string
@@ -33,7 +39,10 @@ export const FARM_PLOTS: readonly FarmPlotDefinition[] = farmLocations.flatMap(
             locationId: location.id,
             position: { ...position },
             crop: 'wheat',
-            name: `${location.name}: грядка ${String(index + 1)}`,
+            name: farmPlotNameTemplate[0]
+                .replace('{location}', () => location.name)
+                .replace('{number}', String(index + 1)),
+            number: index + 1,
             initiallyRipe: index === 0,
         }))
 )

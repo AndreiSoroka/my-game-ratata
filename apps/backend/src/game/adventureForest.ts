@@ -1,4 +1,8 @@
-import type { GatherOperation, Vector2 } from '@my-game-ratata/contracts'
+import type {
+    GatherOperation,
+    LocalizedMessage,
+    Vector2,
+} from '@my-game-ratata/contracts'
 
 import type { AdventureResources } from './adventureResources'
 import type {
@@ -45,8 +49,12 @@ export function createAdventureForest(
         ) => resources().previewPlant(actor, position, navigation),
         workAvailableAt: (actor: GameCharacter) =>
             stateFor(actor).gatherAllowedAt,
-        reportWorkProblem: (actor: GameCharacter, reason: string): void => {
-            setNotice(stateFor(actor), reason)
+        reportWorkProblem: (
+            actor: GameCharacter,
+            reason: string,
+            reasonMessage?: LocalizedMessage
+        ): void => {
+            setNotice(stateFor(actor), reason, reasonMessage)
         },
     }
 }

@@ -1,3 +1,4 @@
+import { worldDungeonNames } from '../contracts/src/worldMapLabels.ts'
 import { recordProp } from './generate-depth.mjs'
 import {
     createSecretLayerObjects,
@@ -62,12 +63,7 @@ const profiles = {
         maximumRooms: 9,
     },
 }
-const dungeonTypes = [
-    ['small', 'Старый склеп'],
-    ['large', 'Глубокие катакомбы'],
-    ['medium-1', 'Подземелье дозорных'],
-    ['medium-2', 'Залы под руинами'],
-]
+const dungeonTypes = ['small', 'large', 'medium-1', 'medium-2']
 const floorCountThresholds = [30, 55, 80, 92, 100]
 
 function seededRoll(seed) {
@@ -86,13 +82,13 @@ export function generateDungeonRegion(seed, surfaceLocations) {
     const locations = [...surfaceLocations]
     const count = 2 + roll(3)
     const firstTowerVariant = roll(3)
-    return dungeonTypes.slice(0, count).map(([id, name], index) => {
+    return dungeonTypes.slice(0, count).map((id, index) => {
         const [surface] = locations.splice(roll(locations.length), 1)
         const dungeonId = `dungeon-${id}`
         const depthRoll = seededRoll(`${seed}:${dungeonId}:depth`)(100)
         return {
             id: dungeonId,
-            name,
+            name: worldDungeonNames[dungeonId][0],
             size: id.startsWith('medium') ? 'medium' : id,
             surfaceLocationId: surface.id,
             dangerLevel: surface.dangerLevel,

@@ -1,16 +1,36 @@
-import { HUMAN_MELEE_RULES, resolveBladeDefense } from '@my-game-ratata/contracts'
+import { HUMAN_MELEE_RULES, isBladeAbility, resolveBladeDefense } from '@my-game-ratata/contracts'
 
+import { formatGameNumber, gameLocale, tGame } from '@/shared/lib/i18n'
+
+import { bladeTechniqueCardResults } from '../../../../../backend/src/game/constellationBladeEffects'
 import { resolveConstellationBonuses } from '../../../../../backend/src/game/constellationBonuses'
 import type { ConstellationStar } from '../../../../../backend/src/game/constellationCatalog'
+import { authoredEffectRow } from '../../../../../backend/src/game/constellationEffectText'
 import { chanceFormula, withChanceFormulas } from './constellationChanceFormula'
-import { chancePercent } from './constellationChanceMath'
 import type { ConstellationEffectChance } from './constellationChanceTypes'
 
 type Bonuses = ReturnType<typeof resolveConstellationBonuses>
-const contactVariables = {
-    D: 'Доступный шанс уклонения цели в процентах; в Глухой обороне равен нулю.',
-    P: 'Доступный шанс парирования цели в процентах, ограниченный остатком общего предела 95%.',
-    C: 'Итоговый критический шанс атакующего в процентах.',
+const chancePercent = (value: number) =>
+    `${formatGameNumber(value * 100, { maximumFractionDigits: 2 })}%`
+
+function contactVariables() {
+    return {
+        D: tGame('game.constellationBlade.contactDodge'),
+        P: tGame('game.constellationBlade.contactParry'),
+        C: tGame('game.constellationBlade.contactCrit'),
+    }
+}
+
+function resultNotes(node: ConstellationStar): string[] {
+    const results = node.results ?? []
+    if (gameLocale.value === 'ru') return [...results]
+    if (isBladeAbility(node.activationAbilityId)) {
+        return bladeTechniqueCardResults(
+            node.activationAbilityId,
+            resolveConstellationBonuses(new Set())
+        ).map(([, english]) => english)
+    }
+    return results.map((text) => authoredEffectRow(node, text)[1])
 }
 
 /** These examples explain current Blade rules; card disclosure is still projected independently. */
@@ -34,17 +54,13 @@ export function describeBladeEffectChance(
     return withChanceFormulas(
         {
             deterministic: true,
-            summary:
-                '100% применения изученного правила в подходящих условиях, без отдельного случайного броска звезды.',
+            summary: tGame('game.constellationBlade.passiveSummary'),
             examples: [],
-            notes: [
-                ...(node.results ?? []),
-                'Попадание отдельно проверяет геометрию, уклонение, парирование, ресурсы и защиту цели; постоянный бонус не обещает успешную атаку.',
-            ],
+            notes: [...resultNotes(node), tGame('game.constellationBlade.passiveNote')],
         },
         [
-            chanceFormula('Применение правила при выполненных условиях, %', '100 × I', {
-                I: '1, когда изучение, оружие и условия правила соблюдены; иначе 0.',
+            chanceFormula(tGame('game.constellationBlade.passiveFormula'), '100 × I', {
+                I: tGame('game.constellationBlade.passiveCondition'),
             }),
         ]
     )
@@ -53,28 +69,28 @@ export function describeBladeEffectChance(
 function attackChance(node: ConstellationStar): ConstellationEffectChance {
     return withChanceFormulas(
         {
-            summary:
-                'Каждая законная цель проходит собственную общую проверку контакта; одна цель поражается один раз за действие.',
+            summary: tGame('game.constellationBlade.attackSummary'),
             examples: [
                 {
-                    label: 'Без уклонения и парирования',
-                    value: '100% допустимых контактов; крит проверяется отдельно для каждой цели.',
+                    label: tGame('game.constellationBlade.attackExample'),
+                    value: tGame('game.constellationBlade.attackExampleValue'),
                 },
             ],
-            notes: [
-                ...(node.results ?? []),
-                'Сначала проверяются жизнь, локация, исправный клинок, полная оплата, занятость, собственный откат, точная область и препятствия.',
-            ],
+            notes: [...resultNotes(node), tGame('game.constellationBlade.attackNote')],
         },
         [
-            chanceFormula('Попадание до поглощения, %', '100 − min(95, D + P)', {
-                D: contactVariables.D,
-                P: contactVariables.P,
-            }),
             chanceFormula(
-                'Критический контакт до поглощения, %',
+                tGame('game.constellationBlade.attackHitFormula'),
+                '100 − min(95, D + P)',
+                {
+                    D: tGame('game.constellationBlade.contactDodge'),
+                    P: tGame('game.constellationBlade.contactParry'),
+                }
+            ),
+            chanceFormula(
+                tGame('game.constellationBlade.criticalContactFormula'),
                 '(1 − min(95, D + P) / 100) × C',
-                contactVariables
+                contactVariables()
             ),
         ]
     )
@@ -83,29 +99,26 @@ function critical(b: Bonuses): ConstellationEffectChance {
     return withChanceFormulas(
         {
             deterministic: true,
-            summary:
-                'Прибавка критического шанса действует всегда для подходящего клинка; сам крит остаётся случайным.',
+            summary: tGame('game.constellationBlade.criticalSummary'),
             examples: [
                 {
-                    label: 'Обычная человеческая основа с выбранными звёздами',
+                    label: tGame('game.constellationBlade.criticalExample'),
                     value: chancePercent(
                         Math.min(0.95, HUMAN_MELEE_RULES.critChance + b.swordCritBonus)
                     ),
                 },
             ],
-            notes: [
-                'Для усиления нужен исправный нож или меч. Базовая человеческая вероятность — 15%, каждая звезда точности добавляет 5 п.п. Искра и Выстрел этого усиления не получают.',
-            ],
+            notes: [tGame('game.constellationBlade.criticalNote')],
         },
         [
-            chanceFormula('Шанс крита, %', 'min(95, C + B)', {
-                C: 'Базовый критический шанс в процентах.',
-                B: 'Сумма изученных прибавок точности Клинка: 5 или 10 п.п.',
+            chanceFormula(tGame('game.constellationBlade.criticalFormula'), 'min(95, C + B)', {
+                C: tGame('game.constellationBlade.criticalBase'),
+                B: tGame('game.constellationBlade.criticalBonus'),
             }),
             chanceFormula(
-                'Критический контакт до поглощения, %',
+                tGame('game.constellationBlade.criticalContactFormula'),
                 '(1 − min(95, D + P) / 100) × C',
-                contactVariables
+                contactVariables()
             ),
         ]
     )
@@ -120,23 +133,23 @@ function parryChance(id: string, b: Bonuses): ConstellationEffectChance {
               : b.bladeParryChance
     return withChanceFormulas(
         {
-            summary: 'Парирование и уклонение — непересекающиеся исходы одного броска защиты.',
+            summary: tGame('game.constellationBlade.parrySummary'),
             examples: [
                 {
-                    label: 'Парирование без занимающего часть предела уклонения',
+                    label: tGame('game.constellationBlade.parryExample'),
                     value: chancePercent(chance),
                 },
             ],
             notes: [
-                'Нужен исправный нож или меч. Обычное парирование относится только к ближней физической доставке; Отвод стрелы работает только в Глухой обороне.',
-                'Успех расходует 5 энергии. В обороне заранее требуется цена принятого удара; при нехватке стойка снимается до проверки этого контакта.',
-                'В стойке уклонение отключено, магия её защитой не ослабляется. Последняя полностью оплаченная защита действует полностью.',
+                tGame('game.constellationBlade.parryWeaponNote'),
+                tGame('game.constellationBlade.parryEnergyNote'),
+                tGame('game.constellationBlade.parryDefenseNote'),
             ],
         },
         [
-            chanceFormula('Доступный шанс парирования, %', 'min(P, max(0, 95 − D))', {
-                P: 'Итоговый шанс изученного парирования в процентах.',
-                D: contactVariables.D,
+            chanceFormula(tGame('game.constellationBlade.parryFormula'), 'min(P, max(0, 95 − D))', {
+                P: tGame('game.constellationBlade.parryRawChance'),
+                D: tGame('game.constellationBlade.contactDodge'),
             }),
         ]
     )
@@ -144,23 +157,22 @@ function parryChance(id: string, b: Bonuses): ConstellationEffectChance {
 function stunChance(b: Bonuses): ConstellationEffectChance {
     return withChanceFormulas(
         {
-            summary:
-                'Оплаченный обычный удар и Контрудар оглушают только после фактической потери HP у цели.',
+            summary: tGame('game.constellationBlade.stunSummary'),
             examples: [
                 {
-                    label: 'Условная вероятность после подходящего попадания',
+                    label: tGame('game.constellationBlade.stunExample'),
                     value: chancePercent(b.bladeStunChance),
                 },
             ],
             notes: [
-                'База — 1%; ступени устанавливают 5%, 10% и 20%, без повторной прибавки базы. Оглушение длится 500 мс до сопротивления.',
-                'Полное поглощение без потери HP, ослабленный удар, действующий стан и двухсекундный иммунитет исключают оглушение. Размахи пассивный стан не применяют.',
+                tGame('game.constellationBlade.stunRankNote'),
+                tGame('game.constellationBlade.stunEligibilityNote'),
             ],
         },
         [
-            chanceFormula('Шанс оглушения после контакта, %', '100 × S × I', {
-                S: 'Текущий шанс: 0.01, 0.05, 0.10 или 0.20.',
-                I: '1 после подходящего урона HP без стана и иммунитета; иначе 0.',
+            chanceFormula(tGame('game.constellationBlade.stunFormula'), '100 × S × I', {
+                S: tGame('game.constellationBlade.stunRawChance'),
+                I: tGame('game.constellationBlade.stunCondition'),
             }),
         ]
     )
@@ -169,17 +181,16 @@ function counterChance(): ConstellationEffectChance {
     return withChanceFormulas(
         {
             deterministic: true,
-            summary:
-                'После успешного парирования ответ происходит автоматически, если его условия соблюдены.',
+            summary: tGame('game.constellationBlade.counterSummary'),
             examples: [],
             notes: [
-                'Контрудар расходует эффективную цену обычного удара, не ждёт и не создаёт откат, не изменяет собственный замах.',
-                'Нужны живая досягаемая видимая цель и энергия. Молитва, оглушение и Глухая оборона запрещают ответ. Парирование ответа не запускает следующий Контрудар.',
+                tGame('game.constellationBlade.counterCostNote'),
+                tGame('game.constellationBlade.counterEligibilityNote'),
             ],
         },
         [
-            chanceFormula('Запуск ответа после парирования, %', '100 × I', {
-                I: '1 при соблюдении всех условий немедленной реакции; иначе 0.',
+            chanceFormula(tGame('game.constellationBlade.counterFormula'), '100 × I', {
+                I: tGame('game.constellationBlade.counterCondition'),
             }),
         ]
     )

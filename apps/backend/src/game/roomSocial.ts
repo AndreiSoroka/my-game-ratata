@@ -11,6 +11,7 @@ import type { AdventureService } from './adventure'
 import type { AgentDecisionResult } from './agentDecisions'
 import type { GameCharacter } from './character'
 import type { ExchangeService } from './exchange'
+import { privateNoticeEvent } from './notices'
 import { isNpcQuestClient, isNpcQuestDecision } from './npcQuestCommands'
 import { NpcQuestService } from './npcQuests'
 import type { NpcQuestDecisionContext } from './npcQuestTypes'
@@ -168,9 +169,9 @@ export class RoomSocial {
             return true
         }
         if (isExchange(message)) {
-            const error = handleExchange(this.exchanges, actor, message, now)
-            if (error !== undefined) {
-                this.notice(actor, error)
+            const notice = handleExchange(this.exchanges, actor, message, now)
+            if (notice !== undefined) {
+                this.notice(actor, notice.text, notice.textMessage)
             }
             return true
         }
@@ -301,16 +302,12 @@ export class RoomSocial {
         this.questDialogues.stop()
     }
 
-    private notice(actor: GameCharacter, text: string): void {
-        const textMessage = npcQuestMessage(text)
+    private readonly notice = (
+        actor: GameCharacter,
+        text: string,
+        textMessage = npcQuestMessage(text)
+    ): void =>
         this.room.publishEvents([
-            {
-                kind: 'notice',
-                actorId: actor.id,
-                audienceIds: [actor.id],
-                text,
-                ...(textMessage === undefined ? {} : { textMessage }),
-            },
+            privateNoticeEvent(actor.id, text, textMessage),
         ])
-    }
 }

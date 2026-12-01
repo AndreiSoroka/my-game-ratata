@@ -5,14 +5,14 @@ import {
     resolveCombatWeapon,
 } from '@my-game-ratata/contracts'
 
-import { tGame } from '@/shared/lib/i18n'
+import { tGame, weaponName } from '@/shared/lib/i18n'
 
 import type { HotbarEmit, HotbarProps } from './hotbarActions'
 import type { HotbarBinding } from './hotbarBindings'
 import type { createGestures } from './hotbarGestures'
 
 export function basicAttackLabel(player: HotbarProps['player']): string {
-    return resolveCombatWeapon(player.archetype, player.equipment.weapon).name
+    return weaponName(resolveCombatWeapon(player.archetype, player.equipment.weapon).kind)
 }
 export function guardBlocksBinding(binding: HotbarBinding, props: HotbarProps): boolean {
     return (
@@ -40,7 +40,13 @@ export function bladeActionTooltip(
 ): string | undefined {
     if (binding?.kind === 'attack') {
         const weapon = resolveCombatWeapon(props.player.archetype, props.player.equipment.weapon)
-        return [weapon.name, weapon.description].filter(Boolean).join('. ')
+        const name = weaponName(weapon.kind)
+        return weapon.kind === 'knife'
+            ? tGame('game.character.knifeTooltip', {
+                  name,
+                  description: tGame('game.character.knifeDescription'),
+              })
+            : name
     }
     if (binding?.kind === 'ability' && binding.id === 'defensive_stance')
         return props.player.combat?.defensiveStance

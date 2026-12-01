@@ -1,8 +1,11 @@
 import {
     type AdventureResourceNode,
     ARTISAN_STARS,
+    type AuthoredPhrase,
+    authoredPhrase,
     type GameEventPayload,
     type GatherOperation,
+    type LocalizedMessage,
     type Vector2,
 } from '@my-game-ratata/contracts'
 
@@ -12,7 +15,7 @@ import { hasStar } from './constellations'
 import { effectiveMaxEnergy } from './effectiveResources'
 import {
     fieldStrikeEvent,
-    gatherResultText,
+    gatherResultNotice,
     successfulGatherEvents,
 } from './harvestFeedback'
 import {
@@ -32,7 +35,7 @@ export type { HarvestDrops } from './harvestYield'
 import { recordFieldWorkSwing } from './fieldWorkRecovery'
 import { wearItem } from './itemDurability'
 import type { NavigationService } from './navigation'
-import { setNotice } from './notices'
+import { setAuthoredNotice, setNotice } from './notices'
 import { resourceApproach, resourceReachable } from './resourcePlacement'
 import { recordLifeWorkSpend } from './resourcePractice'
 import { canPerformSkillAction } from './skillProgression'
@@ -43,6 +46,7 @@ export interface GatherInspection {
     status: 'ready' | 'range' | 'cooldown' | 'energy' | 'stop'
     target?: Vector2
     reason?: string
+    reasonMessage?: LocalizedMessage
     reasonCode?: 'energy' | 'capacity' | 'tool'
     tool?: InventoryItemInstance | undefined
 }
@@ -62,11 +66,12 @@ export function inspectGather(
     navigation?: NavigationService
 ): GatherInspection {
     const stop = (
-        reason: string,
+        reason: AuthoredPhrase,
         reasonCode?: GatherInspection['reasonCode']
     ): GatherInspection => ({
         status: 'stop',
-        reason,
+        reason: reason.text,
+        reasonMessage: reason.textMessage,
         ...(reasonCode === undefined ? {} : { reasonCode }),
     })
     if (
@@ -74,14 +79,14 @@ export function inspectGather(
         navigation === undefined ||
         node.bounds === undefined
     ) {
-        return stop('Сейчас работать с этим ресурсом нельзя.')
+        return stop(authoredPhrase('resource.workUnavailable'))
     }
     if (!operationMatches(node, operation)) {
-        return stop('Этот источник уже изменился или исчерпан.')
+        return stop(authoredPhrase('resource.sourceChanged'))
     }
     const work = gatheringTool(actor, node, operation)
     if (work === undefined) {
-        return stop(missingToolText(actor, operation), 'tool')
+        return stop(missingToolNotice(actor, operation), 'tool')
     }
     const energyRefusal = workEnergyRefusal(
         actor,
@@ -94,17 +99,14 @@ export function inspectGather(
     if (
         !canAddInventoryItems(actor.inventory, harvestOutputs(node, operation))
     ) {
-        return stop(
-            'В рюкзаке нет места для всей добычи. Ресурс и инструмент сохранены.',
-            'capacity'
-        )
+        return stop(authoredPhrase('resource.workNoSpacePreserved'), 'capacity')
     }
     if (resourceReachable(actor, node.bounds, navigation)) {
         return inspectNearbyWork(actor, state, now, work)
     }
     const target = resourceApproach(actor, node.bounds, navigation, 240)
     return target === undefined
-        ? stop('Ресурс не виден или к нему нет подхода.')
+        ? stop(authoredPhrase('resource.workUnreachable'))
         : { status: 'range', target }
 }
 
@@ -112,15 +114,15 @@ function workEnergyRefusal(
     actor: GameCharacter,
     paid: number,
     fieldStrike: boolean
-): string | undefined {
+): AuthoredPhrase | undefined {
     if (actor.energy >= paid) {
         return undefined
     }
     if (!fieldStrike) {
-        return requiredEnergyText(paid)
+        return authoredPhrase('resource.workEnergy', { energy: paid })
     }
     return effectiveMaxEnergy(actor) < paid
-        ? 'Не хватает максимального запаса сил для работы.'
+        ? authoredPhrase('resource.workMaxEnergy')
         : undefined
 }
 
@@ -133,29 +135,37 @@ function inspectNearbyWork(
     if (now < state.gatherAllowedAt || actor.isActionLocked(now)) {
         return { status: 'cooldown' }
     }
-    return actor.energy < work.energy
-        ? {
-              status: 'energy',
-              reason: requiredEnergyText(work.energy),
-              reasonCode: 'energy',
-          }
-        : { status: 'ready', tool: work.tool }
+    if (actor.energy < work.energy) {
+        const notice = authoredPhrase('resource.workEnergy', {
+            energy: work.energy,
+        })
+        return {
+            status: 'energy',
+            reason: notice.text,
+            reasonMessage: notice.textMessage,
+            reasonCode: 'energy',
+        }
+    }
+    return { status: 'ready', tool: work.tool }
 }
 
-function requiredEnergyText(energy: number): string {
-    return `Для работы нужно ${String(energy)} сил.`
-}
-
-function missingToolText(
+function missingToolNotice(
     actor: GameCharacter,
     operation: GatherOperation
-): string {
-    const toolName =
-        operation === 'clear_stump' ? 'топор' : 'подходящий инструмент'
-    const place = hasStar(actor, ARTISAN_STARS.root)
-        ? 'в руке или рюкзаке'
-        : 'в руке'
-    return `Нужен исправный ${toolName} ${place}.`
+): AuthoredPhrase {
+    const fromBag = hasStar(actor, ARTISAN_STARS.root)
+    if (operation === 'clear_stump') {
+        return authoredPhrase(
+            fromBag
+                ? 'resource.axeAvailableRequired'
+                : 'resource.axeEquippedRequired'
+        )
+    }
+    return authoredPhrase(
+        fromBag
+            ? 'resource.toolAvailableRequired'
+            : 'resource.toolEquippedRequired'
+    )
 }
 
 export function resolveGather(
@@ -169,10 +179,8 @@ export function resolveGather(
 ): GameEventPayload[] {
     const check = inspectGather(actor, state, node, operation, now, navigation)
     if (check.status !== 'ready') {
-        return rejectWork(
-            state,
-            check.reason ?? 'Подойди к ресурсу или дождись следующего удара.'
-        )
+        recordGatherRefusal(state, check)
+        return []
     }
     const work = gatheringTool(actor, node, operation)
     if (work === undefined) {
@@ -180,7 +188,8 @@ export function resolveGather(
     }
     const portion = commitGatherYield(actor, node, operation, drops?.random)
     if (portion === undefined) {
-        return rejectWork(state, 'В рюкзаке нет места для всей добычи.')
+        setAuthoredNotice(state, 'resource.workNoSpace')
+        return []
     }
     parkCart(actor)
     const { complete, outputs } = portion
@@ -199,15 +208,19 @@ export function resolveGather(
     if (complete) {
         completeGatherOperation(node, operation, now)
     }
-    const text = setNotice(
-        state,
-        gatherResultText(node, operation, outputs, complete, broken)
+    const notice = gatherResultNotice(
+        node,
+        operation,
+        outputs,
+        complete,
+        broken
     )
+    setNotice(state, notice.text, notice.textMessage)
     const events = successfulGatherEvents(
         actor,
         node,
         outputs,
-        text,
+        notice,
         collisionBounds
     )
     if (strike !== undefined) {
@@ -219,13 +232,17 @@ export function resolveGather(
     return events
 }
 
-export function rejectWork(
+function recordGatherRefusal(
     state: PlayerAdventure,
-    text: string
-): GameEventPayload[] {
-    setNotice(state, text)
-    return []
+    check: GatherInspection
+): void {
+    if (check.reason === undefined) {
+        setAuthoredNotice(state, 'resource.workWaitOrApproach')
+    } else {
+        setNotice(state, check.reason, check.reasonMessage)
+    }
 }
+
 export function releaseWorkLock(actor: GameCharacter): void {
     if (actor.actionLockUntil === workLocks.get(actor)) {
         actor.actionLockUntil = 0

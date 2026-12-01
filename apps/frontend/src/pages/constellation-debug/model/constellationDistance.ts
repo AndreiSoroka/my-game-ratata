@@ -1,11 +1,11 @@
-const number = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 })
-const plural = new Intl.PluralRules('ru-RU')
+import { formatGameNumber, tGame } from '@/shared/lib/i18n'
+
+const number = (value: number) => formatGameNumber(value, { maximumFractionDigits: 2 })
 
 function cells(value: number): string {
-    const unit = { one: 'клетка', few: 'клетки', many: 'клеток', other: 'клетки' }[
-        plural.select(value) as 'one' | 'few' | 'many' | 'other'
-    ]
-    return `${number.format(value)} ${unit}`
+    return Number.isInteger(value)
+        ? tGame('game.constellationFormula.distanceCells', value)
+        : tGame('game.constellationFormula.fractionalCells', { count: number(value) })
 }
 
 /** Display only: base pixels and learned cell bonuses retain their simulation units. */
@@ -16,5 +16,6 @@ export function constellationDistance(
 ): string {
     if (tileWidth !== undefined && Number.isFinite(tileWidth) && tileWidth > 0)
         return cells(base / tileWidth + bonusCells)
-    return `${number.format(base)} px${bonusCells === 0 ? '' : ` + ${cells(bonusCells)}`}`
+    const pixels = tGame('game.constellationFormula.distancePixels', { distance: number(base) })
+    return bonusCells === 0 ? pixels : `${pixels} + ${cells(bonusCells)}`
 }

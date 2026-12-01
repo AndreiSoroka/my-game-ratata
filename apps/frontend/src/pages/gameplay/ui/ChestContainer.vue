@@ -11,7 +11,7 @@ import {
 } from '@my-game-ratata/contracts'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 
-import { ChestPane } from '@/entities/items'
+import { ChestPane, containerLabel } from '@/entities/items'
 import { dialogActionKeys } from '@/pages/gameplay/model/dialogActionKeys'
 import { gameUiSoundKey } from '@/pages/gameplay/model/gameUiSound'
 import { useEscapeOwner } from '@/pages/gameplay/model/uiEscapeOwners'
@@ -27,11 +27,7 @@ useEscapeOwner({ active: () => true, escape: () => emit('close'), element: panel
 const titleId = useId()
 const focusedId = ref('')
 const isCorpse = computed(() => props.chest.kind === 'corpse')
-const containerTitle = computed(() =>
-    props.chest.kind === 'cart'
-        ? tGame('game.world.cart')
-        : (props.chest.title ?? tGame('game.world.chest'))
-)
+const containerTitle = computed(() => containerLabel(props.chest))
 const containerName = computed(() =>
     props.chest.kind === 'cart'
         ? tGame('game.world.cartLower')

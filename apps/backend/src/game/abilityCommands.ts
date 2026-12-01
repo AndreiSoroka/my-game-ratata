@@ -10,11 +10,7 @@ import {
     type WorldCombatTarget,
 } from '@my-game-ratata/contracts'
 
-import {
-    type AbilityContext,
-    abilityNotice,
-    authoredAbilityNotice,
-} from './abilityContext'
+import { type AbilityContext, authoredAbilityNotice } from './abilityContext'
 import { activeBarrier, knowsAbility } from './abilityState'
 import { cancelAshRaise } from './ashRaising'
 import { isAshRiteMessage } from './ashRiteCommands'
@@ -208,10 +204,7 @@ function executeFireSpell(
     )
     return events.length > 0
         ? events
-        : abilityNotice(
-              actor,
-              'Заклинание недоступно: проверьте цель, ману и восстановление.'
-          )
+        : authoredAbilityNotice(actor, 'combat.spellUnavailable')
 }
 function executeAttackAbility(
     actor: GameCharacter,
@@ -260,10 +253,7 @@ function castBarrier(actor: GameCharacter, now: number): GameEventPayload[] {
     const definition = effectiveAbility(actor, 'barrier')
     const modifiers = constellationModifiers(actor)
     if (actor.mana <= definition.mana) {
-        return abilityNotice(
-            actor,
-            'Для Барьера нужна мана на создание и поглощение урона.'
-        )
+        return authoredAbilityNotice(actor, 'combat.barrierMana')
     }
     if (activeBarrier(actor, now) !== null) {
         return authoredAbilityNotice(actor, 'combat.barrierActive')

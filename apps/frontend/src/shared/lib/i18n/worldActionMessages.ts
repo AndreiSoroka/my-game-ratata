@@ -1,4 +1,9 @@
+import { containerLabels, farmPlotNameTemplate } from '@my-game-ratata/contracts'
+
 export const worldActionMessages = {
+    ...containerLabels,
+    searchUnnamedBody: ['Обыскать тело', 'Search body'],
+    namedFarmPlot: farmPlotNameTemplate,
     gatherHealingHerb: ['лечебные травы', 'medicinal herbs'],
     gatherPoisonousHerb: ['ядовитую траву', 'poisonous herbs'],
     gatherCommonHerb: ['простую траву', 'common herbs'],

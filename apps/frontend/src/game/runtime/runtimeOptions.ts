@@ -31,7 +31,7 @@ export interface RatataGameOptions {
     onContextAction?: () => void
     getChatTargetId?: () => string | undefined
     getChatFocusKey?: () => string | undefined
-    onNotice?: (message: string) => void
+    onNotice?: (message: string | (() => string)) => void
     onDefeat?: () => void
     onSnapshot: (snapshot: WorldSnapshot, localPlayerId: string | undefined) => void
     onStatus: (message: string) => void

@@ -2,6 +2,11 @@ import {
     createDungeonTowerPassage,
     generateDungeonMap,
 } from './generate-dungeons.mjs'
+import {
+    mapMessageText,
+    mapObjectContent,
+    mapTextProperties,
+} from './generate-sign-text.mjs'
 
 const tileSize = 16
 const ordinaryRoom = {
@@ -35,12 +40,12 @@ const signTileset = {
 
 export function debugDungeonDefinitions(surfaceLocationId) {
     return [
-        ['dungeon-debug-shallow', 'Пещера в одну комнату', 'small'],
-        ['dungeon-debug-deep', 'Глубокая пещера', 'medium'],
-        ['dungeon-debug-deepest', 'Очень глубокая пещера', 'large'],
-    ].map(([id, name, size], index) => ({
+        ['dungeon-debug-shallow', 'small'],
+        ['dungeon-debug-deep', 'medium'],
+        ['dungeon-debug-deepest', 'large'],
+    ].map(([id, size], index) => ({
         id,
-        name,
+        name: mapMessageText(mapObjectContent(`${id}.name`).nameKey),
         size,
         surfaceLocationId,
         dangerLevel: 0,
@@ -98,7 +103,8 @@ export function generateDebugDungeonMap(definition, lootSeed, regionName) {
 function addSecretSign(map, furnishings, floorId) {
     const x = secret.entry.x + 1
     const y = secret.entry.y + 1
-    const name = 'Тут скрытый проход'
+    const content = mapObjectContent('debugSecret.name', 'debugSecret.name')
+    const name = mapMessageText(content.nameKey)
     furnishings[y * map.width + x] = signTileset.firstgid + 83
     map.tilesets.push(signTileset)
     map.tilesets.sort((a, b) => a.firstgid - b.firstgid)
@@ -128,6 +134,7 @@ function addSecretSign(map, furnishings, floorId) {
                     },
                     { name: 'action', type: 'string', value: 'read' },
                     { name: 'text', type: 'string', value: name },
+                    ...mapTextProperties(content),
                 ],
             },
         ],

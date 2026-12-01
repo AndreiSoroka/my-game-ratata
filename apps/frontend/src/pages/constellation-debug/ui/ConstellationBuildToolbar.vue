@@ -1,23 +1,27 @@
 <script setup lang="ts">
+import { tGame } from '@/shared/lib/i18n'
 import { UiButton, UiFrame } from '@/shared/ui/common'
 defineProps<{ count: number; total: number }>()
 const emit = defineEmits<{ clear: []; all: []; reset: [] }>()
 </script>
 <template>
-    <section class="build-toolbar game-frame-host" aria-label="Сборка персонажа">
+    <section
+        class="build-toolbar game-frame-host"
+        :aria-label="tGame('game.constellationDebug.characterBuild')"
+    >
         <UiFrame variant="panel" />
         <p data-testid="debug-build-count">
-            В наборе: <strong>{{ count }}</strong> из {{ total }}
+            {{ tGame('game.constellationDebug.buildCount', { count, total }) }}
         </p>
         <div>
             <UiButton size="compact" data-testid="debug-build-clear" @click="emit('clear')">
-                Отключить все
+                {{ tGame('game.constellationDebug.disableAll') }}
             </UiButton>
             <UiButton size="compact" data-testid="debug-build-all" @click="emit('all')">
-                Включить все
+                {{ tGame('game.constellationDebug.enableAll') }}
             </UiButton>
             <UiButton size="compact" data-testid="debug-build-reset" @click="emit('reset')">
-                Набор класса
+                {{ tGame('game.constellationDebug.classBuild') }}
             </UiButton>
         </div>
     </section>
@@ -38,9 +42,6 @@ p {
     margin: 0;
     color: #b8cbd3;
     font-size: 13px;
-}
-strong {
-    color: #f0d89c;
 }
 div {
     display: contents;

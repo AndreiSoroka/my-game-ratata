@@ -4,7 +4,7 @@ import { isQuestTrophyTarget } from './adventureContent'
 import type { PlayerAdventure } from './adventureState'
 import type { GameCharacter } from './character'
 import { creditsDefeat } from './damageEvents'
-import { setNotice } from './notices'
+import { setAuthoredNotice } from './notices'
 export function observeAdventureEvents(
     events: GameEventPayload[],
     findCharacter: (id: string) => GameCharacter | undefined,
@@ -57,8 +57,5 @@ export function observeAdventureDeath(
     }
 
     state.kills += 1
-    setNotice(
-        state,
-        'Враждебный слизень повержен. Обыщи его тело и забери сердце.'
-    )
+    setAuthoredNotice(state, 'story.slimeDefeated')
 }

@@ -162,7 +162,7 @@ for (const mobile of [false, true]) {
                         (node) => node.id === nodeId
                     ),
                     noticeId: state.snapshot!.adventure!.noticeId,
-                    notice: state.snapshot!.adventure!.notice,
+                    notice: state.notice,
                 },
             }
         }, source.id)
@@ -236,7 +236,7 @@ async function acquireSapling(page: Page): Promise<void> {
         return {
             before,
             after: api.getState().snapshot!.adventure!.gold,
-            notice: api.getState().snapshot!.adventure!.notice,
+            notice: api.getState().notice,
         }
     }, price)
     expect(result.after - result.before, result.notice ?? 'No sale receipt').toBe(price)
@@ -433,7 +433,7 @@ async function acquireSecondBrushwood(page: Page, source: AdventureResourceNode)
                     (node) => node.id === sourceId
                 ),
                 noticeId: state.snapshot!.adventure!.noticeId,
-                notice: state.snapshot!.adventure!.notice,
+                notice: state.notice,
             },
         }
     }, source.id)

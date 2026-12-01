@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { gameLocale, setGameLocale } from '@/shared/lib/i18n'
+
 import { BuildingEntrances } from './buildingEntrances'
 import type { MapBuilding } from './mapBuildings'
 
@@ -15,6 +17,26 @@ const guild = (): MapBuilding => ({
 })
 
 describe('public building entrance metadata', () => {
+    it('uses the current language for an already loaded keyed entrance', () => {
+        const previous = gameLocale.value
+        const entrances = new BuildingEntrances()
+        entrances.replace('city', [
+            {
+                ...guild(),
+                name: 'Old Tiled label',
+                nameMessage: { key: 'authored.sign.guild.name' },
+            },
+        ])
+        try {
+            setGameLocale('en')
+            expect(entrances.read('city')[0]?.name).toBe('Seekers’ Guild')
+            setGameLocale('ru')
+            expect(entrances.read('city')[0]?.name).toBe('Гильдия искателей')
+        } finally {
+            setGameLocale(previous)
+        }
+    })
+
     it('returns detached plain landmarks without canvas assets', () => {
         const entrances = new BuildingEntrances()
         const building = guild()

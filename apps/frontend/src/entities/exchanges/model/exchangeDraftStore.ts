@@ -6,6 +6,7 @@ import type {
 } from '@my-game-ratata/contracts'
 import { computed, ref, watch } from 'vue'
 
+import { tLocalized } from '@/shared/lib/i18n'
 import { createRandomId } from '@/shared/lib/random-id'
 
 interface PendingProposal {
@@ -34,19 +35,14 @@ function createDraftState(props: DraftProps) {
     const mode = ref<'editing' | 'review' | 'reopened'>('editing')
     const gold = ref(0),
         pending = ref<PendingProposal>(),
-        error = ref('')
+        errorSource = ref<ExchangeSnapshot['own']>()
     const confirming = ref<Pick<ExchangeSnapshot, 'id' | 'revision'>>()
     const withdrawing = ref<string>()
     const availableGold = computed(() => props.exchange.ownAvailability?.gold ?? props.gold)
-    const available = computed(
-        () =>
-            new Map(
-                props.exchange.ownAvailability?.items.map((item) => [
-                    item.instanceId,
-                    item.quantity,
-                ]) ?? props.player.inventory.map((item) => [item.instanceId, item.quantity ?? 1])
-            )
-    )
+    const available = computed(() => {
+        const source = props.exchange.ownAvailability?.items ?? props.player.inventory
+        return new Map(source.map((item) => [item.instanceId, item.quantity ?? 1]))
+    })
     const items = computed(() =>
         Object.entries(quantities.value)
             .filter(([, quantity]) => quantity > 0)
@@ -79,7 +75,10 @@ function createDraftState(props: DraftProps) {
         mode,
         gold,
         pending,
-        error,
+        errorSource,
+        error: computed(() =>
+            tLocalized(errorSource.value?.requestErrorMessage, errorSource.value?.requestError)
+        ),
         availableGold,
         available,
         items,
@@ -162,7 +161,7 @@ function installDraftSync(props: DraftProps, state: DraftState): void {
                 state.mode.value = hasPublishedOffer(own) ? 'review' : 'editing'
                 reset(props, state)
                 state.pending.value = undefined
-                state.error.value = own.requestError ?? ''
+                state.errorSource.value = own
             } else if (pending && own.lastRequestId === pending.id) {
                 if (
                     !pending.edited &&
@@ -172,7 +171,7 @@ function installDraftSync(props: DraftProps, state: DraftState): void {
                     state.mode.value = 'review'
                 }
                 state.pending.value = undefined
-                state.error.value = own.requestError ?? ''
+                state.errorSource.value = own
             } else if (!pending && !wasDirty) {
                 reset(props, state)
             }
@@ -202,7 +201,7 @@ function sendProposal(
     if (!state.dirty.value && !canResubmit) return
     const requestId = createRandomId()
     state.pending.value = { id: requestId, fingerprint: state.local.value, edited: false }
-    state.error.value = ''
+    state.errorSource.value = undefined
     command({
         type: 'exchange_offer',
         exchangeId: props.exchange.id,
@@ -223,7 +222,7 @@ function requestChanges(props: DraftProps, state: DraftState, command: Command):
         type: 'exchange_decline',
         exchangeId: props.exchange.id,
         revision: props.exchange.revision,
-        reason: 'Хочу изменить предложение.',
+        reasonCode: 'revise',
     })
 }
 function createDraftActions(props: DraftProps, state: DraftState, command: Command) {

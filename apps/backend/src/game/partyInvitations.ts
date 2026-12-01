@@ -1,9 +1,12 @@
-import type { PartyInvitationSnapshot } from '@my-game-ratata/contracts'
+import {
+    type AuthoredPhrase,
+    authoredPhrase,
+    type PartyInvitationSnapshot,
+} from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import { canObserveRoomCharacter } from './characterSight'
 import type { GuildService } from './guild'
-import { interactionRangeText } from './interactionRangeText'
 import type { NavigationService } from './navigation'
 import {
     nearbyPlayers,
@@ -29,7 +32,7 @@ export function inviteToParty(
     now: number,
     context: PartyInviteContext,
     navigation?: NavigationService
-): string | undefined {
+): AuthoredPhrase | undefined {
     const { characters, membership, parties, invitations, guild, newPartyId } =
         context
     if (
@@ -43,10 +46,10 @@ export function inviteToParty(
         !nearbyPlayers(actor, target) ||
         !canObserveRoomCharacter(actor, target, navigation, now)
     ) {
-        return `Пригласи другого живого игрока ${interactionRangeText(PARTY_INVITATION_RANGE, navigation?.grid.tileWidth)} в своей локации.`
+        return inviteRangeNotice(navigation?.grid.tileWidth)
     }
     if (membership.has(target.id)) {
-        return 'Этот искатель уже состоит в группе.'
+        return authoredPhrase('party.alreadyMember')
     }
     let party = parties.get(membership.get(actor.id) ?? '')
     if (party === undefined) {
@@ -60,7 +63,7 @@ export function inviteToParty(
         guild.moveJob(`solo:${actor.id}`, party.id)
     }
     if (party.leaderId !== actor.id || party.members.size >= 4) {
-        return 'Приглашает только лидер; в группе не больше четырёх участников.'
+        return authoredPhrase('party.invitePermission')
     }
     parkCart(actor)
     const invitation: PartyInvitationSnapshot = {
@@ -75,13 +78,26 @@ export function inviteToParty(
     return undefined
 }
 
+function inviteRangeNotice(tileWidth: number | undefined): AuthoredPhrase {
+    if (
+        tileWidth === undefined ||
+        !Number.isFinite(tileWidth) ||
+        tileWidth <= 0
+    ) {
+        return authoredPhrase('party.findNearby')
+    }
+    return authoredPhrase('party.findWithinRange', {
+        range: Math.round((PARTY_INVITATION_RANGE / tileWidth) * 100) / 100,
+    })
+}
+
 export function cancelPartyInvitation(
     invitations: Map<string, PartyInvitationSnapshot>,
     invitationId: string,
     senderId: string
-): string | undefined {
+): AuthoredPhrase | undefined {
     if (invitations.get(invitationId)?.fromId !== senderId) {
-        return 'Приглашение недоступно или истекло.'
+        return authoredPhrase('party.invitationUnavailable')
     }
     invitations.delete(invitationId)
     return undefined

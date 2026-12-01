@@ -1,4 +1,4 @@
-import type { ConstellationNodeSnapshot, HeroClass } from '@my-game-ratata/contracts'
+import type { HeroClass } from '@my-game-ratata/contracts'
 import { onScopeDispose, ref, shallowRef, watch } from 'vue'
 
 import {
@@ -11,7 +11,7 @@ import {
 
 export interface BuildFeedback {
     id: number
-    text: string
+    text?: string
     missingParents: string[]
 }
 export interface BuildCascade {
@@ -19,10 +19,7 @@ export interface BuildCascade {
     ids: string[]
 }
 export type BuildNoticePause = 'pointer' | 'focus'
-export function useConstellationBuild(
-    heroClass: () => HeroClass,
-    nodes: () => ConstellationNodeSnapshot[]
-) {
+export function useConstellationBuild(heroClass: () => HeroClass) {
     const enabledStarIds = shallowRef<ReadonlySet<string>>(initialConstellationBuild(heroClass()))
     watch(heroClass, (next) => {
         enabledStarIds.value = new Set([
@@ -33,15 +30,12 @@ export function useConstellationBuild(
     const { feedback, lastCascade, clearNotice, scheduleNotice, pauseNotice, resumeNotice } =
         useBuildNotices()
     let receipt = 0
-    const name = (id: string) => nodes().find((node) => node.id === id)?.name ?? id
     function apply(change: ConstellationBuildChange): void {
         clearNotice()
         if (change.error || change.missingParents.length) {
             feedback.value = {
                 id: ++receipt,
-                text:
-                    change.error ??
-                    `Нужно открыть ${change.missingParents.map((parent) => `«${name(parent)}»`).join(' и ')}.`,
+                ...(change.error === undefined ? {} : { text: change.error }),
                 missingParents: change.missingParents,
             }
             scheduleNotice(6000)

@@ -1,4 +1,5 @@
 import type {
+    AuthoredPhrase,
     GuildQuestDefinition,
     GuildQuestId,
     QuestRewardMode,
@@ -28,7 +29,7 @@ export interface GuildJob {
     reward?: GuildRewardPromise
     closeDeathListener?: () => void
     cancelled?: boolean
-    rewardNotice?: string | null
+    rewardNotice?: AuthoredPhrase
     acceptedBy: string
     completed: boolean
     definition: GuildQuestDefinition

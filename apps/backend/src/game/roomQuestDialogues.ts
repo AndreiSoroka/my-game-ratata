@@ -1,5 +1,5 @@
 import {
-    NPC_ENGLISH_NAMES,
+    npcNameMessage,
     npcQuestMessage,
     type NpcQuestSnapshot,
     type QuestHistoryEntry,
@@ -243,10 +243,8 @@ export class RoomQuestDialogues {
             job.status === 'ready'
                 ? {
                       key: 'authored.npc.quest.returnToNamedGiver',
-                      params: {
-                          issuer: issuer.nickname,
-                          issuerEn:
-                              NPC_ENGLISH_NAMES[issuer.id] ?? issuer.nickname,
+                      messageParams: {
+                          issuer: npcNameMessage(issuer.id, issuer.nickname),
                       },
                   }
                 : npcQuestMessage(action)

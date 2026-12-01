@@ -21,6 +21,12 @@ import {
     stringProperty,
 } from './city-details.mjs'
 import { cityRoads } from './city-roads.mjs'
+import {
+    mapMessageText,
+    mapObjectContent,
+    mapTextProperties,
+    signContent,
+} from './generate-sign-text.mjs'
 
 /** One authoritative authored map supplies rendering, navigation, anchors and interactions. */
 export function addNovogorod(ctx, location) {
@@ -117,16 +123,17 @@ export function addNovogorod(ctx, location) {
                 39000 + index,
                 location.id,
                 `novogorod.${definition.key}`,
-                definition.name,
+                definition.nameKey,
                 result.threshold,
                 ['baker', 'weaver'].includes(definition.key) ? 'closed' : 'open'
             )
         )
         if (result.furnace) {
             const [fx, fy] = result.furnace
+            const furnaceText = mapObjectContent('furnace.name')
             doors.push({
                 id: 65001,
-                name: 'Печь',
+                name: mapMessageText(furnaceText.nameKey),
                 type: 'furnace',
                 x: fx * 16,
                 y: fy * 16,
@@ -135,6 +142,7 @@ export function addNovogorod(ctx, location) {
                 rotation: 0,
                 visible: true,
                 properties: [
+                    ...mapTextProperties(furnaceText),
                     stringProperty(
                         'interactionId',
                         `${location.id}:furnace:smithy`
@@ -292,10 +300,10 @@ export function addNovogorod(ctx, location) {
         properties: [stringProperty('anchorId', 'plaza')],
     })
     const landmarks = []
-    function landmark(name, kind, x, y, direction, extra = []) {
+    function landmark(content, kind, x, y, direction, extra = []) {
         landmarks.push({
             id: landmarks.length + 1,
-            name,
+            name: mapMessageText(content.nameKey),
             type: 'landmark',
             point: true,
             x: x * 16 + 8,
@@ -306,6 +314,7 @@ export function addNovogorod(ctx, location) {
             visible: true,
             properties: [
                 stringProperty('kind', kind),
+                ...mapTextProperties(content),
                 ...extra,
                 ...(direction
                     ? [
@@ -321,33 +330,48 @@ export function addNovogorod(ctx, location) {
     }
     for (const [index, definition] of CITY_BUILDINGS.entries()) {
         if (definition.kind === 'home') continue
-        landmark(definition.name, definition.kind, ...fronts[index])
+        landmark(
+            { nameKey: definition.nameKey },
+            definition.kind,
+            ...fronts[index]
+        )
     }
     landmark(
-        'Лекарский сад',
+        signContent('garden'),
         'garden',
         ...fronts[
             CITY_BUILDINGS.findIndex((entry) => entry.key === 'herbalist')
         ]
     )
-    landmark('Кладбище часовни', 'cemetery', ...cemetery.entrance)
-    landmark('Торговые ряды', 'market', plan.plaza.x + 3, plan.plaza.y + 3)
-    landmark('Площадь Новогорода', 'plaza', 48, 40)
+    landmark(signContent('cemetery'), 'cemetery', ...cemetery.entrance)
     landmark(
-        'Тренировочный загон',
+        signContent('market'),
+        'market',
+        plan.plaza.x + 3,
+        plan.plaza.y + 3
+    )
+    landmark(signContent('square'), 'plaza', 48, 40)
+    landmark(
+        signContent('training'),
         'training',
         pen.x - 1,
         pen.y + 6,
         undefined,
         [stringProperty('interactionId', `${location.id}:training:sign-1`)]
     )
-    for (const [name, x, y, direction] of [
-        ['Северные ворота', 48, 16, 'north'],
-        ['Южные ворота', 48, 63, 'south'],
-        ['Западные ворота', 16, 40, 'west'],
-        ['Восточные ворота', 80, 40, 'east'],
+    for (const [x, y, direction] of [
+        [48, 16, 'north'],
+        [48, 63, 'south'],
+        [16, 40, 'west'],
+        [80, 40, 'east'],
     ])
-        landmark(name, 'gate', x, y, direction)
+        landmark(
+            signContent(`${location.id}-${direction}-gate`),
+            'gate',
+            x,
+            y,
+            direction
+        )
     const signExclusion = fort.reserved.slice()
     for (const rectangle of plan.plots) {
         const padding = plan.plots.includes(rectangle) ? 2 : 0
@@ -366,6 +390,7 @@ export function addNovogorod(ctx, location) {
     ctx.signExclusion = signExclusion
     ctx.signSearchRadius = 24
     ctx.cityPlan = plan
+    const bellText = mapObjectContent('bell.name', 'bell.text')
     return {
         landmarks,
         buildings,
@@ -377,7 +402,7 @@ export function addNovogorod(ctx, location) {
             ...doors,
             {
                 id: 65000,
-                name: 'Колокол памяти',
+                name: mapMessageText(bellText.nameKey),
                 type: 'bell',
                 x: bellTile[0] * 16,
                 y: bellTile[1] * 16,
@@ -388,10 +413,8 @@ export function addNovogorod(ctx, location) {
                 properties: [
                     stringProperty('interactionId', 'novogorod:memory-bell'),
                     stringProperty('action', 'activate'),
-                    stringProperty(
-                        'text',
-                        'Колокол памяти в часовне Новогорода.'
-                    ),
+                    stringProperty('text', mapMessageText(bellText.textKey)),
+                    ...mapTextProperties(bellText),
                 ],
             },
         ],

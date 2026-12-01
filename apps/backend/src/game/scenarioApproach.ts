@@ -1,5 +1,6 @@
 import type { GameCharacter } from './character'
 import type { GameRoom } from './room'
+import { scenarioReason } from './scenarioFeedback'
 import { navigateScenario, type ScenarioOutcome } from './scenarioNavigation'
 import type { ScenarioRuntime } from './scenarioState'
 import type { ScenarioTarget } from './scenarioTargets'
@@ -15,7 +16,7 @@ export function workingApproach(
     return outcome.state === 'done'
         ? {
               state: 'blocked',
-              reason: 'Объект всё ещё недостижим для взаимодействия.',
+              reason: scenarioReason('scenario.objectUnreachable'),
           }
         : outcome
 }
@@ -77,6 +78,9 @@ export function approachWorkTarget(
     )
     const point = candidates[0]
     return point === undefined
-        ? { state: 'blocked', reason: 'Нет пути к доступному краю объекта.' }
+        ? {
+              state: 'blocked',
+              reason: scenarioReason('scenario.objectPathBlocked'),
+          }
         : navigateScenario(actor, run, room, actor.locationId, point, 4, now)
 }

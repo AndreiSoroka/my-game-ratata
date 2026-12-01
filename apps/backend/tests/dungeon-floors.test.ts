@@ -106,9 +106,11 @@ it('walks both ways through all floors without replacing the player or regional 
                 textMessage: {
                     key: 'authored.world.dungeonFloorArrival',
                     params: {
-                        locationEn: 'Old Crypt',
                         floor: definition.floor,
                         floorCount: 3,
+                    },
+                    messageParams: {
+                        location: { params: { text: 'Old Crypt' } },
                     },
                 },
             })

@@ -6,6 +6,7 @@ import type {
 import { findCartFrontApproach } from './cartApproach'
 import type { GameCharacter } from './character'
 import type { GameRoom } from './room'
+import { scenarioEventReason, scenarioReason } from './scenarioFeedback'
 import { navigateScenario, type ScenarioOutcome } from './scenarioNavigation'
 import { retryOutcome } from './scenarioRetries'
 import { type ScenarioRuntime, stopScenarioPath } from './scenarioState'
@@ -35,13 +36,16 @@ export function executeScenarioCartStep(
     if (actor.creatureType !== 'humanoid') {
         return {
             state: 'blocked',
-            reason: 'Тянуть тележку может только гуманоид.',
+            reason: scenarioReason('scenario.cartHumanoidOnly'),
         }
     }
     if (actor.cart !== undefined) {
         return step.cartId === undefined || step.cartId === actor.cart.id
             ? { state: 'done' }
-            : { state: 'blocked', reason: 'Ты уже везёшь другую тележку.' }
+            : {
+                  state: 'blocked',
+                  reason: scenarioReason('scenario.cartAlreadyHitched'),
+              }
     }
     const pinnedId = step.cartId ?? run.step.targetId
     const cart = visibleScenarioTargets(actor, room, 'cart', undefined, now)
@@ -57,7 +61,7 @@ export function executeScenarioCartStep(
         stopScenarioPath(actor, run)
         return {
             state: 'blocked',
-            reason: 'Подходящая тележка сейчас недоступна.',
+            reason: scenarioReason('scenario.cartMissing'),
         }
     }
     run.step.targetId = cart.id
@@ -87,7 +91,11 @@ function controlScenarioCart(
     )
     room.publishEvents(result.events)
     if (!result.accepted) {
-        run.step.lastFailure = result.error ?? 'Тележка недоступна.'
+        run.step.lastFailure = scenarioEventReason(
+            'scenario.cartUnavailable',
+            result.events,
+            result.error
+        )
         return retryOutcome(run)
     }
     const attached = actor.cart
@@ -150,5 +158,8 @@ export function approachScenarioCart(
         }
     }
     stopScenarioPath(actor, run)
-    return { state: 'blocked', reason: 'К передней стороне тележки не пройти.' }
+    return {
+        state: 'blocked',
+        reason: scenarioReason('scenario.cartFrontUnreachable'),
+    }
 }

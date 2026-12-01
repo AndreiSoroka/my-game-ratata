@@ -7,6 +7,7 @@ import {
 } from './abilities'
 import { ABILITY_DEFINITIONS } from './abilities'
 import { ASH_RULES } from './ash'
+import { authoredPhrase, type AuthoredTextKey } from './authoredText'
 import type { CharacterSnapshot } from './index'
 import {
     PRAYER_SCHOOL_DEFINITIONS,
@@ -21,6 +22,19 @@ import {
     type PreviewContext,
 } from './prayerPreviewTargets'
 export type { PrayerPreviewOptions } from './prayerPreviewTargets'
+
+export type PrayerUnavailableKey = Extract<
+    AuthoredTextKey,
+    `prayer.preview.${string}`
+>
+
+export function prayerPreviewRefusal(key: PrayerUnavailableKey | null) {
+    if (key === null) {
+        return { unavailableReason: null }
+    }
+    const { text, textMessage } = authoredPhrase(key)
+    return { unavailableReason: text, unavailableReasonMessage: textMessage }
+}
 /** Estimate from the visible snapshots. The server validates the cast before spending. */
 export function previewPrayerFromSnapshots(
     player: CharacterSnapshot,
@@ -57,7 +71,7 @@ export function previewPrayerFromSnapshots(
             harmfulTargets: 0,
             includesSelf: false,
             includesAllies: false,
-            unavailableReason: 'Эта молитва не очищает могилы.',
+            ...prayerPreviewRefusal('prayer.preview.cannotCleanse'),
         }
     }
     const { intent, targets, harmed } = choosePrayerPreviewTargets(
@@ -83,10 +97,8 @@ export function previewPrayerFromSnapshots(
                     ? target.faction === player.faction
                     : target.relationship === 'friendly')
         ),
-        unavailableReason: previewUnavailableReason(
-            context,
-            intent.mode,
-            selectedTargetId
+        ...prayerPreviewRefusal(
+            previewUnavailableReason(context, intent.mode, selectedTargetId)
         ),
     }
 }
@@ -119,35 +131,35 @@ function previewUnavailableReason(
     context: PreviewContext,
     mode: PrayerMode,
     selectedId?: string
-): string | null {
+): PrayerUnavailableKey | null {
     return !isTriagePreview(context) &&
         selectedId !== undefined &&
         selectedId !== context.player.id &&
         mode === 'devotion'
-        ? 'Выбранная цель недоступна для этой молитвы.'
+        ? 'prayer.preview.targetUnavailable'
         : unavailableReason(context.player, mode, context.abilityId)
 }
 function unavailableReason(
     player: CharacterSnapshot,
     mode: PrayerMode,
     abilityId: PrayerActionId
-): string | null {
+): PrayerUnavailableKey | null {
     if (player.abilities?.known.includes(abilityId) !== true) {
-        return 'Молитва не изучена.'
+        return 'prayer.preview.notLearned'
     }
     if (
         !player.alive ||
         player.cooldowns.stunMsLeft > 0 ||
         player.abilities.casting !== null
     ) {
-        return 'Персонаж не может молиться сейчас.'
+        return 'prayer.preview.cannotPray'
     }
     if ((player.abilities.cooldowns[abilityId] ?? 0) > 0) {
-        return 'Молитва восстанавливается.'
+        return 'prayer.preview.cooldown'
     }
     return player.resourceChecks?.prayers[abilityId][mode] === 'ready'
         ? null
-        : 'Недостаточно маны.'
+        : 'prayer.preview.mana'
 }
 
 function previewParameters(context: PreviewContext, mode: PrayerMode) {

@@ -11,6 +11,7 @@ import type { GameCharacter } from './character'
 import { isTargetInAttackRange } from './combat'
 import { isUtilitySpell } from './magicAbilities'
 import type { GameRoom } from './room'
+import { scenarioEventReason, scenarioReason } from './scenarioFeedback'
 import { navigateScenario, type ScenarioOutcome } from './scenarioNavigation'
 import { retryOutcome } from './scenarioRetries'
 import type { ScenarioRuntime } from './scenarioState'
@@ -83,7 +84,10 @@ function performScenarioAttack(
     room.requestAttack(actor, now, target.id)
     return actor.lastAttackAt > before
         ? { state: 'progress' }
-        : { state: 'blocked', reason: 'Атака недоступна.' }
+        : {
+              state: 'blocked',
+              reason: scenarioReason('scenario.attackUnavailable'),
+          }
 }
 
 export function castScenario(
@@ -94,7 +98,10 @@ export function castScenario(
     now: number
 ): ScenarioOutcome {
     if (!knowsAbility(actor, step.abilityId)) {
-        return { state: 'blocked', reason: 'Способность ещё не изучена.' }
+        return {
+            state: 'blocked',
+            reason: scenarioReason('scenario.abilityUnknown'),
+        }
     }
     if (
         (step.target !== 'self' || step.abilityId === 'chains') &&
@@ -150,9 +157,10 @@ function performScenarioCast(
         room.publishEvents(events)
         return { state: 'done' }
     }
-    run.step.lastFailure =
-        events.find((event) => event.kind === 'notice')?.text ??
-        'Способность сейчас недоступна.'
+    run.step.lastFailure = scenarioEventReason(
+        'scenario.abilityUnavailable',
+        events
+    )
     return retryOutcome(run)
 }
 
@@ -186,9 +194,15 @@ function scenarioCastMessage(
 }
 
 function refusesCombat(): ScenarioOutcome {
-    return { state: 'blocked', reason: 'Этот персонаж не согласен сражаться.' }
+    return {
+        state: 'blocked',
+        reason: scenarioReason('scenario.fightConsentRequired'),
+    }
 }
 
 function noEnemy(): ScenarioOutcome {
-    return { state: 'blocked', reason: 'Выбранного противника не видно.' }
+    return {
+        state: 'blocked',
+        reason: scenarioReason('scenario.enemyNotVisible'),
+    }
 }

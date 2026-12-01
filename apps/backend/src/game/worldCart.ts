@@ -1,4 +1,7 @@
 import {
+    type AuthoredPhrase,
+    authoredPhrase,
+    type AuthoredTextKey,
     CART_HITCH_DISTANCE,
     cartAccessPoint,
     cartApproachPoint,
@@ -170,15 +173,15 @@ export function cartCargoRefusal(
     cart: WorldCart,
     navigation: NavigationService,
     now: number
-): string | undefined {
+): AuthoredPhrase | undefined {
     if (cart.carrierId !== undefined) {
-        return 'С тележкой можно работать, когда её отпустят.'
+        return authoredPhrase('cart.cargoMoving')
     }
     return canPerformSkillAction(actor, now) &&
         actor.locationId === cart.locationId &&
         canReachCartSide(actor, cart, navigation, 'rear')
         ? undefined
-        : 'Подойди к тележке сзади, чтобы осмотреть груз.'
+        : authoredPhrase('cart.cargoApproach')
 }
 
 export function handleCartControl(
@@ -189,26 +192,29 @@ export function handleCartControl(
     now: number,
     invalidate: (cartId: string) => void
 ): { accepted: boolean; error: string | null; events: GameEventPayload[] } {
-    const reject = (text: string) => ({
-        accepted: false,
-        error: text,
-        events: [
-            {
-                kind: 'notice' as const,
-                actorId: actor.id,
-                audienceIds: [actor.id],
-                text,
-            },
-        ],
-    })
+    const reject = (key: AuthoredTextKey) => {
+        const notice = authoredPhrase(key)
+        return {
+            accepted: false,
+            error: notice.text,
+            events: [
+                {
+                    kind: 'notice' as const,
+                    actorId: actor.id,
+                    audienceIds: [actor.id],
+                    ...notice,
+                },
+            ],
+        }
+    }
     const accepted = { accepted: true, error: null, events: [] }
     if (cart?.locationId !== actor.locationId) {
-        return reject('Этой тележки здесь нет.')
+        return reject('cart.missing')
     }
     const isCarrier = actor.cart === cart && cart.carrierId === actor.id
     if (action === 'detach') {
         if (!isCarrier) {
-            return reject('Ты не везёшь эту тележку.')
+            return reject('cart.notCarrier')
         }
         parkCart(actor)
         return accepted
@@ -220,13 +226,13 @@ export function handleCartControl(
         actor.creatureType !== 'humanoid' ||
         !canPerformSkillAction(actor, now)
     ) {
-        return reject('Сейчас взять тележку нельзя.')
+        return reject('cart.cannotUse')
     }
     if (actor.cart !== undefined || cart.carrierId !== undefined) {
-        return reject('Кто-то уже везёт тележку.')
+        return reject('cart.alreadyTaken')
     }
     if (!canReachCartSide(actor, cart, navigation, 'front')) {
-        return reject('Подойди к ручкам тележки спереди.')
+        return reject('cart.approachHandles')
     }
     cancelCharacterControl(actor)
     actor.clearPath()

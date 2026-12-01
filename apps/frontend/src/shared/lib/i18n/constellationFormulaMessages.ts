@@ -1,0 +1,122 @@
+export const constellationFormulaMessages = {
+    distanceCells: [
+        '{count} клетка | {count} клетки | {count} клеток',
+        '{count} tile | {count} tiles',
+    ],
+    fractionalCells: ['{count} клетки', '{count} tiles'],
+    distancePixels: ['{distance} px', '{distance} px'],
+    fireboltName: ['Огненной стрелы', 'Firebolt'],
+    greaterFireballName: ['Большого огненного шара', 'Greater Fireball'],
+    spellDamage: ['Урон {name}', '{name} damage'],
+    spellDamageMultiplier: ['Множитель урона {name}', '{name} damage multiplier'],
+    spellRange: ['Дальность {name}', '{name} range'],
+    blastRadius: ['Радиус взрыва, кл.', 'Blast radius, tiles'],
+    spellCost: ['Цена заклинания, MP', 'Spell cost, MP'],
+    spellWindup: ['Подготовка заклинания, мс', 'Spell windup, ms'],
+    spellCooldown: ['Кулдаун заклинания, мс', 'Spell cooldown, ms'],
+    spellDamageDefense: [
+        'Урон может быть поглощён Барьером. Отдельных бросков крита и уклонения нет.',
+        'Barrier can absorb the damage. This damage does not roll for critical hits or dodges separately.',
+    ],
+    runicEchoCharge: [
+        'Полезное попадание создаёт заряд «Рунического эха»: следующий Быстрый выстрел на 10% сильнее в течение 5 секунд.',
+        'A productive hit grants a Runic Echo charge. The next Quick Shot deals 10% more damage within 5 seconds.',
+    ],
+    manaFractionCost: ['Цена, % максимальной маны', 'Cost, % of maximum mana'],
+    castCost: ['Цена применения, MP', 'Cast cost, MP'],
+    magicAttackDefense: [
+        'Попадание по допустимой цели отдельно проверяет уклонение и крит; барьер может поглотить весь рассчитанный урон.',
+        'An eligible hit checks dodges and critical hits separately. Barrier can absorb all calculated damage.',
+    ],
+    roundNearestInteger: ['Округление до ближайшего целого.', 'Round to the nearest integer.'],
+    sparkDamage: ['Рассчитанный урон Искры', 'Calculated Spark damage'],
+    sparkBaseRoll: [
+        'Целочисленный бросок базового урона Искры.',
+        'Spark’s integer base damage roll.',
+    ],
+    criticalMultiplier: [
+        'Множитель критического урона; без крита равен 1.',
+        'Critical damage multiplier. It is 1 on a regular hit.',
+    ],
+    otherAttackModifiers: [
+        'Остальные действующие множители атаки.',
+        'Other applicable attack multipliers.',
+    ],
+    sparkRange: ['Дальность Искры, пиксели', 'Spark range, pixels'],
+    sparkBaseRange: [
+        'Исходная дальность Искры в мировых пикселях.',
+        'Spark’s base range in world pixels.',
+    ],
+    mapTileWidth: [
+        'Ширина клетки текущей карты в мировых пикселях.',
+        'Width of a tile on the current map in world pixels.',
+    ],
+    sparkGeometry: [
+        'Препятствия, направление и границы коридора по-прежнему проверяются сервером.',
+        'The server checks obstacles, direction, and the edges of the hit corridor.',
+    ],
+    sparkCost: ['Цена Искры, MP', 'Spark cost, MP'],
+    energyUnchanged: ['Цена энергии не меняется.', 'The upgrade changes only the mana cost.'],
+    barrierAbsorption: ['Поглощение одного попадания', 'Absorption per hit'],
+    incomingDamage: ['Входящий урон до Барьера.', 'Incoming damage before Barrier.'],
+    currentMana: ['Текущий запас маны.', 'Current mana.'],
+    barrierBaseCost: [
+        'Без звезды Барьер расходует 1 MP за единицу урона. Пока он активен, мана не восстанавливается.',
+        'Barrier spends 1 MP per point of damage without this star. Mana regeneration pauses while Barrier is active.',
+    ],
+    barrierDuration: ['Длительность Барьера, мс', 'Barrier duration, ms'],
+    barrierCanEndEarly: [
+        'Барьер заканчивается раньше, если мана исчерпана.',
+        'Barrier ends early if the caster runs out of mana.',
+    ],
+    calculatedBlastDamage: ['Рассчитанный урон взрыва', 'Calculated blast damage'],
+    fireBaseRoll: [
+        'Случайный базовый урон Огненной стрелы или Большого огненного шара.',
+        'Random base damage of Firebolt or Greater Fireball.',
+    ],
+    blastBonus: [
+        'Бонус применяется к урону взрыва. Отдельного броска на крит и уклонение нет.',
+        'The bonus applies to blast damage. The blast uses no separate critical hit or dodge roll.',
+    ],
+    chainsChannelCost: ['Расход маны за поддержание Оков', 'Mana spent channeling Chains'],
+    channelSeconds: ['Длительность поддержания в секундах.', 'Channel duration in seconds.'],
+    manaEconomyMultiplier: [
+        'Множитель стоимости от Контроля маны.',
+        'Cost multiplier from Mana Control.',
+    ],
+    chainsCostNote: [
+        'Цена запуска списывается отдельно. Во время канала мана не восстанавливается.',
+        'Pay the initial cost separately. Mana regeneration pauses during the channel.',
+    ],
+    maxDuration: ['Максимальная длительность, мс', 'Maximum duration, ms'],
+    chainsPartyMovement: [
+        'Шанс свободного движения живого участника отряда',
+        'Chance a living party member can move freely',
+    ],
+    chainsPartyNote: [
+        'Исключение касается ваших Оков. Маг стоит на месте, пока их поддерживает.',
+        'The exception applies to your Chains. The caster stands still for the duration.',
+    ],
+    blinkMaxRange: ['Максимальная длина скачка', 'Maximum Blink distance'],
+    tileWidth: ['Ширина клетки в мировых пикселях.', 'Tile width in world pixels.'],
+    dispelRadius: ['Радиус рассеивания', 'Dispel radius'],
+    portalCostBeforeRounding: ['Цена Портала до округления', 'Portal cost before rounding'],
+    casterMaxMana: ['Максимальный запас маны мага.', 'Maximum mana of the caster.'],
+    portalCostNote: [
+        'Цена округляется вверх и оплачивается при открытии портала.',
+        'The cost rounds up and is paid when the portal opens.',
+    ],
+    spellManaMultiplier: ['Множитель расхода маны заклинаний', 'Spell mana cost multiplier'],
+    spellManaMultiplierNote: [
+        'Действует высшая ступень. Разовые цены округляются вверх. Цена поглощения урона Барьером определяется отдельно.',
+        'The highest rank applies. One-time costs round up. Barrier absorption cost is calculated separately.',
+    ],
+    restManaMultiplier: [
+        'Множитель восстановления маны в покое',
+        'Mana recovery multiplier at rest',
+    ],
+    restManaMultiplierNote: [
+        'Действует высшая ступень при стоянии вне боя.',
+        'The highest rank applies while standing still outside combat.',
+    ],
+} as const

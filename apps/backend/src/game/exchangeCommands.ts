@@ -99,17 +99,21 @@ function parseDecline(
     record: Record<string, unknown>,
     exchangeId: string
 ): ExchangeClientMessage | undefined {
-    const reason = record['reason'],
-        revision = record['revision']
-    return validInteger(revision, 1) &&
+    const { reason, reasonCode, revision } = record
+    if (!validInteger(revision, 1)) {
+        return undefined
+    }
+    const command = { type: 'exchange_decline', exchangeId, revision } as const
+    if (
+        reason === undefined &&
+        (reasonCode === 'revise' || reasonCode === 'reconsider')
+    ) {
+        return { ...command, reasonCode }
+    }
+    return reasonCode === undefined &&
         typeof reason === 'string' &&
         reason.trim().length > 0
-        ? {
-              type: 'exchange_decline',
-              exchangeId,
-              revision,
-              reason: reason.trim().slice(0, 400),
-          }
+        ? { ...command, reason: reason.trim().slice(0, 400) }
         : undefined
 }
 

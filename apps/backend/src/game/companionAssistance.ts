@@ -1,4 +1,9 @@
-import { COMPANION_REQUEST_RANGE } from '@my-game-ratata/contracts'
+import {
+    authoredPhrase,
+    type AuthoredTextKey,
+    COMPANION_REQUEST_RANGE,
+    type LocalizedMessage,
+} from '@my-game-ratata/contracts'
 
 import { evaluateAssistancePolicy } from './assistancePolicy'
 import type { GameCharacter } from './character'
@@ -30,6 +35,41 @@ export function companionReachText(
 export interface AssistanceResult {
     accepted: boolean
     error: string | null
+    errorMessage?: LocalizedMessage
+}
+
+export function rejectAssistance(
+    key: Extract<AuthoredTextKey, `scenario.helper${string}`>,
+    params?: LocalizedMessage['params'],
+    fallback?: string
+): AssistanceResult {
+    const phrase = authoredPhrase(key, params)
+    return {
+        accepted: false,
+        error: fallback ?? phrase.text,
+        errorMessage: phrase.textMessage,
+    }
+}
+
+function nearbyAssistanceRefusal(
+    actor: GameCharacter,
+    context: AssistanceContext
+): AssistanceResult {
+    const tileWidth = context.tileWidthFor?.(actor)
+    if (
+        tileWidth === undefined ||
+        !Number.isFinite(tileWidth) ||
+        tileWidth <= 0
+    ) {
+        return rejectAssistance('scenario.helperNearby')
+    }
+    return rejectAssistance(
+        'scenario.helperReach',
+        {
+            cells: Number((COMPANION_REQUEST_RANGE / tileWidth).toFixed(2)),
+        },
+        `Для поручения нужен свободный живой помощник ${companionReachText(actor, context)}.`
+    )
 }
 
 export class CompanionAssistance {
@@ -44,36 +84,24 @@ export class CompanionAssistance {
         now: number
     ): AssistanceResult => {
         if (!assistanceAvailable(actor, npc, context, now)) {
-            return {
-                accepted: false,
-                error: `Для поручения нужен свободный живой помощник ${companionReachText(actor, context)}.`,
-            }
+            return nearbyAssistanceRefusal(actor, context)
         }
         if (
             actor.soul.kind !== 'spark' ||
             (actor.controllerKind === 'network_player' && !actor.connected)
         ) {
-            return {
-                accepted: false,
-                error: 'Сценарий может поручить только персонаж с действующей Искрой.',
-            }
+            return rejectAssistance('scenario.helperSpark')
         }
         if (
             npc.controllerKind === 'network_player' ||
             !acceptsAssistanceSource(npc, context) ||
             !npc.soul.canSpeak
         ) {
-            return {
-                accepted: false,
-                error: 'Этот персонаж сейчас не принимает поручений.',
-            }
+            return rejectAssistance('scenario.helperWillNotAccept')
         }
         const state = this.stateFor(npc)
         if (state.leaderId !== null && state.leaderId !== actor.id) {
-            return {
-                accepted: false,
-                error: 'Помощник уже дал согласие другому персонажу.',
-            }
+            return rejectAssistance('scenario.helperAlreadyAssigned')
         }
         if (
             !evaluateAssistancePolicy(state.profile.assistancePolicy, {
@@ -84,10 +112,7 @@ export class CompanionAssistance {
                     context.questCompleted(actor.id, questId),
             })
         ) {
-            return {
-                accepted: false,
-                error: assistanceRefusal(state.profile.assistancePolicy.kind),
-            }
+            return assistanceRefusal(state.profile.assistancePolicy.kind)
         }
         return { accepted: true, error: null }
     }
@@ -162,14 +187,14 @@ export class CompanionAssistance {
     }
 }
 
-function assistanceRefusal(kind: string): string {
+function assistanceRefusal(kind: string): AssistanceResult {
     if (kind === 'met') {
-        return 'Сначала познакомимся: поговори со мной.'
+        return rejectAssistance('scenario.helperIntroduce')
     }
     if (kind === 'quest_completed') {
-        return 'Сначала помоги Мире собрать сердца для колокола памяти.'
+        return rejectAssistance('scenario.helperQuest')
     }
-    return 'Я не согласен выполнять это поручение.'
+    return rejectAssistance('scenario.helperDeclined')
 }
 
 function assistanceAvailable(

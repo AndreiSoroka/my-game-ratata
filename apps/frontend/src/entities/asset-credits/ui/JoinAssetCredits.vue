@@ -18,7 +18,7 @@ import mysticWoodsLogo from './assets/mystic-woods.png'
             <img
                 class="pixel-logo"
                 :src="excaliburIcon"
-                alt="Excalibur.js"
+                :alt="tGame('game.join.excaliburCredit')"
                 width="47"
                 height="48"
             />
@@ -32,7 +32,7 @@ import mysticWoodsLogo from './assets/mystic-woods.png'
             <img
                 class="mystic-woods-logo"
                 :src="mysticWoodsLogo"
-                alt="Mystic Woods"
+                :alt="tGame('game.join.mysticWoodsCredit')"
                 width="492"
                 height="264"
             />
@@ -43,7 +43,7 @@ import mysticWoodsLogo from './assets/mystic-woods.png'
             rel="noopener noreferrer"
             referrerpolicy="no-referrer"
         >
-            <img :src="kenneyBadge" alt="Kenney" width="64" height="64" />
+            <img :src="kenneyBadge" :alt="tGame('game.join.kenneyCredit')" width="64" height="64" />
         </a>
         <a
             href="https://github.com/AndreiSoroka/my-game-ratata"
@@ -51,7 +51,7 @@ import mysticWoodsLogo from './assets/mystic-woods.png'
             rel="noopener noreferrer"
             referrerpolicy="no-referrer"
         >
-            <img :src="githubMark" alt="GitHub" width="49" height="48" />
+            <img :src="githubMark" :alt="tGame('game.join.githubCredit')" width="49" height="48" />
         </a>
     </nav>
 </template>

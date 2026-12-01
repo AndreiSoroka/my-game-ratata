@@ -1,7 +1,8 @@
-import type {
-    AdventureMaterial,
-    AdventureRecipeId,
-    GameEventPayload,
+import {
+    type AdventureMaterial,
+    type AdventureRecipeId,
+    authoredPhrase,
+    type GameEventPayload,
 } from '@my-game-ratata/contracts'
 
 import { adventureRecipes } from './adventureResourceData'
@@ -14,7 +15,7 @@ import {
     createItemInstance,
 } from './inventory'
 import { resetMartyrStreak } from './martyr'
-import { setAuthoredNotice } from './notices'
+import { setAuthoredNotice, setNotice } from './notices'
 import { canPerformSkillAction } from './skillProgression'
 import { parkCart } from './worldCart'
 
@@ -68,6 +69,9 @@ export function craftAdventureRecipe(
     parkCart(actor)
     resetMartyrStreak(actor)
     onCraft?.(actor, recipe.id, output.instanceId)
-    setAuthoredNotice(state, 'resource.crafted', { recipe: recipe.label })
+    const result = authoredPhrase('resource.crafted', undefined, {
+        recipe: recipe.labelMessage,
+    })
+    setNotice(state, result.text, result.textMessage)
     return [{ actorId: actor.id, itemId: recipe.itemId, kind: 'item_pickup' }]
 }

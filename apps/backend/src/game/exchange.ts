@@ -1,13 +1,14 @@
-import type {
-    ExchangeClientMessage,
-    ExchangeSnapshot,
-    ItemId,
+import {
+    type ExchangeClientMessage,
+    type ExchangeSnapshot,
+    type ItemId,
+    type LocalizedMessage,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
+import { closeExchange, rejectExchange } from './exchangeFeedback'
 import { declineExchange, proposeExchange } from './exchangeProposals'
 import {
-    closeExchange,
     emptyExchangeOffer,
     exchangeActorAvailable,
     exchangeAuthority,
@@ -27,9 +28,9 @@ import { availableGold, availableInventoryQuantity } from './rewardReservations'
 export interface ExchangeResult {
     accepted: boolean
     error: string | null
+    errorMessage?: LocalizedMessage
 }
 const ok = (): ExchangeResult => ({ accepted: true, error: null })
-const reject = (error: string): ExchangeResult => ({ accepted: false, error })
 
 /** Both people and models submit the same voluntary, revision-bound commands. */
 export class ExchangeService {
@@ -49,17 +50,17 @@ export class ExchangeService {
         }
         const session = this.sessions.get(message.exchangeId)
         if (!ownsSession(session, actor.id)) {
-            return reject('Этот обмен тебе не принадлежит.')
+            return rejectExchange('exchange.notOwned')
         }
         if (message.type === 'exchange_cancel') {
-            closeExchange(session, this.env, 'cancelled', 'Обмен закрыт.')
+            closeExchange(session, this.env, 'cancelled', 'exchange.closed')
             return ok()
         }
         if (isCompletedRetry(session, message)) {
             return ok()
         }
         if (!exchangeAuthority(actor, this.env, now)) {
-            return reject('Управление персонажем недоступно.')
+            return rejectExchange('exchange.controlUnavailable')
         }
         if (message.type === 'exchange_answer') {
             return this.answer(session, actor, message.accept, now)
@@ -77,7 +78,7 @@ export class ExchangeService {
             session.status !== 'active' ||
             message.revision !== session.revision
         ) {
-            return reject('Предложение изменилось. Проверь текущие условия.')
+            return rejectExchange('exchange.staleOffer')
         }
         return updateExchangeOffer(session, actor, message, this.env, now)
     }
@@ -117,6 +118,9 @@ export class ExchangeService {
                 ? {}
                 : { receiptId: session.receiptId }),
             ...(session.notice === undefined ? {} : { notice: session.notice }),
+            ...(session.noticeMessage === undefined
+                ? {}
+                : { noticeMessage: session.noticeMessage }),
         }
     }
 
@@ -148,7 +152,7 @@ export class ExchangeService {
                     session,
                     this.env,
                     'cancelled',
-                    'Собеседник больше недоступен.'
+                    'exchange.partnerUnavailable'
                 )
                 continue
             }
@@ -161,7 +165,7 @@ export class ExchangeService {
                     session,
                     this.env,
                     'cancelled',
-                    'Управление участником обмена изменилось.'
+                    'exchange.controlChanged'
                 )
                 continue
             }
@@ -190,7 +194,12 @@ export class ExchangeService {
 
     public stop(): void {
         for (const session of this.sessions.values()) {
-            closeExchange(session, this.env, 'cancelled', 'Мир остановлен.')
+            closeExchange(
+                session,
+                this.env,
+                'cancelled',
+                'exchange.worldStopped'
+            )
         }
     }
 
@@ -206,10 +215,10 @@ export class ExchangeService {
             !exchangeAuthority(actor, this.env, now) ||
             !exchangeReachable(actor, target, this.env, now)
         ) {
-            return reject('Для обмена подойди к доступному собеседнику.')
+            return rejectExchange('exchange.approachPartner')
         }
         if ([actor.id, target.id].some((id) => this.isBusy(id))) {
-            return reject('Один из участников уже занят обменом.')
+            return rejectExchange('exchange.participantBusy')
         }
         const session: ExchangeSession = {
             requests: new Map(),
@@ -244,14 +253,14 @@ export class ExchangeService {
             return ok()
         }
         if (session.status !== 'invited' || session.actorIds[1] !== actor.id) {
-            return reject('Приглашение больше недоступно.')
+            return rejectExchange('exchange.invitationUnavailable')
         }
         if (!accept) {
             closeExchange(
                 session,
                 this.env,
                 'cancelled',
-                'Приглашение отклонено.'
+                'exchange.invitationDeclined'
             )
             return ok()
         }

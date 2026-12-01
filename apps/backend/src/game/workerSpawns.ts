@@ -1,6 +1,7 @@
 import {
     CENTER_LOCATION_ID,
     type ItemId,
+    NPC_NAMES,
     type Vector2,
 } from '@my-game-ratata/contracts'
 
@@ -25,21 +26,21 @@ const jobs: Array<{
     {
         job: 'lumberjack',
         id: 'npc_lumberjack_1',
-        name: 'Лесник Данила',
+        name: NPC_NAMES.npc_lumberjack_1[0],
         tool: 'axe',
         tile: { x: 39, y: 66 },
     },
     {
         job: 'miner',
         id: 'npc_miner_1',
-        name: 'Каменщик Гордей',
+        name: NPC_NAMES.npc_miner_1[0],
         tool: 'pickaxe',
         tile: { x: 43, y: 66 },
     },
     {
         job: 'farmer',
         id: 'npc_farmer_1',
-        name: 'Фермер Агафья',
+        name: NPC_NAMES.npc_farmer_1[0],
         tile: { x: 35, y: 66 },
     },
 ]

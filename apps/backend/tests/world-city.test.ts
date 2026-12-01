@@ -1,4 +1,4 @@
-import type { ServerMessage } from '@my-game-ratata/contracts'
+import { npcDisplayName, type ServerMessage } from '@my-game-ratata/contracts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { loadNavigationService } from '../src/game/navigation'
@@ -8,6 +8,24 @@ import type { RoomSocket } from '../src/game/roomMessaging'
 afterEach(() => vi.unstubAllGlobals())
 
 describe('city and wilderness initial snapshots', () => {
+    it('uses localized labels for generated actors and leaves player names to their owners', () => {
+        expect(npcDisplayName('mob_skeleton_1_map-2-1', 'ru')).toBe('Скелет')
+        expect(npcDisplayName('mob_slime_1_map-2-1', 'en')).toBe('Slime')
+        expect(
+            npcDisplayName('mob_fat_zombie_1_dungeon-small-floor-2_1', 'en')
+        ).toBe('Fat Zombie')
+        expect(npcDisplayName('ash-skeleton-player_1-1', 'en')).toBe(
+            'Raised Skeleton'
+        )
+        expect(npcDisplayName('map-2-2:training:dummy-1', 'en')).toBe(
+            'Training Dummy'
+        )
+        expect(npcDisplayName('debug:training-dummy', 'ru')).toBe(
+            'Тренировочный манекен'
+        )
+        expect(npcDisplayName('player_1', 'en')).toBeUndefined()
+    })
+
     it('starts players in a peaceful city and keeps skeletons and slimes outside it', () => {
         vi.stubGlobal('Bun', { env: {} })
         const room = new GameRoom()

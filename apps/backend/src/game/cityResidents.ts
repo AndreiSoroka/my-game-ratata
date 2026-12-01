@@ -2,6 +2,7 @@ import {
     authoredRussian,
     type CharacterVisualId,
     type CreatureType,
+    NPC_NAMES,
 } from '@my-game-ratata/contracts'
 
 import type { TileCoordinate } from './navigation'
@@ -32,11 +33,10 @@ export const cityResidents: CityResident[] = [
             'service.guild',
             'service.herbalist',
         ],
-        nickname: 'Бродяга Прохор',
+        nickname: NPC_NAMES.npc_wanderer_1[0],
         tile: { x: 39, y: 48 },
         visualId: 'male_player_2',
-        greeting:
-            'Прохор. Дома нет, срочных дел тоже. Давай познакомимся — после разговора могу помочь с простой работой.',
+        greeting: authoredRussian('resident.wanderer1'),
         personality: 'Бродит по городским улицам.',
         idleRouteTiles: [
             { x: 39, y: 48 },
@@ -56,11 +56,10 @@ export const cityResidents: CityResident[] = [
             'service.shop',
             'service.library',
         ],
-        nickname: 'Бродяжка Дарья',
+        nickname: NPC_NAMES.npc_wanderer_2[0],
         tile: { x: 36, y: 53 },
         visualId: 'female_player',
-        greeting:
-            'Я Дарья. Пока скитаюсь по Новогороду. Помоги Мире собрать сердца для колокола памяти — тогда помогу и тебе.',
+        greeting: authoredRussian('resident.wanderer2'),
         personality: 'Бродит по городу без работы.',
         idleRouteTiles: [
             { x: 36, y: 53 },
@@ -73,11 +72,10 @@ export const cityResidents: CityResident[] = [
         creatureType: 'humanoid',
         id: 'npc_weaver_1',
         anchorId: 'service.workshop',
-        nickname: 'Мастерица Мила',
+        nickname: NPC_NAMES.npc_weaver_1[0],
         tile: { x: 21, y: 31 },
         visualId: 'female_player',
-        greeting:
-            'Мила. В мастерской всегда есть работа. Собери волокно и древесину — снаряжение само себя не сделает. За стены без припасов не выходи.',
+        greeting: authoredRussian('resident.weaver'),
         personality:
             'Практичная мастерица любит порядок и остаётся у своего станка.',
     },
@@ -85,11 +83,10 @@ export const cityResidents: CityResident[] = [
         creatureType: 'humanoid',
         id: 'npc_smith_1',
         anchorId: 'service.smithy',
-        nickname: 'Кузнец Игнат',
+        nickname: NPC_NAMES.npc_smith_1[0],
         tile: { x: 77, y: 50 },
         visualId: 'male_player_2',
-        greeting:
-            'Игнат. Словом стаю не остановишь. Сделай меч, возьми еды и найди товарищей. Даже ближние предместья не прощают беспечности.',
+        greeting: authoredRussian('resident.smith'),
         personality:
             'Немногословный кузнец ценит подготовку и не бросает горн ради приключений.',
     },
@@ -97,7 +94,7 @@ export const cityResidents: CityResident[] = [
         creatureType: 'humanoid',
         id: 'npc_herbalist_1',
         anchorId: 'service.herbalist',
-        nickname: 'Травница Злата',
+        nickname: NPC_NAMES.npc_herbalist_1[0],
         tile: { x: 56, y: 60 },
         visualId: 'female_mage',
         greeting: authoredRussian('resident.herbalist'),
@@ -108,11 +105,10 @@ export const cityResidents: CityResident[] = [
         creatureType: 'humanoid',
         id: 'npc_baker_1',
         anchorId: 'service.baker',
-        nickname: 'Пекарь Елисей',
+        nickname: NPC_NAMES.npc_baker_1[0],
         tile: { x: 26, y: 18 },
         visualId: 'male_player_2',
-        greeting:
-            'Елисей. После ночной дороги хорошо вернуться в тёплый дом. Запасы можно купить в городской лавке Саввы, когда торговля открыта.',
+        greeting: authoredRussian('resident.baker'),
         personality:
             'Приветливый пекарь любит домашний покой и слушает истории путешественников.',
     },
@@ -120,11 +116,10 @@ export const cityResidents: CityResident[] = [
         creatureType: 'humanoid',
         id: 'npc_cartographer_1',
         anchorId: 'service.cartographer',
-        nickname: 'Картограф Нестор',
+        nickname: NPC_NAMES.npc_cartographer_1[0],
         tile: { x: 77, y: 29 },
         visualId: 'male_mage',
-        greeting:
-            'Нестор. Каждая дорога от Новогорода уводит в более опасные земли. В углах моего атласа ещё возвращались не все. Держитесь вместе.',
+        greeting: authoredRussian('resident.cartographer'),
         personality:
             'Осторожный картограф изучает рассказы вернувшихся и не выдаёт догадки за открытия.',
     },
@@ -132,11 +127,10 @@ export const cityResidents: CityResident[] = [
         creatureType: 'humanoid',
         id: 'npc_tailor_1',
         anchorId: 'service.weaver',
-        nickname: 'Ткач Тихон',
+        nickname: NPC_NAMES.npc_tailor_1[0],
         tile: { x: 66, y: 18 },
         visualId: 'male_player_2',
-        greeting:
-            'Тихон. Проходи, только не наступи на ткань. Если ищешь спутника, загляни в «Три дороги»: там останавливаются Бран и Лея.',
+        greeting: authoredRussian('resident.tailor'),
         personality:
             'Спокойный ткач рад гостям, но не считает себя бойцом и не покидает дом.',
     },

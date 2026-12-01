@@ -3,6 +3,7 @@ import type {
     ExchangeOfferSnapshot,
     ExchangeSnapshot,
     ItemId,
+    LocalizedMessage,
     Vector2,
 } from '@my-game-ratata/contracts'
 
@@ -54,10 +55,11 @@ export interface ExchangeSettlement {
     readonly at: number
 }
 export interface ExchangeOffer {
-    refusal?: { id: string; reason: string }
+    refusal?: NonNullable<ExchangeOfferSnapshot['refusal']>
     revision: number
     lastRequestId?: string
     requestError?: string
+    requestErrorMessage?: LocalizedMessage
     items: ExchangeItemQuantity[]
     gold: number
     accepted: boolean
@@ -84,6 +86,7 @@ export interface ExchangeSession {
     settledAt?: number
     settledOffers?: [ExchangeOfferSnapshot, ExchangeOfferSnapshot]
     notice?: string
+    noticeMessage?: LocalizedMessage
 }
 
 export function emptyExchangeOffer(): ExchangeOffer {
@@ -192,6 +195,9 @@ export function snapshotExchangeOffer(
         ...(offer.requestError === undefined
             ? {}
             : { requestError: offer.requestError }),
+        ...(offer.requestErrorMessage === undefined
+            ? {}
+            : { requestErrorMessage: offer.requestErrorMessage }),
         gold: offer.gold,
         accepted: offer.accepted,
         items: offer.items.flatMap((selected) => {
@@ -268,20 +274,6 @@ export function reviseExchange(session: ExchangeSession): void {
         offer.accepted = false
         delete offer.refusal
     })
-}
-
-export function closeExchange(
-    session: ExchangeSession,
-    env: ExchangeEnvironment,
-    status: 'completed' | 'cancelled',
-    notice: string
-): void {
-    if (session.status === 'completed' || session.status === 'cancelled') {
-        return
-    }
-    session.status = status
-    session.notice = notice
-    resumeExchangeActors(session, env)
 }
 
 export function recentlyTransferredItem(

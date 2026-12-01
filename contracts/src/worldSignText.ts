@@ -3,11 +3,12 @@ import {
     CENTER_LOCATION_ID,
     getWorldLocationDefinition,
     WORLD_LOCATION_DEFINITIONS,
-    WORLD_LOCATION_ENGLISH_NAMES,
     type WorldDirection,
     type WorldLocationDefinition,
+    worldLocationEnglishName,
     worldLocationNeighbor,
 } from './world.ts'
+import { worldMapLabels } from './worldMapLabels.ts'
 
 type Pair = readonly [russian: string, english: string]
 interface Content {
@@ -109,14 +110,16 @@ const landmarks = {
     },
 } satisfies Record<string, Content>
 
-const landmarkNameKeys = new Map(
-    Object.entries(landmarks).map(([id, { name }]) => [
-        name[0],
-        `authored.sign.${id}.name`,
-    ])
-)
+const landmarkNameKeys = new Map<string, string>([
+    ...Object.entries(landmarks).map(
+        ([id, { name }]) => [name[0], `authored.sign.${id}.name`] as const
+    ),
+    ...Object.entries(worldMapLabels).flatMap(([id, [name]]) =>
+        id.endsWith('.name') ? [[name, `authored.map.${id}`] as const] : []
+    ),
+])
 
-/** Building entrances and signs use the same authored name for each landmark. */
+/** Resolve the pre-key format used by older Tiled files. */
 export function worldLandmarkNameMessage(
     name: string
 ): LocalizedMessage | undefined {
@@ -177,10 +180,6 @@ const directions: Record<
     },
 }
 
-function locationEnglish(id: string): string {
-    return WORLD_LOCATION_ENGLISH_NAMES[id] ?? id
-}
-
 function routeToCity(location: WorldLocationDefinition): Pair {
     if (location.id === CENTER_LOCATION_ID) {
         return [
@@ -230,17 +229,22 @@ function directionText(
     return gate
         ? [
               `За воротами — ${neighbor.name}.`,
-              `Beyond the gate: ${locationEnglish(neighbor.id)}.`,
+              `Beyond the gate: ${worldLocationEnglishName(neighbor.id)}.`,
           ]
         : [
               `На ${label.where} — ${neighbor.name}.`,
-              `To the ${direction}: ${locationEnglish(neighbor.id)}.`,
+              `To the ${direction}: ${worldLocationEnglishName(neighbor.id)}.`,
           ]
 }
 
 const directionNames = Object.keys(directions) as WorldDirection[]
 const signsByLocation = new Map<string, Map<string, string>>()
-const signs: Record<string, Pair> = {}
+const signs: Record<string, Pair> = Object.fromEntries(
+    Object.entries(worldMapLabels).map(([id, pair]) => [
+        `authored.map.${id}`,
+        pair,
+    ])
+)
 
 function add(location: string, key: string, content: Content): void {
     const id = `authored.sign.${key}`
@@ -253,7 +257,7 @@ function add(location: string, key: string, content: Content): void {
 
 for (const location of WORLD_LOCATION_DEFINITIONS) {
     add(location.id, location.id, {
-        name: [location.name, locationEnglish(location.id)],
+        name: [location.name, worldLocationEnglishName(location.id)],
         text: routeToCity(location),
     })
     for (const direction of directionNames) {
@@ -274,6 +278,13 @@ for (const [id, text] of Object.entries(legacyText)) {
 }
 
 export const worldSignMessages: Readonly<Record<string, Pair>> = signs
+
+export function worldMapMessage(key: unknown): LocalizedMessage | undefined {
+    return typeof key === 'string' &&
+        Object.prototype.hasOwnProperty.call(worldSignMessages, key)
+        ? { key }
+        : undefined
+}
 
 /** Bind older readables as well as newly generated map metadata to their authored entries. */
 export function worldSignPresentation(

@@ -38,20 +38,16 @@ export function createRoomMessageHandler(
     return (ws: RoomSocket, raw: unknown): void => {
         const text = readSocketMessage(raw)
         if (text === undefined) {
-            sendError(
-                ws,
-                'invalid_message',
-                'Message must be text or binary JSON'
-            )
+            sendError(ws, 'invalid_message')
             return
         }
         const current = context()
-        const { message, error, invalidStopCorrectionId } = parseClientMessage(
+        const { message, invalidStopCorrectionId } = parseClientMessage(
             text,
             current.room.hasLocation
         )
         if (message === undefined) {
-            sendError(ws, 'invalid_message', error ?? 'Invalid message')
+            sendError(ws, 'invalid_message')
             return
         }
         const now = current.room.gameplayNow()
@@ -85,7 +81,7 @@ function dispatchRoomClientMessage(
     }
     const player = context.characters.get(context.connections.get(ws) ?? '')
     if (player === undefined) {
-        sendError(ws, 'not_joined', 'Join the room before sending input')
+        sendError(ws, 'not_joined')
         return
     }
     if (handleSnapshotControl(ws, player, message, now)) {

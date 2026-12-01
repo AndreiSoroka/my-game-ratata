@@ -12,7 +12,7 @@ import {
     ExchangeWindow as ExchangeWindowView,
 } from '@/entities/exchanges'
 import { useExchangeDraftStore } from '@/entities/exchanges'
-import { tGame } from '@/shared/lib/i18n'
+import { characterName, tGame } from '@/shared/lib/i18n'
 
 import PrivateConversation from './PrivateConversation.vue'
 import SocialWindow from './SocialWindow.vue'
@@ -25,6 +25,10 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ close: []; command: [message: ClientMessage] }>()
 const draft = useExchangeDraftStore(props, (message) => emit('command', message))
+const displayExchange = computed(() => ({
+    ...props.exchange,
+    partnerName: characterName(props.exchange.partnerId, props.exchange.partnerName),
+}))
 const draftPresentation = computed<ExchangeDraftPresentation>(() => ({
     items: props.player.inventory.map((item) => ({
         item,
@@ -51,12 +55,12 @@ function restart(): void {
 
 <template>
     <SocialWindow
-        :title="tGame('game.trade.exchangeWith', { name: exchange.partnerName })"
+        :title="tGame('game.trade.exchangeWith', { name: displayExchange.partnerName })"
         layout="exchange"
         @close="emit('close')"
     >
         <ExchangeWindowView
-            :exchange="exchange"
+            :exchange="displayExchange"
             :draft="draftPresentation"
             :partner-available="conversation?.available ?? true"
             @change-item="draft.change"

@@ -21,7 +21,7 @@ import {
     type HotbarProps,
     objectTargetUnavailable,
 } from './hotbarActions'
-import { type HotbarBinding, prayerDescription } from './hotbarBindings'
+import { type HotbarBinding, prayerDescription, prayerPreviewUnavailable } from './hotbarBindings'
 import { createGestures } from './hotbarGestures'
 import { isTriagePrayer, usesPrayerTriage } from './hotbarPrayer'
 import { actionTooltip, bindingLabel } from './hotbarPresentation'
@@ -62,7 +62,7 @@ export function useHotbarActions(props: HotbarProps, emit: HotbarEmit) {
             props,
             count.value,
             binding?.kind === 'ability' && isPrayerAction(binding.id)
-                ? (previewFor(binding.id).unavailableReason ?? undefined)
+                ? prayerPreviewUnavailable(previewFor(binding.id))
                 : undefined,
             cooldown(binding)
         )

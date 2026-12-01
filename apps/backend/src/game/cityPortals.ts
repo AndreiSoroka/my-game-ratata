@@ -57,6 +57,9 @@ export class CityPortals {
             position: { ...actor.position },
             destinationLocationId: city.description.id,
             destinationName: city.description.name,
+            ...(city.description.nameMessage === undefined
+                ? {}
+                : { destinationNameMessage: city.description.nameMessage }),
             expiresAt,
         }
         const arrival: PortalEndpointSnapshot = {
@@ -65,6 +68,9 @@ export class CityPortals {
             position: { ...position },
             destinationLocationId: source.description.id,
             destinationName: source.description.name,
+            ...(source.description.nameMessage === undefined
+                ? {}
+                : { destinationNameMessage: source.description.nameMessage }),
             expiresAt,
         }
         const passage = { source: origin, destination: arrival }

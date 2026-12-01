@@ -3,7 +3,7 @@ import './exchangeWindow.css'
 
 import { computed, nextTick, useTemplateRef, watch } from 'vue'
 
-import { tGame } from '@/shared/lib/i18n'
+import { tGame, tLocalized } from '@/shared/lib/i18n'
 import { darkPanelButtonColors, UiButton } from '@/shared/ui/common'
 import { FantasyBorder } from '@/shared/ui/external'
 
@@ -34,7 +34,10 @@ const terminal = computed(
 const terminalText = computed(() =>
     props.exchange.status === 'completed'
         ? tGame('game.trade.exchangeCompleted')
-        : (props.exchange.notice ?? tGame('game.trade.exchangeCancelled'))
+        : tLocalized(
+              props.exchange.noticeMessage,
+              props.exchange.notice ?? tGame('game.trade.exchangeCancelled')
+          )
 )
 const participants = computed(() => [
     { side: 'own', name: tGame('game.trade.you'), accepted: props.exchange.own.accepted },

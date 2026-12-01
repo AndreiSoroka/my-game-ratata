@@ -380,6 +380,7 @@ describe('frozen harvest seed drops', () => {
             position: ripe.position,
             crop: ripe.crop,
             name: ripe.name,
+            number: ripe.number,
             phase: 'ripe',
             readyAt: 0,
         })

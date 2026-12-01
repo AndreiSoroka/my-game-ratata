@@ -1,3 +1,5 @@
+import { GENERATED_NPC_NAMES } from '../contracts/src/npcNames.ts'
+
 /** Fixed authored addition: never consumes the forest/city RNG sequence. */
 export function addTrainingGround(ctx, locationId, ground) {
     const { at, terrain, plants, structures, objects, solid, roads, reserved } =
@@ -54,7 +56,7 @@ export function addTrainingGround(ctx, locationId, ground) {
         },
         {
             id: 40001,
-            name: 'Тренировочный манекен',
+            name: GENERATED_NPC_NAMES.trainingDummy[0],
             type: 'training_dummy',
             point: true,
             x: 67 * 16 + 8,

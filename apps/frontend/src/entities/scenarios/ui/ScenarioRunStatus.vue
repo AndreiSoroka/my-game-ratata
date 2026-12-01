@@ -3,7 +3,7 @@ import './scenarioPresentation.css'
 
 import type { ScenarioRunSnapshot } from '@my-game-ratata/contracts'
 
-import { tGame } from '@/shared/lib/i18n'
+import { tGame, tLocalized } from '@/shared/lib/i18n'
 import { UiButton } from '@/shared/ui/common'
 
 defineProps<{
@@ -86,7 +86,7 @@ const interruptions = {
             {{ interruptions[run.interruption] }}
         </p>
         <p v-if="run.reason" :class="{ 'automation-error': run.status === 'paused' }">
-            {{ run.reason }}
+            {{ tLocalized(run.reasonMessage, run.reason) }}
         </p>
         <p v-if="run.remainingFailureMs > 0" class="automation-muted">
             {{ tGame('game.automation.waitingForResult') }}
@@ -110,7 +110,9 @@ const interruptions = {
                 <span v-if="result.failures">
                     {{ tGame('game.automation.failures') }} {{ result.failures }}</span
                 >
-                <span v-if="result.reason" class="automation-muted"> · {{ result.reason }}</span>
+                <span v-if="result.reason" class="automation-muted">
+                    · {{ tLocalized(result.reasonMessage, result.reason) }}
+                </span>
             </li>
         </ol>
     </section>

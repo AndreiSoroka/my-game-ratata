@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import { tGame } from '@/shared/lib/i18n'
 import { UiFrame } from '@/shared/ui/common'
 
 import type { ConstellationChanceFormula } from '../model/constellationChanceTypes'
@@ -9,7 +10,11 @@ const props = defineProps<{ details?: ConstellationChanceFormula[]; legacy: stri
 const formulas = computed(() =>
     props.details?.length
         ? props.details
-        : props.legacy.map((expression) => ({ label: 'Формула', expression, variables: [] }))
+        : props.legacy.map((expression) => ({
+              label: tGame('game.constellationDebug.formula'),
+              expression,
+              variables: [],
+          }))
 )
 </script>
 <template>
@@ -17,7 +22,7 @@ const formulas = computed(() =>
         v-if="formulas.length"
         class="chance-formulas"
         data-testid="debug-effect-chance-formulas"
-        aria-label="Формулы шанса"
+        :aria-label="tGame('game.constellationDebug.chanceFormulas')"
     >
         <li
             v-for="(formula, index) in formulas"
@@ -38,7 +43,9 @@ const formulas = computed(() =>
                     <dd>{{ variable.description }}</dd>
                 </div>
             </dl>
-            <p v-else class="formula-constant">В выражении нет переменных.</p>
+            <p v-else class="formula-constant">
+                {{ tGame('game.constellationDebug.noVariables') }}
+            </p>
         </li>
     </ul>
 </template>

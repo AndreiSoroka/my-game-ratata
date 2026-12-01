@@ -9,7 +9,7 @@ import {
     type WorldGraveSnapshot,
 } from '@my-game-ratata/contracts'
 
-import { tGame } from '@/shared/lib/i18n'
+import { characterName, tGame, tLocalized } from '@/shared/lib/i18n'
 
 export type HotbarBinding =
     | { kind: 'attack' }
@@ -32,7 +32,8 @@ export function prayerDescription(
     player: CharacterSnapshot,
     grave?: WorldGraveSnapshot
 ): string {
-    if (preview.unavailableReason) return preview.unavailableReason
+    const refusal = prayerPreviewUnavailable(preview)
+    if (refusal) return refusal
     const intent = preview.intent
     const cost = prayerPrice(preview)
     const channel = prayerChannelDescription(preview, player, grave)
@@ -53,6 +54,12 @@ export function prayerDescription(
     ]
         .filter(Boolean)
         .join(' · ')
+}
+
+export function prayerPreviewUnavailable(preview: PrayerPreview): string | undefined {
+    return (
+        tLocalized(preview.unavailableReasonMessage, preview.unavailableReason ?? '') || undefined
+    )
 }
 
 function prayerChannelDescription(
@@ -98,8 +105,8 @@ function prayerGift(
     characters: CharacterSnapshot[],
     player: CharacterSnapshot
 ): string {
-    const name =
-        characters.find((actor) => actor.id === intent?.targetId)?.nickname ?? player.nickname
+    const target = characters.find((actor) => actor.id === intent?.targetId) ?? player
+    const name = characterName(target.id, target.nickname)
     const verbs = {
         revive: tGame('game.world.resurrect'),
         harm: tGame('game.world.punishingWave'),

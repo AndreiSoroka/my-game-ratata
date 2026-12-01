@@ -145,6 +145,11 @@ export const itemMessages = withAuthoredRussian(
 )
 
 type DescribedItemId = Exclude<ItemId, 'food' | 'old_sword' | 'simple_sword'>
+const herbDescriptions = {
+    common_herb: 'Обычная трава. Складывается до 9 штук в ячейке.',
+    magical_herb: 'Трава с магическими свойствами. Складывается до 9 штук в ячейке.',
+    unknown_herb: 'Злата может научить тебя различать травы.',
+} as const
 export const itemDescriptions = withAuthoredRussian(
     {
         lich_heart: 'A heart sealed in ash. The bond lasts as long as it remains in its own chest.',
@@ -179,7 +184,10 @@ export const itemDescriptions = withAuthoredRussian(
         lantern: 'Equip in the light slot. A lantern lights a wider area than a torch.',
         zombie_heart: 'Take the heart from the body within a minute to keep the Fat Zombie down.',
     } satisfies Record<DescribedItemId, string>,
-    (id) => ITEM_DEFINITIONS[id].description ?? ''
+    (id) =>
+        id === 'common_herb' || id === 'magical_herb' || id === 'unknown_herb'
+            ? herbDescriptions[id]
+            : (ITEM_DEFINITIONS[id].description ?? '')
 )
 
 export const deityMessages = {

@@ -1,6 +1,9 @@
-import type {
-    GuildQuestDefinition,
-    QuestRewardMode,
+import {
+    type AuthoredPhrase,
+    authoredPhrase,
+    type GuildQuestDefinition,
+    type LocalizedMessage,
+    type QuestRewardMode,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
@@ -12,7 +15,11 @@ import {
     reserveWorkerReward,
 } from './guildRewards'
 import { createGuildParticipants, type GuildJob } from './guildRules'
-import { acceptWorkerJob, type WorkerGuildGateway } from './guildWorkerRequests'
+import {
+    acceptWorkerJob,
+    type GuildNotice,
+    type WorkerGuildGateway,
+} from './guildWorkerRequests'
 
 export interface GuildAcceptance {
     key: string
@@ -31,14 +38,26 @@ export interface GuildAcceptance {
     reporter?: GameCharacter | undefined
 }
 
+export interface GuildAcceptanceResult {
+    instanceId?: string
+    notice: string
+    noticeMessage?: LocalizedMessage
+}
+
+export function acceptanceNotice(notice: GuildNotice): GuildAcceptanceResult {
+    return typeof notice === 'string'
+        ? { notice }
+        : { notice: notice.text, noticeMessage: notice.textMessage }
+}
+
 function reserve(
     input: GuildAcceptance
-): GuildRewardPromise | string | undefined {
+): GuildRewardPromise | AuthoredPhrase | undefined {
     if (input.definition.workRequest === undefined) {
         return undefined
     }
     if (input.rewards === undefined) {
-        return 'Городской фонд обращения недоступен.'
+        return authoredPhrase('guild.notice.fundUnavailable')
     }
     return reserveWorkerReward(
         input.rewards.funding,
@@ -74,11 +93,11 @@ function createJob(
 }
 
 /** Reserve every promised asset before claiming the world incident. */
-export function acceptGuildJob(input: GuildAcceptance): GuildJob | string {
+export function acceptGuildJob(input: GuildAcceptance): GuildJob | GuildNotice {
     const { id, definition, characters, rewards, workers, key, members, now } =
         input
     const reward = reserve(input)
-    if (typeof reward === 'string') {
+    if (reward !== undefined && 'textMessage' in reward) {
         return reward
     }
     const error = acceptWorkerJob(
@@ -98,7 +117,7 @@ export function acceptGuildJob(input: GuildAcceptance): GuildJob | string {
         if (definition.workRequest !== undefined) {
             workers?.abandon(definition.id, key, now)
         }
-        return 'Этот договор уже принят.'
+        return authoredPhrase('guild.notice.alreadyAccepted')
     }
     return input.reporter === undefined
         ? createJob(input, reward)
@@ -109,7 +128,7 @@ function acceptAndReport(
     input: GuildAcceptance,
     reward: GuildRewardPromise | undefined,
     reporter: GameCharacter
-): GuildJob | string {
+): GuildJob | GuildNotice {
     const { workers, definition, key, now, slots, id, rewards } = input
     const error = workers?.report(definition.id, key, reporter, now)
     if (error === null) {
@@ -118,5 +137,5 @@ function acceptAndReport(
     workers?.abandon(definition.id, key, now)
     rewards?.funding.reservations.release(id)
     slots.release(id)
-    return error ?? 'Обращение недоступно.'
+    return error ?? authoredPhrase('guild.notice.requestUnavailable')
 }

@@ -1,7 +1,8 @@
 import {
     type GameLocale,
     type LocalizedMessage,
-    NPC_ENGLISH_NAMES,
+    localizedTextPair,
+    npcNameMessage,
     type QuestObjective,
     type Vector2,
 } from '@my-game-ratata/contracts'
@@ -16,23 +17,18 @@ export function npcQuestObjectiveMessage(
     issuer: GameCharacter
 ): LocalizedMessage | null {
     if (objective.kind === 'visit') {
+        const label = (locale: GameLocale) =>
+            place(
+                objective.locationId,
+                objective.position,
+                environment,
+                issuer,
+                locale
+            )
         return {
             key: 'authored.npc.quest.visitObjective',
-            params: {
-                placeRu: place(
-                    objective.locationId,
-                    objective.position,
-                    environment,
-                    issuer,
-                    'ru'
-                ),
-                placeEn: place(
-                    objective.locationId,
-                    objective.position,
-                    environment,
-                    issuer,
-                    'en'
-                ),
+            messageParams: {
+                place: localizedTextPair(label('ru'), label('en')),
             },
         }
     }
@@ -40,6 +36,7 @@ export function npcQuestObjectiveMessage(
         return null
     }
     const target = environment.getCharacter(objective.targetId)
+    const targetName = target?.nickname ?? objective.targetId
     const location = (locale: GameLocale) =>
         target === undefined
             ? ''
@@ -47,19 +44,15 @@ export function npcQuestObjectiveMessage(
     return {
         key: 'authored.npc.quest.inspectObjective',
         params: {
-            targetRu: target?.nickname ?? objective.targetId,
-            targetEn:
-                NPC_ENGLISH_NAMES[objective.targetId] ??
-                target?.nickname ??
-                objective.targetId,
-            locationRu: location('ru'),
-            locationEn: location('en'),
             question:
                 objective.question === undefined
                     ? ''
                     : `. ${objective.question}`,
-            issuerRu: issuer.nickname,
-            issuerEn: NPC_ENGLISH_NAMES[issuer.id] ?? issuer.nickname,
+        },
+        messageParams: {
+            target: npcNameMessage(objective.targetId, targetName),
+            location: localizedTextPair(location('ru'), location('en')),
+            issuer: npcNameMessage(issuer.id, issuer.nickname),
         },
     }
 }

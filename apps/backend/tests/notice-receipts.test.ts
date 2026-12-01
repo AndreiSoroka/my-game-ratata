@@ -5,6 +5,9 @@ import { AdventureService } from '../src/game/adventure'
 import { GameCharacter } from '../src/game/character'
 import { NavigationService } from '../src/game/navigation'
 import { PartyService } from '../src/game/parties'
+import { sendSnapshot, sendWorldInit } from '../src/game/roomMessaging'
+import { initialMessage, streamFixture } from './snapshotStreamFixture'
+import { receivedSnapshot } from './snapshotTestHelpers'
 
 function actor(id: string) {
     return new GameCharacter({
@@ -49,6 +52,16 @@ describe('action notice receipts', () => {
         )
         const first = service.snapshot(player.id, player.locationId, player)
         expect(first.notice).toContain('жажду')
+        const wire = streamFixture()
+        sendWorldInit(
+            wire.socket,
+            initialMessage({ ...wire.snapshot(), adventure: first })
+        )
+        expect(receivedSnapshot(wire.frames).adventure).toMatchObject({
+            notice: null,
+            noticeId: first.noticeId,
+            noticeMessage: { key: 'authored.world.drinkFull' },
+        })
         for (let index = 0; index < 20; index += 1) {
             expect(
                 service.snapshot(player.id, player.locationId, player).noticeId
@@ -93,6 +106,22 @@ describe('action notice receipts', () => {
         const next = parties.snapshot(player.id)
         expect(next.notice).toBe(first.notice)
         expect(next.noticeId).toBeGreaterThan(first.noticeId ?? -1)
+        const wire = streamFixture()
+        sendWorldInit(
+            wire.socket,
+            initialMessage({ ...wire.snapshot(), party: first })
+        )
+        sendSnapshot(
+            wire.socket,
+            () => ({ ...wire.snapshot(2), party: next }),
+            { playerId: 'hero' }
+        )
+        expect(wire.last().type).toBe('snapshot_delta')
+        expect(receivedSnapshot(wire.frames).party).toMatchObject({
+            notice: null,
+            noticeId: next.noticeId,
+            noticeMessage: { key: 'authored.party.findNearby' },
+        })
         expect(parties.snapshot(other.id)).toMatchObject({
             notice: null,
             noticeId: 0,

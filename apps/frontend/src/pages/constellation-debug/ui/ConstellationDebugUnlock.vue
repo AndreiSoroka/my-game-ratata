@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { type HeroClass } from '@my-game-ratata/contracts'
+import { artisanBranchForStar, type HeroClass } from '@my-game-ratata/contracts'
 import { computed } from 'vue'
 
+import { masteryName, tGame } from '@/shared/lib/i18n'
 import { UiFrame } from '@/shared/ui/common'
 
 import { describeConstellationUnlock } from '../model/constellationDebugUnlock'
@@ -17,13 +18,14 @@ const requirements = computed(() =>
     constellationRequirementProgress(props.nodeId, props.activeIds, props.heroClass)
 )
 const levelSatisfied = computed(() => requirements.value?.every((entry) => entry.satisfied))
+const branch = computed(() => artisanBranchForStar(props.nodeId))
 </script>
 <template>
     <div class="debug-unlock-wrap">
         <section
             class="debug-minimum game-frame-host"
             data-testid="debug-star-minimum"
-            aria-label="Требования к уровню"
+            :aria-label="tGame('game.constellationDebug.levelRequirements')"
         >
             <UiFrame variant="inset" />
             <template v-if="requirements">
@@ -38,9 +40,19 @@ const levelSatisfied = computed(() => requirements.value?.every((entry) => entry
                         :data-required-path="requirement.id"
                         :data-level-satisfied="requirement.satisfied"
                     >
-                        {{ requirement.name }}: требуется
-                        <strong>{{ requirement.required }}</strong> · сейчас
-                        <strong>{{ requirement.current }}</strong>
+                        {{
+                            tGame('game.constellationDebug.levelRequirement', {
+                                name: branch
+                                    ? tGame(
+                                          branch === 'wood'
+                                              ? 'game.constellationDebug.woodArtisan'
+                                              : 'game.constellationDebug.stoneArtisan'
+                                      )
+                                    : masteryName(requirement.id),
+                                required: requirement.required,
+                                current: requirement.current,
+                            })
+                        }}
                     </li>
                 </ul>
                 <p
@@ -51,29 +63,31 @@ const levelSatisfied = computed(() => requirements.value?.every((entry) => entry
                 >
                     {{
                         levelSatisfied
-                            ? 'Требование к уровню выполнено.'
-                            : 'Недостаточно уровня: звезда пока не может открыться.'
+                            ? tGame('game.constellationDebug.levelRequirementMet')
+                            : tGame('game.constellationDebug.levelRequirementUnmet')
                     }}
                 </p>
             </template>
-            <p v-else>Требования к звезде неизвестны.</p>
+            <p v-else>{{ tGame('game.constellationDebug.unknownRequirements') }}</p>
         </section>
         <details
             class="debug-unlock game-frame-host"
             data-testid="debug-unlock-conditions"
-            aria-label="Условия открытия"
+            :aria-label="tGame('game.constellationDebug.unlockConditions')"
         >
-            <summary><UiFrame variant="panel" />Условия открытия</summary>
+            <summary>
+                <UiFrame variant="panel" />{{ tGame('game.constellationDebug.unlockConditions') }}
+            </summary>
             <ul v-if="details.conditions.length">
                 <li v-for="condition in details.conditions" :key="condition">{{ condition }}</li>
             </ul>
-            <p v-else>Особых условий нет.</p>
+            <p v-else>{{ tGame('game.constellationDebug.noSpecialConditions') }}</p>
             <section
                 v-if="details.chanceBoosts.length"
                 data-testid="debug-chance-actions"
-                aria-label="Повышают шанс открытия"
+                :aria-label="tGame('game.constellationDebug.unlockBoosts')"
             >
-                <h3>Повышают шанс открытия</h3>
+                <h3>{{ tGame('game.constellationDebug.unlockBoosts') }}</h3>
                 <ul>
                     <li v-for="hint in details.chanceBoosts" :key="hint">{{ hint }}</li>
                 </ul>

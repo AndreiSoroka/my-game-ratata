@@ -1,4 +1,5 @@
 import type {
+    LocalizedMessage,
     SnapshotServerMessage,
     WorldInitServerMessage,
     WorldSnapshot,
@@ -14,8 +15,19 @@ export function prepareSnapshot(
     snapshot: WorldSnapshot,
     stepMs: number
 ): NormalizedSnapshot {
-    const json = JSON.stringify({ ...snapshot, stepMs: validStepMs(stepMs) })
+    const json = JSON.stringify({
+        ...snapshot,
+        stepMs: validStepMs(stepMs),
+        adventure: projectNotice(snapshot.adventure),
+        party: projectNotice(snapshot.party),
+    })
     return { snapshot: JSON.parse(json) as WorldSnapshot, json }
+}
+
+function projectNotice<
+    T extends { notice: string | null; noticeMessage?: LocalizedMessage },
+>(view: T | undefined): T | undefined {
+    return view?.noticeMessage === undefined ? view : { ...view, notice: null }
 }
 
 export function validStepMs(stepMs: number): number {

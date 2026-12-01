@@ -6,7 +6,7 @@ import type {
 
 import { createAdventureState, type PlayerAdventure } from './adventureState'
 import { planAssetSettlement } from './assetSettlement'
-import { setNotice } from './notices'
+import { setAuthoredNotice } from './notices'
 import {
     type FundedQuestSettlement,
     planQuestReward,
@@ -105,10 +105,7 @@ export function createQuestGoldAwarder(
             if (share.gold > 0 || share.characterId === request.submitterId) {
                 state.lastQuestRewardReceiptId = request.receiptId
             }
-            setNotice(
-                state,
-                `Награда за задание: ${String(share.gold)} золотых.`
-            )
+            setAuthoredNotice(state, 'quest.rewardPaid', { gold: share.gold })
         }
         receipts.set(request.receiptId, {
             mode: request.mode,

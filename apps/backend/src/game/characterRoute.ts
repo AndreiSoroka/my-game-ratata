@@ -1,8 +1,9 @@
-import type {
-    CharacterControlSnapshot,
-    CharacterRoutePoint,
-    CharacterRouteSnapshot,
-    Vector2,
+import {
+    authoredPhrase,
+    type CharacterControlSnapshot,
+    type CharacterRoutePoint,
+    type CharacterRouteSnapshot,
+    type Vector2,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
@@ -224,7 +225,9 @@ function advanceRoutePoint(
                 kind: 'notice',
                 actorId: actor.id,
                 audienceIds: [actor.id],
-                text: `Маршрут отменён: к точке ${String(point.number)} нет прохода`,
+                ...authoredPhrase('route.cancelledBlocked', {
+                    point: point.number,
+                }),
             },
         ])
         return false

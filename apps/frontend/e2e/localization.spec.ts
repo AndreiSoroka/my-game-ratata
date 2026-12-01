@@ -6,8 +6,93 @@ import type {
 } from '@my-game-ratata/contracts'
 import { expect, type Page, test } from '@playwright/test'
 
+import { findForestBranch } from './forest-work-helpers'
+import { approachGiftPartner } from './social-helpers'
+
 const russian = 'Где находится городской рынок?'
 const english = 'Where is the city gate?'
+
+for (const locale of ['ru', 'en'] as const) {
+    test(`localizes the hotbar and a real brushwood harvest in ${locale}`, async ({ page }) => {
+        test.setTimeout(60_000)
+        await openLocalizedGame(page, locale, `Harvest ${locale}`)
+        await page.locator('canvas[data-game-canvas]').focus()
+        await page.keyboard.press('Shift+Digit4')
+        const picker = page.getByRole('dialog', {
+            name: locale === 'ru' ? 'Назначить слот 4' : 'Assign slot 4',
+        })
+        await expect(
+            picker.getByRole('button', { name: locale === 'ru' ? /Удар ножом/ : /Knife strike/ })
+        ).toBeVisible()
+        await page.keyboard.press('Escape')
+
+        const branch = await findForestBranch(page, undefined)
+        const arrival = await page.evaluate(
+            (position) =>
+                window.__ratataTest!.navigate(position, { tolerance: 12, timeoutMs: 35_000 }),
+            branch.position
+        )
+        expect(arrival.status, arrival.reason).toBe('arrived')
+        await page.evaluate((nodeId) => {
+            window.__ratataTest!.send({ type: 'gather', nodeId })
+        }, branch.id)
+        await expect(page.locator('.game-notice')).toHaveText(
+            locale === 'ru' ? 'Хворост +1.' : 'Brushwood +1.'
+        )
+        await expect
+            .poll(() =>
+                page.evaluate(() =>
+                    window
+                        .__ratataTest!.getState()
+                        .player!.inventory.some(({ itemId }) => itemId === 'brushwood')
+                )
+            )
+            .toBe(true)
+    })
+}
+
+test('shows party acceptance receipts in each player’s own language', async ({
+    browser,
+    baseURL,
+}) => {
+    test.setTimeout(60_000)
+    const englishContext = await browser.newContext({
+        baseURL,
+        viewport: { width: 1280, height: 800 },
+    })
+    const russianContext = await browser.newContext({
+        baseURL,
+        viewport: { width: 390, height: 844 },
+    })
+    try {
+        const leader = await englishContext.newPage()
+        const guest = await russianContext.newPage()
+        await openLocalizedGame(leader, 'en', 'Locale Leader')
+        await openLocalizedGame(guest, 'ru', 'Locale Guest')
+        await approachGiftPartner(leader, guest, false)
+        const guestId = await guest.evaluate(() => window.__ratataTest!.getState().localPlayerId!)
+        await leader.evaluate(
+            (targetId) => window.__ratataTest!.send({ type: 'party_invite', targetId }),
+            guestId
+        )
+        await guest.getByRole('button', { name: 'Принять приглашение', exact: true }).click()
+        await Promise.all([
+            expect(leader.locator('.game-notice')).toHaveText('Locale Guest joined the party.'),
+            expect(guest.locator('.game-notice')).toHaveText(
+                'Ты вступил в группу по собственной воле.'
+            ),
+        ])
+        await expect(leader.locator('.game-notice')).toHaveCount(0, { timeout: 7_000 })
+    } finally {
+        await Promise.all([englishContext.close(), russianContext.close()])
+    }
+})
+
+async function openLocalizedGame(page: Page, locale: GameLocale, nickname: string): Promise<void> {
+    await page.goto('/?test=1')
+    if (locale === 'en') await page.getByLabel('Язык интерфейса').selectOption('en')
+    await join(page, nickname)
+}
 
 test('shows an English arrival notice after crossing a regional boundary', async ({ page }) => {
     test.setTimeout(55_000)

@@ -1,7 +1,9 @@
-import type {
-    ChestClientMessage,
-    ChestContainerSnapshot,
-    GameEventPayload,
+import {
+    type AuthoredPhrase,
+    authoredPhrase,
+    type ChestClientMessage,
+    type ChestContainerSnapshot,
+    type GameEventPayload,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
@@ -9,10 +11,10 @@ import { cancelCharacterControl } from './characterControl'
 import {
     chestCapacity,
     chestHasLoot,
+    chestNotice,
     chestOpened,
-    chestOpenRefusal,
+    chestOpenRefusalPhrase,
     chestPickup,
-    chestRefusalNotice,
     type WorldChest,
 } from './chestInteraction'
 import { stashChestItem } from './chestStash'
@@ -25,6 +27,7 @@ import { resetMartyrStreak } from './martyr'
 import { cancelMovementMode } from './movementActions'
 import type { NavigationService } from './navigation'
 import { cartCargoRefusal, parkCart } from './worldCart'
+import { snapshotContainerLabel } from './worldChest'
 import { withWorldSound } from './worldSound'
 
 /** Views are private; the item instances remain in the shared world chest. */
@@ -67,7 +70,7 @@ export class ChestContainers {
         const refusal = this.refusal(actor, chest, now)
         if (refusal !== undefined || chest === undefined) {
             this.close(actor.id)
-            return chestRefusalNotice(actor.id, refusal ?? 'Сундук недоступен.')
+            return chestNotice(actor.id, refusal)
         }
         const returning = this.corpseReturns.beforeInteraction(
             chest.id,
@@ -90,7 +93,7 @@ export class ChestContainers {
             return wasOpen ? [] : [chestOpened(actor, chest)]
         }
         if (this.viewers.get(actor.id) !== chest.id) {
-            return chestRefusalNotice(actor.id, 'Сначала открой этот сундук.')
+            return chestNotice(actor.id, 'container.openFirst')
         }
         if (message.type === 'put_chest_item') {
             return this.stash(
@@ -117,7 +120,7 @@ export class ChestContainers {
             chestId === undefined ? undefined : this.chests.get(chestId)
         const refusal = this.refusal(actor, chest, now)
         if (refusal !== undefined || chest === undefined) {
-            return chestRefusalNotice(actor.id, refusal ?? 'Сундук недоступен.')
+            return chestNotice(actor.id, refusal)
         }
         return stashChestItem(actor, chest, instanceId, quantity)
     }
@@ -148,6 +151,7 @@ export class ChestContainers {
                 observeHerbItem(snapshotItem(item), knowsHerbalism(actor))
             ),
             ...(capacity === undefined ? {} : { capacity }),
+            ...snapshotContainerLabel(chest),
             ...(chest.kind !== undefined
                 ? {
                       kind: chest.kind,
@@ -188,13 +192,13 @@ export class ChestContainers {
         actor: GameCharacter,
         chest: WorldChest | undefined,
         now: number
-    ): string | undefined {
+    ): AuthoredPhrase | undefined {
         if (chest?.kind === 'cart') {
             return cartCargoRefusal(actor, chest, this.navigation, now)
         }
         return chest === undefined
-            ? 'Такой сундук недоступен в этой локации.'
-            : chestOpenRefusal(
+            ? authoredPhrase('container.chestNotInLocation')
+            : chestOpenRefusalPhrase(
                   actor,
                   chest.position,
                   this.navigation,
@@ -210,7 +214,7 @@ export class ChestContainers {
         instanceId: string
     ): GameEventPayload[] {
         if (!chest.contents.some((item) => item.instanceId === instanceId)) {
-            return chestRefusalNotice(actor.id, 'Этот предмет уже забрали.')
+            return chestNotice(actor.id, 'container.itemAlreadyTaken')
         }
         const item = transferInventoryItem(
             chest.contents,
@@ -218,7 +222,7 @@ export class ChestContainers {
             instanceId
         )
         if (item === undefined) {
-            return chestRefusalNotice(actor.id, 'В сумке нет свободного места.')
+            return chestNotice(actor.id, 'container.noBagSpace')
         }
         this.corpseReturns.itemTaken(chest, item.instanceId)
         return [chestPickup(actor, chest, item)]
@@ -269,9 +273,9 @@ export class ChestContainers {
         parkCart(actor)
         resetMartyrStreak(actor)
         chest.gold = 0
-        return chestRefusalNotice(
+        return chestNotice(
             actor.id,
-            `Подобрано ${String(amount)} золотых.`
+            authoredPhrase('container.goldTaken', { gold: amount })
         )
     }
 
@@ -294,11 +298,11 @@ export class ChestContainers {
         }
         if (chest.contents.length > 0) {
             events.push(
-                ...chestRefusalNotice(
+                ...chestNotice(
                     actor.id,
                     chest.kind === 'cart'
-                        ? 'В сумке нет места для остальных предметов. Они остались в тележке.'
-                        : 'В сумке нет места для остальных предметов. Они остались в сундуке.'
+                        ? 'container.overflowCart'
+                        : 'container.overflowChest'
                 )
             )
         }

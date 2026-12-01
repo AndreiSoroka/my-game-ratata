@@ -17,6 +17,7 @@ export function updateRuntimeDebug(
                   | 'renderedCharacters'
                   | 'renderedCartPosition'
                   | 'lastDrawnOwnerPose'
+                  | 'displayedTargetName'
               >
           }
         | undefined,
@@ -44,6 +45,7 @@ export function updateRuntimeDebug(
                   renderedCharacters: () => view?.sceneActors.renderedCharacters() ?? [],
                   renderedCartPosition: (id: string) => view?.sceneActors.renderedCartPosition(id),
                   lastDrawnOwnerPose: () => view?.sceneActors.lastDrawnOwnerPose(),
+                  displayedTargetName: () => view?.sceneActors.displayedTargetName(),
               }
             : {}),
         worldToPage: (point) => {

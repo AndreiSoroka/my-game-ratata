@@ -1,10 +1,17 @@
-import type { ExchangeClientMessage } from '@my-game-ratata/contracts'
+import {
+    authoredPhrase,
+    type ExchangeClientMessage,
+} from '@my-game-ratata/contracts'
 
 import { planAssetSettlement } from './assetSettlement'
 import type { GameCharacter } from './character'
 import type { ExchangeResult } from './exchange'
 import {
     closeExchange,
+    rejectExchange,
+    setExchangeNotice,
+} from './exchangeFeedback'
+import {
     type ExchangeEnvironment,
     exchangeReachable,
     type ExchangeSession,
@@ -29,10 +36,7 @@ export function updateExchangeOffer(
     const index = session.actorIds[0] === actor.id ? 0 : 1
     if (message.type === 'exchange_offer') {
         if (!validExchangeOffer(actor, env, message.items, message.gold)) {
-            return {
-                accepted: false,
-                error: 'Вещи или свободное золото больше недоступны.',
-            }
+            return rejectExchange('exchange.assetsUnavailable')
         }
         const previous = session.offers[index]
         const normalized = (items: typeof message.items) =>
@@ -56,6 +60,7 @@ export function updateExchangeOffer(
         }
         reviseExchange(session)
         delete session.notice
+        delete session.noticeMessage
         session.expiresAt = now + 600_000
         return { accepted: true, error: null }
     }
@@ -78,7 +83,7 @@ function settleExchange(
         b === undefined ||
         !exchangeReachable(a, b, env, now)
     ) {
-        return { accepted: false, error: 'Собеседник больше недоступен.' }
+        return rejectExchange('exchange.partnerUnavailable')
     }
     const [left, right] = session.offers
     if (
@@ -86,7 +91,7 @@ function settleExchange(
         left.gold + right.gold === 0
     ) {
         reviseExchange(session)
-        return { accepted: false, error: 'Добавь в обмен вещь или золото.' }
+        return rejectExchange('exchange.empty')
     }
     const plan = planAssetSettlement({
         items: [
@@ -112,15 +117,12 @@ function settleExchange(
     ] as const
     if (plan?.commit() !== true) {
         reviseExchange(session)
-        return {
-            accepted: false,
-            error: 'Обмен не помещается в сумки или ресурсы изменились.',
-        }
+        return rejectExchange('exchange.cannotSettle')
     }
     session.settledOffers = [settledOffers[0], settledOffers[1]]
     session.receiptId = `${session.id}:${String(session.revision)}`
     session.settledAt = now
-    closeExchange(session, env, 'completed', 'Обмен завершён.')
+    closeExchange(session, env, 'completed', 'exchange.completed')
     env.onSettled?.({
         receiptId: session.receiptId,
         participants: [
@@ -159,7 +161,6 @@ export function refreshExchangeOffers(
     }
     if (changed) {
         reviseExchange(session)
-        session.notice =
-            'Состав или доступность предложения изменились. Подтверди заново.'
+        setExchangeNotice(session, authoredPhrase('exchange.assetsChanged'))
     }
 }

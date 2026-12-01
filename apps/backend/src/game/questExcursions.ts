@@ -138,11 +138,13 @@ function questLandmark(
     if (building === undefined) {
         return location
     }
-    const sign = worldSignPresentation(locationId, building.name)
+    const message =
+        building.nameMessage ??
+        worldSignPresentation(locationId, building.name)?.nameMessage
     const translated =
-        locale === 'en' && sign !== undefined
-            ? worldSignMessages[sign.nameMessage.key]?.[1]
-            : undefined
+        message === undefined
+            ? undefined
+            : worldSignMessages[message.key]?.[locale === 'en' ? 1 : 0]
     return `${translated ?? building.name}, ${location}`
 }
 

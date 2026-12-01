@@ -11,7 +11,7 @@ import { garbleText } from './chat'
 import { type CombatObserver, observeCombatEvent } from './combatObservation'
 import { CONVERSATION_REACH } from './conversationSessions'
 import type { PartyService } from './parties'
-import { type RoomSocket, send } from './roomMessaging'
+import { type RoomSocket, sendObservedEvent } from './roomMessaging'
 import { isKaplyaAlly } from './slimeMealMemory'
 import { canHearNearbySpeech, canHearSpeech } from './socialSpeech'
 import {
@@ -173,7 +173,7 @@ function deliverObservedEvent(
                 translationRecipients.push(recipient)
             }
         }
-        send(socket, { type: 'event', serverTime: view.now, event: visible })
+        sendObservedEvent(socket, visible, view.now)
     }
     enqueueTranslation(event, speech, speechTranslations, translationRecipients)
 }

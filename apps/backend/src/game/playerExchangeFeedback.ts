@@ -1,4 +1,8 @@
-import type { ExchangeClientMessage } from '@my-game-ratata/contracts'
+import {
+    type AuthoredPhrase,
+    authoredPhrase,
+    type ExchangeClientMessage,
+} from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import type { ExchangeService } from './exchange'
@@ -9,7 +13,7 @@ export function handleExchange(
     actor: GameCharacter,
     message: ExchangeClientMessage,
     now: number
-): string | undefined {
+): AuthoredPhrase | undefined {
     const result = service.handle(actor, message, now)
     if (result.accepted) {
         return undefined
@@ -29,5 +33,7 @@ export function handleExchange(
             return undefined
         }
     }
-    return result.error ?? 'Обмен недоступен.'
+    return result.error === null || result.errorMessage === undefined
+        ? authoredPhrase('exchange.unavailable')
+        : { text: result.error, textMessage: result.errorMessage }
 }

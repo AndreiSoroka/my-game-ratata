@@ -1,4 +1,5 @@
 import type { ItemId, Vector2 } from './index'
+import type { LocalizedMessage } from './locales'
 
 export const SCENARIO_MAX_SCENARIOS = 16
 export const SCENARIO_MAX_STEPS = 64
@@ -144,6 +145,7 @@ export interface ScenarioStepResult {
     stepId: string
     status: 'pending' | 'running' | 'succeeded' | 'failed' | 'skipped'
     reason: string | null
+    reasonMessage?: LocalizedMessage
     failures: number
 }
 export interface ScenarioRunSnapshot {
@@ -161,6 +163,7 @@ export interface ScenarioRunSnapshot {
     nextPassAt: number | null
     remainingFailureMs: number
     reason: string | null
+    reasonMessage?: LocalizedMessage
     interruption: 'conversation' | 'death' | null
     results: ScenarioStepResult[]
 }
@@ -169,6 +172,7 @@ export interface ScenarioHelperSnapshot {
     name: string
     eligible: boolean
     reason: string | null
+    reasonMessage?: LocalizedMessage
     canFollow: boolean
     run: ScenarioRunSnapshot | null
 }

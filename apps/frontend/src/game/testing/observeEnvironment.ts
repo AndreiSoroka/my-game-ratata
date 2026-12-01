@@ -9,7 +9,7 @@ import {
 } from '@my-game-ratata/contracts'
 
 import { graveName } from '@/entities/graves'
-import { itemName, tGame } from '@/shared/lib/i18n'
+import { farmPlotName, itemName, portalName, tGame, tLocalized } from '@/shared/lib/i18n'
 
 import { herbItemForNode } from '../assets/herbAppearance'
 import { gravePrayerPreview } from '../ui/graveInteractions'
@@ -76,7 +76,7 @@ export function environmentTargets(snapshot: WorldSnapshot): TargetDescription[]
             .map((portal): TargetDescription => ({
                 id: portal.id,
                 kind: 'portal',
-                name: `Портал — ${portal.destinationName}`,
+                name: portalName(portal),
                 position: portal.position,
                 interactionRange:
                     (snapshot.location?.map.tileWidth ?? 16) * PORTAL_INTERACTION_TILES,
@@ -103,7 +103,7 @@ export function environmentTargets(snapshot: WorldSnapshot): TargetDescription[]
             .map((object): TargetDescription => ({
                 id: object.id,
                 kind: 'world',
-                name: object.name,
+                name: tLocalized(object.nameMessage, object.name),
                 position: object.position,
                 bounds: object.bounds,
                 interactionAreas: object.interactionAreas,
@@ -119,7 +119,7 @@ export function environmentTargets(snapshot: WorldSnapshot): TargetDescription[]
             .map((node): TargetDescription => ({
                 id: node.id,
                 kind: 'resource',
-                name: node.kind === 'herbs' ? itemName(herbItemForNode(node)) : node.kind,
+                name: itemName(node.kind === 'herbs' ? herbItemForNode(node) : node.kind),
                 position: node.position,
                 ...(node.bounds === undefined ? {} : { bounds: node.bounds }),
                 interactionRange: 48,
@@ -136,7 +136,7 @@ export function environmentTargets(snapshot: WorldSnapshot): TargetDescription[]
         ...(snapshot.adventure?.farmPlots ?? []).map((plot): TargetDescription => ({
             id: plot.id,
             kind: 'farm',
-            name: plot.name,
+            name: farmPlotName(plot),
             position: plot.position,
             interactionRange: FARM_INTERACTION_RANGE,
             details: { crop: plot.crop, phase: plot.phase, readyAt: plot.readyAt },

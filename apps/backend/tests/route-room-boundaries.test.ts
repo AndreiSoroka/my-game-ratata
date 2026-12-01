@@ -71,9 +71,10 @@ describe('route commands through authenticated room connections', () => {
             expect(notices).toHaveLength(1)
             expect(notices[0]).toMatchObject({
                 event: {
-                    text: 'Не удалось поставить точку: рядом нет прохода.',
+                    textMessage: { key: 'authored.route.noApproach' },
                 },
             })
+            expect(notices[0]).not.toHaveProperty('event.text')
             expect(guest.sent).toEqual([])
             const target = navigation.tileToWorld({ x: 5, y: 1 })
             owner.send({ type: 'move_to', target })
@@ -122,7 +123,7 @@ describe('route commands through authenticated room connections', () => {
             expect(sent).toContainEqual({
                 type: 'error',
                 code: 'not_joined',
-                message: 'Join the room before sending input',
+                textMessage: { key: 'authored.error.notJoined' },
             })
             expect(snapshotControl(guest.actor)).toEqual(guestControl)
             room.handleClose(owner.socket)

@@ -7,6 +7,10 @@ export const npcStatusText = {
         'Обращение уже принято или у группы есть действующее обращение.',
         'Someone has already accepted this request, or your party has an active request.',
     ],
+    'authored.worker.request.alreadyClaimed': [
+        'Обращение уже принято.',
+        'This request has already been accepted.',
+    ],
     'authored.worker.request.notCheckable': [
         'Сейчас нельзя начать проверку этого обращения.',
         'The verification trip cannot start right now.',

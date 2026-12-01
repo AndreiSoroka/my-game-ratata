@@ -1,11 +1,13 @@
-import type { ExchangeClientMessage } from '@my-game-ratata/contracts'
+import {
+    authoredPhrase,
+    type ExchangeClientMessage,
+} from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import type { ExchangeResult } from './exchange'
+import { rejectExchange } from './exchangeFeedback'
 import type { ExchangeEnvironment, ExchangeSession } from './exchangeState'
 import { updateExchangeOffer } from './exchangeTransactions'
-
-const reject = (error: string): ExchangeResult => ({ accepted: false, error })
 
 export function declineExchange(
     session: ExchangeSession,
@@ -13,20 +15,28 @@ export function declineExchange(
     message: Extract<ExchangeClientMessage, { type: 'exchange_decline' }>
 ): ExchangeResult {
     if (session.status !== 'active' || session.revision !== message.revision) {
-        return reject('Предложение изменилось. Проверь текущие условия.')
+        return rejectExchange('exchange.staleOffer')
     }
     const index = session.actorIds[0] === actor.id ? 0 : 1
+    const phrase =
+        message.reasonCode === undefined
+            ? { text: message.reason }
+            : authoredPhrase(`exchange.${message.reasonCode}`)
     session.offers[index].accepted = false
     session.offers[index].refusal = {
         id: JSON.stringify([
             session.id,
             index,
             session.revision,
-            message.reason,
+            message.reasonCode ?? message.reason,
         ]),
-        reason: message.reason,
+        reason: phrase.text,
+        ...('textMessage' in phrase
+            ? { reasonMessage: phrase.textMessage }
+            : {}),
     }
-    session.notice = `${actor.nickname}: ${message.reason}`
+    session.notice = `${actor.nickname}: ${phrase.text}`
+    delete session.noticeMessage
     return { accepted: true, error: null }
 }
 
@@ -50,19 +60,22 @@ export function proposeExchange(
     if (previous !== undefined) {
         return previous.fingerprint === fingerprint
             ? previous.result
-            : reject('ID предложения уже использован с другими условиями.')
+            : rejectExchange('exchange.requestReused')
     }
     const result =
         session.status === 'active' && message.revision === offer.revision
             ? updateExchangeOffer(session, actor, message, env, now)
-            : reject(
-                  'Твоё предложение изменилось. Проверь его и отправь заново.'
-              )
+            : rejectExchange('exchange.staleOwnOffer')
     session.offers[index].lastRequestId = requestId
     if (result.error !== null) {
         session.offers[index].requestError = result.error
     } else {
         delete session.offers[index].requestError
+    }
+    if (result.errorMessage === undefined) {
+        delete session.offers[index].requestErrorMessage
+    } else {
+        session.offers[index].requestErrorMessage = result.errorMessage
     }
     session.requests.set(key, { fingerprint, result })
     while (session.requests.size > 64) {

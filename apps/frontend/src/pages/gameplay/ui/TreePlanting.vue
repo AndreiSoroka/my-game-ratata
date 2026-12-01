@@ -11,7 +11,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import type { RatataGame } from '@/game/runtime/ratataGame'
 import { isOwnedUiTarget, worldKeyboardOwned } from '@/game/ui/keyboardOwnership'
-import { tGame } from '@/shared/lib/i18n'
+import { type GameMessageKey, tGame, tLocalized } from '@/shared/lib/i18n'
 
 import { useEscapeOwner } from '../model/uiEscapeOwners'
 import PlantingHint from './PlantingHint.vue'
@@ -48,7 +48,7 @@ const position = ref(
 )
 const preview = ref<PlantTreePreview>()
 const submitted = ref(false)
-const reason = ref('')
+const reason = ref<GameMessageKey>()
 const anchor = ref({ x: 0, y: 0, width: 320, height: 480 })
 const locationId = props.location?.id
 const saplings = () =>
@@ -71,8 +71,8 @@ const energyCost = computed(() => props.player.resourceChecks?.plantEnergyCost ?
 const status = computed(() =>
     submitted.value
         ? tGame('game.world.approachingPlot')
-        : reason.value ||
-          preview.value?.reason ||
+        : (reason.value === undefined ? '' : tGame(reason.value)) ||
+          tLocalized(preview.value?.reasonMessage, preview.value?.reason ?? '') ||
           (preview.value
               ? tGame('game.world.clearPlot', { energy: String(energyCost.value) })
               : tGame('game.world.checkingPlot'))
@@ -81,7 +81,7 @@ function request(attempt = 0): void {
     clearTimeout(timer)
     expected = ''
     preview.value = undefined
-    reason.value = ''
+    reason.value = undefined
     props.game.planting.preview(position.value, false)
     const send = () => {
         if (disposed || submitted.value) return
@@ -95,7 +95,7 @@ function request(attempt = 0): void {
         timer = setTimeout(() => {
             if (preview.value || submitted.value || disposed) return
             if (attempt < 2) request(attempt + 1)
-            else reason.value = tGame('game.world.plotRequestTimedOut')
+            else reason.value = 'game.world.plotRequestTimedOut'
         }, 1100)
     }
     const delay = Math.max(0, 110 - (performance.now() - lastRequest))
@@ -126,11 +126,11 @@ function point(value: Vector2): void {
 function confirm(): void {
     if (submitted.value) return
     if (!available.value) {
-        reason.value = preview.value?.reason ?? tGame('game.world.waitingForPlotCheck')
+        reason.value = preview.value === undefined ? 'game.world.waitingForPlotCheck' : undefined
         return
     }
     if (saplings() === 0) {
-        reason.value = tGame('game.world.noSaplings')
+        reason.value = 'game.world.noSaplings'
         return
     }
     submitted.value = true

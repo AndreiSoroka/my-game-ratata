@@ -58,13 +58,10 @@ export function isEditableTarget(target: EventTarget | null): boolean {
     )
 }
 
-export function isNoticeForPlayer(
-    event: GameEventPayload,
-    playerId: string | undefined
-): event is GameEventPayload & { text: string } {
+export function isNoticeForPlayer(event: GameEventPayload, playerId: string | undefined): boolean {
     return (
         event.kind === 'notice' &&
-        event.text !== undefined &&
+        (event.text !== undefined || event.textMessage !== undefined) &&
         (event.actorId === undefined || event.actorId === playerId)
     )
 }

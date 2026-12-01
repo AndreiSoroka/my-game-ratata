@@ -2,6 +2,7 @@ import type {
     AgentDecision,
     Vector2,
     WorldObjectBounds,
+    WorldObjectSnapshot,
     WorldSnapshot,
 } from '@my-game-ratata/contracts'
 import {
@@ -14,6 +15,7 @@ import {
     HERB_ITEM_IDS,
     interactionApproachPoints,
     ITEM_DEFINITIONS,
+    worldSignMessages,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from '../game/character'
@@ -142,7 +144,7 @@ function worldTargets(
                   {
                       kind: 'world',
                       id: object.id,
-                      name: object.name,
+                      name: worldObjectObservationName(object),
                       position: point,
                       interactionRange:
                           door === undefined ? 48 : DOOR_INTERACTION_RANGE,
@@ -161,6 +163,14 @@ function worldTargets(
                   },
               ]
     })
+}
+
+function worldObjectObservationName(object: WorldObjectSnapshot): string {
+    return (
+        object.name ??
+        worldSignMessages[object.nameMessage?.key ?? '']?.[0] ??
+        object.id
+    )
 }
 
 function resourceTargets(

@@ -9,7 +9,6 @@ import {
 } from '@my-game-ratata/contracts'
 import { computed, nextTick, ref, watch } from 'vue'
 
-import { abilityUsage } from '@/entities/progression'
 import { hotbarGlyphs as glyphs, type QuickAction, QuickActionBar } from '@/entities/quick-actions'
 import { abilityName, tGame } from '@/shared/lib/i18n'
 import { HudFrame, UiButton, type UiButtonColors } from '@/shared/ui/common'
@@ -20,6 +19,7 @@ import { focusWorldInput } from '../../../game/ui/keyboardOwnership'
 import { dialogActionKeys } from '../model/dialogActionKeys'
 import { objectTargetUnavailable } from '../model/hotbarActions'
 import type { HotbarBinding as Binding } from '../model/hotbarBindings'
+import { abilityCostLabel } from '../model/hotbarPresentation'
 import { worldHudButtonAttrs } from '../model/uiKeyboard'
 import { useDialogEscape } from '../model/useDialogEscape'
 import { useGameOverlayHeight } from '../model/useGameOverlayHeight'
@@ -247,10 +247,7 @@ defineExpose({
                         @click="assign({ kind: 'ability', id: ability })"
                     >
                         {{ glyphs[ability] }} {{ abilityName(ability) }}
-                        <small
-                            >{{ abilityUsage(player, ability).mana }} MP ·
-                            {{ abilityUsage(player, ability).energy }} EN</small
-                        >
+                        <small>{{ abilityCostLabel(player, ability) }}</small>
                     </UiButton>
                     <UiButton
                         appearance="ghost"

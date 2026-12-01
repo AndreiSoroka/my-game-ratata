@@ -46,6 +46,7 @@ import { QuestFunding } from './questFunding'
 export interface MarketResult {
     accepted: boolean
     error: string | null
+    errorMessage?: import('@my-game-ratata/contracts').LocalizedMessage
 }
 
 /** Session-owned warehouses of real items; snapshots and quotes never mutate stock. */
@@ -233,7 +234,7 @@ export class CityEconomyService {
             (candidate) => candidate.itemId === message.itemId
         )
         if (city === undefined || row === undefined) {
-            return rejected('В этой локации нет городского рынка.')
+            return rejected('trade.noMarket')
         }
         const plan = prepareTrade(
             wallet,
@@ -257,11 +258,7 @@ export class CityEconomyService {
                 marketCapacity(message.side)
             )
         ) {
-            return rejected(
-                buying
-                    ? 'В рюкзаке нет места.'
-                    : 'В рюкзаке недостаточно этого товара.'
-            )
+            return rejected(buying ? 'trade.bagFull' : 'trade.itemMissing')
         }
         resetMartyrStreak(actor)
         wallet.gold += buying ? -plan.total : plan.total

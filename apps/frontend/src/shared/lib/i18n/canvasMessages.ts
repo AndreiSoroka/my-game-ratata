@@ -34,7 +34,9 @@ export const canvasMessages = {
     mana: ['Мана', 'Mana'],
     energy: ['Энергия', 'Energy'],
     missingMap: ['Сервер не передал данные карты.', 'The server did not send the map data.'],
-    failedMap: ['Map loading failed', 'Could not load the map'],
+    failedMap: ['Не удалось загрузить карту', 'Could not load the map'],
+    unavailableText: ['Текст недоступен', 'Text unavailable'],
+    commandFailed: ['Не удалось выполнить команду', 'Could not complete the command'],
     graphicsLost: [
         'Браузер потерял графический контекст WebGL.',
         'The browser lost its WebGL graphics context.',

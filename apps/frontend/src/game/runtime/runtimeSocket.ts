@@ -14,7 +14,7 @@ import { CONTRACT_PROTOCOL_VERSION } from '@my-game-ratata/contracts'
 import { watch, type WatchHandle } from 'vue'
 
 import { resolveBackendHttpUrl, resolveBackendWebSocketUrl } from '@/shared/api'
-import { tGame } from '@/shared/lib/i18n'
+import { tGame, tLocalized } from '@/shared/lib/i18n'
 
 import { MotionReceiptProbes } from './motionReceiptProbes'
 import {
@@ -299,6 +299,7 @@ function parseMessage(data: string): ServerMessage | undefined {
 }
 
 function errorText(message: Extract<ServerMessage, { type: 'error' }>): string {
+    if (message.textMessage !== undefined) return tLocalized(message.textMessage)
     switch (message.code) {
         case 'name_taken':
             return tGame('game.canvas.nameTaken')
@@ -309,7 +310,8 @@ function errorText(message: Extract<ServerMessage, { type: 'error' }>): string {
         case 'not_joined':
             return tGame('game.canvas.notJoined')
         default:
-            return message.message
+            console.warn('Game server command failed', message.code, message.message)
+            return tGame('game.canvas.commandFailed')
     }
 }
 

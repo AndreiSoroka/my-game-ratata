@@ -1,6 +1,7 @@
 import type { ScenarioHelperSnapshot } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
+import type { AssistanceResult } from './companionAssistance'
 import { hideScenarioReaction, type ScenarioReports } from './scenarioReports'
 import type { ScenarioAccess } from './scenarios'
 import type { ScenarioRuntime } from './scenarioState'
@@ -37,7 +38,7 @@ export function scenarioHelpers(
             actorId: actor.id,
             name: actor.nickname,
             eligible: allowed.accepted,
-            reason: allowed.error,
+            ...helperReason(allowed),
             canFollow: access.capabilities(actor).canFollow,
             run:
                 assigned === undefined
@@ -46,6 +47,13 @@ export function scenarioHelpers(
         })
     }
     return result
+}
+
+function helperReason({ error, errorMessage }: AssistanceResult) {
+    return {
+        reason: error,
+        ...(errorMessage === undefined ? {} : { reasonMessage: errorMessage }),
+    }
 }
 
 function projectRun(run: ScenarioRuntime, visible: boolean) {

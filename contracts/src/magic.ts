@@ -1,4 +1,5 @@
 import type { Vector2 } from './index'
+import type { LocalizedMessage } from './locales'
 
 export const MAGIC_ABILITY_RULES = {
     chains: { radiusTiles: 3, drainManaPerSecond: 6 },
@@ -43,6 +44,7 @@ export interface PortalEndpointSnapshot {
     position: Vector2
     destinationLocationId: string
     destinationName: string
+    destinationNameMessage?: LocalizedMessage
     expiresAt: number
 }
 

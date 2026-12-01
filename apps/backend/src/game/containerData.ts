@@ -2,6 +2,7 @@ import {
     type AuthoredContainerDefinition,
     type ContainerContentsDefinition,
     isConcreteItemId,
+    type LocalizedMessage,
 } from '@my-game-ratata/contracts'
 
 interface PropertyObject {
@@ -16,6 +17,7 @@ export function readAuthoredContainer(
     object: {
         id: string
         name: string
+        nameMessage?: LocalizedMessage
         bounds: AuthoredContainerDefinition['bounds']
     },
     map: { layers: Array<{ name: string; objects?: PropertyObject[] }> }
@@ -55,6 +57,9 @@ export function readAuthoredContainer(
         id: object.id,
         kind: 'barrel',
         title: object.name,
+        ...(object.nameMessage === undefined
+            ? {}
+            : { titleMessage: object.nameMessage }),
         propId,
         bounds: { ...object.bounds },
         contents,

@@ -79,9 +79,8 @@ export class WorldObjects {
             .map((object) => ({
                 id: object.id,
                 kind: object.kind,
-                name: object.name,
                 ...(object.nameMessage === undefined
-                    ? {}
+                    ? { name: object.name }
                     : { nameMessage: object.nameMessage }),
                 bounds: { ...object.bounds },
                 ...(object.interactionAreas === undefined

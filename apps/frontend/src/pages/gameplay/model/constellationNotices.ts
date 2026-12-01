@@ -39,23 +39,25 @@ export function createConstellationNotices() {
                 return undefined
             }
             if (!canAnnounce(actor)) return undefined
-            const text = [
-                describe(
-                    'constellation',
-                    newPaths.map((path) =>
-                        gameLocale.value === 'ru' ? path.name! : masteryName(path.id)
-                    )
-                ),
-                describe(
-                    'star',
-                    newStars.map((star) => tLocalized(star.nameMessage, star.name!))
-                ),
-            ]
-                .filter(Boolean)
-                .join(' ')
-            return text
-                ? { notice: text, noticeId: `constellation:${session}:${++sequence}` }
-                : undefined
+            if (newPaths.length === 0 && newStars.length === 0) return undefined
+            return {
+                noticeId: `constellation:${session}:${++sequence}`,
+                render: () =>
+                    [
+                        describe(
+                            'constellation',
+                            newPaths.map((path) =>
+                                gameLocale.value === 'ru' ? path.name! : masteryName(path.id)
+                            )
+                        ),
+                        describe(
+                            'star',
+                            newStars.map((star) => tLocalized(star.nameMessage, star.name!))
+                        ),
+                    ]
+                        .filter(Boolean)
+                        .join(' '),
+            }
         },
     }
 }

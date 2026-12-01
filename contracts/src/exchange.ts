@@ -1,4 +1,12 @@
 import type { ItemInstanceSnapshot } from './index'
+import type { LocalizedMessage } from './locales'
+
+export type ExchangeDeclineReason =
+    | { reason: string; reasonCode?: never }
+    | {
+          reason?: never
+          reasonCode: 'revise' | 'reconsider'
+      }
 
 export interface ExchangeItemQuantity {
     instanceId: string
@@ -18,18 +26,18 @@ export type ExchangeClientMessage =
       }
     | { type: 'exchange_accept'; exchangeId: string; revision: number }
     | { type: 'exchange_cancel'; exchangeId: string }
-    | {
+    | ({
           type: 'exchange_decline'
           exchangeId: string
           revision: number
-          reason: string
-      }
+      } & ExchangeDeclineReason)
 
 export interface ExchangeOfferSnapshot {
-    refusal?: { id: string; reason: string }
+    refusal?: { id: string; reason: string; reasonMessage?: LocalizedMessage }
     revision?: number
     lastRequestId?: string
     requestError?: string
+    requestErrorMessage?: LocalizedMessage
     items: ItemInstanceSnapshot[]
     gold: number
     accepted: boolean
@@ -47,4 +55,5 @@ export interface ExchangeSnapshot {
     other: ExchangeOfferSnapshot
     receiptId?: string
     notice?: string
+    noticeMessage?: LocalizedMessage
 }

@@ -106,7 +106,7 @@ it('uses the exchange panel only when it projects the exact rejected proposal', 
     const notices = ({ sent }: typeof alice) =>
         sent.flatMap((message) =>
             message.type === 'event' && message.event.kind === 'notice'
-                ? [message.event.text]
+                ? [message.event]
                 : []
         )
     const open = () => {
@@ -131,6 +131,7 @@ it('uses the exchange panel only when it projects the exact rejected proposal', 
     expect(exchange(alice)?.own).toMatchObject({
         lastRequestId: command.requestId,
         requestError: error,
+        requestErrorMessage: { key: 'authored.exchange.assetsUnavailable' },
     })
     expect(exchange(bob)?.own).not.toHaveProperty('requestError')
     expect(notices(alice)).toEqual([])
@@ -139,10 +140,10 @@ it('uses the exchange panel only when it projects the exact rejected proposal', 
     alice.send({ ...command, gold: command.gold - 1 })
     alice.send({ ...command, requestId: 'second-proposal' })
     alice.send(command)
-    expect(notices(alice)).toEqual([
-        error,
-        'ID предложения уже использован с другими условиями.',
-        error,
+    expect(notices(alice).map((notice) => notice.textMessage?.key)).toEqual([
+        'authored.exchange.assetsUnavailable',
+        'authored.exchange.requestReused',
+        'authored.exchange.assetsUnavailable',
     ])
 
     alice.send({ type: 'exchange_cancel', exchangeId })
@@ -151,13 +152,16 @@ it('uses the exchange panel only when it projects the exact rejected proposal', 
     alice.send(command)
     alice.send({ type: 'exchange_cancel', exchangeId: next.exchangeId })
     alice.send(next)
-    expect(notices(alice)).toEqual([
-        error,
-        'ID предложения уже использован с другими условиями.',
-        error,
-        error,
-        error,
+    expect(notices(alice).map((notice) => notice.textMessage?.key)).toEqual([
+        'authored.exchange.assetsUnavailable',
+        'authored.exchange.requestReused',
+        'authored.exchange.assetsUnavailable',
+        'authored.exchange.assetsUnavailable',
+        'authored.exchange.assetsUnavailable',
     ])
+    expect(notices(alice).every((notice) => notice.text === undefined)).toBe(
+        true
+    )
     expect(notices(bob)).toEqual([])
 })
 

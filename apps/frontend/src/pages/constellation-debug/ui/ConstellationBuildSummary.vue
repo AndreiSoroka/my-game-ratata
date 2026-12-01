@@ -2,9 +2,11 @@
 import type { ConstellationId } from '@my-game-ratata/contracts'
 import { computed, ref, watch } from 'vue'
 
+import { tGame } from '@/shared/lib/i18n'
 import { UiFrame, UiInput } from '@/shared/ui/common'
 
 import { describeConstellationBuild } from '../model/constellationBuildSummary'
+import { debugStarName } from '../model/constellationDebugData'
 import { useConstellationDebugPanels } from '../model/useConstellationDebugPanels'
 
 const props = defineProps<{
@@ -28,6 +30,11 @@ const summary = computed(() =>
         tileWidth: 16,
     })
 )
+const resultName = computed(() =>
+    tGame('game.constellationDebug.result', {
+        name: debugStarName(selectedId.value, summary.value.name),
+    })
+)
 watch(
     () => props.activeIds.has('magic.runic_echo'),
     (enabled) => {
@@ -43,24 +50,22 @@ watch(
         data-testid="debug-build-summary"
         :data-result-node="selectedId"
         :data-result-type="summary.effectType"
-        :aria-label="`${summary.name}: результат`"
+        :aria-label="resultName"
         :open="panels.result"
         @toggle.self="panels.result = ($event.currentTarget as HTMLDetailsElement).open"
     >
-        <summary @keydown.stop @keyup.stop>
-            <UiFrame variant="panel" />{{ summary.name }}: результат
-        </summary>
+        <summary @keydown.stop @keyup.stop><UiFrame variant="panel" />{{ resultName }}</summary>
         <div class="build-content">
             <p v-if="!summary.available" data-testid="debug-build-inactive">
                 {{
                     summary.effectType === 'passive'
-                        ? 'Навык не включён в набор. Его эффект не применяется.'
-                        : 'Заклинание не включено в набор.'
+                        ? tGame('game.constellationDebug.disabledPassive')
+                        : tGame('game.constellationDebug.disabledSpell')
                 }}
             </p>
             <label v-if="canCharge" class="runic-example"
                 ><UiInput v-model="charged" type="checkbox" data-testid="debug-runic-charged" />
-                Рунический заряд активен в примере</label
+                {{ tGame('game.constellationDebug.runicChargeActive') }}</label
             >
             <dl>
                 <div v-for="row in summary.rows" :key="row.label" :data-build-metric="row.label">

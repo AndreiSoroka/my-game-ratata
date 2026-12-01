@@ -81,29 +81,40 @@ it('channels through the socket, charges only on success and then accepts both e
             )
         expect(notice('authored.world.portalOpened')).toMatchObject({
             event: {
-                text: 'Портал открыт: Новогород.',
-                textMessage: { params: { locationEn: 'Novogorod' } },
+                textMessage: {
+                    messageParams: {
+                        location: { params: { text: 'Novogorod' } },
+                    },
+                },
             },
         })
         enter(source.id)
         expect(actor.locationId).toBe(CENTER_LOCATION_ID)
         expect(notice('authored.world.locationArrival')).toMatchObject({
             event: {
-                text: 'Локация: Новогород',
-                textMessage: { params: { locationEn: 'Novogorod' } },
+                textMessage: {
+                    messageParams: {
+                        location: { params: { text: 'Novogorod' } },
+                    },
+                },
             },
         })
         enter(source.id)
         expect(actor.locationId).toBe(CENTER_LOCATION_ID)
         expect(notice('authored.combat.portalUnavailable')).toMatchObject({
-            event: { text: 'Портал недоступен.' },
+            event: {
+                textMessage: { key: 'authored.combat.portalUnavailable' },
+            },
         })
         enter(destination.id)
         expect(actor.locationId).toBe(home)
         expect(notice('authored.world.locationArrival')).toMatchObject({
             event: {
-                text: 'Локация: Старый лес',
-                textMessage: { params: { locationEn: 'Old Forest' } },
+                textMessage: {
+                    messageParams: {
+                        location: { params: { text: 'Old Forest' } },
+                    },
+                },
             },
         })
     } finally {

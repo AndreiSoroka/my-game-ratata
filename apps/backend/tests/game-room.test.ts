@@ -48,7 +48,7 @@ describe('game room joins', () => {
 
         expect(second.sent).toContainEqual({
             code: 'name_taken',
-            message: 'Это имя уже занято. Сгенерируйте другое или введите своё',
+            textMessage: { key: 'authored.error.nameTaken' },
             type: 'error',
         })
         expect(findWorldInit(second)).toBeUndefined()

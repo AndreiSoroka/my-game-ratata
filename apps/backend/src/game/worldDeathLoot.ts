@@ -3,12 +3,12 @@ import {
     containerBounds,
     type GameEventPayload,
     type ItemId,
+    legacyContainerTitle,
     type Vector2,
 } from '@my-game-ratata/contracts'
 
 import { ashSummoner } from './ashSkeletonState'
 import type { GameCharacter } from './character'
-import { displayVisualId } from './characterAppearance'
 import { canAbandonLife, shouldRetireCharacter } from './characterLife'
 import { chestHasLoot, type WorldChest } from './chestInteraction'
 import { CorpseReturns } from './corpseReturns'
@@ -22,6 +22,7 @@ import {
     EdibleCorpses,
 } from './edibleCorpses'
 import type { InventoryItemInstance } from './inventory'
+import { createWorldCorpse } from './worldChest'
 import { withWorldSound } from './worldSound'
 
 /** Corpses outlive rendered characters; resolved receipts outlive emptied corpses. */
@@ -149,10 +150,12 @@ export class WorldDeathLoot {
             return
         }
         this.resolved.add(id)
+        const label = { kind: 'bones' } as const
         const chest: WorldChest = {
             id,
             kind: 'corpse',
-            title: 'Старые кости',
+            title: legacyContainerTitle(label),
+            label,
             contents: [],
             opened: false,
             position: { ...position },
@@ -185,7 +188,8 @@ export class WorldDeathLoot {
             return undefined
         }
         delete chest.ashRemains
-        chest.title = 'Останки'
+        chest.label = { kind: 'remains' }
+        chest.title = legacyContainerTitle(chest.label)
         this.remains.delete(id)
         this.edibleCorpses.forget(id)
         return chest
@@ -242,20 +246,7 @@ export class WorldDeathLoot {
         allowAshRemains: boolean,
         returnTrophy?: InventoryItemInstance
     ): GameEventPayload[] {
-        const chest: WorldChest = {
-            id,
-            kind: 'corpse',
-            title: `Тело: ${target.nickname}`,
-            contents,
-            gold,
-            opened: false,
-            position: { ...target.position },
-            corpse: {
-                characterId: target.id,
-                visualId: displayVisualId(target),
-                facing: target.facing,
-            },
-        }
+        const chest = createWorldCorpse(target, id, contents, gold)
         if (returnTrophy !== undefined) {
             this.returns.register(
                 target,

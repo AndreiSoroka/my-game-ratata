@@ -15436,6 +15436,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "До города: один переход на восток, затем один переход на юг."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-1-1.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-1-1.text"
                         }
                     ]
                 },
@@ -15460,6 +15470,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "На востоке — Северные предместья."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-1-1-east-road.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-1-1-east-road.text"
                         }
                     ]
                 },
@@ -15484,6 +15504,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "На западе — Гнилые топи."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-1-1-west-road.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-1-1-west-road.text"
                         }
                     ]
                 },
@@ -15508,6 +15538,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "На севере — Мёртвый бор."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-1-1-north-road.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-1-1-north-road.text"
                         }
                     ]
                 },
@@ -15532,6 +15572,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "На юге — Западные поля."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-1-1-south-road.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.sign.map-1-1-south-road.text"
                         }
                     ]
                 },
@@ -15556,6 +15606,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "Общие припасы путников. Открой бочку, чтобы осмотреть или переложить вещи."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.text"
                         },
                         {
                             "name": "propId",
@@ -15590,6 +15650,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "Общие припасы путников. Открой бочку, чтобы осмотреть или переложить вещи."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.map.barrel.text"
                         },
                         {
                             "name": "propId",
@@ -15630,6 +15700,16 @@
                             "value": "У любого доступного берега этого небольшого пруда можно зачерпнуть воды."
                         },
                         {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.pond.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.map.pond.text"
+                        },
+                        {
                             "name": "interactionAreas",
                             "type": "string",
                             "value": "[{\"x\":1136,\"y\":128,\"width\":80,\"height\":16},{\"x\":1120,\"y\":144,\"width\":112,\"height\":16},{\"x\":1120,\"y\":160,\"width\":112,\"height\":16},{\"x\":1120,\"y\":176,\"width\":112,\"height\":16},{\"x\":1120,\"y\":192,\"width\":112,\"height\":16},{\"x\":1120,\"y\":208,\"width\":112,\"height\":16},{\"x\":1136,\"y\":224,\"width\":48,\"height\":16},{\"x\":1200,\"y\":224,\"width\":16,\"height\":16}]"
@@ -15663,6 +15743,16 @@
                             "value": "У любого доступного берега этого небольшого пруда можно зачерпнуть воды."
                         },
                         {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.pond.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.map.pond.text"
+                        },
+                        {
                             "name": "interactionAreas",
                             "type": "string",
                             "value": "[{\"x\":304,\"y\":688,\"width\":112,\"height\":16},{\"x\":304,\"y\":704,\"width\":112,\"height\":16},{\"x\":320,\"y\":720,\"width\":96,\"height\":16},{\"x\":336,\"y\":736,\"width\":80,\"height\":16}]"
@@ -15694,6 +15784,16 @@
                             "name": "text",
                             "type": "string",
                             "value": "У любого доступного берега этого небольшого пруда можно зачерпнуть воды."
+                        },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.pond.name"
+                        },
+                        {
+                            "name": "textMessageKey",
+                            "type": "string",
+                            "value": "authored.map.pond.text"
                         },
                         {
                             "name": "interactionAreas",

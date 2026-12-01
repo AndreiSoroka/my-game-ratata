@@ -176,7 +176,7 @@ export function describeDeterministicOtherChance(
 ): ConstellationEffectChance | undefined {
     const accuracy = knowledge[id]
     if (accuracy !== undefined) return describeKnowledge(accuracy)
-    const effect = deterministic[id] ?? magicDeterministicEffects[id]
+    const effect = deterministic[id] ?? magicDeterministicEffects.value[id]
     if (effect === undefined) return undefined
     return withChanceFormulas(
         {

@@ -130,9 +130,8 @@ export class RuntimeMapLoading {
                 if (!current()) return
                 this.pending = undefined
                 this.failure = request.key
-                this.handlers.failed(
-                    error instanceof Error ? error.message : tGame('game.canvas.failedMap')
-                )
+                console.warn('Game map failed to load', request.locationId, error)
+                this.handlers.failed(tGame('game.canvas.failedMap'))
             })
     }
 }

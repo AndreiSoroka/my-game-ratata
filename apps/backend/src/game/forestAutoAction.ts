@@ -1,5 +1,9 @@
-import type { AdventureResourceNode, Vector2 } from '@my-game-ratata/contracts'
-import { isItemBroken } from '@my-game-ratata/contracts'
+import {
+    type AdventureResourceNode,
+    authoredPhrase,
+    isItemBroken,
+    type Vector2,
+} from '@my-game-ratata/contracts'
 
 import type { AdventureService } from './adventure'
 import { availableActor } from './autoActionTargets'
@@ -123,7 +127,11 @@ function advanceGather(
     stopFieldWorkEnergyWait(actor, 'automatic', now)
     if (inspection.status === 'stop') {
         if (inspection.reason !== undefined) {
-            service.reportWorkProblem(actor, inspection.reason)
+            service.reportWorkProblem(
+                actor,
+                inspection.reason,
+                inspection.reasonMessage
+            )
         }
         return finish(actor)
     }
@@ -166,9 +174,11 @@ function advancePlant(
     const navigation = world.navigationFor(actor)
     const preview = service.previewPlant(actor, action.position, navigation)
     if (!preview.available || preview.approach === undefined) {
+        const fallback = authoredPhrase('planting.noApproach')
         service.reportWorkProblem(
             actor,
-            preview.reason ?? 'К участку нет доступного подхода.'
+            preview.reason ?? fallback.text,
+            preview.reasonMessage ?? fallback.textMessage
         )
         return finish(actor)
     }
@@ -212,12 +222,10 @@ function approach(
         state.progressAt = now
     }
     if (point === undefined || now - state.progressAt >= 10_000) {
+        const { text, textMessage } = authoredPhrase('resource.workNoProgress')
         world
             .adventureForWorkers?.()
-            .reportWorkProblem(
-                actor,
-                'Нет продвижения к выбранному месту. Работа остановлена.'
-            )
+            .reportWorkProblem(actor, text, textMessage)
         return finish(actor)
     }
     if (actor.isActionLocked(now)) {

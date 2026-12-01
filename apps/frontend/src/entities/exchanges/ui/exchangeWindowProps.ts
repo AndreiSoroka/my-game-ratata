@@ -28,7 +28,10 @@ export interface ExchangeDraftPresentation extends ExchangeDraftOffer {
 }
 
 export interface ExchangeWindowProps {
-    readonly exchange: Pick<ExchangeSnapshot, 'partnerName' | 'status' | 'notice' | 'own' | 'other'>
+    readonly exchange: Pick<
+        ExchangeSnapshot,
+        'partnerName' | 'status' | 'notice' | 'noticeMessage' | 'own' | 'other'
+    >
     readonly draft: ExchangeDraftPresentation
     readonly partnerAvailable?: boolean
 }

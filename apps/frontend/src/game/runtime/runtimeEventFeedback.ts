@@ -49,9 +49,14 @@ export function runtimeEventFeedback(
     }
 }
 
-function noticeForEvent(event: GameEventPayload, playerId: string | undefined): string | undefined {
-    if (isNoticeForPlayer(event, playerId) && !isFloatingNotice(event))
-        return tLocalized(event.textMessage, event.text)
+function noticeForEvent(
+    event: GameEventPayload,
+    playerId: string | undefined
+): string | (() => string) | undefined {
+    if (isNoticeForPlayer(event, playerId) && !isFloatingNotice(event)) {
+        const { textMessage, text } = event
+        return textMessage ? () => tLocalized(textMessage, text) : text
+    }
     if (
         playerId !== undefined &&
         event.actorId === playerId &&
@@ -59,6 +64,6 @@ function noticeForEvent(event: GameEventPayload, playerId: string | undefined): 
         event.abilityId === 'shot' &&
         event.phase === 'interrupted'
     )
-        return tGame('game.world.quickShotInterrupted')
+        return () => tGame('game.world.quickShotInterrupted')
     return undefined
 }

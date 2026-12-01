@@ -13,6 +13,7 @@ import {
     QUEST_BOARD_OBJECT_ID,
     WORLD_LOCATION_DEFINITIONS,
 } from '../contracts/src/world.ts'
+import { worldSignMessages } from '../contracts/src/worldSignText.ts'
 import { planFortifications } from './city-fortifications.mjs'
 import { CITY_BUILDINGS } from './city-layout.mjs'
 import { generateCity, generateWorldMap } from './generate-map.mjs'
@@ -566,6 +567,51 @@ test('all other 24 region maps remain byte-equivalent to their authored definiti
             definition.id
         )
     }
+})
+
+test('all shipped and generated map interactions and buildings reference bilingual text', () => {
+    const readShipped = (id) =>
+        JSON.parse(
+            fs.readFileSync(
+                new URL(
+                    `../apps/frontend/public/game/map/${id}.json`,
+                    import.meta.url
+                ),
+                'utf8'
+            )
+        )
+    const check = (map, id) => {
+        for (const layer of map.layers.filter(({ name }) =>
+            ['Buildings', 'City landmarks', 'World interactions'].includes(name)
+        )) {
+            for (const object of layer.objects) {
+                const label = `${id}/${layer.name}/${object.id}`
+                const nameKey = value(object, 'nameMessageKey')
+                const textKey = value(object, 'textMessageKey')
+                assert.equal(
+                    worldSignMessages[nameKey]?.[0],
+                    object.name,
+                    label
+                )
+                assert.ok(worldSignMessages[nameKey]?.[1], label)
+                if (object.type === 'sign') assert.ok(textKey, label)
+                if (textKey) {
+                    if (object.type !== 'landmark')
+                        assert.equal(
+                            worldSignMessages[textKey]?.[0],
+                            value(object, 'text'),
+                            label
+                        )
+                    assert.ok(worldSignMessages[textKey]?.[1], label)
+                }
+            }
+        }
+    }
+    for (const definition of WORLD_LOCATION_DEFINITIONS) {
+        check(readShipped(definition.id), definition.id)
+        check(generateWorldMap(definition), `generated ${definition.id}`)
+    }
+    check(readShipped('map1'), 'map1')
 })
 
 test('the farm barn and a knockable solid farmhouse have distinct accessible doors in every suburb', () => {

@@ -10,7 +10,7 @@ import { computed, ref } from 'vue'
 
 import type { ScenarioFarmPlot, ScenarioVisibleTarget } from '@/entities/scenarios'
 import { ScenarioRunStatus } from '@/entities/scenarios'
-import { tGame } from '@/shared/lib/i18n'
+import { characterName, tGame, tLocalized } from '@/shared/lib/i18n'
 import { UiButton, UiInput, UiNumberInput, UiSelect } from '@/shared/ui/common'
 
 import { useScenarioDraft } from '../model/useScenarioDraft'
@@ -263,7 +263,7 @@ const close = () => guardClose(() => emit('close'))
                         :key="helper.actorId"
                         :value="helper.actorId"
                     >
-                        {{ helper.name
+                        {{ characterName(helper.actorId, helper.name)
                         }}{{
                             helper.eligible ? '' : tGame('game.automation.helperUnavailableSuffix')
                         }}
@@ -271,7 +271,7 @@ const close = () => guardClose(() => emit('close'))
                 </UiSelect>
             </label>
             <p v-if="selectedHelper?.reason" class="automation-muted">
-                {{ selectedHelper.reason }}
+                {{ tLocalized(selectedHelper.reasonMessage, selectedHelper.reason) }}
             </p>
             <p v-if="selectedHelper" class="automation-muted">
                 {{

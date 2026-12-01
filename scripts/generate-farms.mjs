@@ -1,6 +1,12 @@
 import { FARM_PLOTS } from '../contracts/src/farms.ts'
 import { soilGid } from './generate-ground.mjs'
 import { addInteriorBuilding, doorInteraction } from './generate-interiors.mjs'
+import {
+    mapMessageText,
+    mapObjectContent,
+    mapTextProperties,
+    signContent,
+} from './generate-sign-text.mjs'
 
 const farm = 768
 const town = 512
@@ -46,11 +52,12 @@ export function addFarmSettlement(ctx, location) {
     for (let y = 40; y <= 53; y += 1) path(30, y)
     for (let x = 24; x <= 37; x += 1) path(x, 51)
     const covers = Array(width * height).fill(0)
+    const barnNameKey = mapObjectContent('farmBarn.name').nameKey
     const barn = addInteriorBuilding(
         { ...ctx, covers },
         {
             id: 100,
-            name: 'Фермерский амбар',
+            nameKey: barnNameKey,
             kind: 'farm',
             x: 21,
             y: 44,
@@ -131,6 +138,7 @@ export function addFarmSettlement(ctx, location) {
         objects[at(x, 52)] = town + 81
         solid[at(x, 52)] = 1
     }
+    const farmText = signContent('farm')
     return {
         covers,
         buildings: [barn.object],
@@ -139,7 +147,7 @@ export function addFarmSettlement(ctx, location) {
                 39000,
                 location.id,
                 'farm-barn',
-                barn.object.name,
+                barnNameKey,
                 barn.threshold,
                 'open'
             ),
@@ -147,7 +155,7 @@ export function addFarmSettlement(ctx, location) {
         landmarks: [
             {
                 id: 1,
-                name: 'Пшеничная ферма',
+                name: mapMessageText(farmText.nameKey),
                 type: 'landmark',
                 point: true,
                 x: 30 * 16 + 8,
@@ -156,7 +164,10 @@ export function addFarmSettlement(ctx, location) {
                 height: 0,
                 rotation: 0,
                 visible: true,
-                properties: [{ name: 'kind', type: 'string', value: 'farm' }],
+                properties: [
+                    { name: 'kind', type: 'string', value: 'farm' },
+                    ...mapTextProperties(farmText),
+                ],
             },
         ],
         plots: plots.map((plot, index) => ({

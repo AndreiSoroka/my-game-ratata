@@ -1,6 +1,7 @@
-import type {
-    AdventureClientMessage,
-    GameEventPayload,
+import {
+    type AdventureClientMessage,
+    authoredPhrase,
+    type GameEventPayload,
 } from '@my-game-ratata/contracts'
 
 import type { AdventureService } from './adventure'
@@ -53,10 +54,14 @@ export function createAdventureRequests(context: RequestContext): {
         if (context.permission(actor, message)) {
             return undefined
         }
-        const error =
-            'Работа приостановлена до завершения обращения за помощью.'
-        context.service.reportWorkProblem(actor, error)
-        return { accepted: false, error, events: [] }
+        const { text, textMessage } = authoredPhrase('resource.workBlocked')
+        context.service.reportWorkProblem(actor, text, textMessage)
+        return {
+            accepted: false,
+            error: text,
+            errorMessage: textMessage,
+            events: [],
+        }
     }
     const worldInteraction = (...args: Parameters<HandleResult>) =>
         directWorldInteraction(context, ...args)

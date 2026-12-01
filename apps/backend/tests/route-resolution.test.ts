@@ -183,6 +183,10 @@ describe('runtime route recovery', () => {
                 actorId: f.actor.id,
                 audienceIds: [f.actor.id],
                 text: 'Точка 1 перенесена на ближайшее доступное место',
+                textMessage: {
+                    key: 'authored.route.pointMoved',
+                    params: { point: 1 },
+                },
             },
         ])
         f.control(1000)

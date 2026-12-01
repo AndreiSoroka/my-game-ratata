@@ -12,7 +12,7 @@ export interface ScenarioVisibleTarget {
     label: string
     locationId?: string
 }
-export type ScenarioFarmPlot = Pick<FarmPlotSnapshot, 'id' | 'locationId' | 'name'>
+export type ScenarioFarmPlot = Pick<FarmPlotSnapshot, 'id' | 'locationId' | 'name' | 'number'>
 export function scenarioTargetKey(target: { id: string; locationId?: string }): string {
     return JSON.stringify([target.locationId ?? null, target.id])
 }

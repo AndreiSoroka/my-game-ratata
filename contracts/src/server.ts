@@ -1,5 +1,6 @@
 import type { GameEventPayload } from './events'
 import type { MapSummary, WorldSnapshot } from './index'
+import type { LocalizedMessage } from './locales'
 import type { MotionPongServerMessage } from './motionProbe'
 import type { PlantTreePreview } from './planting'
 import type { ContractProtocolVersion } from './service'
@@ -50,7 +51,8 @@ export interface SpeechTranslationServerMessage extends SpeechTranslation {
 
 export interface ErrorServerMessage {
     code: string
-    message: string
+    message?: string
+    textMessage?: LocalizedMessage
     type: 'error'
 }
 

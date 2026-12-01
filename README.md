@@ -15,6 +15,10 @@ NPC provider. Run `bun run translation:smoke` to check both models and measure w
 latency. Set `GAME_SPEECH_TRANSLATION=0` to disable translation, or
 `GAME_TRANSLATION_MODELS` to use a different model cache.
 
+Keep authored player text in the paired Russian and English catalogs described in
+the [localization guide](docs/localization.md). Run `bun run check:i18n` to check
+text references and literal text in presentation code.
+
 Run the following commands from the repository root.
 
 ```sh

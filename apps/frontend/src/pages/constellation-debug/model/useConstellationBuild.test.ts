@@ -12,12 +12,7 @@ function build() {
     vi.useFakeTimers()
     const scope = effectScope()
     scopes.push(scope)
-    return scope.run(() =>
-        useConstellationBuild(
-            () => 'cleric',
-            () => []
-        )
-    )!
+    return scope.run(() => useConstellationBuild(() => 'cleric'))!
 }
 it('expires cascades after four seconds and blocked attempts after six', () => {
     const state = build()

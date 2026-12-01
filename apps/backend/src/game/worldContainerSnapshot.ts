@@ -3,6 +3,7 @@ import { cartBounds, type WorldChestSnapshot } from '@my-game-ratata/contracts'
 import type { GameCharacter } from './character'
 import { chestHasLineOfSight, type WorldChest } from './chestInteraction'
 import type { NavigationService } from './navigation'
+import { snapshotContainerLabel } from './worldChest'
 import type { WorldDeathLoot } from './worldDeathLoot'
 
 export function snapshotWorldContainers(
@@ -33,6 +34,7 @@ export function snapshotWorldContainers(
         ...(chest.kind !== undefined
             ? { kind: chest.kind, title: chest.title, corpse: chest.corpse }
             : {}),
+        ...snapshotContainerLabel(chest),
         ...(chest.propId === undefined ? {} : { propId: chest.propId }),
         ...(chest.kind === 'cart'
             ? {

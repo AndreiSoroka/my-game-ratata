@@ -1,13 +1,19 @@
-import type {
-    CraftOrderClientMessage,
-    GameEventPayload,
+import {
+    type AuthoredPhrase,
+    authoredPhrase,
+    type CraftOrderClientMessage,
+    type GameEventPayload,
+    workshopFor,
 } from '@my-game-ratata/contracts'
-import { workshopFor } from '@my-game-ratata/contracts'
 
 import { resolveAdventureNpc } from './adventureNpc'
 import type { PlayerAdventure } from './adventureState'
-import type { AdventureActionResult } from './adventureTrading'
+import {
+    type AdventureActionResult,
+    tradeRefusalMessage,
+} from './adventureTrading'
 import type { GameCharacter } from './character'
+import { reject } from './craftOrderState'
 import { cityTradeRefusal } from './crimeRules'
 import type { CustomerOrders } from './customerOrders'
 import type { NavigationService } from './navigation'
@@ -43,7 +49,7 @@ export class CraftOrderCommands {
         if (previous !== undefined) {
             return previous.signature === signature
                 ? { ...previous.result, events: [] }
-                : rejected('Этот номер запроса уже использован.')
+                : { ...reject('furnace.requestUsed'), events: [] }
         }
         const result = this.perform(
             actor,
@@ -57,7 +63,12 @@ export class CraftOrderCommands {
         if (result.accepted) {
             parkCart(actor)
         }
-        setNotice(wallet, result.error ?? successNotice(message))
+        if (result.error === null) {
+            const notice = successNotice(message)
+            setNotice(wallet, notice.text, notice.textMessage)
+        } else {
+            setNotice(wallet, result.error, result.errorMessage)
+        }
         return result
     }
     private perform(
@@ -73,7 +84,13 @@ export class CraftOrderCommands {
                 ? undefined
                 : this.cityRefusal(actor)) ?? cityTradeRefusal(actor)
         if (refusal !== undefined) {
-            return rejected(refusal)
+            const errorMessage = tradeRefusalMessage(refusal)
+            return {
+                accepted: false,
+                error: refusal,
+                events: [],
+                ...(errorMessage === undefined ? {} : { errorMessage }),
+            }
         }
         const npc = resolveAdventureNpc(
             actor,
@@ -84,7 +101,7 @@ export class CraftOrderCommands {
         )
         const workshop = workshopFor(message.npcId)
         if (npc === undefined || actor.locationId !== workshop?.cityId) {
-            return rejected('Подойди к этому мастеру в его мастерской.')
+            return { ...reject('order.approachArtisan'), events: [] }
         }
         const result = this.orders.handle(actor, wallet, message, now)
         const events: GameEventPayload[] = []
@@ -103,14 +120,13 @@ export class CraftOrderCommands {
         return { ...result, events }
     }
 }
-function rejected(error: string): AdventureActionResult {
-    return { accepted: false, error, events: [] }
-}
-function successNotice(message: CraftOrderClientMessage): string {
+function successNotice(message: CraftOrderClientMessage): AuthoredPhrase {
     if (message.type === 'craft_order_place') {
-        return `Заказ принят. Предоплата ${String(Math.ceil(message.expectedTotal / 2))} золотых невозвратная; остаток — при получении.`
+        return authoredPhrase('order.placed', {
+            gold: Math.ceil(message.expectedTotal / 2),
+        })
     }
     return message.type === 'craft_order_claim'
-        ? 'Заказ получен, остаток цены оплачен.'
-        : 'Заказ отменён. Предоплата не возвращается.'
+        ? authoredPhrase('order.collected')
+        : authoredPhrase('order.cancelled')
 }

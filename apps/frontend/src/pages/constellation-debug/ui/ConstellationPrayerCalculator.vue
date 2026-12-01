@@ -1,10 +1,17 @@
 <script setup lang="ts">
-import { type DeityMood, type PrayerAbilityId, prayerAbilityIds } from '@my-game-ratata/contracts'
+import {
+    type DeityId,
+    type DeityMood,
+    type PrayerAbilityId,
+    prayerAbilityIds,
+} from '@my-game-ratata/contracts'
 import { computed, reactive } from 'vue'
 
+import { masteryName, tGame } from '@/shared/lib/i18n'
 import { UiButton, UiFrame, UiInput } from '@/shared/ui/common'
 
 import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
+import { debugStarName } from '../model/constellationDebugData'
 import {
     calculatePrayerScenario,
     prayerCalculatorSchool,
@@ -37,6 +44,22 @@ const contexts = reactive(
 )
 const school = computed(() => prayerCalculatorSchool(props.nodeId))
 const node = computed(() => fullConstellationCatalog.find((entry) => entry.id === props.nodeId))
+const resultName = computed(() =>
+    tGame('game.constellationDebug.result', {
+        name: debugStarName(props.nodeId, node.value?.name),
+    })
+)
+const schoolDeities = {
+    pray: 'hearth',
+    pray_road: 'road',
+    pray_lantern: 'lantern',
+    pray_grave: 'grave',
+} as const satisfies Record<PrayerAbilityId, DeityId>
+const schoolMasteries = {
+    pray_road: 'prayer_road',
+    pray_lantern: 'prayer_lantern',
+    pray_grave: 'prayer_grave',
+} as const
 const passive = computed(() => node.value?.effectType === 'passive')
 const showMood = computed(
     () =>
@@ -64,11 +87,7 @@ const lastLight = computed(
             school.value?.id === 'pray' &&
             props.enabledStarIds?.has('prayer.last_light'))
 )
-const moods: { id: DeityMood; name: string }[] = [
-    { id: 'benevolent', name: 'Благосклонность' },
-    { id: 'neutral', name: 'Нейтральное' },
-    { id: 'wrathful', name: 'Гнев' },
-]
+const moods = ['benevolent', 'neutral', 'wrathful'] as const satisfies readonly DeityMood[]
 </script>
 <template>
     <details
@@ -78,23 +97,26 @@ const moods: { id: DeityMood; name: string }[] = [
         data-testid="debug-prayer-calculator"
         :data-result-node="nodeId"
         :data-result-type="node?.effectType"
-        :aria-label="`${node?.name}: результат`"
+        :aria-label="resultName"
         :open="panels.result"
         @toggle.self="panels.result = ($event.currentTarget as HTMLDetailsElement).open"
     >
-        <summary @keydown.stop @keyup.stop>
-            <UiFrame variant="panel" />{{ node?.name }}: результат
-        </summary>
+        <summary @keydown.stop @keyup.stop><UiFrame variant="panel" />{{ resultName }}</summary>
         <div class="prayer-content">
             <p class="prayer-school">
-                <strong>{{ school.god }}</strong> · {{ school.masteryName }}
+                <strong>{{ tGame(`game.deity.${schoolDeities[school.id]}`) }}</strong> ·
+                {{
+                    school.id === 'pray'
+                        ? tGame('game.constellationDebug.prayerSchool')
+                        : masteryName(schoolMasteries[school.id])
+                }}
             </p>
             <div v-if="showMood" class="prayer-mood">
-                <p>Настроение бога</p>
+                <p>{{ tGame('game.constellationDebug.godMood') }}</p>
                 <div
                     class="mood-buttons"
                     role="group"
-                    aria-label="Настроение бога"
+                    :aria-label="tGame('game.constellationDebug.godMood')"
                     data-testid="debug-prayer-mood"
                     @keydown.stop
                     @keyup.stop
@@ -102,13 +124,13 @@ const moods: { id: DeityMood; name: string }[] = [
                     <UiButton
                         size="compact"
                         v-for="mood in moods"
-                        :key="mood.id"
-                        :aria-pressed="context.mood === mood.id"
-                        :selected="context.mood === mood.id"
-                        :data-mood="mood.id"
-                        @click="context.mood = mood.id"
+                        :key="mood"
+                        :aria-pressed="context.mood === mood"
+                        :selected="context.mood === mood"
+                        :data-mood="mood"
+                        @click="context.mood = mood"
                     >
-                        {{ mood.name }}
+                        {{ tGame(`game.constellationDebug.${mood}`) }}
                     </UiButton>
                 </div>
             </div>
@@ -118,21 +140,21 @@ const moods: { id: DeityMood; name: string }[] = [
                     type="checkbox"
                     data-testid="debug-last-light"
                 />
-                Условия «Последнего огонька» выполнены: мало HP после вражеского ранения</label
+                {{ tGame('game.constellationDebug.lastLight') }}</label
             >
             <label v-if="school.id === 'pray'" class="last-light-condition"
                 ><UiInput
                     v-model="context.aurasSuppressed"
                     type="checkbox"
                     data-testid="debug-auras-suppressed"
-                />Ауры подавлены</label
+                />{{ tGame('game.constellationDebug.aurasSuppressed') }}</label
             >
             <label class="last-light-condition"
                 ><UiInput
                     v-model="context.externalAdvantage"
                     type="checkbox"
                     data-testid="debug-external-advantage"
-                />Преимущество от другого участника группы</label
+                />{{ tGame('game.constellationDebug.externalAdvantage') }}</label
             >
             <dl
                 v-if="available && metrics.length"

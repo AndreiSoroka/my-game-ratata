@@ -1,5 +1,6 @@
 import type { WorldObjectBounds } from './environment'
 import type { Vector2 } from './index'
+import type { LocalizedMessage } from './locales'
 
 export const TREE_PLANT_ENERGY = 5
 
@@ -18,4 +19,5 @@ export interface PlantTreePreview {
     bounds: WorldObjectBounds
     available: boolean
     reason?: string
+    reasonMessage?: LocalizedMessage
 }

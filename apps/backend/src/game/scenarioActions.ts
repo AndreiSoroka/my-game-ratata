@@ -10,6 +10,7 @@ import { approachScenarioCart, executeScenarioCartStep } from './scenarioCart'
 import { attackScenario, castScenario } from './scenarioCombat'
 import { tryScenarioDash } from './scenarioDash'
 import { depositScenario } from './scenarioDeposit'
+import { scenarioReason } from './scenarioFeedback'
 import { navigateScenario, type ScenarioOutcome } from './scenarioNavigation'
 import { type ScenarioRuntime, stopScenarioPath } from './scenarioState'
 import {
@@ -70,7 +71,7 @@ function search(
         ? { state: 'done' }
         : {
               state: 'blocked',
-              reason: 'Подходящая цель в области видимости не найдена.',
+              reason: scenarioReason('scenario.targetNotFound'),
           }
 }
 
@@ -98,7 +99,7 @@ function recover(
     if (step.atLeast > maximum) {
         return {
             state: 'blocked',
-            reason: 'Указанное значение превышает максимум ресурса.',
+            reason: scenarioReason('scenario.resourceMaximumExceeded'),
         }
     }
     return { state: actor[step.resource] >= step.atLeast ? 'done' : 'waiting' }
@@ -131,7 +132,10 @@ function moveToDestination(
 ): ScenarioOutcome {
     if (destination.kind === 'marker') {
         stopScenarioPath(actor, run)
-        return { state: 'blocked', reason: 'Метка отсутствует.' }
+        return {
+            state: 'blocked',
+            reason: scenarioReason('scenario.markerMissing'),
+        }
     }
     if (destination.kind === 'point') {
         return navigateScenario(
@@ -151,7 +155,7 @@ function moveToDestination(
         stopScenarioPath(actor, run)
         return {
             state: 'blocked',
-            reason: 'Выбранная цель находится в другой локации.',
+            reason: scenarioReason('scenario.targetOtherLocation'),
         }
     }
     const target = visibleScenarioTargets(
@@ -167,7 +171,10 @@ function moveToDestination(
     )
     if (target === undefined) {
         stopScenarioPath(actor, run)
-        return { state: 'blocked', reason: 'Подходящая цель больше не видна.' }
+        return {
+            state: 'blocked',
+            reason: scenarioReason('scenario.targetNoLongerVisible'),
+        }
     }
     if (destination.target === 'cart' && target.chest !== undefined) {
         return approachScenarioCart(actor, run, room, target.chest, now)
@@ -187,7 +194,7 @@ function follow(
     if (target === undefined || !isScenarioFriendly(actor, target, now)) {
         return {
             state: 'blocked',
-            reason: 'Подходящего персонажа для следования не видно.',
+            reason: scenarioReason('scenario.followerNotVisible'),
         }
     }
     if (control.mode !== 'follow' || control.targetId !== target.id) {
@@ -198,7 +205,10 @@ function follow(
             now
         )
         if (!decision.accepted) {
-            return { state: 'blocked', reason: 'Следование сейчас недоступно.' }
+            return {
+                state: 'blocked',
+                reason: scenarioReason('scenario.followUnavailable'),
+            }
         }
     }
     run.followTargetId = target.id

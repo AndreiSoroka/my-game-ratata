@@ -1,5 +1,6 @@
 import { recordProp } from './generate-depth.mjs'
 import { doorwayGid, pavingGid, woodenFloorGid } from './generate-ground.mjs'
+import { mapMessageText, mapTextProperties } from './generate-sign-text.mjs'
 
 const town = 512
 const furnishings = 198
@@ -8,14 +9,14 @@ export function doorInteraction(
     id,
     locationId,
     key,
-    name,
+    nameKey,
     [x, y],
     state,
     appearance
 ) {
     return {
         id,
-        name,
+        name: mapMessageText(nameKey),
         type: 'door',
         x: x * 16,
         y: y * 16,
@@ -30,6 +31,7 @@ export function doorInteraction(
                 value: `${locationId}:door:${key}`,
             },
             { name: 'doorState', type: 'string', value: state },
+            ...mapTextProperties({ nameKey }),
             ...(appearance === undefined
                 ? []
                 : [
@@ -48,7 +50,7 @@ export function addInteriorBuilding(ctx, definition) {
     const { at, terrain, plants, structures, objects, solid, covers } = ctx
     const {
         id,
-        name,
+        nameKey,
         kind,
         x,
         y,
@@ -155,7 +157,7 @@ export function addInteriorBuilding(ctx, definition) {
     return {
         object: {
             id,
-            name,
+            name: mapMessageText(nameKey),
             type: 'building',
             x: x * 16,
             y: y * 16,
@@ -165,6 +167,7 @@ export function addInteriorBuilding(ctx, definition) {
             visible: true,
             properties: [
                 { name: 'kind', type: 'string', value: kind },
+                ...mapTextProperties({ nameKey }),
                 { name: 'entryX', type: 'float', value: (x + door) * 16 + 8 },
                 { name: 'entryY', type: 'float', value: (y + h - 1) * 16 + 8 },
                 {

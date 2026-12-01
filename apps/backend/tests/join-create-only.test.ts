@@ -10,7 +10,11 @@ import { GameRoom } from '../src/game/room'
 import { joinRoom } from '../src/game/roomIdentity'
 import type { RoomSocket } from '../src/game/roomMessaging'
 
-const takenMessage = 'Это имя уже занято. Сгенерируйте другое или введите своё'
+const takenError = {
+    type: 'error',
+    code: 'name_taken',
+    textMessage: { key: 'authored.error.nameTaken' },
+}
 
 afterEach(() => {
     vi.unstubAllGlobals()
@@ -76,11 +80,7 @@ describe('create-only rejection is atomic for every existing identity', () => {
                 })
             }
             expect(f.request.sent).toEqual(
-                Array.from({ length: 3 }, () => ({
-                    type: 'error',
-                    code: 'name_taken',
-                    message: takenMessage,
-                }))
+                Array.from({ length: 3 }, () => takenError)
             )
             expect(f.observer.sent).toEqual([])
             expect([
@@ -114,17 +114,9 @@ describe('normal socket dispatch and identity creation', () => {
             first.join(' лУнНыЙ лИсТ ', true)
             second.join('ЛУННЫЙ ЛИСТ', true)
             second.join(' лунный лист ', true)
-            expect(first.sent.at(-1)).toEqual({
-                type: 'error',
-                code: 'name_taken',
-                message: takenMessage,
-            })
+            expect(first.sent.at(-1)).toEqual(takenError)
             expect(second.sent.slice(receivedBefore)).toEqual(
-                Array.from({ length: 2 }, () => ({
-                    type: 'error',
-                    code: 'name_taken',
-                    message: takenMessage,
-                }))
+                Array.from({ length: 2 }, () => takenError)
             )
             expect(room.getCharacter(owner.playerId)?.soul.controlSource).toBe(
                 'human'
@@ -132,12 +124,7 @@ describe('normal socket dispatch and identity creation', () => {
             second.join('Другой Лист', true)
             expect(second.init().playerId).toBe('player_2')
             first.join('Другой Лист', false)
-            expect(first.sent.at(-1)).toEqual({
-                type: 'error',
-                code: 'name_taken',
-                message:
-                    'Это имя уже занято. Сгенерируйте другое или введите своё',
-            })
+            expect(first.sent.at(-1)).toEqual(takenError)
             expect(room.getCharacter(owner.playerId)?.connected).toBe(true)
         } finally {
             room.stop()
@@ -157,11 +144,7 @@ describe('normal socket dispatch and identity creation', () => {
                 owner.tags.add('offline')
                 const before = identityState(owner)
                 second.join('  СТАРАЯ ИСКРА ', true)
-                expect(second.sent.at(-1)).toEqual({
-                    type: 'error',
-                    code: 'name_taken',
-                    message: takenMessage,
-                })
+                expect(second.sent.at(-1)).toEqual(takenError)
                 expect(identityState(owner)).toEqual(before)
                 second.join('старая искра', manualFlag)
                 expect(second.init().playerId).toBe(owner.id)
@@ -180,9 +163,7 @@ describe('normal socket dispatch and identity creation', () => {
         try {
             const entrant = socket(room)
             entrant.join('  miRA  ', true)
-            expect(entrant.sent).toEqual([
-                { type: 'error', code: 'name_taken', message: takenMessage },
-            ])
+            expect(entrant.sent).toEqual([takenError])
             entrant.join('Чистая Искра', true)
             expect(entrant.init().playerId).toBe('player_1')
         } finally {
@@ -200,11 +181,7 @@ describe('normal socket dispatch and identity creation', () => {
             )
             previous.applyDamage(previous.hp, Date.now())
             entrant.join('новая жизнь', true)
-            expect(entrant.sent.at(-1)).toEqual({
-                type: 'error',
-                code: 'name_taken',
-                message: takenMessage,
-            })
+            expect(entrant.sent.at(-1)).toEqual(takenError)
             entrant.send({ type: 'abandon_life' })
             expect(room.getCharacter(previous.id)).toBeUndefined()
             entrant.join('новая жизнь', true)
@@ -258,11 +235,7 @@ describe('canonical nickname equivalence', () => {
                 const alternative =
                     presence === 'active' ? decomposed : composed
                 second.join(alternative, true)
-                expect(second.sent.at(-1)).toEqual({
-                    type: 'error',
-                    code: 'name_taken',
-                    message: takenMessage,
-                })
+                expect(second.sent.at(-1)).toEqual(takenError)
                 expect(identityState(owner)).toEqual(before)
                 if (presence === 'echo') {
                     second.join(alternative)

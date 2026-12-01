@@ -1,3 +1,4 @@
+export { containerLabel, containerOwnerName } from './model/containerLabels'
 export { itemStackLabel } from './model/itemLabels'
 export { default as ChestPane } from './ui/ChestPane.vue'
 export { default as InventoryEquipment } from './ui/InventoryEquipment.vue'

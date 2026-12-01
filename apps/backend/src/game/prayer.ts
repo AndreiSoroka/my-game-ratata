@@ -7,11 +7,7 @@ import {
     prayerManaCost,
 } from '@my-game-ratata/contracts'
 
-import {
-    type AbilityContext,
-    abilityNotice,
-    authoredAbilityNotice,
-} from './abilityContext'
+import { type AbilityContext, authoredAbilityNotice } from './abilityContext'
 import { secondaryAshPrayerTarget } from './ashPrayerTargets'
 import type { GameCharacter } from './character'
 import { beginRevive } from './characterLife'
@@ -69,10 +65,7 @@ export function pray(
         pinnedIntent ??
         resolvePrayerIntent(actor, actualContext, undefined, abilityId)
     if (!canStartPrayer(actor, now, abilityId)) {
-        return abilityNotice(
-            actor,
-            'Молитва сейчас недоступна: проверьте состояние и откат.'
-        )
+        return authoredAbilityNotice(actor, 'combat.prayerCannotStart')
     }
     if (isMotherPrayer(abilityId)) {
         return startMotherPrayer(
@@ -109,10 +102,7 @@ function startOtherPrayer(
     abilityId: PrayerActionId
 ): GameEventPayload[] {
     if (!validPrayerIntent(actor, intent, context, abilityId)) {
-        return abilityNotice(
-            actor,
-            'Молитва сейчас не найдёт подходящего ответа.'
-        )
+        return authoredAbilityNotice(actor, 'combat.prayerIntentUnavailable')
     }
     if (actor.mana < prayerManaCost(intent.mode, abilityId)) {
         return authoredAbilityNotice(actor, 'combat.lowPrayerMana')

@@ -1,5 +1,6 @@
 import {
     ASH_RITE_RULES,
+    NPC_NAMES,
     type Vector2,
     WESTERN_RUINS_LOCATION_ID,
 } from '@my-game-ratata/contracts'
@@ -32,7 +33,7 @@ export function spawnNecromancer(
     const { chest, landmarks } = readReachableRefuge(location, refuge)
     const character = new GameCharacter({
         id: SAVVA_ID,
-        nickname: 'Савва',
+        nickname: NPC_NAMES[SAVVA_ID][0],
         npcIdentityKey: 'savva',
         archetype: 'human',
         controllerKind: 'scripted',

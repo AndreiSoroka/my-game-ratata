@@ -75,6 +75,24 @@ describe('shared authoritative logging and mining', () => {
             f.actor.inventory.filter((item) => item.itemId === 'sapling')
         ).toMatchObject([{ quantity: 2 }])
         expect(countInventoryItem(f.actor.inventory, 'brushwood')).toBe(1)
+        expect(f.state.noticeMessage).toEqual({
+            key: 'authored.resource.itemReceived',
+            params: { quantity: 1 },
+            messageParams: { item: { key: 'game.item.wood' } },
+            following: [
+                {
+                    key: 'authored.resource.itemReceived',
+                    params: { quantity: 2 },
+                    messageParams: { item: { key: 'game.item.sapling' } },
+                },
+                {
+                    key: 'authored.resource.itemReceived',
+                    params: { quantity: 1 },
+                    messageParams: { item: { key: 'game.item.brushwood' } },
+                },
+                { key: 'authored.resource.stumpRemains' },
+            ],
+        })
         expect(f.resources.snapshot()[0]).toMatchObject({
             phase: 'stump',
             remaining: 0,

@@ -1,4 +1,5 @@
 import {
+    type AuthoredPhrase,
     SCENARIO_PASS_MS,
     type ScenarioDefinition,
     type ScenarioRunSnapshot,
@@ -10,6 +11,7 @@ import {
 
 import type { GameCharacter } from './character'
 import { cancelCharacterControl, snapshotControl } from './characterControl'
+import { projectScenarioReason } from './scenarioFeedback'
 import { ScenarioLedger } from './scenarioLedger'
 
 const stepFailureMs = 10_000
@@ -25,7 +27,7 @@ export interface ScenarioStepState {
     previousDistance: number
     lastPlanAt: number
     lastActionAt: number
-    lastFailure?: string
+    lastFailure?: AuthoredPhrase
 }
 interface ActiveReaction {
     sequence: ScenarioSequence
@@ -135,7 +137,7 @@ export function beginScenarioPass(
     run.snapshot.stepIndex = 0
     run.snapshot.nextPassAt = null
     run.snapshot.remainingFailureMs = stepFailureMs
-    run.snapshot.reason = null
+    projectScenarioReason(run.snapshot)
     run.snapshot.results = pendingResults(run.definition.main)
     run.step = stepState(actor)
 }
@@ -150,7 +152,7 @@ export function startScenarioReaction(
     for (const result of snapshot.results) {
         if (result.status === 'pending' || result.status === 'running') {
             result.status = 'skipped'
-            result.reason = null
+            projectScenarioReason(result)
         }
     }
     stopScenarioPath(actor, run)
@@ -163,7 +165,7 @@ export function startScenarioReaction(
     snapshot.stepIndex = snapshot.results.length
     snapshot.results.push(...pendingResults(reaction.sequence.steps))
     snapshot.remainingFailureMs = stepFailureMs
-    snapshot.reason = null
+    projectScenarioReason(snapshot)
     run.step = stepState(actor)
 }
 
@@ -200,13 +202,13 @@ export function finishScenarioStep(
         ScenarioStepResult['status'],
         'succeeded' | 'failed' | 'skipped'
     >,
-    reason: string | null
+    reason: AuthoredPhrase | undefined
 ): void {
     const snapshot = run.snapshot
     const result = snapshot.results[snapshot.stepIndex]
     if (result !== undefined) {
         result.status = status
-        result.reason = reason
+        projectScenarioReason(result, reason)
         run.lastStepResult = { stepId: result.stepId, status, at: now }
         if (status === 'failed') {
             result.failures += 1
@@ -214,7 +216,7 @@ export function finishScenarioStep(
     }
     snapshot.stepIndex += 1
     snapshot.remainingFailureMs = stepFailureMs
-    snapshot.reason = null
+    projectScenarioReason(snapshot)
     run.step = stepState(actor)
     stopScenarioPath(actor, run)
     if (currentScenarioStep(run) === undefined) {

@@ -65,7 +65,7 @@ export function joinRoom(
 ): void {
     const resolved = resolveJoin(context, ws, message)
     if ('code' in resolved) {
-        sendError(ws, resolved.code, resolved.message)
+        sendError(ws, resolved.code)
         return
     }
     const { nicknameKey, existingCharacter, savedToken } = resolved

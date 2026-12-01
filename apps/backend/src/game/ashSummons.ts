@@ -1,4 +1,8 @@
-import type { Vector2 } from '@my-game-ratata/contracts'
+import {
+    GENERATED_NPC_ID_PREFIXES,
+    GENERATED_NPC_NAMES,
+    type Vector2,
+} from '@my-game-ratata/contracts'
 
 import {
     ashActorAvailable as available,
@@ -58,11 +62,11 @@ export class AshSummons {
     ): GameCharacter {
         let id: string
         do {
-            id = `ash-skeleton-${owner.id}-${String(this.nextSummon++)}`
+            id = `${GENERATED_NPC_ID_PREFIXES.raisedSkeleton}${owner.id}-${String(this.nextSummon++)}`
         } while (this.characters.has(id))
         const actor = new GameCharacter({
             id,
-            nickname: 'Поднятый скелет',
+            nickname: GENERATED_NPC_NAMES.raisedSkeleton[0],
             archetype: 'skeleton',
             controllerKind: 'mob1',
             faction: owner.faction,

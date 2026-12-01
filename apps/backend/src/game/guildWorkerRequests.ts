@@ -1,10 +1,14 @@
-import type {
-    GuildQuestDefinition,
-    WorkRequestSnapshot,
+import {
+    type AuthoredPhrase,
+    authoredPhrase,
+    type GuildQuestDefinition,
+    type WorkRequestSnapshot,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import type { GuildJob } from './guildRules'
+
+export type GuildNotice = string | AuthoredPhrase
 
 export interface WorkerGuildGateway {
     list: () => GuildQuestDefinition[]
@@ -84,18 +88,36 @@ export function workerContactAllowed(
     return gateway.canContact({ ...input, requestId })
 }
 
+export function reportWorkerJob(
+    gateway: WorkerGuildGateway | undefined,
+    job: GuildJob | undefined,
+    key: string,
+    actor: GameCharacter,
+    now: number
+): GuildNotice {
+    if (job?.definition.workRequest === undefined) {
+        return authoredPhrase('guild.notice.requestAlreadyUnavailable')
+    }
+    const error = gateway?.report(job.definition.id, key, actor, now)
+    return error === null
+        ? authoredPhrase('guild.notice.reportAccepted')
+        : (error ?? authoredPhrase('guild.notice.requestUnavailable'))
+}
+
 export function checkWorkerTurnIn(
     gateway: WorkerGuildGateway | undefined,
     job: GuildJob,
     key: string,
     now: number
-): string | null {
+): GuildNotice | null {
     if (job.definition.workRequest === undefined) {
         return null
     }
     return (
         gateway?.checkTurnIn(job.definition.id, key, now) ??
-        (gateway === undefined ? 'Обращение недоступно.' : null)
+        (gateway === undefined
+            ? authoredPhrase('guild.notice.requestUnavailable')
+            : null)
     )
 }
 
@@ -106,12 +128,14 @@ export function acceptWorkerJob(
     members: Set<string>,
     characters: Map<string, GameCharacter>,
     now: number
-): string | null {
+): GuildNotice | null {
     if (definition.workRequest === undefined) {
         return null
     }
     return (
         gateway?.accept(definition.id, key, members, characters, now) ??
-        (gateway === undefined ? 'Обращение недоступно.' : null)
+        (gateway === undefined
+            ? authoredPhrase('guild.notice.requestUnavailable')
+            : null)
     )
 }

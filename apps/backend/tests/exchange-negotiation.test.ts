@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 
 import { createItemInstance } from '../src/game/inventoryItems'
+import { parseClientMessage } from '../src/game/messages'
 import { TradeNotifications } from '../src/game/tradeNotifications'
 import { exchangeFixture } from './exchangeFixture'
 
@@ -118,4 +119,24 @@ it('notifies only the partner of a new refusal, with stable repeated receipts', 
     f.send(f.a, command)
     expect(notifications.changed(f.b.id, view(f, f.b.id))).toBe(false)
     expect(view(f, f.b.id).other.refusal?.reason).toBe(command.reason)
+})
+
+it('projects an authored refusal separately from free-form reasons', () => {
+    const f = exchangeFixture()
+    const exchangeId = f.open()
+    const command = {
+        type: 'exchange_decline' as const,
+        exchangeId,
+        revision: view(f, f.a.id).revision,
+        reasonCode: 'revise' as const,
+    }
+    expect(parseClientMessage(JSON.stringify(command)).message).toEqual(command)
+    expect(
+        parseClientMessage(JSON.stringify({ ...command, reason: 'text' }))
+            .message
+    ).toBeUndefined()
+    expect(f.send(f.a, command).accepted).toBe(true)
+    expect(view(f, f.b.id).other.refusal?.reasonMessage).toEqual({
+        key: 'authored.exchange.revise',
+    })
 })

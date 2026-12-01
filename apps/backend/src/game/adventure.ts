@@ -60,9 +60,7 @@ export class AdventureService {
     private workPermission: WorkerProductionCheck = () => true
     public readonly workIsAllowed: WorkerProductionCheck = (actor, message) =>
         this.workPermission(actor, message)
-    private questRewardMembers = (actorId: string): readonly string[] => [
-        actorId,
-    ]
+    private questRewardMembers = (id: string): readonly string[] => [id]
 
     public setWorkPermission(check: WorkerProductionCheck): void {
         this.workPermission = check

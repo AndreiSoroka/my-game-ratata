@@ -1,4 +1,6 @@
 import {
+    authoredPhrase,
+    type AuthoredTextKey,
     type FarmPlotSnapshot,
     type FarmSupplyClientMessage,
     type GameEventPayload,
@@ -21,7 +23,7 @@ import {
 } from './inventory'
 import { resetMartyrStreak } from './martyr'
 import type { NavigationService } from './navigation'
-import { setNotice } from './notices'
+import { setAuthoredNotice, setNotice } from './notices'
 import { parkCart } from './worldCart'
 
 /** Municipal conversion/subsidy is separate from the finite retail seed stock. */
@@ -111,7 +113,7 @@ export class CityFarmSupply {
         if (previous !== undefined) {
             return previous.signature === signature
                 ? { ...previous.result, events: [] }
-                : rejected('Этот номер запроса уже использован.')
+                : rejected('furnace.requestUsed')
         }
         const result = this.perform(
             actor,
@@ -124,10 +126,11 @@ export class CityFarmSupply {
         if (!trial || result.accepted) {
             receipts.set(receiptKey, { signature, result })
         }
-        setNotice(
-            state,
-            result.error ?? 'Город выдал одно семя пшеницы для посева.'
-        )
+        if (result.error === null) {
+            setAuthoredNotice(state, 'farmSupply.seedIssued')
+        } else {
+            setNotice(state, result.error, result.errorMessage)
+        }
         return result
     }
 
@@ -148,9 +151,7 @@ export class CityFarmSupply {
             cityId === undefined ||
             (!trial && (cycle === undefined || cycle.remaining <= 0))
         ) {
-            return rejected(
-                'Семена выдаются только на действующую городскую работу фермера.'
-            )
+            return rejected('farmSupply.activeWorkRequired')
         }
         const refusal = this.supplyRefusal(
             actor,
@@ -174,12 +175,10 @@ export class CityFarmSupply {
             cycle?.outstanding === true ||
             countInventoryItem(actor.inventory, 'wheat_seed') > 0
         ) {
-            return rejected('Сначала используй имеющиеся семена для посева.')
+            return rejected('farmSupply.useSeedFirst')
         }
         if (cycle?.advances === 0) {
-            return rejected(
-                'Семена на этот рабочий цикл уже выданы. Вернись после отдыха.'
-            )
+            return rejected('farmSupply.alreadyIssued')
         }
         const grain = countInventoryItem(actor.inventory, 'grain') > 0 ? 1 : 0
         if (
@@ -187,9 +186,7 @@ export class CityFarmSupply {
                 createItemInstance('wheat_seed'),
             ])
         ) {
-            return rejected(
-                'В рюкзаке нет места для семени. Зерно не потрачено.'
-            )
+            return rejected('farmSupply.bagFull')
         }
         parkCart(actor)
         resetMartyrStreak(actor)
@@ -217,10 +214,10 @@ export class CityFarmSupply {
         characters: GameCharacter[],
         navigation: NavigationService | undefined,
         now: number
-    ): string | undefined {
+    ): AuthoredTextKey | undefined {
         const refusal = cityTradeRefusal(actor)
         if (refusal !== undefined) {
-            return refusal
+            return 'trade.blacklisted'
         }
         const npc = resolveAdventureNpc(
             actor,
@@ -230,14 +227,12 @@ export class CityFarmSupply {
             navigation
         )
         if (npc?.locationId !== cityId || npc.id !== this.supplierId(actor)) {
-            return 'Подойди к живому городскому поставщику семян.'
+            return 'farmSupply.approachSupplier'
         }
         const plot = WORLD_LOCATION_DEFINITIONS.flatMap((location) =>
             isCityFarm(cityId, location.id) ? this.farms(location.id, now) : []
         ).find((candidate) => candidate.id === message.plotId)
-        return plot?.phase === 'bare'
-            ? undefined
-            : 'Выбери свободную грядку городской фермы.'
+        return plot?.phase === 'bare' ? undefined : 'farmSupply.choosePlot'
     }
 }
 
@@ -252,6 +247,12 @@ function isCityFarm(cityId: string, farmId: string): boolean {
     )
 }
 
-function rejected(error: string): AdventureActionResult {
-    return { accepted: false, error, events: [] }
+function rejected(key: AuthoredTextKey): AdventureActionResult {
+    const { text, textMessage } = authoredPhrase(key)
+    return {
+        accepted: false,
+        error: text,
+        errorMessage: textMessage,
+        events: [],
+    }
 }

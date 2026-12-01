@@ -1,4 +1,7 @@
-import type { TrainingTargetDefinition } from '@my-game-ratata/contracts'
+import {
+    GENERATED_NPC_NAMES,
+    type TrainingTargetDefinition,
+} from '@my-game-ratata/contracts'
 
 import { GameCharacter } from './character'
 import type { CharacterController } from './controllers'
@@ -27,7 +30,7 @@ export function createTrainingTarget(
 ): GameCharacter {
     const character = new GameCharacter({
         id: definition.id,
-        nickname: 'Тренировочный манекен',
+        nickname: GENERATED_NPC_NAMES.trainingDummy[0],
         archetype: 'human',
         creatureType: 'construct',
         controllerKind: 'scripted',

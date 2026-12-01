@@ -1,10 +1,16 @@
-import type { Vector2 } from '@my-game-ratata/contracts'
+import {
+    type LocalizedMessage,
+    type Vector2,
+    worldLandmarkNameMessage,
+    worldMapMessage,
+} from '@my-game-ratata/contracts'
 
 import type { TiledLandmark } from './mapLandmarks'
 
 export interface MapBuilding {
     id: string
     name: string
+    nameMessage?: LocalizedMessage
     x: number
     y: number
     width: number
@@ -26,9 +32,15 @@ export function readMapBuildings(
         cover
             .getContext('2d')
             ?.drawImage(covers, object.x, object.y, width, height, 0, 0, width, height)
+        const key = object.properties?.find(({ name }) => name === 'nameMessageKey')?.value
+        const nameMessage =
+            key === undefined ? worldLandmarkNameMessage(object.name) : worldMapMessage(key)
+        if (key !== undefined && nameMessage === undefined)
+            throw new Error('Invalid authored building name')
         return {
             id: String(object.id ?? object.name),
             name: object.name,
+            ...(nameMessage === undefined ? {} : { nameMessage }),
             x: object.x,
             y: object.y,
             width,

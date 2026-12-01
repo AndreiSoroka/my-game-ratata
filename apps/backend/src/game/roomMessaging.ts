@@ -1,4 +1,9 @@
-import type { GameEventPayload, ServerMessage } from '@my-game-ratata/contracts'
+import {
+    authoredMessage,
+    type AuthoredTextKey,
+    type GameEventPayload,
+    type ServerMessage,
+} from '@my-game-ratata/contracts'
 import type { ServerWebSocket } from 'bun'
 
 import type { GameCharacter } from './character'
@@ -24,10 +29,39 @@ export function send(ws: RoomSocket, message: ServerMessage): void {
     ws.send(JSON.stringify(message), true)
 }
 
-export function sendError(ws: RoomSocket, code: string, message: string): void {
+export function sendObservedEvent(
+    ws: RoomSocket,
+    event: GameEventPayload,
+    now: number
+): void {
+    if (
+        event.textMessage !== undefined &&
+        (event.kind === 'notice' ||
+            event.kind === 'resource_gather' ||
+            event.kind === 'tree_plant')
+    ) {
+        event = { ...event }
+        delete event.text
+    }
+    send(ws, { type: 'event', serverTime: now, event })
+}
+
+const errorTextKeys = {
+    invalid_message: 'error.invalidMessage',
+    name_taken: 'error.nameTaken',
+    not_joined: 'error.notJoined',
+    resume_busy: 'error.resumeBusy',
+    resume_invalid: 'error.resumeInvalid',
+} as const satisfies Record<string, AuthoredTextKey>
+
+export function sendError(
+    ws: RoomSocket,
+    code: keyof typeof errorTextKeys
+): void {
+    const key = errorTextKeys[code]
     send(ws, {
         code,
-        message,
+        textMessage: authoredMessage(key),
         type: 'error',
     })
 }

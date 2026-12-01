@@ -2,6 +2,7 @@ import {
     type AbilityClientMessage,
     authoredPhrase,
     type GameEventPayload,
+    localizedTextPair,
     type WorldCombatTarget,
     worldLocationEnglishName,
 } from '@my-game-ratata/contracts'
@@ -171,11 +172,13 @@ function roomPortalActions(
             const { destinationLocationId, destinationName } = passage.source
             return abilityNotice(
                 actor,
-                authoredPhrase('world.portalOpened', {
-                    location: destinationName,
-                    locationEn: worldLocationEnglishName(
-                        destinationLocationId,
-                        destinationName
+                authoredPhrase('world.portalOpened', undefined, {
+                    location: localizedTextPair(
+                        destinationName,
+                        worldLocationEnglishName(
+                            destinationLocationId,
+                            destinationName
+                        )
                     ),
                 })
             )

@@ -1,4 +1,7 @@
 import {
+    authoredMessage,
+    authoredPhrase,
+    authoredRussian,
     canLearnDiscipline,
     type ConstellationId,
     type DeityId,
@@ -10,7 +13,7 @@ import {
     prayerAbilityForDeity,
 } from '@my-game-ratata/contracts'
 
-import { type AbilityContext, abilityNotice } from './abilityContext'
+import { type AbilityContext, authoredAbilityNotice } from './abilityContext'
 import { knowsAbility } from './abilityState'
 import type { GameCharacter } from './character'
 import { hasAttackRelationship } from './combatTargets'
@@ -27,8 +30,6 @@ import {
     captureMasteryFactors,
 } from './skillProgression'
 import { parkCart } from './worldCart'
-
-const DISCIPLINE_CONFLICT = 'Магию и молитвы нельзя изучать вместе.'
 
 export function canInteractWith(
     actor: GameCharacter,
@@ -63,7 +64,7 @@ export function learnFireball(
         return []
     }
     if (!canLearnDiscipline(actor.abilities.known, 'magic')) {
-        return abilityNotice(actor, DISCIPLINE_CONFLICT)
+        return authoredAbilityNotice(actor, 'learning.disciplineConflict')
     }
     const factors = captureMasteryFactors(scholar)
     parkCart(actor)
@@ -75,7 +76,7 @@ export function learnFireball(
             actorId: actor.id,
             targetId: scholar.id,
             kind: 'notice',
-            text: 'Изучена Огненная стрела. Применяйте её в бою, чтобы развивать Магию.',
+            ...authoredPhrase('learning.fireboltLearned'),
         },
         ...finishConstellationAction(actor, {
             constellationIds: ['magic'],
@@ -107,7 +108,7 @@ export function studyMagic(
         return []
     }
     if (!canLearnDiscipline(actor.abilities.known, 'magic')) {
-        return abilityNotice(actor, DISCIPLINE_CONFLICT)
+        return authoredAbilityNotice(actor, 'learning.disciplineConflict')
     }
     const factors = captureMasteryFactors(actor)
     parkCart(actor)
@@ -118,7 +119,9 @@ export function studyMagic(
             actorId: actor.id,
             targetId: scholar.id,
             kind: 'notice',
-            text: `Прочитана глава ${String(actor.progression.magicChaptersRead)} из 3. Магические знания укрепились.`,
+            ...authoredPhrase('learning.chapterRead', {
+                chapter: actor.progression.magicChaptersRead,
+            }),
         },
         ...awardMasteries(
             actor,
@@ -148,7 +151,7 @@ export function teachMagic(
         return []
     }
     if (!canLearnDiscipline(student.abilities.known, 'magic')) {
-        return abilityNotice(actor, DISCIPLINE_CONFLICT)
+        return authoredAbilityNotice(actor, 'learning.disciplineConflict')
     }
     const factors = captureMasteryFactors(actor)
     parkCart(actor)
@@ -161,7 +164,9 @@ export function teachMagic(
             actorId: actor.id,
             targetId: student.id,
             kind: 'notice',
-            text: `${student.nickname} изучает Огненную стрелу.`,
+            ...authoredPhrase('learning.fireboltTaught', {
+                student: student.nickname,
+            }),
         },
         ...finishConstellationAction(student, {
             constellationIds: ['magic'],
@@ -197,7 +202,7 @@ export function chooseDeity(
         return []
     }
     if (!knowsAbility(actor, prayerAbilityForDeity(deityId))) {
-        return abilityNotice(actor, 'Сначала изучите молитву этой школы.')
+        return authoredAbilityNotice(actor, 'learning.prayerRequired')
     }
     if (actor.progression.patron === deityId) {
         return []
@@ -210,7 +215,17 @@ export function chooseDeity(
             actorId: actor.id,
             targetId: guide.id,
             kind: 'notice',
-            text: `Ваш покровитель — ${deityDefinitions[deityId].name}. ${deityDefinitions[deityId].domain}.`,
+            text: authoredRussian('learning.patronChosen', {
+                patron: deityDefinitions[deityId].name,
+                domain: deityDefinitions[deityId].domain,
+            }),
+            textMessage: {
+                ...authoredMessage('learning.patronChosen'),
+                messageParams: {
+                    patron: { key: `game.deity.${deityId}` },
+                    domain: { key: `game.deityDomain.${deityId}` },
+                },
+            },
         },
     ]
 }
@@ -225,13 +240,10 @@ export function learnAbility(
         !canInteractWith(actor, teacher, context.now) ||
         !context.navigation.hasLineOfSight(actor.position, teacher.position)
     ) {
-        return abilityNotice(
-            actor,
-            'Подойдите к живому дружественному учителю.'
-        )
+        return authoredAbilityNotice(actor, 'learning.approachTeacher')
     }
     if (knowsAbility(actor, id)) {
-        return abilityNotice(actor, 'Эта способность уже изучена.')
+        return authoredAbilityNotice(actor, 'learning.alreadyKnown')
     }
     if (
         id !== 'shot' &&
@@ -240,13 +252,10 @@ export function learnAbility(
             isPrayerAbility(id) ? 'prayer' : 'magic'
         )
     ) {
-        return abilityNotice(actor, DISCIPLINE_CONFLICT)
+        return authoredAbilityNotice(actor, 'learning.disciplineConflict')
     }
     if (!teachesAbility(teacher, id)) {
-        return abilityNotice(
-            actor,
-            'Этот персонаж не обучает выбранной способности.'
-        )
+        return authoredAbilityNotice(actor, 'learning.teacherUnavailable')
     }
     parkCart(actor)
     resetMartyrStreak(actor)
@@ -264,10 +273,7 @@ export function learnAbility(
           ? 'arrow'
           : 'magic'
     return [
-        ...abilityNotice(
-            actor,
-            'Способность изучена. Её можно назначить в свободную ячейку 1–4.'
-        ),
+        ...authoredAbilityNotice(actor, 'learning.abilityLearned'),
         ...finishConstellationAction(actor, {
             constellationIds: [path],
             now: context.now,

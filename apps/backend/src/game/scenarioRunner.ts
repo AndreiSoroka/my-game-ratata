@@ -3,6 +3,7 @@ import { advanceCharacterControl } from './characterControl'
 import { stopFieldWorkEnergyWait } from './fieldWorkRecovery'
 import type { GameRoom } from './room'
 import { executeScenarioStep } from './scenarioActions'
+import { projectScenarioReason, scenarioReason } from './scenarioFeedback'
 import type { ScenarioOutcome } from './scenarioNavigation'
 import { selectScenarioReaction } from './scenarioReactions'
 import {
@@ -130,14 +131,14 @@ function applyOutcome(
     now: number,
     deltaMs: number
 ): void {
-    run.snapshot.reason = outcome.reason ?? null
+    projectScenarioReason(run.snapshot, outcome.reason)
     if (outcome.state === 'done' || outcome.state === 'skipped') {
         finishScenarioStep(
             actor,
             run,
             now,
             outcome.state === 'done' ? 'succeeded' : 'skipped',
-            outcome.reason ?? null
+            outcome.reason
         )
     } else if (outcome.state === 'blocked') {
         run.snapshot.remainingFailureMs = Math.max(
@@ -150,7 +151,7 @@ function applyOutcome(
                 run,
                 now,
                 'failed',
-                outcome.reason ?? 'Невозможно выполнить.'
+                outcome.reason ?? scenarioReason('scenario.failed')
             )
         }
     }

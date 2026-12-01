@@ -1,3 +1,4 @@
+import { GENERATED_NPC_NAMES } from '../contracts/src/npcNames.ts'
 import {
     createDepthProps,
     pruneOverwrittenProps,
@@ -6,6 +7,11 @@ import {
 import { debugDungeonEntrance } from './generate-debug-dungeons.mjs'
 import { towerTileset } from './generate-dungeons.mjs'
 import { pavingGid } from './generate-ground.mjs'
+import {
+    mapMessageText,
+    mapObjectContent,
+    mapTextProperties,
+} from './generate-sign-text.mjs'
 import { createSurfaceLayer } from './generate-surfaces.mjs'
 
 const width = 25
@@ -86,47 +92,54 @@ export function generateDebugSurface(definition, dungeons, regionName) {
     const signs = [
         [
             'orientation',
-            'Полигон',
+            mapObjectContent('debugOrientation.name', 'debugOrientation.text'),
             13,
             10,
-            'Север: пещеры, торговцы и Колокол. Запад: скелеты и Савва. Восток: травы.',
         ],
         [
             'combat',
-            'Скелеты',
+            mapObjectContent('debugCombat.name', 'debugCombat.text'),
             10,
             16,
-            'За калиткой два скелета и тренировочный манекен.',
         ],
         [
             'herbs',
-            'Травы',
+            mapObjectContent('debugHerbs.name', 'debugHerbs.text'),
             13,
             14,
-            'За забором четыре вида трав. Собери по образцу и покажи их Злате.',
         ],
         [
             'savva',
-            'Савва',
+            mapObjectContent('debugSavva.name', 'debugSavva.text'),
             11,
             19,
-            'За забором убежище Саввы, его стража и сундук.',
         ],
-        ...dungeons.map(({ id, name, floorCount }, index) => [
+        ...dungeons.map(({ id, floorCount }, index) => [
             id,
-            name,
+            mapObjectContent(`${id}.name`, `debugDungeon${floorCount}.text`),
             3 + index * 8,
             4,
-            `Этажей: ${String(floorCount)}. На последнем этаже есть скрытый проход.`,
         ]),
     ]
-    const signObjects = signs.map(([id, name, x, y, text], index) => {
+    const signObjects = signs.map(([id, content, x, y], index) => {
         objects[at(x, y)] = signGid
-        return bounds(2000 + index, name, 'sign', x, y, 1, 1, [
-            property('interactionId', `debug:sign:${id}`),
-            property('text', text),
-        ])
+        return bounds(
+            2000 + index,
+            mapMessageText(content.nameKey),
+            'sign',
+            x,
+            y,
+            1,
+            1,
+            [
+                property('interactionId', `debug:sign:${id}`),
+                property('text', mapMessageText(content.textKey)),
+                ...mapTextProperties(content),
+            ]
+        )
     })
+    const gateText = mapObjectContent('debugCombatGate.name')
+    const bellText = mapObjectContent('bell.name', 'debugBell.text')
     // The ash grave and its two clues use the ordinary landmark and corpse art.
     objects[at(4, 18)] = signGid + 6
     objects[at(7, 19)] = signGid + 18
@@ -146,14 +159,34 @@ export function generateDebugSurface(definition, dungeons, regionName) {
             objectLayer(5, 'Depth props', depthProps),
             objectLayer(6, 'World interactions', [
                 ...signObjects,
-                bounds(2050, 'Калитка боевого загона', 'door', 8, 15, 1, 1, [
-                    property('interactionId', 'debug:combat-gate'),
-                    property('doorState', 'closed'),
-                ]),
-                bounds(2051, 'Колокол памяти', 'bell', 17, 7, 1, 1, [
-                    property('interactionId', 'novogorod:memory-bell'),
-                    property('text', 'Колокол памяти на полигоне.'),
-                ]),
+                bounds(
+                    2050,
+                    mapMessageText(gateText.nameKey),
+                    'door',
+                    8,
+                    15,
+                    1,
+                    1,
+                    [
+                        property('interactionId', 'debug:combat-gate'),
+                        property('doorState', 'closed'),
+                        ...mapTextProperties(gateText),
+                    ]
+                ),
+                bounds(
+                    2051,
+                    mapMessageText(bellText.nameKey),
+                    'bell',
+                    17,
+                    7,
+                    1,
+                    1,
+                    [
+                        property('interactionId', 'novogorod:memory-bell'),
+                        property('text', mapMessageText(bellText.textKey)),
+                        ...mapTextProperties(bellText),
+                    ]
+                ),
             ]),
             objectLayer(7, 'City anchors', [
                 ...cityAnchors(),
@@ -167,11 +200,18 @@ export function generateDebugSurface(definition, dungeons, regionName) {
                 bounds(40000, 'Боевой загон', 'training_area', 2, 9, 8, 6, [
                     property('areaId', trainingAreaId),
                 ]),
-                point(40001, 'Тренировочный манекен', 'training_dummy', 7, 12, [
-                    property('areaId', trainingAreaId),
-                    property('targetId', 'debug:training-dummy'),
-                    property('visualId', 'training_dummy'),
-                ]),
+                point(
+                    40001,
+                    GENERATED_NPC_NAMES.trainingDummy[0],
+                    'training_dummy',
+                    7,
+                    12,
+                    [
+                        property('areaId', trainingAreaId),
+                        property('targetId', 'debug:training-dummy'),
+                        property('visualId', 'training_dummy'),
+                    ]
+                ),
             ]),
         ],
         nextlayerid: 11,
@@ -180,6 +220,14 @@ export function generateDebugSurface(definition, dungeons, regionName) {
         properties: [
             property('locationId', definition.id),
             property('locationName', definition.name),
+            ...(definition.nameMessage === undefined
+                ? []
+                : [
+                      property(
+                          'locationNameMessageKey',
+                          definition.nameMessage.key
+                      ),
+                  ]),
             property('regionName', regionName),
             property('biome', 'city'),
             property('dangerLevel', definition.dangerLevel, 'int'),

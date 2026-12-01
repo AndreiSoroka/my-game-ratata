@@ -5,7 +5,6 @@ import {
     type ConstellationId,
     formatMasteryExperience,
     type HeroClass,
-    MASTERY_NAMES,
     MASTERY_XP_SCALE,
     masteryConflict,
     masteryRewardsForConstellation,
@@ -15,6 +14,7 @@ import {
 import { computed, ref } from 'vue'
 
 import { displayMasteryExperience } from '@/entities/progression'
+import { formatGameNumber, masteryName, tGame } from '@/shared/lib/i18n'
 import { UiFrame, UiSelect } from '@/shared/ui/common'
 
 import { constellationBuildLevels, paidConstellationStars } from '../model/constellationMasteryPlan'
@@ -73,35 +73,38 @@ const pending = computed(() =>
 )
 const xp = (value: bigint) => displayMasteryExperience(formatMasteryExperience(value))
 const percent = (value: number) =>
-    new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 2 }).format(value)
+    formatGameNumber(value, { style: 'percent', maximumFractionDigits: 2 })
 </script>
 <template>
     <details
         class="mastery-summary game-frame-host"
         data-testid="debug-mastery-summary"
-        aria-label="Развитие выбранного созвездия"
+        :aria-label="tGame('game.constellationDebug.selectedMasteryProgression')"
         :open="panels.mastery"
         @toggle.self="panels.mastery = ($event.currentTarget as HTMLDetailsElement).open"
     >
-        <summary @keydown.stop @keyup.stop><UiFrame variant="panel" />Развитие созвездия</summary>
+        <summary @keydown.stop @keyup.stop>
+            <UiFrame variant="panel" />{{ tGame('game.constellationDebug.masteryProgression') }}
+        </summary>
         <div v-if="reward" class="mastery-content">
             <h2>
-                {{ MASTERY_NAMES[path] }} · нужен уровень
+                {{ tGame('game.constellationDebug.requiredMastery', { name: masteryName(path) }) }}
                 <strong data-testid="debug-mastery-level">{{ level }}</strong>
             </h2>
             <p>
-                Для набора:
-                <strong data-testid="debug-mastery-total"
-                    >{{ xp(masteryTotalExperience(level)) }} XP</strong
-                >
-                от начала.
+                {{ tGame('game.constellationDebug.forBuild') }}
+                <strong data-testid="debug-mastery-total">{{
+                    tGame('game.constellationDebug.experience', {
+                        experience: xp(masteryTotalExperience(level)),
+                    })
+                }}</strong>
+                {{ tGame('game.constellationDebug.fromBeginning') }}
             </p>
             <p v-if="pending" data-testid="debug-mastery-pending">
-                Не распределено открытий в плане: {{ pending }}. Дополнительные случайные звёзды не
-                выбраны.
+                {{ tGame('game.constellationDebug.pendingUnlocks', { count: pending }) }}
             </p>
             <label
-                >Действие для расчёта
+                >{{ tGame('game.constellationDebug.exampleAction') }}
                 <UiSelect
                     :border-width="4"
                     :value="reward.id"
@@ -109,36 +112,50 @@ const percent = (value: number) =>
                     @change="selectedRewards[path] = ($event.target as HTMLSelectElement).value"
                 >
                     <option v-for="entry in rewards" :key="entry.id" :value="entry.id">
-                        {{ entry.label }} · {{ entry.experience }} XP
+                        {{
+                            tGame('game.constellationDebug.experienceAction', {
+                                action: tGame(`game.constellationDebug.reward_${entry.id}`),
+                                experience: entry.experience,
+                            })
+                        }}
                     </option>
                 </UiSelect>
             </label>
             <dl>
                 <div>
                     <dt>
-                        База {{ reward.experience }} XP · прошлое +{{
-                            Math.round((backgroundMultiplier - 1) * 100)
-                        }}% · конфликт
-                        {{ conflict < 1 ? `−${percent(1 - conflict)}` : '0%' }}
+                        {{
+                            tGame('game.constellationDebug.xpFactors', {
+                                base: reward.experience,
+                                background: Math.round((backgroundMultiplier - 1) * 100),
+                                conflict: conflict < 1 ? `−${percent(1 - conflict)}` : '0%',
+                            })
+                        }}
                     </dt>
-                    <dd data-testid="debug-mastery-rate">{{ xp(rate) }} XP</dd>
+                    <dd data-testid="debug-mastery-rate">
+                        {{ tGame('game.constellationDebug.experience', { experience: xp(rate) }) }}
+                    </dd>
                 </div>
                 <div>
-                    <dt>До следующего уровня (прогресс 0)</dt>
+                    <dt>{{ tGame('game.constellationDebug.untilNextLevel') }}</dt>
                     <dd data-testid="debug-mastery-next">
-                        {{ repetitions.toString() }} действий · 0 / {{ xp(threshold) }} XP
+                        {{
+                            tGame('game.constellationDebug.repetitions', {
+                                count: repetitions.toString(),
+                                threshold: xp(threshold),
+                            })
+                        }}
                     </dd>
                 </div>
             </dl>
             <p class="mastery-note">
-                Расчёт следующего уровня сохраняет остальные созвездия и предполагает доступное
-                действие.
+                {{ tGame('game.constellationDebug.nextMasteryAssumptions') }}
             </p>
         </div>
         <div v-else class="mastery-content">
-            <h2>{{ MASTERY_NAMES[path] }}</h2>
+            <h2>{{ masteryName(path) }}</h2>
             <p v-if="path === 'fat_zombie'">
-                Каждое убийство живого противника открывает одну доступную звезду.
+                {{ tGame('game.constellationDebug.killUnlock') }}
             </p>
         </div>
     </details>

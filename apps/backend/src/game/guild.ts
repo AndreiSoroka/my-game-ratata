@@ -1,13 +1,18 @@
-import type {
-    GameEventPayload,
-    GuildQuestSnapshot,
-    QuestRewardMode,
+import {
+    authoredPhrase,
+    DEFAULT_QUEST_REWARD_MODE,
+    type GameEventPayload,
+    type GuildQuestSnapshot,
+    type QuestRewardMode,
 } from '@my-game-ratata/contracts'
-import { DEFAULT_QUEST_REWARD_MODE } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import { ContractSlots } from './contractSlots'
-import { acceptGuildJob } from './guildAcceptance'
+import {
+    acceptanceNotice,
+    acceptGuildJob,
+    type GuildAcceptanceResult,
+} from './guildAcceptance'
 import { GuildJobLifecycle } from './guildJobLifecycle'
 import { GuildKillCredit } from './guildKillCredit'
 import type {
@@ -28,6 +33,8 @@ import {
     viewGuildHistory,
 } from './guildViews'
 import {
+    type GuildNotice,
+    reportWorkerJob,
     workerContactAllowed,
     type WorkerGuildGateway,
 } from './guildWorkerRequests'
@@ -142,18 +149,18 @@ export class GuildService {
         terms?: NegotiatedWorkerReward,
         issuerId?: string,
         reporter?: GameCharacter
-    ): { instanceId?: string; notice: string } {
+    ): GuildAcceptanceResult {
         this.lifecycle.reconcile(key)
         if (this.activeJobs(key).some((job) => job.definition.id === questId)) {
-            return { notice: 'Группа уже выполняет этот договор.' }
+            return acceptanceNotice(
+                authoredPhrase('guild.notice.alreadyActive')
+            )
         }
         const definition = this.definitions(leader, key).find(
             (quest) => quest.id === questId
         )
         if (definition === undefined) {
-            return {
-                notice: 'Этот договор уже выполнен этой личностью или недоступен.',
-            }
+            return acceptanceNotice(authoredPhrase('guild.notice.unavailable'))
         }
         const id = this.newInstanceId()
         const job = acceptGuildJob({
@@ -172,8 +179,8 @@ export class GuildService {
             slots: this.slots,
             reporter,
         })
-        if (typeof job === 'string') {
-            return { notice: job }
+        if (typeof job === 'string' || 'textMessage' in job) {
+            return acceptanceNotice(job)
         }
         this.jobs.set(id, job)
         this.lifecycle.watchIssuer(job, now)
@@ -183,10 +190,13 @@ export class GuildService {
         }
         return {
             instanceId: id,
-            notice:
-                reporter === undefined
-                    ? 'Договор принят. Способ распределения награды закреплён; состав для выплаты определяется при сдаче.'
-                    : 'Доклад принят. Работник проверит участок и вернётся к распорядителю.',
+            ...acceptanceNotice(
+                authoredPhrase(
+                    reporter === undefined
+                        ? 'guild.notice.accepted'
+                        : 'guild.notice.reportAccepted'
+                )
+            ),
         }
     }
 
@@ -253,30 +263,18 @@ export class GuildService {
         instanceId: string,
         actor: GameCharacter,
         now: number
-    ): string {
-        const job = this.job(key, instanceId)
-        if (job?.definition.workRequest === undefined) {
-            return 'Это обращение уже недоступно.'
-        }
-        const error = this.workers?.report(job.definition.id, key, actor, now)
-        return error === null
-            ? 'Доклад принят. Работник проверит участок и вернётся к распорядителю.'
-            : (error ?? 'Обращение недоступно.')
+    ): GuildNotice {
+        return reportWorkerJob(
+            this.workers,
+            this.job(key, instanceId),
+            key,
+            actor,
+            now
+        )
     }
 
-    public abandon(key: string, instanceId: string, now: number): string {
-        const job = this.job(key, instanceId)
-        if (job === undefined) {
-            return 'Этот договор уже недоступен.'
-        }
-        if (job.definition.workRequest !== undefined) {
-            const error = this.workers?.abandon(job.definition.id, key, now)
-            if (error !== null) {
-                return error ?? 'Обращение недоступно.'
-            }
-        }
-        this.lifecycle.drop(job, 'Договор оставлен. Награда освобождена.')
-        return 'Договор оставлен. Награда не выдана.'
+    public abandon(key: string, instanceId: string, now: number): GuildNotice {
+        return this.lifecycle.abandon(this.job(key, instanceId), key, now)
     }
 
     public readonly release = (key: string, now: number) =>
@@ -292,10 +290,10 @@ export class GuildService {
         characters: Map<string, GameCharacter>,
         award: QuestGoldAwarder,
         now: number
-    ): string {
+    ): GuildNotice {
         const job = this.job(key, instanceId)
         if (job === undefined) {
-            return 'Нет готового неоплаченного договора.'
+            return authoredPhrase('guild.notice.noReadyContract')
         }
         const error = settleGuildJob({
             job,
@@ -318,6 +316,8 @@ export class GuildService {
             completed.add(job.definition.id)
             this.completed.set(job.acceptedBy, completed)
         }
-        return `Договор закрыт. Общая награда: ${String(job.definition.rewardGold)} золотых.`
+        return authoredPhrase('guild.notice.closed', {
+            gold: job.definition.rewardGold,
+        })
     }
 }

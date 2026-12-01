@@ -16,7 +16,7 @@ import {
 } from '@my-game-ratata/contracts'
 
 import { itemStackLabel } from '@/entities/items'
-import { characterName, locationName, tGame, tLocalized } from '@/shared/lib/i18n'
+import { characterName, portalName, tGame, tLocalized } from '@/shared/lib/i18n'
 
 import type { TargetHighlight } from '../runtime/interactionTargetViews'
 import { ashCharacterActions } from './ashActions'
@@ -150,9 +150,7 @@ function portalTargets(snapshot: WorldSnapshot, player: CharacterSnapshot): Targ
         )
         .map((portal) => ({
             key: `portal:${portal.id}`,
-            name: tGame('game.world.portalDestination', {
-                destination: locationName(portal.destinationLocationId, portal.destinationName),
-            }),
+            name: portalName(portal),
             position: portal.position,
             range,
             actions: [
