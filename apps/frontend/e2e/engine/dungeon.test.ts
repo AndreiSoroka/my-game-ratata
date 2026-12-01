@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 
-import { CENTER_LOCATION_ID, REGION_NAME } from '@my-game-ratata/contracts'
+import { CENTER_LOCATION_ID, DEBUG_COMBAT_CAVE_ID, REGION_NAME } from '@my-game-ratata/contracts'
 import { expect, test } from '@playwright/test'
 
 import {
@@ -17,6 +17,25 @@ const webgl2 = { webgl2: true, lost: false, lostEvents: 0, preserve: false }
 test.beforeEach(async ({ page }) => {
     await page.goto('/e2e/engine/')
     await page.getByRole('button', { name: 'Enable engine audio' }).click()
+})
+
+test('shades the surface exit like the surrounding masonry', async ({ page }, info) => {
+    const cave = debugDungeonDefinitions(CENTER_LOCATION_ID).find(
+        ({ id }) => id === DEBUG_COMBAT_CAVE_ID
+    )!
+    const [floor] = generateDungeonFloors(cave)
+    const map = generateDebugDungeonMap(floor!, 'ratata-debug', REGION_NAME)
+    await page.route('**/game/map/debug-combat-exit.json', (route) => route.fulfill({ json: map }))
+    const result = await page.evaluate(() => window.engineHarness.dungeonExit())
+    const { dark, lit } = result
+    for (const [name, view] of Object.entries({ dark, lit })) {
+        const frame = info.outputPath(`surface-exit-${name}.png`)
+        await writeFile(frame, Buffer.from(view.imageUrl.split(',')[1]!, 'base64'))
+        await info.attach(name, { path: frame, contentType: 'image/png' })
+    }
+    expect(result).toMatchObject(webgl2)
+    expect(Math.max(dark.arch, dark.tread, dark.wall)).toBeLessThan(15)
+    expect(Math.min(lit.arch, lit.tread, lit.wall)).toBeGreaterThan(75)
 })
 
 test('lights a revealed secret corridor from the correct sides of the walls', async ({

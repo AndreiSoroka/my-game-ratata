@@ -22,7 +22,6 @@ export interface MapVisibility {
         tiles: ReadonlyMap<number, DungeonWallTrim>
         faces?: ReadonlyMap<number, DungeonWallFaces>
     }
-    dungeonExitFacade?: WorldObjectBounds
     dungeonColumnFootprints?: ReadonlyMap<number, WorldObjectBounds>
     dungeonRaisedSurfaces?: readonly DungeonRaisedSurface[]
     resourceBase?: boolean[]

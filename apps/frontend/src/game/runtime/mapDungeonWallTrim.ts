@@ -16,25 +16,12 @@ export type DungeonWallFaces = Readonly<Partial<Record<WorldDirection, WorldObje
 export function setDungeonWallArt(
     visibility: MapVisibility,
     walls: readonly number[],
-    furnishings: readonly number[] | undefined,
     tilesets: readonly TiledTilesetRef[]
 ): void {
     visibility.dungeonWallTrim = {
         walls,
         tiles: readDungeonWallTrim(tilesets),
         faces: readDungeonWallFaces(tilesets),
-    }
-    const exitAtlas = tilesets.find(
-        ({ source }) => source === 'tilesets/Novogorod/dungeon-surface-exit.json'
-    )
-    const exit = exitAtlas ? (furnishings?.indexOf(exitAtlas.firstgid) ?? -1) : -1
-    if (exit < 0) return
-    const { width, tileWidth, tileHeight } = visibility
-    visibility.dungeonExitFacade = {
-        x: (exit % width) * tileWidth,
-        y: Math.floor(exit / width) * tileHeight + 12,
-        width: 32,
-        height: 20,
     }
 }
 

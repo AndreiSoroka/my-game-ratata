@@ -7,6 +7,38 @@ import { characterFixture } from '../../src/game/testing/characterFixture'
 import { dungeonFrame } from './dungeonLandingProbe'
 import { mountEngine, startEngine, type TestEngine } from './engineSupport'
 
+export async function verifyDungeonExit() {
+    const run = mountEngine()
+    let position = { x: 288, y: 144 }
+    const scene = new SceneMapView(run.engine, () => position)
+    run.owner.addCleanup(() => scene.dispose())
+    try {
+        const map = await loadRenderedTiledMap('/game/map', 'debug-combat-exit.json')
+        await startEngine(run)
+        scene.setMap(map)
+        run.engine.currentScene.camera.pos = vec(336, 111)
+        const observer = characterFixture('dungeon-exit-observer', { facing: 'up' })
+        scene.updateLighting([observer], observer.id)
+        const dark = await captureExit(run)
+        position = { x: 352, y: 113 }
+        scene.updateLighting([{ ...observer, lightSource: 'lantern' }], observer.id)
+        const lit = await captureExit(run)
+        return { ...run.contextStatus(), dark, lit }
+    } finally {
+        await run.owner.cancel()
+    }
+}
+
+async function captureExit(run: TestEngine) {
+    const { imageUrl, colorAt } = await dungeonFrame(run)
+    return {
+        imageUrl,
+        arch: colorAt(352, 63)[0]!,
+        tread: colorAt(352, 79)[0]!,
+        wall: colorAt(384, 63)[0]!,
+    }
+}
+
 export async function verifyDungeonFixtures(spikes: DungeonRevealSnapshot) {
     const run = mountEngine()
     let position = { x: 288, y: 242 }

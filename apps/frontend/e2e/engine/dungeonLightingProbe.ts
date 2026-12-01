@@ -86,7 +86,6 @@ export async function verifyDungeonLighting() {
                 side: await captureWallFace(run, traveler, 'side'),
             },
             corner: await captureCorner(run, traveler),
-            exit: await captureExitFacade(run, traveler),
             sign: await captureSignHint(run, traveler),
             portal,
             surface: { ground: pixel(surface, 52, 60), marker: pixel(surface, 104, 60) },
@@ -138,44 +137,6 @@ async function captureCorner(
             upright: pixel(inside, 45, 38)[0],
             behind: pixel(inside, 40, 38)[0],
             blocked: pixel(outside, 45, 38)[0],
-        }
-    } finally {
-        lighting.dispose()
-    }
-}
-
-async function captureExitFacade(
-    run: ReturnType<typeof mountEngine>,
-    traveler: ReturnType<typeof characterFixture>
-) {
-    const width = 10
-    const height = 8
-    let position = { x: 104, y: 66 }
-    const lighting = new SceneDungeonLighting(run.engine, () => position)
-    const visibility: MapVisibility = {
-        width,
-        height,
-        tileWidth: 16,
-        tileHeight: 16,
-        solid: Array.from({ length: width * height }, (_, index) => {
-            const row = Math.floor(index / width)
-            const column = index % width
-            return column === 2 || ((row === 2 || row === 3) && column !== 4 && column !== 5)
-        }),
-        dungeonExitFacade: { x: 64, y: 44, width: 32, height: 20 },
-    }
-    try {
-        lighting.setMap([], visibility)
-        lighting.sync([traveler], traveler.id)
-        const dimRoom = await capture(run, 16)
-        position = { x: 24, y: 70 }
-        const occluded = await capture(run, 16)
-        return {
-            arch: pixel(dimRoom, 80, 46)[0],
-            stair: pixel(dimRoom, 77, 61)[0],
-            masonry: pixel(dimRoom, 70, 46)[0],
-            beyondMasonry: pixel(dimRoom, 61, 46)[0],
-            blocked: pixel(occluded, 80, 46)[0],
         }
     } finally {
         lighting.dispose()

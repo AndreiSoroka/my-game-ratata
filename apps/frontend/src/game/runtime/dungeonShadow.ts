@@ -209,19 +209,6 @@ function reachesWall(map: MapVisibility, point: Vector2, radius: number, dx: num
     return dungeonRayDistance(map, point, ray, distance) >= distance - rayTolerance
 }
 
-export function visibleDungeonExit(map: MapVisibility, point: Vector2) {
-    const facade = map.dungeonExitFacade
-    if (!facade) return
-    const bottom = facade.y + facade.height
-    if (point.y < bottom - map.tileHeight) return
-
-    // Test the threshold from the room and reveal the whole facade as one surface.
-    const dy = bottom + 0.5 - point.y
-    for (const x of [facade.x + 0.5, facade.x + facade.width / 2, facade.x + facade.width - 0.5]) {
-        if (reachesWall(map, point, Infinity, x - point.x, dy)) return facade
-    }
-}
-
 export function dungeonLightPath(
     occlusion: DungeonOcclusion,
     observer: DungeonOcclusion = occlusion

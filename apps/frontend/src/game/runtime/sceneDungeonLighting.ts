@@ -6,12 +6,7 @@ import {
 } from '@my-game-ratata/contracts'
 import { Canvas, type Engine, type PostDrawEvent } from 'excalibur'
 
-import {
-    dungeonLightPath,
-    type DungeonOcclusion,
-    dungeonOcclusion,
-    visibleDungeonExit,
-} from './dungeonShadow'
+import { dungeonLightPath, type DungeonOcclusion, dungeonOcclusion } from './dungeonShadow'
 import type { DungeonLight } from './mapDungeonLights'
 import type { MapVisibility } from './mapVisibility'
 
@@ -203,7 +198,7 @@ export class SceneDungeonLighting {
         context.clip(dungeonLightPath(view))
         context.globalCompositeOperation = 'destination-out'
 
-        // Just enough reflected light to orient oneself and find the ladder without equipment.
+        // A faint pool of reflected light lets the player see the ground underfoot.
         revealLight(context, { ...observer, radius: footingRadius, strength: 0.28 })
         for (const light of lights) {
             // Shift the halo, but still trace every shadow ray from the carrier.
@@ -212,22 +207,6 @@ export class SceneDungeonLighting {
             revealLight(context, light, dungeonLightPath(occlusion, view))
         }
         context.restore()
-
-        const exit = visibleDungeonExit(visibility, observer)
-        if (exit) {
-            context.globalCompositeOperation = 'destination-out'
-            const { x, y, width, height } = exit
-            // Keep the continuous masonry around the opening visible in low light.
-            context.fillStyle = 'rgba(0, 0, 0, 0.82)'
-            context.fillRect(x, y, width, height)
-            // Match the outline of the three stone courses in the exit atlas.
-            context.fillStyle = '#000'
-            context.beginPath()
-            context.rect(x + 10, y, width - 20, 5)
-            context.rect(x + 6, y + 5, width - 12, 5)
-            context.rect(x + 4, y + 10, width - 8, height - 10)
-            context.fill()
-        }
     }
 }
 

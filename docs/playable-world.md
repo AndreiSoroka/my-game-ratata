@@ -137,8 +137,8 @@ gold and lanterns for 10. Equip one in the inventory's Light slot. Both cast
 light farther ahead of you, with lanterns reaching farther than torches.
 Press F near a lit wall torch from the room side to take it. It goes into
 your Light slot if free, or into your bag if you already have a light equipped.
-The floor immediately underfoot is faintly visible in the dark, and the stone
-exit remains visible from the room side.
+The floor immediately underfoot is faintly visible in the dark. Light reveals
+the stone exit along with the surrounding masonry as you approach it.
 Darkness affects the rendered scene. Server reach and line of sight use the
 usual rules.
 
