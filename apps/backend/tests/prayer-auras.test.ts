@@ -7,7 +7,7 @@ import type { PendingAttackHit } from '../src/game/characterState'
 import { attemptAbilityAttack, attemptAttack } from '../src/game/combat'
 import { applyAttackStun, resolveAttackDamage } from '../src/game/combatDamage'
 import { defendContact } from '../src/game/combatDefense'
-import { takeSparkInterruptions } from '../src/game/combatInterruption'
+import { takeProjectileInterruptions } from '../src/game/combatInterruption'
 import { observeCombatEvent } from '../src/game/combatObservation'
 import { advanceCharacter } from '../src/game/movement'
 import { NavigationService } from '../src/game/navigation'
@@ -401,7 +401,7 @@ it.each(['network_player', 'scripted'] as const)(
             now: 2000,
             deltaMs: 1000,
         })
-        expect(takeSparkInterruptions([undead])).toEqual([
+        expect(takeProjectileInterruptions([undead])).toEqual([
             expect.objectContaining({
                 kind: 'attack',
                 phase: 'interrupted',

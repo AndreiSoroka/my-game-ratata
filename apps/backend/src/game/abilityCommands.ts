@@ -20,6 +20,7 @@ import { cancelAshRaise } from './ashRaising'
 import { isAshRiteMessage } from './ashRiteCommands'
 import { toggleDefensiveStance } from './bladeStance'
 import type { GameCharacter } from './character'
+import { waitsToReplaceQueuedAttack } from './characterAutoAction'
 import { cancelCharacterControl } from './characterControl'
 import { constellationModifiers } from './constellationModifiers'
 import { effectiveAbility } from './effectiveParameters'
@@ -61,12 +62,25 @@ export function handleAbilityCommand(
             context
         )
     }
-    return handleKnownAbility(
+    const events = handleKnownAbility(
         actor,
         message,
         context,
         options.automatic === true
     )
+    if (
+        waitsToReplaceQueuedAttack(actor, message) &&
+        events.some(
+            (event) =>
+                event.kind === 'attack' &&
+                event.actorId === actor.id &&
+                event.abilityId === 'shot' &&
+                event.phase === 'started'
+        )
+    ) {
+        cancelCharacterControl(actor)
+    }
+    return events
 }
 
 function handleKnownAbility(

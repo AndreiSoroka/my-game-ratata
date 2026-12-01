@@ -14,6 +14,7 @@ import type { CityPortals } from './cityPortals'
 import {
     arrowAttackGeometry,
     arrowPhaseEvent,
+    arrowReleaseOrigin,
     canAimSniperAt,
 } from './combatArchery'
 import { resolveContactBatch } from './combatContacts'
@@ -110,7 +111,11 @@ function pendingGeometry(
             actor.combat.action.geometry = attack.geometry
         }
     } else if (attack.arrow?.mobile === true) {
-        attack.geometry = arrowAttackGeometry(actor, attack.arrow)
+        attack.geometry = arrowAttackGeometry(
+            actor,
+            attack.arrow,
+            attack.targetId === undefined ? 0 : context.tileSize
+        )
         if (attack.geometry.kind === 'rectangles') {
             actor.attackZones = attack.geometry.zones
         }
@@ -130,7 +135,10 @@ function characterContacts(
         return []
     }
     const { actor } = context
-    const origin = attack.sparkPath?.origin ?? actor.position
+    const origin =
+        attack.arrow?.abilityId === 'shot' && attack.targetId !== undefined
+            ? arrowReleaseOrigin(actor, attack.arrow)
+            : (attack.sparkPath?.origin ?? actor.position)
     const candidates = [
         ...new Map(
             context.targets.map((target) => [target.id, target])
@@ -140,11 +148,11 @@ function characterContacts(
             (area ||
                 attack.targetId === undefined ||
                 target.id === attack.targetId) &&
-            legalContactTarget(context, attack, target, area) &&
+            legalContactTarget(context, attack, target, area, origin) &&
             (isInAttackGeometry(target.position, geometry) ||
                 (attack.closeContactRadius !== undefined &&
                     target.id === attack.targetId &&
-                    distance(actor.position, target.position) <=
+                    distance(origin, target.position) <=
                         attack.closeContactRadius))
     )
     candidates.sort(
@@ -156,7 +164,8 @@ function legalContactTarget(
     context: AttackContext,
     attack: PendingAttackHit,
     target: GameCharacter,
-    area: boolean
+    area: boolean,
+    origin: Vector2
 ): boolean {
     const targetedContext = {
         ...context,
@@ -167,12 +176,7 @@ function legalContactTarget(
     }
     return attack.arrow?.abilityId === 'sniper_shot'
         ? canAimSniperAt(targetedContext, target, attack.arrow.origin)
-        : isLegalAttackTarget(
-              context.actor,
-              target,
-              targetedContext,
-              attack.sparkPath?.origin
-          )
+        : isLegalAttackTarget(context.actor, target, targetedContext, origin)
 }
 function graveContacts(context: AttackContext, geometry: AttackGeometry) {
     return (context.graves?.list(context.actor.locationId) ?? []).filter(

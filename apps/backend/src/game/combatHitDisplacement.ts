@@ -162,7 +162,7 @@ function interruptDisplacedAttack(
         return []
     }
     invalidateWeaponAction(target, now)
-    return pending.arrow === undefined
-        ? []
-        : [arrowPhaseEvent(target, pending, 'interrupted')]
+    return pending.arrow?.abilityId === 'sniper_shot'
+        ? [arrowPhaseEvent(target, pending, 'interrupted')]
+        : []
 }

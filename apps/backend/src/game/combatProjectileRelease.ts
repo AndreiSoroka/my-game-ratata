@@ -1,14 +1,16 @@
 import {
     forwardShot,
     type GameEventPayload,
+    SHOT_HALF_WIDTH,
     type Vector2,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import type { ArrowAttack, PendingAttackHit } from './characterState'
 import type { AttackContext } from './combat'
-import { arrowPhaseEvent } from './combatArchery'
+import { arrowPhaseEvent, arrowReleaseOrigin } from './combatArchery'
 import { sparkPhaseEvent } from './combatInterruption'
+import { facingDirection } from './math'
 import { withWorldSound } from './worldSound'
 
 export function releaseAttackProjectiles(
@@ -62,16 +64,21 @@ function arrowReleaseEvents(
 
 export function arrowReleasePath(
     actor: GameCharacter,
-    { arrow }: PendingAttackHit,
+    { arrow, targetId }: PendingAttackHit,
     target: { position: Vector2 } | undefined
 ): { origin: Vector2; aim: Vector2 } | undefined {
     if (arrow === undefined) {
         return undefined
     }
-    const origin = arrow.mobile ? { ...actor.position } : arrow.origin
+    const origin = { ...arrowReleaseOrigin(actor, arrow) }
     const aim =
         arrow.abilityId === 'shot'
-            ? quickShotAim(arrow, origin, target?.position)
+            ? quickShotAim(
+                  arrow,
+                  origin,
+                  target?.position,
+                  targetId !== undefined
+              )
             : (target?.position ?? arrow.aim)
     return { origin, aim }
 }
@@ -79,11 +86,24 @@ export function arrowReleasePath(
 function quickShotAim(
     arrow: ArrowAttack,
     origin: Vector2,
-    target: Vector2 | undefined
+    target: Vector2 | undefined,
+    hasCharacterTarget: boolean
 ): Vector2 {
     const { endpoint } = forwardShot(origin, arrow.facing, arrow.range)
     if (target === undefined) {
         return endpoint
+    }
+    if (hasCharacterTarget) {
+        const facing = facingDirection(arrow.facing)
+        const dx = target.x - origin.x
+        const dy = target.y - origin.y
+        // A close contact can cross the shooter without redirecting the shot behind them.
+        if (dx * facing.x + dy * facing.y < 0) {
+            return origin
+        }
+        if (Math.abs(dx * facing.y - dy * facing.x) > SHOT_HALF_WIDTH) {
+            return target
+        }
     }
     return {
         x: endpoint.x === origin.x ? origin.x : target.x,

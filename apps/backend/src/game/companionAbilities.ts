@@ -81,7 +81,8 @@ export function tryCompanionShot(
             buildAbilityAttackZones(
                 character,
                 'shot',
-                world.navigationFor(character).grid.tileWidth
+                world.navigationFor(character).grid.tileWidth,
+                true
             )
         )
     ) {

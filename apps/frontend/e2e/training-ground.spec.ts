@@ -8,6 +8,7 @@ import {
     isArrowAbility,
     readTrainingMapData,
     type ServerMessage,
+    SHOT_HALF_WIDTH,
     type Vector2,
 } from '@my-game-ratata/contracts'
 import { expect, type Locator, type Page, test } from '@playwright/test'
@@ -162,7 +163,7 @@ for (const mobile of [false, true]) {
         await expect(page.getByRole('button', { name: /^2: Быстрый выстрел/ })).toBeVisible()
         await expect(page.getByRole('button', { name: /^3: Снайперский выстрел/ })).toBeVisible()
         await expect(canvas).not.toHaveAttribute('data-training-guides')
-        await navigate(page, yard.inside)
+        await navigate(page, yard.closeDiagonal)
         await expect(canvas).toHaveAttribute('data-training-guides', areaId)
         await canvas.focus()
         await selectTrainingTarget(page)
@@ -171,11 +172,8 @@ for (const mobile of [false, true]) {
             `character:${dummyId}`
         )
         const before = await dummyState(page)
-        await page.keyboard.press('Digit2')
-        const quickHit = await expectArrowHit(playerId, 'shot', arrowPhases, hits)
-        expect(quickHit?.hitQuality).toMatch(/weak|normal|strong|critical/)
+        await expectCloseQuickShot(page, playerId, arrowPhases, hits, before.position)
         expect(await dummyState(page)).toEqual(before)
-        await waitForAttackIdle(page)
         await page.getByRole('button', { name: /^3: Снайперский выстрел/ }).click()
         await expectArrowHit(playerId, 'sniper_shot', arrowPhases, hits)
         await waitForAttackIdle(page)
@@ -249,6 +247,28 @@ for (const mobile of [false, true]) {
         await expect(canvas).not.toHaveAttribute('data-training-guides')
         expect(await page.evaluate(() => window.__ratataTest!.getState().player!.alive)).toBe(true)
     })
+}
+
+async function expectCloseQuickShot(
+    page: Page,
+    playerId: string | undefined,
+    phases: GameEventPayload[],
+    hits: GameEventPayload[],
+    targetPosition: Vector2
+): Promise<void> {
+    const playerPosition = () =>
+        page.evaluate(() => window.__ratataTest!.getState().player!.position)
+    const origin = await playerPosition()
+    expect(Math.abs(targetPosition.x - origin.x)).toBeGreaterThan(SHOT_HALF_WIDTH)
+    expect(Math.abs(targetPosition.y - origin.y)).toBeGreaterThan(SHOT_HALF_WIDTH)
+    await page.keyboard.press('Digit2')
+    const quickHit = await expectArrowHit(playerId, 'shot', phases, hits)
+    expect(quickHit?.hitQuality).toMatch(/weak|normal|strong|critical/)
+    expect(
+        phases.find((event) => event.actionId === quickHit?.actionId && event.phase === 'completed')
+    ).toMatchObject({ projectile: { origin, endpoint: targetPosition } })
+    await waitForAttackIdle(page)
+    expect(await playerPosition()).toEqual(origin)
 }
 
 async function expectArrowHit(
@@ -341,10 +361,14 @@ async function join(page: Page, name: string, heroClass: HeroClass = 'ranger') {
     const training = readTrainingMapData(map, CENTER_LOCATION_ID)
     const area = training.areas.find((candidate) => candidate.id === areaId)!
     const dummy = training.targets.find((candidate) => candidate.id === dummyId)!
-    // The generated yard keeps its authored west entrance aligned with the
-    // dummy; stay inside Shot range and just outside its interior respectively.
+    // The yard's west entrance is aligned with the dummy. A diagonal inside
+    // the pen reaches the expanded close shot zone from beyond the usual width.
     return {
         inside: { x: dummy.position.x - map.tilewidth * 3.5, y: dummy.position.y },
+        closeDiagonal: {
+            x: dummy.position.x - map.tilewidth * 0.8,
+            y: dummy.position.y - map.tileheight * 0.8,
+        },
         outside: { x: area.bounds.x - map.tilewidth / 2, y: dummy.position.y },
     }
 }

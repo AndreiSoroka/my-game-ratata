@@ -198,7 +198,7 @@ export function reachedAutoActionTarget(
         )
     }
     return id === 'shot' || id === 'spark' || id === 'skeleton_strike'
-        ? isInZones(target, buildAbilityAttackZones(actor, id, tileSize))
+        ? isInZones(target, buildAbilityAttackZones(actor, id, tileSize, true))
         : distance(actor.position, target.position) <=
               effectiveAbility(actor, id, tileSize).range
 }

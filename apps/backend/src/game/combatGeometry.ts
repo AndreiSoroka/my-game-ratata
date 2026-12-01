@@ -88,11 +88,31 @@ export function isInZones(
 export function buildAbilityAttackZones(
     actor: GameCharacter,
     id: AttackAbilityId,
-    tileWidth = 0
+    tileWidth = 0,
+    hasCharacterTarget = false
 ): AttackZone[] {
     const range = effectiveAbility(actor, id, tileWidth).range
-    const width = id === 'shot' ? SHOT_HALF_WIDTH : SPARK_HALF_WIDTH
-    return forwardAttackZones(actor, range, width)
+    return id === 'shot'
+        ? quickShotZones(actor, range, hasCharacterTarget ? tileWidth : 0)
+        : forwardAttackZones(actor, range, SPARK_HALF_WIDTH)
+}
+
+export function quickShotZones(
+    actor: Pick<GameCharacter, 'id' | 'position' | 'facing'>,
+    range: number,
+    closeRange: number
+): AttackZone[] {
+    const zones = forwardAttackZones(actor, range, SHOT_HALF_WIDTH)
+    if (closeRange > SHOT_HALF_WIDTH) {
+        zones.push(
+            ...forwardAttackZones(
+                actor,
+                Math.min(range, closeRange),
+                closeRange
+            )
+        )
+    }
+    return zones
 }
 
 export function forwardAttackZones(

@@ -36,7 +36,7 @@ import {
     type PendingAttackHit,
 } from './characterState'
 import { CharacterTemperament } from './characterTemperament'
-import { recordSparkInterruption } from './combatInterruption'
+import { recordProjectileInterruption } from './combatInterruption'
 import { movementInputLocked } from './combatMovement'
 import { createCombatState } from './combatState'
 import { initializeConstellations } from './constellations'
@@ -291,7 +291,7 @@ export class GameCharacter {
     }
 
     public clearPendingAttackHit(): void {
-        recordSparkInterruption(this)
+        recordProjectileInterruption(this)
         this.pendingAttack = undefined
     }
 

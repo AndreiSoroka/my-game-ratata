@@ -168,6 +168,32 @@ it('keeps Quick Shot aim over the moving archer and launches from the server pos
     effects.dispose()
 })
 
+it('ends Quick Shot aim without launching and only notifies the shooter', () => {
+    const { actor, effects } = setup()
+    const onNotice = vi.fn<(text: string) => void>()
+    const releaseInputs = vi.fn<() => void>()
+    const attack = {
+        kind: 'attack',
+        actorId: actor.id,
+        abilityId: 'shot',
+        actionId: 'shot:1',
+    } as const
+    const interrupted = { ...attack, phase: 'interrupted' } as const
+
+    effects.receive({ ...attack, phase: 'started', durationMs: 200 })
+    expect(rendered.views).toHaveLength(1)
+    expect(rendered.views[0]?.dead).toBe(false)
+    effects.receive(interrupted)
+    expect(rendered.views).toHaveLength(1)
+    expect(rendered.views[0]?.dead).toBe(true)
+
+    runtimeEventFeedback(interrupted, 'observer', { onNotice }, releaseInputs)
+    runtimeEventFeedback(interrupted, actor.id, { onNotice }, releaseInputs)
+    expect(onNotice).toHaveBeenCalledExactlyOnceWith('Быстрый выстрел прерван')
+    expect(releaseInputs).not.toHaveBeenCalled()
+    effects.dispose()
+})
+
 it.each(['Рывок: ещё 2 с.', 'Не хватает энергии'])(
     'shows a single dash caption above the actor and lets ordinary notices reach the HUD',
     (text) => {

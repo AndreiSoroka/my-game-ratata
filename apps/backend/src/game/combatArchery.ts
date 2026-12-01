@@ -4,14 +4,13 @@ import {
     forwardShot,
     type GameEventPayload,
     QUICK_SHOT_RULES,
-    SHOT_HALF_WIDTH,
     type Vector2,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import type { ArrowAttack, PendingAttackHit } from './characterState'
 import { type AttackContext, isLegalAttackTarget } from './combat'
-import { forwardAttackZones } from './combatGeometry'
+import { quickShotZones } from './combatGeometry'
 import { constellationModifiers } from './constellationModifiers'
 import { distance, zeroVector } from './math'
 import { visibilityRadius } from './queries'
@@ -74,19 +73,31 @@ export function startArrowAttack(
 
 export function arrowAttackGeometry(
     actor: GameCharacter,
-    arrow: ArrowAttack
+    arrow: ArrowAttack,
+    closeRange: number
 ): AttackGeometry {
     if (arrow.abilityId === 'sniper_shot') {
         return sniperAttackGeometry(arrow.origin, arrow.range)
     }
     return {
         kind: 'rectangles',
-        zones: forwardAttackZones(
-            { id: actor.id, position: actor.position, facing: arrow.facing },
+        zones: quickShotZones(
+            {
+                id: actor.id,
+                position: arrowReleaseOrigin(actor, arrow),
+                facing: arrow.facing,
+            },
             arrow.range,
-            SHOT_HALF_WIDTH
+            closeRange
         ),
     }
+}
+
+export function arrowReleaseOrigin(
+    actor: GameCharacter,
+    arrow: ArrowAttack
+): Vector2 {
+    return arrow.mobile ? actor.position : arrow.origin
 }
 
 export function sniperAttackGeometry(

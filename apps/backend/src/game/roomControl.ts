@@ -8,6 +8,7 @@ import {
 
 import { isRepeatedAttack } from './autoActionRules'
 import type { GameCharacter } from './character'
+import { waitsToReplaceQueuedAttack } from './characterAutoAction'
 import {
     cancelCharacterControl,
     setCharacterControl,
@@ -44,6 +45,7 @@ export function handleRoomControl(
         actor.interruptWork?.()
     }
     if (
+        !waitsToReplaceQueuedAttack(actor, message) &&
         [
             'dash',
             'interact',

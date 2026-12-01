@@ -5,7 +5,7 @@ import {
     resolvePendingAttackHit,
 } from '../src/game/combat'
 import { applyAttackStun } from '../src/game/combatDamage'
-import { takeSparkInterruptions } from '../src/game/combatInterruption'
+import { takeProjectileInterruptions } from '../src/game/combatInterruption'
 import { NavigationService } from '../src/game/navigation'
 import { travelRoomCharacter } from '../src/game/roomTravel'
 import { WorldLocations } from '../src/game/worldLocations'
@@ -45,7 +45,7 @@ it('publishes one interruption receipt when a stun clears a paid Spark', () => {
     expect(resolvePendingAttackHit({ ...context, now: pending.hitAt })).toEqual(
         []
     )
-    expect(takeSparkInterruptions([actor])).toEqual([
+    expect(takeProjectileInterruptions([actor])).toEqual([
         expect.objectContaining({
             kind: 'attack',
             abilityId: 'spark',
@@ -55,7 +55,7 @@ it('publishes one interruption receipt when a stun clears a paid Spark', () => {
             locationId: actor.locationId,
         }),
     ])
-    expect(takeSparkInterruptions([actor])).toEqual([])
+    expect(takeProjectileInterruptions([actor])).toEqual([])
 })
 
 it('keeps a due Spark in its original location until the pending release resolves', () => {
@@ -94,5 +94,5 @@ it('keeps a due Spark in its original location until the pending release resolve
         )
     ).toBeDefined()
     expect(actor.locationId).not.toBe(origin)
-    expect(takeSparkInterruptions([actor])).toEqual([])
+    expect(takeProjectileInterruptions([actor])).toEqual([])
 })

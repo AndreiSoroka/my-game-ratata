@@ -141,7 +141,12 @@ function prepareAbilityGeometry(
             ? geometry
             : undefined
     }
-    const zones = buildAbilityAttackZones(actor, id, tileSize)
+    const zones = buildAbilityAttackZones(
+        actor,
+        id,
+        tileSize,
+        selected !== undefined
+    )
     actor.attackZones = zones
     return targetWithinZones(context)
         ? { kind: 'rectangles', zones }
@@ -173,7 +178,7 @@ function payAbilityAttack(
             targetId: context.targetId,
             target: context.target,
             closeContactRadius:
-                id === 'skeleton_strike'
+                id === 'skeleton_strike' || id === 'shot'
                     ? closeContactRadius(context, selected)
                     : undefined,
             ...(arrow === undefined ? {} : { arrow }),

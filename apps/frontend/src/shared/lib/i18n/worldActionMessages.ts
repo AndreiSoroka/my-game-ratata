@@ -127,6 +127,7 @@ export const worldActionMessages = {
     prayerWaitingTarget: ['Ждём подходящую цель', 'Waiting for an eligible target'],
     preparingStrike: ['Готовим удар', 'Preparing strike'],
     punishingWave: ['Карающая волна', 'Punishing wave'],
+    quickShotInterrupted: ['Быстрый выстрел прерван', 'Quick Shot interrupted'],
     readMagicChapter: ['Читать главу о магии', 'Read a chapter on magic'],
     recoveryAura: [
         'Походная песня ×{multiplier} EN рядом',

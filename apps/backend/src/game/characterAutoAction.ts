@@ -4,6 +4,7 @@ import type {
     CharacterAutoAction,
     CharacterControlCommand,
     CharacterControlSnapshot,
+    ClientMessage,
 } from '@my-game-ratata/contracts'
 
 import { handleAbilityCommand } from './abilityCommands'
@@ -36,6 +37,20 @@ interface AutomaticActionState {
     lastPlanAt: number
 }
 const actions = new WeakMap<GameCharacter, AutomaticActionState>()
+
+export function waitsToReplaceQueuedAttack(
+    actor: GameCharacter,
+    message: ClientMessage
+): boolean {
+    const queued = actions.get(actor)?.action
+    return (
+        message.type === 'use_ability' &&
+        message.abilityId === 'shot' &&
+        queued?.kind === 'attack' &&
+        queued.once === true
+    )
+}
+
 export function snapshotAutoAction(
     actor: GameCharacter
 ): CharacterControlSnapshot | undefined {

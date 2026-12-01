@@ -2,9 +2,10 @@ import type { GameEventPayload } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import type { PendingAttackHit } from './characterState'
+import { arrowPhaseEvent } from './combatArchery'
 import { movementInputLocked } from './combatMovement'
 
-const interruptedCasts = new WeakMap<GameCharacter, GameEventPayload[]>()
+const projectileInterruptions = new WeakMap<GameCharacter, GameEventPayload[]>()
 
 /** Moving before contact spends the committed swing and releases its movement lock. */
 export function cancelBasicMeleeWindup(
@@ -54,29 +55,35 @@ export function sparkPhaseEvent(
     }
 }
 
-/** Cancelled casts keep their receipt and the map on which they began. */
-export function recordSparkInterruption(actor: GameCharacter): void {
+/** Cancelled projectile attacks keep their receipt and the map on which they began. */
+export function recordProjectileInterruption(actor: GameCharacter): void {
     const attack = actor.pendingAttack
-    if (attack?.sparkPath === undefined) {
+    if (attack === undefined) {
         return
     }
-    const events = interruptedCasts.get(actor) ?? []
-    events.push({
-        ...sparkPhaseEvent(actor, attack, 'interrupted'),
-        locationId: actor.locationId,
-    })
-    interruptedCasts.set(actor, events)
+    const event =
+        attack.sparkPath !== undefined
+            ? sparkPhaseEvent(actor, attack, 'interrupted')
+            : attack.arrow?.abilityId === 'shot'
+              ? arrowPhaseEvent(actor, attack, 'interrupted')
+              : undefined
+    if (event === undefined) {
+        return
+    }
+    const events = projectileInterruptions.get(actor) ?? []
+    events.push({ ...event, locationId: actor.locationId })
+    projectileInterruptions.set(actor, events)
 }
 
-export function takeSparkInterruptions(
+export function takeProjectileInterruptions(
     characters: Iterable<GameCharacter>
 ): GameEventPayload[] {
     const events: GameEventPayload[] = []
     for (const actor of characters) {
-        const interruptions = interruptedCasts.get(actor)
+        const interruptions = projectileInterruptions.get(actor)
         if (interruptions !== undefined) {
             events.push(...interruptions)
-            interruptedCasts.delete(actor)
+            projectileInterruptions.delete(actor)
         }
     }
     return events

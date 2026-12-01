@@ -16,6 +16,7 @@ import {
     resolvePendingAttackHit,
 } from '../src/game/combat'
 import { resolveContactBatch } from '../src/game/combatContacts'
+import { takeProjectileInterruptions } from '../src/game/combatInterruption'
 import { grantRetaliation } from '../src/game/crimeRelations'
 import { MagicCombat } from '../src/game/magicCombat'
 import { bindMagicCombat, startMagicChannel } from '../src/game/magicState'
@@ -140,9 +141,14 @@ it('pushes the victim away and interrupts the paid pending attack once', () => {
     expect(f.target.combat.readyAt).toBe(start + 3000)
     expect(f.target.actionLockUntil).toBe(start + 1500)
     expect(f.target.abilities.availableAt.shot).toBe(start + 3000)
-    expect(events.filter(({ phase }) => phase === 'interrupted')).toEqual([
+    expect(
+        [...events, ...takeProjectileInterruptions([f.target])].filter(
+            ({ phase }) => phase === 'interrupted'
+        )
+    ).toEqual([
         expect.objectContaining({ actorId: f.target.id, actionId: 'aiming' }),
     ])
+    expect(takeProjectileInterruptions([f.target])).toEqual([])
     expect(
         resolvePendingAttackHit({ ...f.context, now: start + 1000 })
     ).toEqual([])

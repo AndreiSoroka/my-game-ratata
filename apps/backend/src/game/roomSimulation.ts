@@ -5,7 +5,7 @@ import { expireAshExhaustion } from './ashExhaustion'
 import type { GameCharacter } from './character'
 import { resolveRespawnDelayMs } from './characterDamage'
 import { resolvePendingAttackHit } from './combat'
-import { takeSparkInterruptions } from './combatInterruption'
+import { takeProjectileInterruptions } from './combatInterruption'
 import type { CompanionService } from './companions'
 import type { CharacterController } from './controllers'
 import { recordMovementNoise, recordProjectileNoise } from './hearing'
@@ -253,7 +253,7 @@ function resolveWorldCombatAndLife(context: SimulationContext): void {
             onProjectileRelease,
         }))
     )
-    const interruptions = takeSparkInterruptions(characters.values())
+    const interruptions = takeProjectileInterruptions(characters.values())
     if (interruptions.length > 0) {
         onEvents(interruptions)
     }

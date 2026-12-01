@@ -14,6 +14,7 @@ import {
     type OnProjectileRelease,
 } from './abilityContext'
 import type { GameCharacter } from './character'
+import { waitsToReplaceQueuedAttack } from './characterAutoAction'
 import { cancelCharacterControl } from './characterControl'
 import { hasCharacterRoute } from './characterRoute'
 import { attemptAbilityAttack } from './combat'
@@ -109,7 +110,7 @@ export function createRoomCombatActions(
             message: AbilityClientMessage,
             now: number
         ): GameEventPayload[] => {
-            if (!canShootAlongRoute(actor, message)) {
+            if (!keepsControlBeforeAbilityUse(actor, message)) {
                 cancelCharacterControl(actor)
             }
             return handleAbilityCommand(actor, message, contextFor(actor, now))
@@ -117,15 +118,16 @@ export function createRoomCombatActions(
     }
 }
 
-function canShootAlongRoute(
+function keepsControlBeforeAbilityUse(
     actor: GameCharacter,
     message: AbilityClientMessage
 ): boolean {
     return (
-        message.type === 'use_ability' &&
-        message.abilityId === 'shot' &&
-        hasCharacterRoute(actor) &&
-        effectiveAbility(actor, 'shot').movementMs === 0
+        waitsToReplaceQueuedAttack(actor, message) ||
+        (message.type === 'use_ability' &&
+            message.abilityId === 'shot' &&
+            hasCharacterRoute(actor) &&
+            effectiveAbility(actor, 'shot').movementMs === 0)
     )
 }
 

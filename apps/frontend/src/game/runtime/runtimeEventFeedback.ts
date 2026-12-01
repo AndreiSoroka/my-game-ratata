@@ -41,10 +41,24 @@ export function runtimeEventFeedback(
     options: Pick<RatataGameOptions, 'onNotice' | 'onDefeat'>,
     releaseInputs: () => void
 ): void {
-    if (isNoticeForPlayer(event, playerId) && !isFloatingNotice(event))
-        options.onNotice?.(tLocalized(event.textMessage, event.text))
+    const notice = noticeForEvent(event, playerId)
+    if (notice !== undefined) options.onNotice?.(notice)
     if (event.kind === 'permadeath' && event.actorId === playerId) {
         releaseInputs()
         options.onDefeat?.()
     }
+}
+
+function noticeForEvent(event: GameEventPayload, playerId: string | undefined): string | undefined {
+    if (isNoticeForPlayer(event, playerId) && !isFloatingNotice(event))
+        return tLocalized(event.textMessage, event.text)
+    if (
+        playerId !== undefined &&
+        event.actorId === playerId &&
+        event.kind === 'attack' &&
+        event.abilityId === 'shot' &&
+        event.phase === 'interrupted'
+    )
+        return tGame('game.world.quickShotInterrupted')
+    return undefined
 }
