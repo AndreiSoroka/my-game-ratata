@@ -93,6 +93,9 @@ each floor. Each world seed places at least one small crypt and one large dungeo
 with up to two medium dungeons. Rooms range from 3×3 to 30×30 tiles and connect
 via corridors.
 
+Some rooms have a second staircase set into the floor, away from the regular
+stairs. It leads to the same landing by the upstairs staircase one floor below.
+
 Spacious halls can contain a separate walled chamber with a row of stone
 columns. Wooden doors guard those chambers and some corridors, including routes
 to stairs. Open them from either side. Skeletons can open unlocked doors while

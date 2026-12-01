@@ -11,6 +11,7 @@ export type DungeonPassage = TravelZone & {
     destinationPassageId: string
     direction: 'up' | 'down'
     arrival: Vector2
+    alternate?: true
 }
 
 export function readDungeonMapData(
@@ -20,20 +21,49 @@ export function readDungeonMapData(
     const passages = objects(map, 'Dungeon passages').map((object) =>
         readDungeonPassage(object, map, mapId)
     )
-    if (
-        new Set(passages.map(({ id }) => id)).size !== passages.length ||
-        (isDungeonMap(map)
-            ? passages.length > 2 ||
-              new Set(passages.map(({ direction }) => direction)).size !==
-                  passages.length
-            : passages.some(({ direction }) => direction !== 'down'))
-    ) {
+    if (!validPassageSet(passages, isDungeonMap(map))) {
         throw new Error(`Invalid dungeon passage set on ${mapId}`)
     }
     return {
         ...readDungeonSpawns(map, mapId),
         ...(passages.length === 0 ? {} : { dungeonPassages: passages }),
     }
+}
+
+function validPassageSet(
+    passages: readonly DungeonPassage[],
+    dungeon: boolean
+): boolean {
+    if (new Set(passages.map(({ id }) => id)).size !== passages.length) {
+        return false
+    }
+    if (!dungeon) {
+        return passages.every(({ direction }) => direction === 'down')
+    }
+    const regular = passages.filter(({ alternate }) => alternate !== true)
+    const extra = passages.find(({ alternate }) => alternate === true)
+    return (
+        new Set(regular.map(({ direction }) => direction)).size ===
+            regular.length &&
+        passages.length - regular.length <= 1 &&
+        (extra === undefined || regularDescentFor(extra, regular) !== undefined)
+    )
+}
+
+export function regularDescentFor(
+    alternate: DungeonPassage,
+    passages: readonly DungeonPassage[]
+): DungeonPassage | undefined {
+    if (alternate.direction !== 'down') {
+        return undefined
+    }
+    return passages.find(
+        (passage) =>
+            passage.alternate !== true &&
+            passage.direction === 'down' &&
+            passage.destinationLocationId === alternate.destinationLocationId &&
+            passage.destinationPassageId === alternate.destinationPassageId
+    )
 }
 
 function readDungeonSpawns(
@@ -114,14 +144,40 @@ function readDungeonPassage(
     ) {
         throw new Error(`Invalid dungeon passage on ${mapId}`)
     }
+    const zone = readTravelZone(object, map, mapId, position)
+    const alternate = readAlternate(object, map, mapId, direction, zone)
     return {
         id,
         destinationLocationId,
         destinationPassageId,
         direction,
         arrival,
-        ...readTravelZone(object, map, mapId, position),
+        ...zone,
+        ...(alternate ? { alternate: true } : {}),
     }
+}
+
+function readAlternate(
+    object: EncounterMapObject,
+    map: TiledMap,
+    mapId: string,
+    direction: DungeonPassage['direction'],
+    { triggerBounds, position }: TravelZone
+): boolean {
+    const value = property(object, 'alternate')
+    if (value === undefined) {
+        return false
+    }
+    if (
+        value !== true ||
+        direction !== 'down' ||
+        !isDungeonMap(map) ||
+        triggerBounds === undefined ||
+        !matchesTileOpening(map, position, triggerBounds)
+    ) {
+        throw new Error(`Invalid alternate staircase on ${mapId}`)
+    }
+    return true
 }
 
 function isId(value: unknown): value is string {
@@ -173,14 +229,14 @@ function readTravelZone(
     if (
         !isInsideTravelZone(position, zone) ||
         (!isDungeonMap(map) &&
-            !matchesSurfaceDoorway(map, position, zone.triggerBounds))
+            !matchesTileOpening(map, position, zone.triggerBounds))
     ) {
         throw new Error(`Invalid dungeon passage bounds on ${mapId}`)
     }
     return zone
 }
 
-function matchesSurfaceDoorway(
+function matchesTileOpening(
     map: TiledMap,
     position: Vector2,
     bounds: { x: number; y: number; width: number; height: number }

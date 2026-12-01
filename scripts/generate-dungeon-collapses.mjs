@@ -51,6 +51,7 @@ function layout({ id, map }) {
     }
     return {
         id,
+        map,
         rooms,
         passages,
         up,
@@ -262,6 +263,146 @@ export function generateDungeonCollapses(floors, seed, debugFixtures) {
         throw new Error('Unmatched debug collapsing floor fixture')
     }
     return result
+}
+
+/** Add a second stair down to the regular landing without changing either stair's collision. */
+export function addAlternateDungeonStairs(floors, seed, collapses) {
+    const layouts = new Map(floors.map((floor) => [floor.id, layout(floor)]))
+    const fragileCells = new Map()
+    for (const collapse of collapses) {
+        const upper = layouts.get(collapse.locationId)
+        const lower = layouts.get(collapse.destinationLocationId)
+        upper.reserved.add(collapse.cell)
+        lower.reserved.add(lower.cell(collapse.destination))
+        fragileCells.set(upper.id, collapse.cell)
+    }
+
+    const additions = []
+    for (const floor of layouts.values()) {
+        if (
+            !floor.down ||
+            floor.passages.some((passage) => property(passage, 'alternate'))
+        ) {
+            continue
+        }
+        const lower = layouts.get(property(floor.down, 'destinationLocationId'))
+        if (!lower || !reciprocal(floor, lower)) {
+            throw new Error(`Invalid alternate stair pair for ${floor.id}`)
+        }
+        const roll = seededRoll(`${seed}:${floor.id}:alternate-stair`)
+        const fragileCell = fragileCells.get(floor.id)
+        const candidates = stairSites(floor)
+        const start = candidates.length ? roll(candidates.length) : 0
+        const afterCollapse =
+            fragileCell === undefined
+                ? undefined
+                : collapsed(floor, fragileCell)
+        const position = candidates
+            .slice(start)
+            .concat(candidates.slice(0, start))
+            .find((point) => {
+                const index = floor.cell(point)
+                return (
+                    keepsRoutes(floor, index) &&
+                    (afterCollapse === undefined ||
+                        keepsRoutes(afterCollapse, index))
+                )
+            })
+        if (position) additions.push({ floor, position })
+    }
+    for (const { floor, position } of additions)
+        stampAlternateStair(floor, position)
+}
+
+function stairSites(floor) {
+    const { tilewidth, tileheight } = floor
+    const sites = []
+    for (const room of floor.rooms) {
+        for (
+            let y = room.y + 1.5 * tileheight;
+            y < room.y + room.height - tileheight;
+            y += tileheight
+        ) {
+            for (
+                let x = room.x + 1.5 * tilewidth;
+                x < room.x + room.width - tilewidth;
+                x += tilewidth
+            ) {
+                if (
+                    stairClearance(floor, x, y) &&
+                    floor.passages.every(
+                        (passage) =>
+                            Math.hypot(x - passage.x, y - passage.y) >=
+                                3 * tilewidth &&
+                            Math.hypot(
+                                x - property(passage, 'arrivalX'),
+                                y - property(passage, 'arrivalY')
+                            ) >=
+                                3 * tilewidth
+                    )
+                ) {
+                    sites.push({ x, y })
+                }
+            }
+        }
+    }
+    return sites
+}
+
+function stairClearance(floor, x, y) {
+    for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+            const index = floor.cell({
+                x: x + dx * floor.tilewidth,
+                y: y + dy * floor.tileheight,
+            })
+            if (
+                floor.solid[index] ||
+                floor.stone[index] === 0 ||
+                floor.surfaces[index] === 0 ||
+                floor.furnishing[index] ||
+                floor.reserved.has(index)
+            ) {
+                return false
+            }
+        }
+    }
+    return true
+}
+
+function collapsed(floor, cell) {
+    const solid = floor.solid.slice()
+    solid[cell] = 1
+    return { ...floor, solid, walkable: floor.walkable - 1 }
+}
+
+function stampAlternateStair(floor, { x, y }) {
+    const { down, id, map, passages, tilewidth, tileheight } = floor
+    const prop = (name, type, value) => ({ name, type, value })
+    const { properties } = down
+    const destination = properties.filter(
+        ({ name }) =>
+            name === 'destinationLocationId' || name === 'destinationPassageId'
+    )
+    passages.push({
+        ...down,
+        id: map.nextobjectid++,
+        x,
+        y,
+        properties: [
+            prop('id', 'string', `${id}:alternate-down`),
+            ...destination,
+            prop('direction', 'string', 'down'),
+            prop('alternate', 'bool', true),
+            prop('arrivalX', 'int', x),
+            prop('arrivalY', 'int', y + tileheight),
+            prop('triggerX', 'int', x - tilewidth / 2),
+            prop('triggerY', 'int', y - tileheight / 2),
+            prop('triggerWidth', 'int', tilewidth),
+            prop('triggerHeight', 'int', tileheight),
+        ],
+    })
+    floor.stone[floor.cell({ x, y })] = dungeonHoleGid
 }
 
 function validPlacement(upper, lower, position, destination) {

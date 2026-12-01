@@ -3,6 +3,7 @@ import { writeFile } from 'node:fs/promises'
 import { CENTER_LOCATION_ID, type Vector2 } from '@my-game-ratata/contracts'
 import { expect, type Page, test, type TestInfo } from '@playwright/test'
 
+import { dungeonHoleGid } from '../../../scripts/generate-dungeon-collapses.mjs'
 import {
     cross,
     crossDungeon,
@@ -115,6 +116,54 @@ if (process.env['GAME_WORLD_SEED'] === 'dungeon-halls-193')
         await captureDungeonFrame(page, info, 'column-chamber')
         await crossDungeon(page, downstairs)
         await expectViewportFor(page, depth)
+    })
+
+if (process.env['GAME_WORLD_SEED'] === 'dungeon-descent-380')
+    test('reaches the regular stair landing through the safe alternate descent', async ({
+        page,
+    }) => {
+        test.setTimeout(120_000)
+        const upper = 'dungeon-small'
+        const depth = `${upper}-floor-2`
+        const id = await joinSocial(page, 'Stair explorer')
+        await expectViewportFor(page, CENTER_LOCATION_ID)
+        await cross(page, await currentPassage(page, upper))
+        await expectViewportFor(page, upper)
+        const health = await page.evaluate(() => window.__ratataTest!.getState().player!.health)
+
+        const map = await currentMap(page)
+        const descents = mapObjects(map, 'Dungeon passages').filter(
+            (passage) => property(passage, 'destinationLocationId') === depth
+        )
+        const alternate = descents.find((passage) => property(passage, 'alternate') === true)
+        const downstairs = descents.find((passage) => property(passage, 'alternate') !== true)
+        expect(alternate).toBeDefined()
+        expect(downstairs).toBeDefined()
+        const cell =
+            Math.floor(alternate!.y / map.tileheight) * map.width +
+            Math.floor(alternate!.x / map.tilewidth)
+        expect(map.layers.find(({ name }) => name === 'Stone floor')?.data?.[cell]).toBe(
+            dungeonHoleGid
+        )
+
+        await crossDungeon(page, alternate!)
+        await expectViewportFor(page, depth)
+        const arrived = await page.evaluate(() => {
+            const { id, health, position } = window.__ratataTest!.getState().player!
+            return { id, health, position }
+        })
+        const upstairs = await currentPassage(page, upper)
+        expect(arrived).toEqual({
+            id,
+            health,
+            position: { x: property(upstairs, 'arrivalX'), y: property(upstairs, 'arrivalY') },
+        })
+
+        await crossDungeon(page, upstairs)
+        await expectViewportFor(page, upper)
+        await crossDungeon(page, downstairs!)
+        await expectViewportFor(page, depth)
+        expect(await playerPosition(page)).toEqual(arrived.position)
     })
 
 function isChamberDoor(door: DungeonDoor, chamber: DungeonDoor): boolean {

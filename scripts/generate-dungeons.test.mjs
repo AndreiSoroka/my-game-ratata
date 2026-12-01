@@ -14,6 +14,7 @@ import {
     generateDebugDungeonMap,
 } from './generate-debug-dungeons.mjs'
 import {
+    addAlternateDungeonStairs,
     dungeonHoleGid,
     generateDungeonCollapses,
 } from './generate-dungeon-collapses.mjs'
@@ -792,6 +793,131 @@ test('collapsing floors keep exact stair offsets, use ordinary rooms and preserv
     }
     assert.ok(weights.size > 1)
     assert.ok(checksArchitecture)
+})
+
+test('alternate stairs share the usual lower landing and leave paths around each stair intact', () => {
+    let alternatives = 0
+    let togetherWithCollapse = 0
+    for (const seed of [
+        'dungeon-descent-380',
+        ...Array.from({ length: 10 }, (_, index) => `collapse-sweep-${index}`),
+    ]) {
+        const floors = generateDungeonRegion(seed, WORLD_LOCATION_DEFINITIONS)
+            .flatMap(generateDungeonFloors)
+            .map((floor) => ({
+                id: floor.id,
+                map: generateDungeonMap(floor, seed, REGION_NAME),
+            }))
+        const collapses = generateDungeonCollapses(floors, seed)
+        const original = structuredClone(floors)
+        const repeat = structuredClone(floors)
+        addAlternateDungeonStairs(floors, seed, collapses)
+        addAlternateDungeonStairs(repeat, seed, collapses)
+        assert.deepEqual(floors, repeat)
+        addAlternateDungeonStairs(repeat, seed, collapses)
+        assert.deepEqual(floors, repeat)
+        for (const [index, { id, map }] of floors.entries()) {
+            const passages = layer(map, 'Dungeon passages').objects
+            const [up, down, alternate] = passages
+            const before = original[index].map
+            assert.deepEqual(
+                passages.filter((passage) => !property(passage, 'alternate')),
+                layer(before, 'Dungeon passages').objects
+            )
+            const collision = layer(map, 'Collision').data
+            const stone = layer(map, 'Stone floor').data
+            const surfaces = layer(map, 'Footstep surfaces').data
+            assert.deepEqual(collision, layer(before, 'Collision').data)
+            assert.deepEqual(surfaces, layer(before, 'Footstep surfaces').data)
+            if (!alternate) {
+                assert.deepEqual(map, before)
+                continue
+            }
+            alternatives++
+            assert.equal(passages.length, 3)
+            assert.equal(alternate.type, 'dungeon_passage')
+            assert.equal(alternate.id, before.nextobjectid)
+            assert.equal(map.nextobjectid, alternate.id + 1)
+            assert.equal(property(alternate, 'id'), `${id}:alternate-down`)
+            assert.equal(property(alternate, 'alternate'), true)
+            assert.equal(property(alternate, 'direction'), 'down')
+            for (const name of [
+                'destinationLocationId',
+                'destinationPassageId',
+            ])
+                assert.equal(property(alternate, name), property(down, name))
+            const { x, y } = alternate
+            assert.deepEqual([x % 16, y % 16], [8, 8])
+            assert.deepEqual(
+                ['triggerX', 'triggerY', 'triggerWidth', 'triggerHeight'].map(
+                    (name) => property(alternate, name)
+                ),
+                [x - 8, y - 8, 16, 16]
+            )
+            assert.deepEqual(
+                ['arrivalX', 'arrivalY'].map((name) =>
+                    property(alternate, name)
+                ),
+                [x, y + 16]
+            )
+            const cell = cellAt(map, x, y)
+            assert.equal(collision[cell], 0)
+            assert.equal(collision[cell + map.width], 0)
+            assert.ok(surfaces[cell])
+            assert.equal(stone[cell], dungeonHoleGid)
+            assert.ok(
+                layer(before, 'Stone floor').data.every(
+                    (gid, index) => index === cell || stone[index] === gid
+                )
+            )
+            for (const regular of [up, down]) {
+                assert.ok(Math.hypot(x - regular.x, y - regular.y) >= 48)
+                assert.ok(
+                    Math.hypot(
+                        x - property(regular, 'arrivalX'),
+                        y - property(regular, 'arrivalY')
+                    ) >= 48
+                )
+            }
+            for (const collapse of collapses) {
+                if (collapse.locationId === id)
+                    assert.notEqual(cell, collapse.cell)
+                if (collapse.destinationLocationId === id)
+                    assert.notEqual(
+                        cell,
+                        cellAt(
+                            map,
+                            collapse.destination.x,
+                            collapse.destination.y
+                        )
+                    )
+            }
+
+            const closed = new Set(
+                (layer(map, 'World interactions')?.objects ?? []).flatMap(
+                    (door) => {
+                        const first = cellAt(map, door.x, door.y)
+                        return [first, first + 1]
+                    }
+                )
+            )
+            const collapse = collapses.find(
+                ({ locationId }) => locationId === id
+            )
+            if (collapse) togetherWithCollapse++
+            for (const doorCells of [new Set(), closed]) {
+                const component = connectedFloor(map, cell, doorCells)
+                const avoided = new Set([...doorCells, cell])
+                if (collapse) avoided.add(collapse.cell)
+                assert.equal(
+                    connectedFloor(map, cell + map.width, avoided).size,
+                    [...component].filter((tile) => !avoided.has(tile)).length
+                )
+            }
+        }
+    }
+    assert.ok(alternatives > 1)
+    assert.ok(togetherWithCollapse > 1)
 })
 
 test('debug cave signs mark fixed traps with the correct weights and signed landings', () => {

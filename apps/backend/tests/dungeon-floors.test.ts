@@ -441,7 +441,7 @@ function passage(
     const found = world
         .get(id)
         .navigation.grid.dungeonPassages?.find(
-            (entry) => entry.direction === direction
+            (entry) => entry.direction === direction && entry.alternate !== true
         )
     assert(found !== undefined, `Missing ${direction} staircase in ${id}`)
     return found

@@ -29,8 +29,12 @@ export function validateDungeonLinks(
                     target.description,
                     passage.direction
                 ) ||
-                dungeonPassageDestination(passage, id, target.navigation) ===
-                    undefined ||
+                dungeonPassageDestination(
+                    passage,
+                    id,
+                    target.navigation,
+                    navigation
+                ) === undefined ||
                 !validPlacement(navigation, passage, passages)
             ) {
                 throw new Error(
@@ -45,23 +49,38 @@ function validateFloor(
     location: WorldLocation,
     passages: readonly DungeonPassage[]
 ): void {
+    const regular = passages.filter(({ alternate }) => alternate !== true)
+    const extra = passages.length - regular.length
     if (location.biome !== 'dungeon') {
+        if (extra > 0) {
+            throw new Error(`Invalid dungeon floor ${location.id}`)
+        }
         return
     }
     const { floor, floorCount } = location
     if (
-        floor === undefined ||
-        floorCount === undefined ||
-        !Number.isInteger(floor) ||
-        !Number.isInteger(floorCount) ||
-        floor < 1 ||
-        floor > floorCount ||
-        floorCount > 5 ||
-        !passages.some(({ direction }) => direction === 'up') ||
-        passages.length !== (floor === floorCount ? 1 : 2)
+        !validFloorNumber(floor, floorCount) ||
+        !regular.some(({ direction }) => direction === 'up') ||
+        regular.length !== (floor === floorCount ? 1 : 2) ||
+        extra > (floor === floorCount ? 0 : 1)
     ) {
         throw new Error(`Invalid dungeon floor ${location.id}`)
     }
+}
+
+function validFloorNumber(
+    floor: number | undefined,
+    floorCount: number | undefined
+): boolean {
+    return (
+        floor !== undefined &&
+        floorCount !== undefined &&
+        Number.isInteger(floor) &&
+        Number.isInteger(floorCount) &&
+        floor >= 1 &&
+        floor <= floorCount &&
+        floorCount <= 5
+    )
 }
 
 function validDirection(

@@ -10,6 +10,11 @@ import type {
 import { expect, type Page } from '@playwright/test'
 
 import { findPath } from '../../backend/src/game/pathfinding'
+import {
+    isInsideTravelZone,
+    type TravelZone,
+    travelZoneIntersectsBounds,
+} from '../../backend/src/game/travelZone'
 import { walkTo } from './world-navigation'
 
 export interface Passage extends Vector2 {
@@ -157,6 +162,14 @@ export function dungeonPath(
         for (const { index, solid: blocked } of cells) solid[index] = blocked
     }
 
+    const otherStairs = mapObjects(map, 'Dungeon passages')
+        .map((position): TravelZone => {
+            const triggerBounds = passageBounds(position)
+            return triggerBounds
+                ? { position, triggerBounds }
+                : { position, triggerRadius: Number(property(position, 'triggerRadius') ?? 7) }
+        })
+        .filter((zone) => !isInsideTravelZone(to, zone))
     const tile = ({ x, y }: Vector2) => ({
         x: Math.floor(x / tileWidth),
         y: Math.floor(y / tileHeight),
@@ -172,7 +185,17 @@ export function dungeonPath(
             tileHeight,
         },
         tile(from),
-        tile(to)
+        tile(to),
+        ({ x, y }) =>
+            otherStairs.every(
+                (zone) =>
+                    !travelZoneIntersectsBounds(zone, {
+                        x: x * tileWidth,
+                        y: y * tileHeight,
+                        width: tileWidth,
+                        height: tileHeight,
+                    })
+            )
     ).map(({ x, y }) => ({ x: (x + 0.5) * tileWidth, y: (y + 0.5) * tileHeight }))
 }
 

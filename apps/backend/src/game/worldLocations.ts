@@ -133,7 +133,7 @@ export class WorldLocations {
             intent
         )
         if (passage !== undefined) {
-            return this.useDungeonPassage(character, passage, now)
+            return this.useDungeonPassage(character, passage, current, now)
         }
         return current.description.biome === 'dungeon'
             ? undefined
@@ -219,6 +219,7 @@ export class WorldLocations {
     private useDungeonPassage(
         character: GameCharacter,
         passage: DungeonPassage,
+        current: LocationState,
         now: number
     ): TravelNotice | undefined {
         const next = this.locations.get(passage.destinationLocationId)
@@ -228,7 +229,8 @@ export class WorldLocations {
                 : dungeonPassageDestination(
                       passage,
                       character.locationId,
-                      next.navigation
+                      next.navigation,
+                      current.navigation
                   )
         if (
             next === undefined ||

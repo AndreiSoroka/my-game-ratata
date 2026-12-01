@@ -5,6 +5,7 @@ import {
     generateDebugDungeonMap,
 } from '../../../../scripts/generate-debug-dungeons.mjs'
 import {
+    addAlternateDungeonStairs,
     type DebugDungeonCollapseFixture,
     dungeonHoleGid,
     generateDungeonCollapses,
@@ -51,6 +52,9 @@ export function buildDungeonFloorMaps(
         seed,
         debug ? debugDungeonCollapses : undefined
     )
+    if (!debug) {
+        addAlternateDungeonStairs(floors, seed, [...collapses.values()].flat())
+    }
     return {
         floors,
         collapseDefinitions: (locationId: string) =>
