@@ -423,7 +423,8 @@ device on the same network. The browser uses port 4173 and the game server uses
 port 3000. The debug server runs with scripted NPCs and resets the shared world
 on restart. The standard build and startup commands select the regular world.
 
-The 25×25 surface has signs for a fenced skeleton fight, Savva's refuge,
+The 50×50 surface has open edges and movement stops at the map boundary.
+Signs point to a fenced skeleton fight, Savva's refuge,
 Zlata's herb garden, the Bell, the merchants and three cave entrances. The
 debug-only Mega Merchant sells every inventory item for zero gold, including
 bones and the three slime hearts for Mira's Bell delivery. Whisper to Mira to

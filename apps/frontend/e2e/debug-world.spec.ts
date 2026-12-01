@@ -31,7 +31,7 @@ test('shares the debug surface and completes the Bell using the free shop', asyn
     const playerId = await joinSocial(page, 'debug-shopper')
     await expectViewportFor(page, CENTER_LOCATION_ID)
     const map = await debugMap(page)
-    expect(map).toMatchObject({ width: 25, height: 25 })
+    expect(map).toMatchObject({ width: 50, height: 50 })
     expect(await page.evaluate(() => window.__ratataTest!.observe().exits)).toEqual([])
 
     const peer = await browser.newContext()
@@ -52,6 +52,19 @@ test('shares the debug surface and completes the Bell using the free shop', asyn
         await peer.close()
     }
     await exerciseDebugBellAndMerchant(page)
+})
+
+test('walks to the open corner and stays on the debug map', async ({ page }) => {
+    await joinSocial(page, 'debug-boundary')
+    await expectViewportFor(page, CENTER_LOCATION_ID)
+    const corner = { x: 792, y: 792 }
+    await walkTo(page, corner, 1)
+    await page.evaluate(() => window.__ratataTest!.moveFor({ x: 1, y: 1 }, 650))
+    const state = await page.evaluate(() => {
+        const { player, location } = window.__ratataTest!.getState()
+        return { position: player?.position, locationId: location?.id }
+    })
+    expect(state).toEqual({ position: corner, locationId: CENTER_LOCATION_ID })
 })
 
 test('collects four kinds, learns from Zlata and harvests after regrowth', async ({ page }) => {

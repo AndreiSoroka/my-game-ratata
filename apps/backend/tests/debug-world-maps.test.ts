@@ -33,7 +33,7 @@ function fixture(seed = 'surface-setup') {
     }
 }
 
-it('serves a single 25 by 25 surface with three reachable cave entrances', () => {
+it('serves a single 50 by 50 surface with three reachable cave entrances', () => {
     const { maps, navigation, world } = fixture()
     expect(world.locations.size).toBe(7)
     expect(world.get().description).toMatchObject({
@@ -42,7 +42,7 @@ it('serves a single 25 by 25 surface with three reachable cave entrances', () =>
         columns: 1,
         rows: 1,
         nameMessage: { key: 'authored.map.debugOrientation.name' },
-        map: { width: 25, height: 25 },
+        map: { width: 50, height: 50 },
     })
     const start = playerSpawn(navigation, 1)
     const entrances = navigation.grid.dungeonPassages ?? []
@@ -62,6 +62,42 @@ it('serves a single 25 by 25 surface with three reachable cave entrances', () =>
         world.nextLocationToward(CENTER_LOCATION_ID, 'map-2-1')
     ).toBeUndefined()
     expect(maps.asset(maps.epoch, 'map-2-1')).toBeUndefined()
+})
+
+it('keeps the perimeter walkable and stops movement at the map bounds', () => {
+    const { navigation } = fixture()
+    const { width, height, solid } = navigation.grid
+    for (const [index, blocked] of solid.entries()) {
+        const x = index % width
+        const y = Math.floor(index / width)
+        if (x === 0 || y === 0 || x === width - 1 || y === height - 1) {
+            expect(blocked).toBe(false)
+        }
+    }
+
+    const start = playerSpawn(navigation, 1)
+    for (const [tile, outward] of [
+        [
+            { x: 0, y: 25 },
+            { x: -32, y: 0 },
+        ],
+        [
+            { x: width - 1, y: 25 },
+            { x: 32, y: 0 },
+        ],
+        [
+            { x: 25, y: 0 },
+            { x: 0, y: -32 },
+        ],
+        [
+            { x: 25, y: height - 1 },
+            { x: 0, y: 32 },
+        ],
+    ] as const) {
+        const edge = navigation.tileToWorld(tile)
+        expect(navigation.findPathWorld(start, edge).at(-1)).toEqual(edge)
+        expect(navigation.moveWithCollision(edge, outward)).toEqual(edge)
+    }
 })
 
 it('names the debug hub when leaving a cave even though it shares the city identity', () => {

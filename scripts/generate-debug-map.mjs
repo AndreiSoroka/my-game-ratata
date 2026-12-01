@@ -14,8 +14,8 @@ import {
 } from './generate-sign-text.mjs'
 import { createSurfaceLayer } from './generate-surfaces.mjs'
 
-const width = 25
-const height = 25
+const width = 50
+const height = 50
 const tileSize = 16
 const grassGid = 37
 const signGid = 198
@@ -42,7 +42,6 @@ export function generateDebugSurface(definition, dungeons, regionName) {
         objects[at(x, y)] = tile
         solid[at(x, y)] = 1
     }
-    fenceRectangle(fence, 0, 0, 24, 24)
     fenceRectangle(fence, 1, 8, 10, 15, (x, y) => x === 8 && y === 15)
     fenceRectangle(
         fence,
@@ -60,8 +59,8 @@ export function generateDebugSurface(definition, dungeons, regionName) {
         23,
         (x, y) => x === 14 && y >= 12 && y <= 14
     )
-    for (let x = 1; x < width - 1; x++) terrain[at(x, 5)] = pavingGid
-    for (let y = 5; y < height - 1; y++) {
+    for (let x = 0; x < width; x++) terrain[at(x, 5)] = pavingGid
+    for (let y = 5; y < height; y++) {
         terrain[at(11, y)] = pavingGid
         terrain[at(12, y)] = pavingGid
     }
