@@ -145,25 +145,6 @@ test('enters a tower northbound at either edge without taking a passing characte
 const firstCollapsePosition = { x: 136, y: 296 }
 const firstCollapseLanding = { x: 136, y: 168 }
 
-test('plays the floor rubble and keeps the fall playing across the next floor snapshot', async ({
-    page,
-}) => {
-    await captureDungeonAudio(page)
-    const upper = 'dungeon-debug-deepest'
-    await joinSocial(page, 'debug-audible-fall', 'ranger')
-    await page.evaluate(() => {
-        history.replaceState(null, '', location.pathname)
-        localStorage.setItem('ratata:audio-muted', 'false')
-    })
-    await page.keyboard.press('Shift')
-    await crossDebugPassage(page, upper)
-    await stageByFirstCollapse(page)
-    await expect.poll(() => playingDungeonAudio(page, 10)).toBe(1)
-    await cross(page, firstCollapsePosition)
-    await expectViewportFor(page, `${upper}-floor-2`)
-    await expect.poll(() => playingDungeonAudio(page, 4.2)).toBe(1)
-})
-
 test('opens a shared fragile floor with a keyboard swing and keeps the hole after returning', async ({
     browser,
     page,
@@ -227,21 +208,29 @@ test('opens a shared fragile floor with a keyboard swing and keeps the hole afte
     }
 })
 
-test('a heavy character collapses intact floor underfoot and falls to the linked landing', async ({
+test('collapses fragile floor under a heavy character and carries the fall sound to the linked landing', async ({
     page,
 }) => {
+    await captureDungeonAudio(page)
     const upper = 'dungeon-debug-deepest'
     const below = `${upper}-floor-2`
     const id = `${upper}:collapse`
     const events = recordEvents(page)
     const walker = await joinSocial(page, 'debug-pit-weight', 'ranger')
+    await page.evaluate(() => {
+        history.replaceState(null, '', location.pathname)
+        localStorage.setItem('ratata:audio-muted', 'false')
+    })
+    await page.keyboard.press('Shift')
     await crossDebugPassage(page, upper)
     await stageByFirstCollapse(page)
     expect(await collapsePatch(page, id)).toBeUndefined()
+    await expect.poll(() => playingDungeonAudio(page, 10)).toBe(1)
 
     await cross(page, firstCollapsePosition)
     // At 40 starting HP, a ranger ends in the lowest health band after the original collapse.
     await expectPitLanding(page, below, firstCollapseLanding, events, walker)
+    await expect.poll(() => playingDungeonAudio(page, 4.2)).toBe(1)
     await crossDebugPassage(page, upper)
     await expect.poll(() => collapsePatch(page, id)).toMatchObject({ id })
 })

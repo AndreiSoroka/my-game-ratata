@@ -208,7 +208,6 @@ it.each([false, true])(
                     fact.position.y === f.actor.position.y
             )
         ).toBe(true)
-        const atGuild = { ...f.actor.position }
         closing?.resolve(
             restart
                 ? npcReply(
@@ -242,7 +241,7 @@ it.each([false, true])(
         vi.setSystemTime(Date.now() + 1_900)
         await f.advance(100)
         expect(f.provider.turns).toHaveLength(restart ? 3 : 2)
-        expect(f.actor.position).toEqual(atGuild)
+        expect(f.actor.soul.controlSource).toBe('script')
         if (restart) {
             expect(
                 f.speech().some((event) => event.text === 'Пойдём ещё раз.')

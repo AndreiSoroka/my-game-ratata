@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-import type { CharacterArchetype, GameEventPayload } from '@my-game-ratata/contracts'
+import type { CharacterArchetype, GameEventPayload, Vector2 } from '@my-game-ratata/contracts'
 import { expect, type Page } from '@playwright/test'
 
 import {
@@ -30,7 +30,11 @@ export async function exerciseCombatCave(
     expect(armed.equipment.weapon?.itemId).toBe('old_sword')
     const zombie = await inspectCombatRoom(page, map, zombieDoor, 'fat_zombie')
     const slime = await inspectCombatRoom(page, map, slimeDoor, 'slime')
-    const { enemy: unarmed, approach } = await openCombatRoom(page, map, unarmedDoor, 'skeleton')
+    const approach = {
+        x: unarmedDoor.x + (3 * unarmedDoor.width) / 4,
+        y: unarmedDoor.y - map.tileheight / 2,
+    }
+    const { enemy: unarmed } = await openCombatRoom(page, map, unarmedDoor, 'skeleton', approach)
     expect(unarmed.equipment.weapon).toBeUndefined()
     expect(unarmed.visualId).toBe('skeleton_swordless')
     await walkTo(
@@ -102,7 +106,9 @@ async function inspectCombatRoom(
     door: DungeonDoor,
     archetype: CharacterArchetype
 ) {
-    const { id, enemy } = await openCombatRoom(page, map, door, archetype)
+    // The sign alcove lets the player operate the door from cover.
+    const approach = { x: door.x - map.tilewidth / 2, y: door.y - map.tileheight / 2 }
+    const { id, enemy } = await openCombatRoom(page, map, door, archetype, approach)
     await setDungeonDoor(page, id, 'close')
     return enemy
 }
@@ -111,11 +117,10 @@ async function openCombatRoom(
     page: Page,
     map: DungeonMap,
     door: DungeonDoor,
-    archetype: CharacterArchetype
+    archetype: CharacterArchetype,
+    approach: Vector2
 ) {
     const id = String(property(door, 'interactionId'))
-    const x = door.x + (3 * door.width) / 4
-    const approach = { x, y: door.y - map.tileheight / 2 }
     await walkTo(page, approach, 1)
     await expect.poll(() => dungeonDoorState(page, id)).toBe('closed')
     await selectCombatCaveObject(page, id)
@@ -137,9 +142,14 @@ async function openCombatRoom(
                         actor.position.y >= doorwayY &&
                         Math.abs(actor.position.x - x) <= roomHalfWidth
                 ),
-        { archetype, x, doorwayY: door.y, roomHalfWidth: 3 * map.tilewidth }
+        {
+            archetype,
+            x: door.x + door.width / 2,
+            doorwayY: door.y,
+            roomHalfWidth: 3 * map.tilewidth,
+        }
     )
     const enemy = await enemyHandle.jsonValue()
     assert(enemy)
-    return { id, approach, enemy }
+    return { id, enemy }
 }
