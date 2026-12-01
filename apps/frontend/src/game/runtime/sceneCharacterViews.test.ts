@@ -1,9 +1,9 @@
-import type { CharacterSnapshot } from '@my-game-ratata/contracts'
+import type { CharacterSnapshot, WorldObjectSnapshot } from '@my-game-ratata/contracts'
 import type { Engine } from 'excalibur'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { characterFixture, worldFixture } from '../testing/characterFixture'
-import type { MapVisibility } from './mapVisibility'
+import { type MapVisibility, updateObstacleVisibility } from './mapVisibility'
 import { SceneCharacterViews } from './sceneCharacterViews'
 
 const graphics = vi.hoisted(() => ({
@@ -221,4 +221,51 @@ describe('scene character presentation scheduling', () => {
             views.dispose()
         }
     })
+})
+
+it('hides an underground nameplate behind either half of a closed door', () => {
+    const { views } = setup()
+    const map: MapVisibility = {
+        width: 10,
+        height: 10,
+        tileWidth: 16,
+        tileHeight: 16,
+        solid: Array<boolean>(100).fill(false),
+    }
+    const door: WorldObjectSnapshot = {
+        id: 'door',
+        kind: 'door',
+        name: 'Door',
+        position: { x: 80, y: 72 },
+        bounds: { x: 64, y: 64, width: 32, height: 16 },
+        depleted: false,
+        door: { state: 'closed' },
+    }
+    const hero = characterFixture('hero', { position: { x: 80, y: 56 } })
+    const enemies = [72, 88].map((x) =>
+        characterFixture(`skeleton-${String(x)}`, { position: { x, y: 88 } })
+    )
+    const sync = (time: number) =>
+        views.sync(worldFixture([hero, ...enemies], time), hero.id, () => true)
+    const names = () => enemies.map(({ id }) => views.nameOpacity(id))
+    try {
+        views.setMap(map, true)
+        updateObstacleVisibility(map, [], undefined, [door])
+        sync(1050)
+        expect(names()).toEqual([undefined, undefined])
+
+        updateObstacleVisibility(map, [], undefined, [{ ...door, door: { state: 'open' } }])
+        sync(1100)
+        expect(names()).toEqual([1, 1])
+
+        updateObstacleVisibility(map, [], undefined, [door])
+        sync(1150)
+        expect(names()).toEqual([undefined, undefined])
+
+        views.setMap(map)
+        sync(1200)
+        expect(names()).toEqual([1, 1])
+    } finally {
+        views.dispose()
+    }
 })

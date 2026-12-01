@@ -16,7 +16,7 @@ import {
     syncCharacterBundle,
 } from './characterViewBundle'
 import { DamageFeedback } from './damageFeedback'
-import type { MapVisibility } from './mapVisibility'
+import { mapHasLineOfSight, type MapVisibility } from './mapVisibility'
 import { NetworkMotion } from './networkMotion'
 import type { MotionTiming } from './ownerMotionLead'
 import type { SnapshotReference } from './runtimeSnapshotStream'
@@ -29,6 +29,7 @@ export class SceneCharacterViews {
     private readonly damage: DamageFeedback
     private playerId: string | undefined
     private focusedNameId: string | undefined
+    private dungeonVisibility: MapVisibility | undefined
     private disposed = false
 
     public constructor(
@@ -49,8 +50,9 @@ export class SceneCharacterViews {
         document.addEventListener('visibilitychange', this.visibility)
     }
 
-    public setMap(map: MapVisibility): void {
+    public setMap(map: MapVisibility, dungeon = false): void {
         this.motion.setMap(map)
+        this.dungeonVisibility = dungeon ? map : undefined
     }
 
     public setMotionTiming(timing: MotionTiming): void {
@@ -67,13 +69,23 @@ export class SceneCharacterViews {
         if (this.playerId !== playerId) this.focusedNameId = undefined
         this.playerId = playerId
         this.removeMissing(snapshot.characters)
+        const dungeon = this.dungeonVisibility
+        const observer =
+            dungeon && snapshot.characters.find((character) => character.id === playerId)
         for (const character of snapshot.characters) {
+            const local = character.id === playerId
+            // A lit wall or arch can overlap the label of an actor whose footing is hidden.
+            const occluded =
+                dungeon &&
+                observer &&
+                !local &&
+                !mapHasLineOfSight(dungeon, observer.position, character.position)
             const bundle = syncCharacterBundle(
                 this.engine,
                 this.bundles,
                 character,
-                character.id === playerId,
-                visible(character),
+                local,
+                !occluded && visible(character),
                 this.motion.position(character.id) ?? character.position
             )
             this.updateNameOpacity(bundle)

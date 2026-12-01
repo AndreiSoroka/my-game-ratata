@@ -35,6 +35,7 @@ const landingRoom = {
     centerY: 10,
     noSpawns: true,
 }
+const combatDoorRow = 12
 const combatCaveEncounters = [
     {
         doorX: 6,
@@ -67,17 +68,14 @@ const combatCaveLayout = {
             centerY: 18,
         })),
     ],
-    corridors: combatCaveEncounters.map(({ doorX }) => ({
+    corridors: combatCaveEncounters.flatMap(({ doorX }) => [
+        { x: doorX, y: 10, width: 2, height: 5 },
+        { x: doorX - 1, y: combatDoorRow - 1, width: 1, height: 1 },
+    ]),
+    doors: combatCaveEncounters.map(({ doorX }) => ({
         x: doorX,
-        y: 10,
-        width: 2,
-        height: 5,
-    })),
-    doors: combatCaveEncounters.map(({ doorX, doorName }) => ({
-        x: doorX,
-        y: 12,
+        y: combatDoorRow,
         kind: 'corridor',
-        ...mapObjectContent(doorName),
     })),
     spawns: combatCaveEncounters.map(({ doorX, type }) => ({
         x: doorX + 1,
@@ -228,6 +226,15 @@ export function generateDebugDungeonMap(definition, lootSeed, regionName) {
             id: `${definition.id}:secret-sign`,
             content: mapObjectContent('debugSecret.name', 'debugSecret.name'),
         })
+    if (combatCave)
+        for (const { doorX, doorName } of combatCaveEncounters) {
+            addSign(map, furnishings, {
+                x: doorX - 1,
+                y: combatDoorRow - 1,
+                id: `${definition.id}:door-sign:${doorX}`,
+                content: mapObjectContent(doorName, doorName),
+            })
+        }
     const collapse = debugDungeonCollapses[definition.id]
     if (collapse)
         addSign(map, furnishings, {

@@ -160,7 +160,7 @@ export class SceneActors {
         this.trainingAreas = map.training.areas
         this.mapVisibility?.resourceInterest?.clear()
         this.mapVisibility = map.visibility
-        this.characters.setMap(map.visibility)
+        this.characters.setMap(map.visibility, map.dungeonLights !== undefined)
         this.playerPosition = undefined
         this.gravePositions.clear()
         this.mapBounds = new BoundingBox(0, 0, map.worldWidth, map.worldHeight)

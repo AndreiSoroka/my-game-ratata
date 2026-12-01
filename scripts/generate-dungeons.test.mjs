@@ -898,8 +898,10 @@ test('the debug combat cave has four independently gated encounters and a surfac
     )
     const doors = doorObjects(map)
     assert.equal(doors.length, spawns.length)
+    const signs = interactions(map).filter(({ type }) => type === 'sign')
+    assert.equal(signs.length, doors.length)
     assert.deepEqual(
-        doors.map((door) => property(door, 'nameMessageKey')),
+        signs.map((sign) => property(sign, 'nameMessageKey')),
         [
             'authored.map.debugCombatCave.armedSkeletonDoor.name',
             'authored.map.debugCombatCave.fatZombieDoor.name',
@@ -907,19 +909,39 @@ test('the debug combat cave has four independently gated encounters and a surfac
             'authored.map.debugCombatCave.unarmedSkeletonDoor.name',
         ]
     )
-    const doorCells = doors.map((door) => {
+    const doorCells = doors.map((door, index) => {
         assert.equal(door.type, 'door')
+        assert.equal(
+            property(door, 'nameMessageKey'),
+            'authored.map.dungeonDoor.name'
+        )
         assert.equal(property(door, 'doorState'), 'closed')
         assert.equal(door.width, 32)
         assert.equal(door.height, 16)
+        const sign = signs[index]
+        assert.equal(sign.x, door.x - map.tilewidth)
+        assert.equal(sign.y, door.y - map.tileheight)
+        assert.equal(property(sign, 'action'), 'read')
+        assert.equal(
+            property(sign, 'textMessageKey'),
+            property(sign, 'nameMessageKey')
+        )
+        assert.equal(
+            layer(map, 'Exit arch and wall torches').data[
+                cellAt(map, sign.x, sign.y)
+            ],
+            595
+        )
         const cell = cellAt(map, door.x, door.y)
         return [cell, cell + 1]
     })
     const spawnCells = spawns.map(({ x, y }) => cellAt(map, x, y))
     const reachable = (closedDoors) =>
         connectedFloor(map, start, new Set(closedDoors.flat()))
+    const hall = reachable(doorCells)
+    assert.ok(signs.every(({ x, y }) => hall.has(cellAt(map, x, y))))
     assert.deepEqual(
-        spawnCells.filter((cell) => reachable(doorCells).has(cell)),
+        spawnCells.filter((cell) => hall.has(cell)),
         []
     )
     for (const [opened, cell] of spawnCells.entries()) {

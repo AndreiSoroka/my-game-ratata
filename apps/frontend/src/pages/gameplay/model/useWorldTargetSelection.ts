@@ -233,11 +233,13 @@ function installSelectionLifecycle(
             }
             const { name, ...target } = selected
             const character = target.kind === 'character'
-            // Other characters already have a world nameplate. The local player has none by default.
+            const showName =
+                (!character || target.relationship === 'self') &&
+                !hideDungeonTargetName(selected, props.snapshot)
             props.game?.setCombatTarget({
                 ...target,
                 kind: character ? 'character' : 'object',
-                ...(!character || target.relationship === 'self' ? { name } : {}),
+                ...(showName ? { name } : {}),
             })
         },
         { immediate: true }
@@ -254,6 +256,17 @@ function installSelectionLifecycle(
         cancelAnimationFrame(frame)
         props.game?.setCombatTarget(undefined)
     })
+}
+
+function hideDungeonTargetName(target: WorldSelectionTarget, snapshot: WorldSnapshot): boolean {
+    if (target.kind !== 'world' || snapshot.location?.biome !== 'dungeon') return false
+    // Signs draw their own reading hint. Door highlights only mark the arch.
+    return (
+        target.door !== undefined ||
+        snapshot.adventure?.worldObjects?.some(
+            (object) => object.id === target.id && object.kind === 'sign'
+        ) === true
+    )
 }
 
 /** Selection changes must not release the independent route or held movement controls. */

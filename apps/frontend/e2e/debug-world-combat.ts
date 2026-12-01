@@ -8,6 +8,7 @@ import {
     dungeonDoors,
     dungeonDoorState,
     type DungeonMap,
+    mapObjects,
     property,
     setDungeonDoor,
 } from './dungeon-navigation'
@@ -24,6 +25,7 @@ export async function exerciseCombatCave(
     const [armedDoor, zombieDoor, slimeDoor, unarmedDoor] = doors
     assert(armedDoor && zombieDoor && slimeDoor && unarmedDoor)
 
+    await readCombatRoomSigns(page, map)
     const armed = await inspectCombatRoom(page, map, armedDoor, 'skeleton')
     expect(armed.equipment.weapon?.itemId).toBe('old_sword')
     const zombie = await inspectCombatRoom(page, map, zombieDoor, 'fat_zombie')
@@ -54,6 +56,41 @@ export async function exerciseCombatCave(
     return encountered
 }
 
+async function readCombatRoomSigns(page: Page, map: DungeonMap): Promise<void> {
+    const signs = mapObjects(map, 'World interactions')
+        .filter((object) => object.type === 'sign')
+        .sort((a, b) => a.x - b.x)
+    const labels = ['Скелет с мечом', 'Жирный зомби', 'Слизень', 'Скелет без оружия']
+    expect(signs).toHaveLength(labels.length)
+    for (const [index, sign] of signs.entries()) {
+        await walkTo(page, { x: sign.x + map.tilewidth / 2, y: sign.y + map.tileheight / 2 }, 1)
+        await selectCombatCaveObject(page, String(property(sign, 'interactionId')))
+        await page.keyboard.press('KeyF')
+        const dialogue = page.getByRole('dialog', { name: `Табличка: ${labels[index]}` })
+        await expect(dialogue).toBeVisible()
+        await expect(dialogue).toContainText(labels[index]!)
+        await page.keyboard.press('Escape')
+        await expect(dialogue).toBeHidden()
+    }
+}
+
+async function selectCombatCaveObject(page: Page, id: string): Promise<void> {
+    await page.locator('canvas[data-game-canvas=true]').focus()
+    const key = `world:${id}`
+    await expect
+        .poll(
+            async () => {
+                const selected = await page
+                    .locator('.hotbar')
+                    .getAttribute('data-selected-target-key')
+                if (selected !== key) await page.keyboard.press('Tab')
+                return selected
+            },
+            { intervals: [100] }
+        )
+        .toBe(key)
+}
+
 async function inspectCombatRoom(
     page: Page,
     map: DungeonMap,
@@ -76,7 +113,13 @@ async function openCombatRoom(
     const approach = { x, y: door.y - map.tileheight / 2 }
     await walkTo(page, approach, 1)
     await expect.poll(() => dungeonDoorState(page, id)).toBe('closed')
-    await setDungeonDoor(page, id, 'open')
+    await selectCombatCaveObject(page, id)
+    await expect(page.locator('.hotbar')).toHaveAttribute(
+        'data-selected-target-name',
+        'Дверь подземелья'
+    )
+    await page.keyboard.press('KeyF')
+    await expect.poll(() => dungeonDoorState(page, id)).toBe('open')
     const enemyHandle = await page.waitForFunction(
         ({ archetype, x, doorwayY, roomHalfWidth }) =>
             window
