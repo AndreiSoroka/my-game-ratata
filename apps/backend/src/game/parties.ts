@@ -241,26 +241,23 @@ export class PartyService {
         now: number,
         navigation?: NavigationService
     ): GameEventPayload[] {
-        return this.tell(
-            actor.id,
-            inviteToParty(
-                actor,
-                targetId,
-                now,
-                {
-                    characters: this.characters,
-                    membership: this.membership,
-                    parties: this.parties,
-                    invitations: this.invitations,
-                    notices: this.notices,
-                    guild: this.guild,
-                    newPartyId: () => `party_${String(this.nextParty++)}`,
-                    newInvitationId: () =>
-                        `invitation_${String(this.nextInvitation++)}`,
-                },
-                navigation
-            )
+        const error = inviteToParty(
+            actor,
+            targetId,
+            now,
+            {
+                characters: this.characters,
+                membership: this.membership,
+                parties: this.parties,
+                invitations: this.invitations,
+                guild: this.guild,
+                newPartyId: () => `party_${String(this.nextParty++)}`,
+                newInvitationId: () =>
+                    `invitation_${String(this.nextInvitation++)}`,
+            },
+            navigation
         )
+        return this.tell(actor.id, error)
     }
 
     private answer(
@@ -313,8 +310,10 @@ export class PartyService {
         )
     }
 
-    private tell(playerId: string, text: string): GameEventPayload[] {
-        this.notices.set(playerId, text)
+    private tell(playerId: string, text?: string): GameEventPayload[] {
+        if (text !== undefined) {
+            this.notices.set(playerId, text)
+        }
         return []
     }
 }

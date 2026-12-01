@@ -5,7 +5,6 @@ import { canObserveRoomCharacter } from './characterSight'
 import type { GuildService } from './guild'
 import { interactionRangeText } from './interactionRangeText'
 import type { NavigationService } from './navigation'
-import type { NoticeStore } from './notices'
 import {
     nearbyPlayers,
     PARTY_INVITATION_RANGE,
@@ -19,7 +18,6 @@ interface PartyInviteContext {
     membership: Map<string, string>
     parties: Map<string, PartyRecord>
     invitations: Map<string, PartyInvitationSnapshot>
-    notices: NoticeStore
     guild: GuildService
     newPartyId: () => string
     newInvitationId: () => string
@@ -31,32 +29,21 @@ export function inviteToParty(
     now: number,
     context: PartyInviteContext,
     navigation?: NavigationService
-): string {
-    const {
-        characters,
-        membership,
-        parties,
-        invitations,
-        notices,
-        guild,
-        newPartyId,
-    } = context
+): string | undefined {
+    const { characters, membership, parties, invitations, guild, newPartyId } =
+        context
+    if (
+        pendingPartyInvitation(invitations.values(), actor.id, targetId) !==
+        undefined
+    ) {
+        return undefined
+    }
     const target = characters.get(targetId)
     if (
         !nearbyPlayers(actor, target) ||
         !canObserveRoomCharacter(actor, target, navigation, now)
     ) {
         return `Пригласи другого живого игрока ${interactionRangeText(PARTY_INVITATION_RANGE, navigation?.grid.tileWidth)} в своей локации.`
-    }
-    const pending = pendingPartyInvitation(
-        invitations.values(),
-        actor.id,
-        target.id
-    )
-    if (pending !== undefined) {
-        return pending.toId === actor.id
-            ? 'Сначала ответь на полученное приглашение.'
-            : 'Приглашение уже отправлено.'
     }
     if (membership.has(target.id)) {
         return 'Этот искатель уже состоит в группе.'
@@ -85,21 +72,17 @@ export function inviteToParty(
         expiresAt: now + 30_000,
     }
     invitations.set(invitation.id, invitation)
-    notices.set(
-        target.id,
-        `${actor.nickname} приглашает тебя в группу. Решение за тобой.`
-    )
-    return 'Приглашение отправлено на 30 секунд.'
+    return undefined
 }
 
 export function cancelPartyInvitation(
     invitations: Map<string, PartyInvitationSnapshot>,
     invitationId: string,
     senderId: string
-): string {
+): string | undefined {
     if (invitations.get(invitationId)?.fromId !== senderId) {
         return 'Приглашение недоступно или истекло.'
     }
     invitations.delete(invitationId)
-    return 'Приглашение отменено.'
+    return undefined
 }

@@ -76,7 +76,9 @@
 @media (max-width: 1279px) {
     .game-screen:has(.game-player-status__effects) {
         --game-social-notices-top: var(--ratata-player-status-bottom, 240px);
-        --game-social-hints-top: calc(var(--game-social-notices-bottom) + 8px);
+        --game-social-hints-top: calc(
+            var(--game-social-notices-bottom) + var(--game-notice-reserved-space, 0px) + 8px
+        );
     }
 }
 
@@ -114,7 +116,9 @@
 @media (max-width: 1040px) {
     .game-screen {
         --game-social-notices-top: var(--ratata-player-status-bottom, 240px);
-        --game-social-hints-top: calc(var(--game-social-notices-bottom) + 8px);
+        --game-social-hints-top: calc(
+            var(--game-social-notices-bottom) + var(--game-notice-reserved-space, 0px) + 8px
+        );
     }
 }
 

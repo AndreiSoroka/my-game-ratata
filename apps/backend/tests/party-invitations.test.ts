@@ -58,27 +58,60 @@ function fixture() {
     }
 }
 
-it('blocks reciprocal and repeated invitations without creating a second party or replacing the pending receipt', () => {
+it('keeps new, reciprocal and repeated invitations in the cards without notice receipts', () => {
     const { party, leader, friend, command, invite } = fixture()
     const invitation = invite(leader, friend)
     command(friend, { type: 'party_invite', targetId: leader.id })
-    expect(party.snapshot(friend.id).notice).toContain('Сначала ответь')
     expect(party.snapshot(friend.id).partyId).toBeNull()
     command(leader, { type: 'party_invite', targetId: friend.id })
-    expect(party.snapshot(leader.id).notice).toContain('уже отправлено')
-    expect(party.snapshot(friend.id).invitations).toEqual([invitation])
-    command(friend, {
-        type: 'party_answer',
-        invitationId: invitation.id,
-        accept: true,
-    })
-    expect(party.snapshot(friend.id).partyId).toBe(
-        party.snapshot(leader.id).partyId
-    )
-    expect(
-        party.snapshot(friend.id).members.map((member) => member.id)
-    ).toEqual([leader.id, friend.id])
+    for (const actor of [leader, friend]) {
+        expect(party.snapshot(actor.id)).toMatchObject({
+            invitations: [invitation],
+            notice: null,
+            noticeId: 0,
+        })
+    }
 })
+
+it.each([
+    [
+        true,
+        'Ты вступил в группу по собственной воле.',
+        'friend присоединился к группе.',
+    ],
+    [
+        false,
+        'Ты отказался от приглашения.',
+        'friend отклонил приглашение в группу.',
+    ],
+] as const)(
+    'publishes the answer to both parties when accept is %s',
+    (accept, recipientNotice, senderNotice) => {
+        const { party, leader, friend, other, command, invite } = fixture()
+        const invitation = invite(leader, friend)
+        command(friend, {
+            type: 'party_answer',
+            invitationId: invitation.id,
+            accept,
+        })
+
+        expect(party.sameParty(leader.id, friend.id)).toBe(accept)
+        expect(party.snapshot(friend.id)).toMatchObject({
+            invitations: [],
+            notice: recipientNotice,
+            noticeId: 1,
+        })
+        expect(party.snapshot(leader.id)).toMatchObject({
+            invitations: [],
+            notice: senderNotice,
+            noticeId: 1,
+        })
+        expect(party.snapshot(other.id)).toMatchObject({
+            notice: null,
+            noticeId: 0,
+        })
+    }
+)
 
 it('requires sight of a crouching player for a new invitation by ID', () => {
     const { party, leader, friend, command, invite } = fixture()
@@ -138,7 +171,11 @@ it.each(['leave', 'offline', 'retired', 'dead', 'missing', 'expired'] as const)(
                 : players
         const now = reason === 'expired' ? invitation.expiresAt : 2000
         party.update(characters, now)
-        expect(party.snapshot(friend.id).invitations).toEqual([])
+        expect(party.snapshot(friend.id)).toMatchObject({
+            invitations: [],
+            notice: null,
+            noticeId: 0,
+        })
         party.handle(
             friend,
             { type: 'party_answer', invitationId: invitation.id, accept: true },
@@ -181,9 +218,17 @@ it('only the sender can cancel an invitation and the cancelled receipt cannot be
     command(other, cancel)
     expect(party.snapshot(friend.id).invitations).toEqual([invitation])
 
+    const recipientNotice = party.snapshot(friend.id).noticeId
     command(leader, cancel)
-    expect(party.snapshot(leader.id).invitations).toEqual([unrelated])
-    expect(party.snapshot(friend.id).invitations).toEqual([])
+    expect(party.snapshot(leader.id)).toMatchObject({
+        invitations: [unrelated],
+        notice: null,
+        noticeId: 0,
+    })
+    expect(party.snapshot(friend.id)).toMatchObject({
+        invitations: [],
+        noticeId: recipientNotice,
+    })
 
     const replacement = invite(leader, friend)
     command(leader, cancel)

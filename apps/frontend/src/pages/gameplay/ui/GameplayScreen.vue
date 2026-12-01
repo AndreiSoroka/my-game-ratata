@@ -239,8 +239,8 @@ function interact(command: ClientMessage): void {
                 @new-life="leaveSession('hero-class')"
                 @command="game?.sendCommand($event)"
             />
+            <GameNotice v-if="notice" :text="notice" />
         </section>
-        <GameNotice v-if="notice" :text="notice" />
         <TestControlPanel v-if="testInterface" :api="testInterface.api" :state="testState" />
     </main>
 </template>

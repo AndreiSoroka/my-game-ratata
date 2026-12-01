@@ -22,7 +22,7 @@ import { objectTargetUnavailable } from '../model/hotbarActions'
 import type { HotbarBinding as Binding } from '../model/hotbarBindings'
 import { worldHudButtonAttrs } from '../model/uiKeyboard'
 import { useDialogEscape } from '../model/useDialogEscape'
-import { useFooterHeight } from '../model/useFooterHeight'
+import { useGameOverlayHeight } from '../model/useGameOverlayHeight'
 import { useHotbarActions } from '../model/useHotbarActions'
 import { useShotPreview } from '../model/useShotPreview'
 import GameMenuButton from './GameMenuButton.vue'
@@ -129,7 +129,7 @@ watch(
     { flush: 'sync' }
 )
 const dockContent = ref<HTMLElement>()
-useFooterHeight(dockContent, '--ratata-hotbar-height')
+useGameOverlayHeight(dockContent, '--ratata-hotbar-height')
 const picker = ref<HTMLElement>()
 async function edit(index: number): Promise<void> {
     if (props.blocked) return

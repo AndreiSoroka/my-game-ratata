@@ -112,8 +112,10 @@ for (const layout of [
             await captureExchange(first, layout.name)
             await second.getByRole('button', { name: 'Подтвердить', exact: true }).click()
             await expectGiftSettlement(first, second, giftId)
-            await expect(first.getByRole('dialog', { name: /^Обмен:/ })).toHaveCount(0)
-            await expect(second.getByRole('dialog', { name: /^Обмен:/ })).toHaveCount(0)
+            for (const page of [first, second]) {
+                await expect(page.getByRole('dialog', { name: /^Обмен:/ })).toHaveCount(0)
+                await expect(page.locator('.game-notice')).toHaveText('Обмен завершён.')
+            }
             await expect(first.getByRole('dialog', { name: /^Шёпот:/ })).toHaveCount(0)
             await assertHudLayout(first)
             await first.getByRole('button', { name: /^Шёпот:/ }).click()
@@ -314,6 +316,11 @@ async function exerciseTradeInvitation(
                 incoming: true,
                 partnerId: players.firstId,
             })
+        for (const page of [first, second]) {
+            await expect(
+                page.locator('.game-notice').filter({ hasText: /торговл|обмен|приглашен/i })
+            ).toHaveCount(0)
+        }
         return invitation.id
     }
 

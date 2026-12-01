@@ -31,6 +31,10 @@ export function answerPartyInvitation(
     }
     context.invitations.delete(invitationId)
     if (!accept) {
+        context.notices.set(
+            invitation.fromId,
+            `${actor.nickname} отклонил приглашение в группу.`
+        )
         return 'Ты отказался от приглашения.'
     }
     const leader = context.characters.get(invitation.fromId)

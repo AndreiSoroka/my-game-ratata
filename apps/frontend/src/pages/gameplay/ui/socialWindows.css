@@ -67,7 +67,13 @@
     inset-inline: 0;
     top: var(--game-social-notices-top, 14px);
     width: min(340px, calc(100% - 24px));
-    max-height: max(0px, calc(100dvh - var(--game-social-notices-top, 14px) - 8px));
+    max-height: max(
+        0px,
+        calc(
+            100dvh - var(--game-social-notices-top, 14px) - var(--game-notice-reserved-space, 0px) -
+                8px
+        )
+    );
     margin-inline: auto;
     display: grid;
     gap: 8px;

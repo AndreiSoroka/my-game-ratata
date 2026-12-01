@@ -95,6 +95,72 @@ it('validates exchange socket commands, keeps offers private, and commits a shar
     ).toEqual(reputation)
 })
 
+it('uses the exchange panel only when it projects the exact rejected proposal', () => {
+    const game = openScenarioRoom()
+    room = game
+    const alice = joinScenarioRoom(game, 'Proposal Alice')
+    const bob = joinScenarioRoom(game, 'Proposal Bob')
+    walkToScenarioPoint(bob, alice.actor.position)
+    const exchange = ({ actor }: typeof alice) =>
+        game.snapshot(Date.now(), actor.locationId, actor.id).social?.exchange
+    const notices = ({ sent }: typeof alice) =>
+        sent.flatMap((message) =>
+            message.type === 'event' && message.event.kind === 'notice'
+                ? [message.event.text]
+                : []
+        )
+    const open = () => {
+        alice.send({ type: 'exchange_invite', targetId: bob.actor.id })
+        const exchangeId = exchange(alice)?.id ?? ''
+        bob.send({ type: 'exchange_answer', exchangeId, accept: true })
+        expect(exchange(alice)?.status).toBe('active')
+        return exchangeId
+    }
+    const exchangeId = open()
+    const legacy = {
+        type: 'exchange_offer' as const,
+        exchangeId,
+        revision: 1,
+        items: [],
+        gold: Number.MAX_SAFE_INTEGER,
+    }
+    const command = { ...legacy, requestId: 'first-proposal' }
+    const error = 'Вещи или свободное золото больше недоступны.'
+    alice.send(command)
+    alice.send(command)
+    expect(exchange(alice)?.own).toMatchObject({
+        lastRequestId: command.requestId,
+        requestError: error,
+    })
+    expect(exchange(bob)?.own).not.toHaveProperty('requestError')
+    expect(notices(alice)).toEqual([])
+
+    alice.send(legacy)
+    alice.send({ ...command, gold: command.gold - 1 })
+    alice.send({ ...command, requestId: 'second-proposal' })
+    alice.send(command)
+    expect(notices(alice)).toEqual([
+        error,
+        'ID предложения уже использован с другими условиями.',
+        error,
+    ])
+
+    alice.send({ type: 'exchange_cancel', exchangeId })
+    const next = { ...command, exchangeId: open() }
+    alice.send(next)
+    alice.send(command)
+    alice.send({ type: 'exchange_cancel', exchangeId: next.exchangeId })
+    alice.send(next)
+    expect(notices(alice)).toEqual([
+        error,
+        'ID предложения уже использован с другими условиями.',
+        error,
+        error,
+        error,
+    ])
+    expect(notices(bob)).toEqual([])
+})
+
 it('credits the giver of a settled gift once and ignores a rapid round trip of the same item', () => {
     const game = openScenarioRoom()
     room = game

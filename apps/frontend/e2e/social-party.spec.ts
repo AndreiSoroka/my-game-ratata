@@ -32,6 +32,8 @@ for (const viewport of [
 
             const outgoing = leader.getByRole('region', { name: 'Приглашение отправлено' })
             const incoming = guest.getByRole('region', { name: 'Приглашение в отряд' })
+            const leaderToast = leader.locator('.game-notice')
+            const guestToast = guest.locator('.game-notice')
             async function invite() {
                 await socialMenu(leader, guestId, /^Пригласить в отряд:/)
                 await Promise.all([
@@ -40,6 +42,14 @@ for (const viewport of [
                     ),
                     expect(incoming.getByRole('status')).toHaveText(
                         `${leaderName} приглашает вас в отряд.`
+                    ),
+                ])
+                await Promise.all([
+                    expect(leaderToast.filter({ hasText: /приглашение отправлено/i })).toHaveCount(
+                        0
+                    ),
+                    expect(guestToast.filter({ hasText: /приглашает тебя в группу/i })).toHaveCount(
+                        0
                     ),
                 ])
             }
@@ -53,6 +63,10 @@ for (const viewport of [
 
             await invite()
             await Promise.all([
+                expect(leaderToast).toHaveCount(0),
+                expect(guestToast).toHaveCount(0),
+            ])
+            await Promise.all([
                 assertInvitationLayout(leader, outgoing),
                 assertInvitationLayout(guest, incoming),
             ])
@@ -60,14 +74,27 @@ for (const viewport of [
                 .getByRole('button', { name: 'Отменить приглашение', exact: true })
                 .click()
             await expectClosed()
+            await Promise.all([
+                expect(leaderToast).toHaveCount(0),
+                expect(guestToast).toHaveCount(0),
+            ])
 
             await invite()
+            await assertToastBelowInvitations(guest, guestToast)
             await incoming.getByRole('button', { name: 'Отклонить', exact: true }).click()
             await expectClosed()
+            await Promise.all([
+                expect(leaderToast).toHaveText(`${guestName} отклонил приглашение в группу.`),
+                expect(guestToast).toHaveText('Ты отказался от приглашения.'),
+            ])
 
             await invite()
             await incoming.getByRole('button', { name: 'Принять приглашение', exact: true }).click()
             await expectClosed()
+            await Promise.all([
+                expect(leaderToast).toHaveText(`${guestName} присоединился к группе.`),
+                expect(guestToast).toHaveText('Ты вступил в группу по собственной воле.'),
+            ])
             async function expectParty(page: Page, partnerName: string) {
                 await expect
                     .poll(() =>
@@ -89,6 +116,37 @@ for (const viewport of [
             await context.close()
         }
     })
+}
+
+async function assertToastBelowInvitations(page: Page, toast: Locator) {
+    const noticeStack = page.locator('.social-notices')
+    const viewport = page.viewportSize()!
+    const compact = viewport.width <= 740
+    if (compact) {
+        const stack = (await noticeStack.boundingBox())!
+        await page.setViewportSize({
+            width: viewport.width,
+            height: Math.ceil(stack.y + stack.height + 8),
+        })
+    }
+    await page.evaluate(() => window.__ratataTest!.send({ type: 'craft', recipeId: 'bake_bread' }))
+    await expect(toast).toHaveText('Не хватает материалов. Собери ресурсы в мире.')
+    await expect(toast).toBeInViewport({ ratio: 1 })
+    await expect
+        .poll(async () => {
+            const [stack, notice] = await Promise.all([
+                noticeStack.boundingBox(),
+                toast.boundingBox(),
+            ])
+            return stack && notice ? Math.abs(notice.y - stack.y - stack.height - 8) : Infinity
+        })
+        .toBeLessThanOrEqual(1)
+    if (compact) {
+        await expect
+            .poll(() => noticeStack.evaluate((stack) => stack.scrollHeight > stack.clientHeight))
+            .toBe(true)
+        await page.setViewportSize(viewport)
+    }
 }
 
 async function assertInvitationLayout(page: Page, card: Locator) {

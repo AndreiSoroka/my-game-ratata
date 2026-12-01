@@ -16,6 +16,7 @@ import { NpcQuestService } from './npcQuests'
 import type { NpcQuestDecisionContext } from './npcQuestTypes'
 import { npcDialogueMode } from './npcRoster'
 import type { PartyService } from './parties'
+import { handleExchange } from './playerExchangeFeedback'
 import type { GameRoom } from './room'
 import { RoomCommunication } from './roomCommunication'
 import { RoomMerchantVisits } from './roomMerchantVisits'
@@ -167,9 +168,9 @@ export class RoomSocial {
             return true
         }
         if (isExchange(message)) {
-            const result = this.exchanges.handle(actor, message, now)
-            if (!result.accepted) {
-                this.notice(actor, result.error ?? 'Обмен недоступен.')
+            const error = handleExchange(this.exchanges, actor, message, now)
+            if (error !== undefined) {
+                this.notice(actor, error)
             }
             return true
         }

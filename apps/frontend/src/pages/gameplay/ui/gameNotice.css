@@ -1,3 +1,10 @@
+.game-screen:has(.social-notices):has(.game-notice) {
+    --game-notice-gap: 8px;
+    --game-notice-reserved-space: calc(
+        var(--ratata-game-notice-height, 0px) + var(--game-notice-gap)
+    );
+}
+
 .game-notice {
     position: fixed;
     width: max-content;
@@ -15,4 +22,11 @@
         13px/1.5 system-ui,
         sans-serif;
     pointer-events: none;
+}
+
+.game-screen:has(.social-notices) .game-notice {
+    top: min(
+        calc(var(--game-social-notices-bottom) + var(--game-notice-gap)),
+        calc(100dvh - var(--ratata-game-notice-height, 0px) - 8px)
+    );
 }
