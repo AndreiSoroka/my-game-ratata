@@ -82,30 +82,33 @@ it('consumes a waiting anchor only after accepting a new guide task and restores
         await f.advance(200)
     }
     expect(f.provider.turns).toHaveLength(4)
-    expect(f.provider.turns[3]?.context.events).toContainEqual(
+    const completion = f.provider.turns[3]
+    if (completion === undefined) {
+        throw new Error('Missing guide completion turn')
+    }
+    const arrival = completion.context.observation.self.position
+    expect(completion.context.events).toContainEqual(
         expect.objectContaining({
             kind: 'action',
             status: 'completed',
             reason: 'arrived_with_requester',
         })
     )
-    f.provider.turns[3]?.resolve(
+    expect(
+        Math.hypot(arrival.x - guild.position.x, arrival.y - guild.position.y)
+    ).toBeLessThanOrEqual(48)
+    expect(
+        Math.hypot(arrival.x - oldAnchor.x, arrival.y - oldAnchor.y)
+    ).toBeGreaterThan(200)
+    completion.resolve(
         npcReply(null, { done: true, speech: 'Вот вход в гильдию.' })
     )
     await f.advance(1500)
-    expect(f.actor.soul.companion?.order).toBe('follow')
-    expect(
-        Math.hypot(
-            f.actor.position.x - guild.position.x,
-            f.actor.position.y - guild.position.y
-        )
-    ).toBeLessThanOrEqual(48)
-    expect(
-        Math.hypot(
-            f.actor.position.x - oldAnchor.x,
-            f.actor.position.y - oldAnchor.y
-        )
-    ).toBeGreaterThan(200)
+    expect(f.actor.soul.controlSource).toBe('script')
+    expect(f.actor.soul.companion).toMatchObject({
+        order: 'follow',
+        leaderId: f.alice.actor.id,
+    })
 }, 15_000)
 
 it('retains the waiting instruction after conversation, a declined task and a refused companion order', async () => {
