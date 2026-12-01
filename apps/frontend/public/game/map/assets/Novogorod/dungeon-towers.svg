@@ -1,40 +1,71 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="144" height="48" viewBox="0 0 144 48" shape-rendering="crispEdges">
   <defs>
-    <pattern id="masonry" width="16" height="10" patternUnits="userSpaceOnUse">
-      <path fill="#72776e" d="M0 0h16v10H0z"/>
-      <path fill="#595f59" d="M0 4h16v1H0zM0 9h16v1H0zM7 0h1v4H7zM3 5h1v4H3zM12 5h1v4h-1z"/>
-      <path fill="#92968a" d="M0 0h7v1H0zM8 0h8v1H8zM4 5h8v1H4z"/>
-      <path fill="#656d63" d="M0 3h7v1H0zM13 7h3v2h-3z"/>
+    <pattern id="front-stone" width="24" height="15" patternUnits="userSpaceOnUse">
+      <path fill="#48443d" d="M0 0h24v15H0z"/>
+      <path fill="#777165" d="M0 0h9v4H0zM10 0h8v4h-8zM0 5h4v4H0zM5 5h10v4H5zM16 5h8v4h-8zM0 10h10v4H0zM11 10h7v4h-7zM19 10h5v4h-5z"/>
+      <path fill="#6a655b" d="M19 0h5v4h-5zM0 5h4v4H0zM11 10h7v4h-7z"/>
+      <path fill="#928777" d="M0 0h9v1H0zM10 0h8v1h-8zM19 0h5v1h-5zM0 5h4v1H0zM5 5h10v1H5zM16 5h8v1h-8zM0 10h10v1H0zM11 10h7v1h-7zM19 10h5v1h-5z"/>
+      <path fill="#615b51" d="M0 3h7v1H0zM12 3h6v1h-6zM5 8h7v1H5zM19 8h5v1h-5zM2 13h8v1H2zM19 13h4v1h-4z"/>
+      <path fill="#565047" d="M8 2h1v2H8zM5 7h1v2H5zM21 12h1v2h-1z"/>
     </pattern>
-    <g id="portal">
-      <path fill="#453d35" d="M12 47V36h2v-5h4v-3h12v3h4v5h2v11z"/>
-      <path fill="#a9a795" d="M13 45v-9h2v-4h4v-3h10v3h4v4h2v9h-3V36h-3v-4H19v4h-3v9z"/>
-      <path fill="#221e20" d="M16 47V37h3v-4h10v4h3v10z"/>
-      <path fill="#4a4541" d="M17 45h14v2H17zM19 42h10v1H19zM21 39h6v1h-6z"/>
-      <path fill="#c8b996" d="M12 45h5v2h-5zM31 45h5v2h-5z"/>
+    <g id="arch">
+      <path fill="#39332f" d="M11 47V35h2v-5h4v-5h14v5h4v5h2v12z"/>
+      <path fill="#8f7d67" d="M12 47V35h2v-5h4v-4h12v4h4v5h2v12z"/>
+      <!-- Upper stone faces are seen directly above each front course. -->
+      <path fill="#aa967a" d="M18 26h12v2H18zM14 30h5v2h-5zM29 30h5v2h-5zM12 35h5v2h-5zM31 35h5v2h-5z"/>
+      <path fill="#c0ac8d" d="M18 28h12v1H18zM14 32h5v1h-5zM29 32h5v1h-5zM12 37h5v1h-5zM31 37h5v1h-5z"/>
+      <path fill="#665749" d="M18 31h12v1H18zM14 34h5v1h-5zM29 34h5v1h-5zM12 40h5v1h-5zM31 40h5v1h-5zM12 44h5v1h-5zM31 44h5v1h-5z"/>
+      <path fill="#756655" d="M21 26h1v3h-1zM26 26h1v3h-1z"/>
+      <path fill="#ad977b" d="M12 41h5v1h-5zM31 41h5v1h-5zM12 45h5v1h-5zM31 45h5v1h-5z"/>
+      <!-- The opening and descending treads share the entrance's centerline. -->
+      <path fill="#55483d" d="M16 47V36h3v-4h2v-2h6v2h2v4h3v11z"/>
+      <path fill="#292322" d="M17 47V37h3v-4h2v-2h4v2h2v4h3v10z"/>
+      <path fill="#443830" d="M21 37h6v2h-6zM19 40h10v2H19zM17 43h14v2H17zM16 46h16v1H16z"/>
+      <path fill="#655545" d="M21 37h6v1h-6zM19 40h10v1H19zM17 43h14v1H17zM16 46h16v1H16z"/>
     </g>
   </defs>
+
+  <!-- Intact tower. The upper faces and shadow under the parapet stay horizontal. -->
   <g>
-    <path fill="#3e4b43" d="M2 47V35h4V12H4V3h9v6h6V3h10v6h6V3h9v9h-2v23h4v12z"/>
-    <path fill="url(#masonry)" d="M5 45V36h4V13H6V4h6v7h8V4h8v7h8V4h6v9h-3v23h4v9z"/>
-    <path fill="#a6a88e" d="M6 4h6v2H6zM20 4h8v2h-8zM36 4h6v2h-6zM9 14h30v2H9zM5 36h4v2H5zM39 36h4v2h-4z"/>
-    <path fill="#292e2a" d="M21 20h6v8h-6z"/>
-    <path fill="#a29266" d="M22 26h4v2h-4z"/>
-    <use href="#portal"/>
+    <path fill="#3d3b35" d="M2 47V37h4V14H4V3h10v7h5V3h10v7h5V3h10v11h-2v23h4v10z"/>
+    <path fill="url(#front-stone)" d="M7 14h34v24h4v8H3v-8h4z"/>
+    <path fill="#4e4941" d="M6 14h36v3H6z"/>
+    <path fill="#817665" d="M5 10h38v5H5z"/>
+    <path fill="#a6977e" d="M5 10h38v2H5z"/>
+    <path fill="#99896f" d="M5 12h38v1H5z"/>
+    <path fill="#7f7666" d="M5 4h8v9H5zM20 4h8v9h-8zM35 4h8v9h-8z"/>
+    <path fill="#ab9d84" d="M5 4h8v3H5zM20 4h8v3h-8zM35 4h8v3h-8z"/>
+    <path fill="#c1af91" d="M5 7h8v1H5zM20 7h8v1h-8zM35 7h8v1h-8z"/>
+    <path fill="#60574a" d="M5 11h8v2H5zM20 11h8v2h-8zM35 11h8v2h-8z"/>
+    <path fill="#3f3831" d="M21 18h6v6h-6z"/>
+    <path fill="#282523" d="M22 18h4v4h-4z"/>
+    <path fill="#989079" d="M20 23h8v1h-8z"/>
+    <path fill="#a89a80" d="M3 38h10v2H3zM35 38h10v2H35z"/>
+    <path fill="#8a7b65" d="M3 40h10v1H3zM35 40h10v1H35z"/>
+    <use href="#arch"/>
   </g>
+
+  <!-- Broken tower. Different ledge heights and moss follow the front wall. -->
   <g transform="translate(48)">
-    <path fill="#3c4940" d="M2 47V36h4V18h3V6h8v5h5v8h6v-4h5v5h5v-9h4v28h4v8z"/>
-    <path fill="url(#masonry)" d="M5 45v-8h4V19h2V8h5v5h5v8h9v-4h2v5h8v18h4v5z"/>
-    <path fill="#969a83" d="M11 8h5v2h-5zM16 13h5v2h-5zM21 21h9v2h-9zM32 22h8v2h-8z"/>
-    <path fill="#4d6347" d="M11 15h3v7h4v4h-6v5H9v-12h2zM34 25h6v13h4v5h-6v-6h-2v-7h-2z"/>
-    <path fill="#6a7f50" d="M10 20h3v4h4v2h-4v3h-3zM37 26h3v8h-2z"/>
-    <use href="#portal"/>
+    <path fill="#3d3a33" d="M2 47v-9h4V18h3V6h9v5h6v8h6v-5h6v7h4v-9h4v26h2v9z"/>
+    <path fill="url(#front-stone)" d="M3 46v-7h4V19h3V7h7v5h6v8h8v-5h4v7h6v-9h2v26h2v7z"/>
+    <path fill="#a59980" d="M10 7h7v3h-7zM17 12h6v2h-6zM23 20h8v2h-8zM31 15h4v2h-4zM35 22h6v2h-6zM41 13h2v2h-2zM3 39h10v2H3zM35 39h10v2H35z"/>
+    <path fill="#b4a488" d="M10 9h7v1h-7zM17 13h6v1h-6zM23 21h8v1h-8zM31 16h4v1h-4zM35 23h6v1h-6z"/>
+    <path fill="#514b40" d="M13 10h2v5h-2zM19 17h1v5h-1zM37 24h1v3h-1zM8 30h3v1H8z"/>
+    <path fill="#4a5740" d="M9 15h4v5h2v4h3v3h-5v4H9v5H7v-8h2zM38 27h3v7h2v5h2v5h-4v-5h-3z"/>
+    <path fill="#71805a" d="M10 16h3v2h-3zM11 21h4v2h-4zM12 25h5v2h-5zM8 29h4v2H8zM38 29h3v2h-3zM40 34h3v2h-3zM42 40h3v2h-3z"/>
+    <path fill="#5d6c4b" d="M9 18h2v5H9zM13 27h2v2h-2zM7 32h3v4H7zM39 31h2v3h-2z"/>
+    <use href="#arch"/>
   </g>
+
+  <!-- Low ruin. Stacked ledges expose their tops directly above their front faces. -->
   <g transform="translate(96)">
-    <path fill="#3c4940" d="M1 47v-5h4v-7h4v-9h4v-5h6v-4h9v3h7v9h4v7h5v6h3v5z"/>
-    <path fill="url(#masonry)" d="M5 45v-4h3v-5h4v-9h3v-4h5v-4h7v3h6v9h4v7h5v6h3v1z"/>
-    <path fill="#989585" d="M20 19h7v2h-7zM15 23h5v2h-5zM27 22h6v2h-6zM7 41h6v2H7zM38 40h5v2h-5z"/>
-    <path fill="#646d53" d="M8 37h6v4H8zM1 45h7v2H1zM40 43h6v2h-6zM33 30h5v4h-5z"/>
-    <use href="#portal"/>
+    <path fill="#3e3a34" d="M2 47v-6h4v-7h4v-7h4v-6h5v-6h10v3h6v7h4v8h4v7h3v7z"/>
+    <path fill="url(#front-stone)" d="M3 46v-4h4v-7h4v-7h4v-6h5v-6h8v3h6v7h4v8h4v7h3v5z"/>
+    <path fill="#a4977f" d="M20 16h8v3h-8zM28 19h6v3h-6zM15 22h5v3h-5zM34 26h4v2h-4zM11 28h5v2h-5zM38 34h4v2h-4zM7 35h6v2H7zM42 41h3v2h-3zM3 42h7v2H3z"/>
+    <path fill="#b9a98c" d="M20 18h8v1h-8zM28 21h6v1h-6zM15 24h5v1h-5zM34 27h4v1h-4zM11 29h5v1h-5zM38 35h4v1h-4zM7 36h6v1H7zM42 42h3v1h-3zM3 43h7v1H3z"/>
+    <path fill="#564c41" d="M23 19h1v3h-1zM12 31h2v1h-2zM8 38h1v3H8zM43 43h1v3h-1z"/>
+    <path fill="#64664f" d="M5 44h6v2H5zM38 37h4v2h-4zM40 44h3v2h-3zM16 24h2v2h-2z"/>
+    <use href="#arch"/>
   </g>
 </svg>
