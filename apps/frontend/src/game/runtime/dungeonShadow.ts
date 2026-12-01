@@ -92,13 +92,13 @@ function projectWallCell(
 ): void {
     const cell = row * map.width + column
     const firstFace = cell * facesPerCell
-    const flushPassage = map.dungeonMasonry?.passageTiles.get(cell) === 'facade'
-    if (!flushPassage && !blocksLight(map, column, row)) return
+    const passage = map.dungeonMasonry?.passageTiles.get(cell)
+    if (!passage && !blocksLight(map, column, row)) return
 
     const { tileWidth: width, tileHeight: height } = map
     const bounds = { x: column * width, y: row * height, width, height }
     for (const [side, direction] of wallDirections.entries()) {
-        if (flushPassage && direction.y !== 1) continue
+        if (passage === 'facade' && direction.y !== 1) continue
         if (!wallEdgeExposed(map, column + direction.x, row + direction.y, direction.y !== 0))
             continue
         const art = wallFaceArt(map, cell, direction)
@@ -162,7 +162,10 @@ function wallFaceArt(
     if (!masonry) return fullFace
     const mask = (masonry.walls[cell] ?? 0) - masonry.firstgid
     // Doors are solid at runtime and use their full footprint to anchor the arch.
-    if (mask <= 0) return map.resourceBase?.[cell] ? undefined : fullFace
+    if (mask <= 0)
+        return map.resourceBase?.[cell] || masonry.passageTiles.get(cell) === 'inner'
+            ? undefined
+            : fullFace
     if ((mask & direction.piece) === 0) return
     return masonryFaceBounds(fullFace, direction, mask, masonry.overhang?.height ?? 0)
 }

@@ -70,6 +70,7 @@ export function renderMap(
         context.globalAlpha = layer.opacity ?? 1
         layer.data.forEach((gid, index) => drawTile(context, map, gid, index, tilesets, area))
     }
+    if (!onlyCovers) paintMasonryCaps(context, map, tilesets)
     context.globalAlpha = 1
     return canvas
 }
@@ -106,12 +107,9 @@ export function redrawDungeonTiles(
     context.save()
     context.clip(clip)
     context.clearRect(0, 0, canvas.width, canvas.height)
-    paintDungeonTiles(
-        context,
-        map,
-        tilesets,
-        [...repaint].sort((a, b) => a - b)
-    )
+    const sorted = [...repaint].sort((a, b) => a - b)
+    paintDungeonTiles(context, map, tilesets, sorted)
+    paintMasonryCaps(context, map, tilesets, sorted)
     context.restore()
 }
 
@@ -144,6 +142,33 @@ function masonryOverhang(map: MapTiles, atlas: LoadedTileset): number {
     return atlas.source === DUNGEON_MASONRY_SOURCE
         ? Math.max(0, atlas.tileset.tileheight - map.tileheight)
         : 0
+}
+
+function paintMasonryCaps(
+    context: CanvasRenderingContext2D,
+    map: MapTiles,
+    tilesets: readonly LoadedTileset[],
+    indices?: Iterable<number>
+): void {
+    const atlas = tilesets.find((tileset) => masonryOverhang(map, tileset) > 0)
+    const walls = map.layers.find(({ name }) => name === 'Dungeon walls')
+    if (!atlas || !walls || !isVisibleTileLayer(walls)) return
+
+    // The projected cap is in front of the adjacent floor, including stair treads.
+    const height = masonryOverhang(map, atlas)
+    const limit = atlas.firstgid + (atlas.tileset.tilecount ?? Infinity)
+    context.globalAlpha = walls.opacity ?? 1
+    for (const index of indices ?? walls.data.keys()) {
+        const gid = walls.data[index] ?? 0
+        if (gid < atlas.firstgid || gid >= limit) continue
+        drawTileGraphic(context, map, gid, index, atlas, {
+            sourceTop: 0,
+            sourceHeight: height,
+            targetOffset: -height,
+            targetHeight: height,
+        })
+    }
+    context.globalAlpha = 1
 }
 
 function isVisibleTileLayer(layer: MapTileLayer): layer is MapTileLayer & { data: number[] } {
@@ -182,21 +207,47 @@ function drawTile(
     )
         return
 
-    const tileId = gid - loaded.firstgid
-    const sourceX = (tileId % loaded.tileset.columns) * loaded.tileset.tilewidth
-    const sourceY = Math.floor(tileId / loaded.tileset.columns) * loaded.tileset.tileheight
-    const { x, y } = tilePosition(map, index)
     const overhang = masonryOverhang(map, loaded)
+    drawTileGraphic(context, map, gid, index, loaded, {
+        sourceTop: overhang,
+        sourceHeight: loaded.tileset.tileheight - overhang,
+        targetOffset: 0,
+        targetHeight: map.tileheight,
+    })
+}
+
+function drawTileGraphic(
+    context: CanvasRenderingContext2D,
+    map: MapTiles,
+    gid: number,
+    index: number,
+    { firstgid, image, tileset }: LoadedTileset,
+    {
+        sourceTop,
+        sourceHeight,
+        targetOffset,
+        targetHeight,
+    }: {
+        sourceTop: number
+        sourceHeight: number
+        targetOffset: number
+        targetHeight: number
+    }
+): void {
+    const tileId = gid - firstgid
+    const sourceX = (tileId % tileset.columns) * tileset.tilewidth
+    const sourceY = Math.floor(tileId / tileset.columns) * tileset.tileheight
+    const { x, y } = tilePosition(map, index)
     context.drawImage(
-        loaded.image,
+        image,
         sourceX,
-        sourceY,
-        loaded.tileset.tilewidth,
-        loaded.tileset.tileheight,
+        sourceY + sourceTop,
+        tileset.tilewidth,
+        sourceHeight,
         x,
-        y - overhang,
+        y + targetOffset,
         map.tilewidth,
-        map.tileheight + overhang
+        targetHeight
     )
 }
 

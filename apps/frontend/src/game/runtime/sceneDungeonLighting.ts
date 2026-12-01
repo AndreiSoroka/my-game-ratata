@@ -13,12 +13,13 @@ import {
     dungeonOcclusion,
 } from './dungeonShadow'
 import type { DungeonLight } from './mapDungeonLights'
-import { dungeonOverhangArea } from './mapDungeonMasonry'
+import { dungeonOverhangArea, dungeonWallEdgeArea } from './mapDungeonMasonry'
 import type { MapVisibility } from './mapVisibility'
 
 const maxMaskSize = 480
 const maxCarriedLights = 24
 const footingRadius = 24
+const masonryReflectionRadius = 56
 const portalRadius = 34
 const portableOffsetRatio = 0.25
 const shade = 'rgba(4, 3, 8, 0.985)'
@@ -218,6 +219,15 @@ export class SceneDungeonLighting {
             outsideCaps.rect(bounds.left, bounds.top, width, height)
             outsideCaps.addPath(overhang)
             context.clip(outsideCaps, 'evenodd')
+        }
+        const wallEdge = dungeonWallEdgeArea(visibility, view)
+        if (wallEdge) {
+            context.globalCompositeOperation = 'destination-out'
+            revealLight(
+                context,
+                { ...observer, radius: masonryReflectionRadius, strength: 0.18 },
+                wallEdge
+            )
         }
         revealDungeonLayer(context, view, observer, lighting, dungeonLightPath)
         context.restore()

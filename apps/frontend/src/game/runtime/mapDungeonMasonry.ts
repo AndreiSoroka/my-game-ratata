@@ -4,6 +4,7 @@ import {
     type WorldObjectBounds,
 } from '@my-game-ratata/contracts'
 
+import type { DungeonOcclusion } from './dungeonShadow'
 import type { MapVisibility } from './mapVisibility'
 import type { LoadedTileset, TiledTilesetRef } from './tiledMapAssets'
 
@@ -11,6 +12,7 @@ export interface DungeonMasonry {
     walls: readonly number[]
     firstgid: number
     passageTiles: ReadonlyMap<number, 'facade' | 'inner'>
+    furnishings?: readonly number[]
     overhang?: { height: number; tiles: ReadonlyMap<number, readonly WorldObjectBounds[]> }
 }
 
@@ -43,7 +45,13 @@ export function setDungeonMasonry(
         atlases.find(({ firstgid }) => firstgid === masonry.firstgid),
         visibility
     )
-    visibility.dungeonMasonry = { walls, firstgid: masonry.firstgid, passageTiles, overhang }
+    visibility.dungeonMasonry = {
+        walls,
+        firstgid: masonry.firstgid,
+        passageTiles,
+        furnishings,
+        overhang,
+    }
 }
 
 function readOverhang(
@@ -110,6 +118,30 @@ export function dungeonOverhangArea(map: MapVisibility, view: ViewportBounds): P
                 path.rect(column * map.tileWidth + x, row * map.tileHeight + y, width, height)
             }
         }
+    }
+    return path
+}
+
+/** A visible side cap lets the observer read a sliver of the brick face below the turn. */
+export function dungeonWallEdgeArea(
+    map: MapVisibility,
+    view: DungeonOcclusion
+): Path2D | undefined {
+    const { dungeonMasonry: masonry, tileWidth, tileHeight } = map
+    const edgeWidth = masonry?.overhang?.height
+    if (!masonry || !edgeWidth) return
+
+    let path: Path2D | undefined
+    for (const face of view.walls.values()) {
+        if (!face.vertical || face.height !== edgeWidth) continue
+        const top = face.y + edgeWidth
+        const column = Math.floor(face.x / tileWidth)
+        const cell = (top / tileHeight) * map.width + column
+        if (masonry.furnishings?.[cell]) continue
+        const wallLeft = column * tileWidth
+        const left = face.x === wallLeft ? wallLeft : wallLeft + tileWidth - edgeWidth
+        path ??= new Path2D()
+        path.rect(left, top, edgeWidth, tileHeight)
     }
     return path
 }

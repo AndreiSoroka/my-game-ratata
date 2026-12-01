@@ -564,7 +564,10 @@ function checkStair(map, passage, reachable, firstFloor) {
         ],
         [3157, 3158, 3159, 3160]
     )
-    for (const cell of [left, right]) {
+    for (const [cell, adjacent, side] of [
+        [left, -1, masonry.west],
+        [right, 1, masonry.east],
+    ]) {
         for (const row of [cell, cell - outward, cell + outward]) {
             assert.ok(reachable.has(row))
             assert.equal(surfaces[row], 2177)
@@ -572,7 +575,9 @@ function checkStair(map, passage, reachable, firstFloor) {
         assert.equal(floor[cell], 0)
         assert.equal(wallFaces(walls[cell]), masonry.horizontal)
         assert.equal(floor[cell + outward], 0)
-        assert.equal(walls[cell + outward], 0)
+        const inner = cell + outward
+        const sideRail = collision[inner + adjacent] === 0 ? side : 0
+        assert.equal(wallFaces(walls[inner]), sideRail)
         const backing = cell + 2 * outward
         assert.equal(floor[backing], 0)
         assert.equal(collision[backing], 1)
@@ -1173,6 +1178,31 @@ test('a widened debug landing joins its side walls to the corridor shoulders', (
     assert.equal(furnishings[formerTorch + 2], 3073)
 })
 
+test('a surface exit continues the corridor rail beside its recessed row', () => {
+    const definition = debugDungeonDefinitions(CENTER_LOCATION_ID).find(
+        ({ id }) => id === DEBUG_PROCEDURAL_CAVE_ID
+    )
+    const [floor] = generateDungeonFloors({
+        ...definition,
+        size: 'small',
+        floorCount: 3,
+    })
+    const map = generateDebugDungeonMap(floor, '1', REGION_NAME)
+    const walls = layer(map, 'Dungeon walls').data
+    const collision = layer(map, 'Collision').data
+    const furnishings = layer(map, 'Exit arch and wall torches').data
+    const left = 45 * map.width + 32
+    const right = left + 1
+    assert.deepEqual(furnishings.slice(left, right + 1), [3157, 3158])
+    assert.deepEqual(collision.slice(left - 1, right + 2), [1, 0, 0, 0])
+    assert.equal(walls[left], 0)
+    assert.equal(wallFaces(walls[right]), masonry.east)
+    assert.ok(hasWallFaces(walls[right - map.width], masonry.east))
+    for (const cell of [left, right]) {
+        assert.equal(wallFaces(walls[cell + map.width]), masonry.horizontal)
+    }
+})
+
 test('ordinary corridor corners join the masonry in both directions', () => {
     const definition = debugDungeonDefinitions(CENTER_LOCATION_ID).find(
         ({ id }) => id === DEBUG_PROCEDURAL_CAVE_ID
@@ -1225,6 +1255,43 @@ test('ordinary corridor corners join the masonry in both directions', () => {
             layer(map, 'Exit arch and wall torches').data[cornerCell],
             0
         )
+    }
+})
+
+test('shallow alcoves join both side rails to the horizontal masonry', () => {
+    const definition = debugDungeonDefinitions(CENTER_LOCATION_ID).find(
+        ({ id }) => id === DEBUG_PROCEDURAL_CAVE_ID
+    )
+    const [floor] = generateDungeonFloors({
+        ...definition,
+        size: 'small',
+        floorCount: 3,
+    })
+    const map = generateDungeonMap(floor, '1', REGION_NAME)
+    const walls = layer(map, 'Dungeon walls').data
+    const collision = layer(map, 'Collision').data
+
+    for (const [x, inside, rail, northReturn, southReturn] of [
+        [18, 1, masonry.east, masonry.southEast, masonry.northEast],
+        [23, -1, masonry.west, masonry.southWest, masonry.northWest],
+    ]) {
+        const upper = 49 * map.width + x
+        const lower = 53 * map.width + x
+        const shoulder = DUNGEON_MASONRY_FIRST_GID + masonry.horizontal + rail
+
+        assertWallFaces(map, upper, masonry.horizontal | rail)
+        assertWallFaces(map, upper - map.width, northReturn)
+        assertWallFaces(map, upper - inside, masonry.horizontal)
+        assert.equal(collision[upper + inside], 0)
+        assert.equal(collision[upper - map.width + inside], 1)
+        assert.equal(walls[upper], shoulder + DUNGEON_MASONRY_RAIL_TO_CAP)
+
+        assertWallFaces(map, lower, masonry.horizontal | rail)
+        assertWallFaces(map, lower + map.width, southReturn)
+        assertWallFaces(map, lower - inside, masonry.horizontal)
+        assert.equal(collision[lower + inside], 0)
+        assert.equal(collision[lower + map.width + inside], 1)
+        assert.equal(walls[lower], shoulder)
     }
 })
 

@@ -120,7 +120,9 @@ test('joins lateral wide stairs to the masonry and lights their shared wall from
         await writeFile(path, Buffer.from(capture.imageUrl.split(',')[1]!, 'base64'))
         await info.attach(name, { path, contentType: 'image/png' })
     }
-    for (const { lowerCap, lowerMasonry, outside } of result.captures) {
+    for (const { rawCoping, redrawnCoping, lowerCap, lowerMasonry, outside } of result.captures) {
+        expect(rawCoping).toBe(true)
+        expect(redrawnCoping).toBe(true)
         expect(Math.min(...lowerMasonry), `lower masonry: ${lowerMasonry}`).toBeGreaterThan(55)
         expect(Math.min(...lowerCap), `lower cap: ${lowerCap}`).toBeGreaterThan(65)
         expect(Math.max(...outside), `rear shadow: ${outside}`).toBeLessThan(15)
@@ -189,6 +191,41 @@ test('lights the full brick courses at mirrored room and corridor junctions', as
         expect(Math.min(...capture.rails, ...capture.rearCap), name).toBeGreaterThan(75)
         expect(Math.max(...capture.void), name).toBeLessThan(15)
     }
+})
+
+test('joins the exit rail and reveals just the narrow strip below the visible wall edge', async ({
+    page,
+}, info) => {
+    const cave = debugDungeonDefinitions(CENTER_LOCATION_ID).find(
+        ({ id }) => id === DEBUG_PROCEDURAL_CAVE_ID
+    )!
+    const [floor] = generateDungeonFloors({ ...cave, size: 'small', floorCount: 3 })
+    const map = generateDebugDungeonMap(floor!, '1', REGION_NAME)
+    await page.route('**/game/map/debug-masonry-edges.json', (route) =>
+        route.fulfill({
+            json: { ...map, layers: map.layers.filter(({ name }) => name !== 'Dungeon lights') },
+        })
+    )
+    const result = await page.evaluate(() => window.engineHarness.dungeonMasonryEdges())
+    expect(result).toMatchObject(webgl2)
+    const { wallRaw, wallLit, exitRaw, exitLit } = result
+    for (const [name, frame] of Object.entries({ wallRaw, wallLit, exitRaw, exitLit })) {
+        const path = info.outputPath(`${name}.png`)
+        await writeFile(path, Buffer.from(frame.imageUrl.split(',')[1]!, 'base64'))
+        await info.attach(name, { path, contentType: 'image/png' })
+    }
+    expect
+        .soft(Math.min(...wallRaw.adjacentBrick), 'bare bricks beside the edge')
+        .toBeGreaterThan(65)
+    expect.soft(Math.min(...wallLit.edge), `reflected edge ${wallLit.edge}`).toBeGreaterThan(9)
+    expect.soft(Math.max(...wallLit.edge), 'subtle edge').toBeLessThan(45)
+    expect.soft(Math.max(...wallLit.adjacentBrick), 'brick body beside the edge').toBeLessThan(9)
+    expect.soft(wallLit.visibleRail, 'directly lit rail').toBeGreaterThan(75)
+    expect.soft(wallLit.shadowedFloor, 'actual floor behind the wall').toBeLessThan(9)
+    expect.soft(Math.min(...exitRaw.rail), 'raw corridor rail above the arch').toBeGreaterThan(130)
+    expect.soft(Math.min(...exitLit.rail), 'lit corridor rail above the arch').toBeGreaterThan(65)
+    expect.soft(exitRaw.void, 'void above the arch').toBeLessThan(9)
+    expect.soft(exitLit.void, 'void above the arch with the lantern').toBeLessThan(9)
 })
 
 test('lights the compact wall ascent and masonry around the wide stairs', async ({

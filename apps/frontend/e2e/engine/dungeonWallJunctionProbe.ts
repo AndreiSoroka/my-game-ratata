@@ -62,6 +62,61 @@ export async function verifyDungeonWallJunctions(views: WallJunctionView[]) {
     }
 }
 
+export async function verifyDungeonMasonryEdges() {
+    const run = mountEngine()
+    let position = { x: 534, y: 792 }
+    const scene = new SceneMapView(run.engine, () => position)
+    run.owner.addCleanup(() => scene.dispose())
+    try {
+        const map = await loadRenderedTiledMap('/game/map', 'debug-masonry-edges.json')
+        await startEngine(run)
+        const camera = run.engine.currentScene.camera
+        camera.zoom = 2
+        camera.pos = vec(503, 788)
+        const observer = characterFixture('masonry-edge-observer', {
+            facing: 'left',
+            lightSource: 'lantern',
+        })
+        scene.setMap({ ...map, dungeonLights: undefined })
+        const wallRaw = await captureShadowWallEdge(run)
+        scene.setMap(map)
+        scene.updateLighting([observer], observer.id)
+        const wallLit = await captureShadowWallEdge(run)
+        camera.pos = vec(536, 734)
+        position = { x: 556, y: 729 }
+        const exitLit = await captureExitRail(run)
+        scene.setMap({ ...map, dungeonLights: undefined })
+        const exitRaw = await captureExitRail(run)
+        return { ...run.contextStatus(), wallRaw, wallLit, exitRaw, exitLit }
+    } finally {
+        await run.owner.cancel()
+    }
+}
+
+async function captureShadowWallEdge(run: TestEngine) {
+    run.clock.step(16)
+    const { imageUrl, colorAt } = await dungeonFrame(run)
+    const columnPeak = (x: number) =>
+        Math.max(...[788, 792, 796, 797].map((y) => colorAt(x, y)[0]!))
+    return {
+        imageUrl,
+        edge: [508, 509, 510, 511].map(columnPeak),
+        adjacentBrick: [504, 505, 506, 507].map(columnPeak),
+        visibleRail: colorAt(509, 767)[0]!,
+        shadowedFloor: colorAt(465, 809)[0]!,
+    }
+}
+
+async function captureExitRail(run: TestEngine) {
+    run.clock.step(16)
+    const { imageUrl, colorAt } = await dungeonFrame(run)
+    return {
+        imageUrl,
+        rail: [721, 725, 729].map((y) => colorAt(541, y)[0]!),
+        void: colorAt(514, 728)[0]!,
+    }
+}
+
 export async function captureSolidBackedWall(
     run: TestEngine,
     scene: SceneMapView,

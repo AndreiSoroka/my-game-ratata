@@ -17,7 +17,7 @@ import { verifyDungeonLighting } from './dungeonLightingProbe'
 import { verifyNativeMasonry, verifyNativeMasonryColumns } from './dungeonNativeMasonryProbe'
 import { verifyDungeonPartition, verifyDungeonWallStrips } from './dungeonPartitionProbe'
 import { verifyDungeonSideStairs } from './dungeonSideStairsProbe'
-import { verifyDungeonWallJunctions } from './dungeonWallJunctionProbe'
+import { verifyDungeonMasonryEdges, verifyDungeonWallJunctions } from './dungeonWallJunctionProbe'
 import { verifyCancellation, verifyReentry, verifyStartupFailures } from './lifecycleProbe'
 import {
     verifyAshExhaustionRendering,
@@ -42,6 +42,7 @@ interface EngineHarness {
     dungeonPartition: typeof verifyDungeonPartition
     dungeonWallStrips: typeof verifyDungeonWallStrips
     dungeonWallJunctions: typeof verifyDungeonWallJunctions
+    dungeonMasonryEdges: typeof verifyDungeonMasonryEdges
     nativeMasonry: typeof verifyNativeMasonry
     nativeMasonryColumns: typeof verifyNativeMasonryColumns
     dungeonExit: typeof verifyDungeonExit
@@ -102,6 +103,7 @@ window.engineHarness = {
     dungeonWallStrips: () => audioReady.promise.then(verifyDungeonWallStrips),
     dungeonWallJunctions: (views) =>
         audioReady.promise.then(() => verifyDungeonWallJunctions(views)),
+    dungeonMasonryEdges: () => audioReady.promise.then(verifyDungeonMasonryEdges),
     nativeMasonry: () => audioReady.promise.then(verifyNativeMasonry),
     nativeMasonryColumns: (reveals) =>
         audioReady.promise.then(() => verifyNativeMasonryColumns(reveals)),

@@ -677,10 +677,12 @@ function passageTiles(entrance) {
 function wallGids(
     { width, height, solid },
     wallOpenings,
-    exitFacade,
+    exit,
     protectedWalls
 ) {
     const { horizontal, west, east } = DUNGEON_MASONRY
+    const [exitInnerLeft, exitInnerRight, exitFacadeLeft, exitFacadeRight] =
+        exit
     const open = (x, y) => {
         const cell = y * width + x
         return (
@@ -693,29 +695,28 @@ function wallGids(
         )
     }
     return solid.map((blocked, cell) => {
-        if (!blocked) return exitFacade.has(cell) ? masonryGid + horizontal : 0
+        if (!blocked && cell !== exitInnerLeft && cell !== exitInnerRight)
+            return cell === exitFacadeLeft || cell === exitFacadeRight
+                ? masonryGid + horizontal
+                : 0
         const x = cell % width
         const y = Math.floor(cell / width)
-        const north = open(x, y - 1)
-        const south = open(x, y + 1)
         const left = open(x - 1, y)
         const right = open(x + 1, y)
+        const sides = (left ? west : 0) | (right ? east : 0)
+        // A corridor can continue along the recessed row of a surface arch.
+        if (!blocked) return sides ? masonryGid + sides : 0
+        const north = open(x, y - 1)
+        const south = open(x, y + 1)
         if (north && south && left && right && !protectedWalls.has(cell))
             return columnGid
-        let mask =
-            (north || south ? horizontal : 0) |
-            (left ? west : 0) |
-            (right ? east : 0)
+        let mask = (north || south ? horizontal : 0) | sides
         for (const { piece, x: dx, y: dy } of DUNGEON_MASONRY_CORNERS) {
             if ((dx < 0 ? left : right) || (dy < 0 ? north : south)) continue
             if (open(x + dx, y + dy)) mask |= piece
         }
-        if (
-            south &&
-            !north &&
-            left !== right &&
-            open(x + (left ? -1 : 1), y - 1)
-        )
+        // The rail above a south-facing wall joins its cap even in a shallow alcove.
+        if (south && !north && left !== right)
             mask |= DUNGEON_MASONRY_RAIL_TO_CAP
         return mask ? masonryGid + mask : 0
     })
@@ -774,9 +775,8 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
               )
             : undefined
     const [upstairs] = entrances
-    // The surface arch uses the wall's facade. Its cells must not add side rails.
+    // The surface arch occupies the facade and must not expose neighboring wall faces.
     const exit = upstairs.link.surfaceExit ? upstairs.arch : []
-    const exitFacade = new Set(exit.slice(2))
     const doorSites = fixedLayout?.doors ?? architecture?.doors ?? []
     const wallOpenings = new Set(exit)
     const protectedWalls = new Set(entrances.flatMap(({ wall }) => wall))
@@ -787,7 +787,7 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
         protectedWalls.add(at(x + 2, y))
     }
     const buildWalls = (layout) =>
-        wallGids(layout, wallOpenings, exitFacade, protectedWalls)
+        wallGids(layout, wallOpenings, exit, protectedWalls)
     const walls = buildWalls(grid)
     const floorVariants = [
         [1, 4],

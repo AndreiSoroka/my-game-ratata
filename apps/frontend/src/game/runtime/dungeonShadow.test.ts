@@ -1,9 +1,14 @@
-import { DUNGEON_MASONRY, DUNGEON_MASONRY_FIRST_GID } from '@my-game-ratata/contracts'
+import {
+    DUNGEON_MASONRY,
+    DUNGEON_MASONRY_FIRST_GID,
+    DUNGEON_MASONRY_RAIL_TO_CAP,
+} from '@my-game-ratata/contracts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { dungeonRayDistance } from './dungeonLightRay'
 import { dungeonCapLightPath, dungeonLightPath, dungeonOcclusion } from './dungeonShadow'
 import { readDungeonArt } from './mapDungeonArt'
+import { dungeonWallEdgeArea } from './mapDungeonMasonry'
 import { mapHasLineOfSight, type MapVisibility } from './mapVisibility'
 
 const origin = { x: 24, y: 24 }
@@ -112,6 +117,55 @@ it('reveals a diagonal corner return from its floor anchor while the wall stays 
     expect((dungeonCapLightPath(view) as unknown as RecordedPath).rects).toEqual([[43, 12, 5, 4]])
     expect((dungeonCapLightPath(view, hidden) as unknown as RecordedPath).rects).toEqual([])
     expect(mapHasLineOfSight(map, observer, { x: 24, y: 8 })).toBe(false)
+})
+
+it('reveals only a cap-width strip of brick beside a visible wall end', () => {
+    vi.stubGlobal('Path2D', RecordedPath)
+    const map = mapWithWall(2, 1)
+    const walls = Array<number>(20).fill(0)
+    const furnishings = Array<number>(20).fill(0)
+    map.dungeonMasonry = {
+        firstgid: DUNGEON_MASONRY_FIRST_GID,
+        walls,
+        furnishings,
+        passageTiles: new Map(),
+        overhang: { height: 4, tiles: new Map() },
+    }
+    const sideCap = DUNGEON_MASONRY_FIRST_GID + DUNGEON_MASONRY_RAIL_TO_CAP
+    const reflected = (x: number) =>
+        (
+            dungeonWallEdgeArea(map, dungeonOcclusion(map, { x, y: 24 }, 64)) as
+                RecordedPath | undefined
+        )?.rects
+
+    walls[7] = sideCap + (DUNGEON_MASONRY.horizontal | DUNGEON_MASONRY.east)
+    expect(reflected(56)).toEqual([[44, 16, 4, 16]])
+    expect(reflected(24)).toBeUndefined()
+    furnishings[7] = 1
+    expect(reflected(56)).toBeUndefined()
+    furnishings[7] = 0
+    walls[7] = sideCap + (DUNGEON_MASONRY.horizontal | DUNGEON_MASONRY.west)
+    expect(reflected(24)).toEqual([[32, 16, 4, 16]])
+})
+
+it('lights the available side rail of an exit recess without blocking the passage', () => {
+    vi.stubGlobal('Path2D', RecordedPath)
+    const map = mapWithWall(2, 1)
+    map.solid[7] = false
+    const walls = Array<number>(20).fill(0)
+    walls[7] = DUNGEON_MASONRY_FIRST_GID + DUNGEON_MASONRY.east
+    map.dungeonMasonry = {
+        firstgid: DUNGEON_MASONRY_FIRST_GID,
+        walls,
+        passageTiles: new Map([[7, 'inner']]),
+    }
+    const lit = (x: number) =>
+        (dungeonLightPath(dungeonOcclusion(map, { x, y: 24 }, 64)) as unknown as RecordedPath).rects
+    expect(lit(56)).toEqual([[43, 16, 5, 16]])
+    expect(lit(24)).toEqual([])
+    expect(mapHasLineOfSight(map, { x: 56, y: 24 }, { x: 24, y: 24 })).toBe(true)
+    walls[7] = 0
+    expect(lit(56)).toEqual([])
 })
 
 it('projects opaque upper pixels on visible columns and closed arches without opening sight', () => {
