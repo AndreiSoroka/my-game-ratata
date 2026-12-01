@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <!-- Cave masonry aligns with the wall tiles on either side of the arch. -->
+  <path fill="#222222" d="M0 12h32v20H0z"/>
+  <path fill="#aa8d7a" d="M0 13h7v3H0zM8 13h16v3H8zM25 13h7v3h-7z"/>
+  <path fill="#d3bfa9" d="M0 15h7v1H0zM8 15h16v1H8zM25 15h7v1h-7z"/>
+  <path fill="#483b3a" d="M0 16h5v3H0zM6 16h5v3H6zM21 16h5v3h-5zM27 16h5v3h-5zM0 20h3v3H0zM4 20h5v3H4zM23 20h9v3h-9zM0 24h7v3H0zM25 24h3v3h-3zM29 24h3v3h-3zM0 28h3v3H0zM4 28h3v3H4zM25 28h7v3h-7z"/>
+  <path fill="#775c55" d="M0 16h5v1H0zM6 16h5v1H6zM21 16h5v1h-5zM27 16h5v1h-5zM0 20h3v1H0zM4 20h5v1H4zM23 20h9v1h-9zM0 24h7v1H0zM25 24h3v1h-3zM29 24h3v1h-3zM0 28h3v1H0zM4 28h3v1H4zM25 28h7v1h-7z"/>
+  <!-- The arch starts level with the masonry cap, within the plane of the wall. -->
+  <path fill="#292425" d="M4 32V22h2v-5h4v-5h12v5h4v5h2v10z"/>
+  <path fill="#3c3232" d="M5 32V22h2v-4h4v-5h10v5h4v4h2v10z"/>
+  <path fill="#514341" d="M5 31v-9h2v-4h4v-5h10v5h4v4h2v9h-3v-8h-2v-4h-3v-3h-6v3h-3v4H8v8z"/>
+  <path fill="#292425" d="M5 25h3v1H5zM24 25h3v1h-3zM5 29h3v1H5zM24 29h3v1h-3z"/>
+  <!-- The upper planes use the same brick color and beveled lip as the wall. -->
+  <path fill="#775c55" d="M11 13h10v2H11zM7 17h4v2H7zM21 17h4v2h-4zM5 22h3v2H5zM24 22h3v2h-3zM5 26h3v2H5zM24 26h3v2h-3z"/>
+  <path fill="#8f756b" d="M11 15h10v1H11zM7 19h3v1H7zM22 19h3v1h-3zM5 24h3v1H5zM24 24h3v1h-3zM5 28h3v1H5zM24 28h3v1h-3z"/>
+  <path fill="#221e20" d="M8 32v-9h2v-4h3v-3h6v3h3v4h2v9z"/>
+  <!-- Each higher tread narrows into the recessed opening. -->
+  <path fill="#453938" d="M12 23h8v3h2v3h2v3H8v-3h2v-3h2z"/>
+  <path fill="#5c4945" d="M12 23h8v1H12zM10 26h12v1H10zM8 29h16v2H8z"/>
+  <path fill="#8b7065" d="M12 24h8v1H12zM10 27h12v1H10zM8 31h16v1H8z"/>
+  <path fill="#514341" d="M4 30h4v2H4zM24 30h4v2h-4z"/>
+  <path fill="#775c55" d="M4 30h4v1H4zM24 30h4v1h-4z"/>
+</svg>

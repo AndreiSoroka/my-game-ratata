@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="16" viewBox="0 0 96 16" shape-rendering="crispEdges">
+  <defs>
+    <g id="north-cap">
+      <path fill="#222222" d="M11 12h5v4h-5z"/>
+      <path fill="#aa8d7a" d="M12 13h4v3h-4z"/>
+    </g>
+    <g id="north-facade">
+      <path fill="#222222" d="M11 0h5v16h-5z"/>
+      <path fill="#aa8d7a" d="M12 0h3v2h-3zM12 4h3v5h-3zM12 11h3v5h-3z"/>
+      <path fill="#d3bfa9" d="M12 2h3v1h-3zM12 9h3v1h-3z"/>
+    </g>
+    <g id="south-corner">
+      <path fill="#222222" d="M11 0h5v16h-5z"/>
+      <path fill="#aa8d7a" d="M13 1h3v1h-3zM12 2h4v2h-4z"/>
+      <path fill="#d3bfa9" d="M12 4h4v1h-4z"/>
+      <path fill="#775c55" d="M12 1h1v1h-1zM12 5h4v1h-4zM12 8h4v1h-4zM12 12h4v1h-4z"/>
+      <path fill="#483b3a" d="M12 6h4v1h-4zM12 9h4v2h-4zM12 13h4v2h-4z"/>
+    </g>
+  </defs>
+  <use href="#north-cap"/>
+  <use href="#north-cap" transform="translate(32 0) scale(-1 1)"/>
+  <use href="#north-facade" transform="translate(32 0)"/>
+  <use href="#north-facade" transform="translate(64 0) scale(-1 1)"/>
+  <use href="#south-corner" transform="translate(64 0)"/>
+  <use href="#south-corner" transform="translate(96 0) scale(-1 1)"/>
+</svg>

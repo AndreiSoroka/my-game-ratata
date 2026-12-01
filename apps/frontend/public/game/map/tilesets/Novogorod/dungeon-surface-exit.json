@@ -1,0 +1,15 @@
+{
+    "columns": 2,
+    "image": "../../assets/Novogorod/dungeon-surface-exit.svg",
+    "imageheight": 32,
+    "imagewidth": 32,
+    "margin": 0,
+    "name": "Dungeon stairs to the surface",
+    "spacing": 0,
+    "tilecount": 4,
+    "tiledversion": "1.11.2",
+    "tileheight": 16,
+    "tilewidth": 16,
+    "type": "tileset",
+    "version": "1.10"
+}

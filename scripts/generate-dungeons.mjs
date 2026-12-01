@@ -13,6 +13,8 @@ const propGid = 3072
 const towerGid = 3074
 const connectedWallsGid = 3101
 const stairGid = 3149
+const surfaceExitGid = 3157
+const wallCornerGid = 3161
 const originalTileset = {
     firstgid: originalGid,
     source: 'tilesets/0x72Dungeon/dungeon.json',
@@ -28,6 +30,14 @@ const connectedWallsTileset = {
 const stairTileset = {
     firstgid: stairGid,
     source: 'tilesets/Novogorod/dungeon-stairs.json',
+}
+const surfaceExitTileset = {
+    firstgid: surfaceExitGid,
+    source: 'tilesets/Novogorod/dungeon-surface-exit.json',
+}
+const wallCornerTileset = {
+    firstgid: wallCornerGid,
+    source: 'tilesets/Novogorod/dungeon-wall-corners.json',
 }
 export const towerTileset = {
     firstgid: towerGid,
@@ -433,10 +443,25 @@ function wallTile(open, x, y) {
     const left = open(x - 1, y)
     const right = open(x + 1, y)
     if (open(x, y + 1)) return originalTile(left ? 1 : right ? 3 : 2, 1)
-    if (open(x, y - 1)) return connectedWall(left ? 4 : right ? 7 : 5, 1)
-    if (left) return originalTile(4, 9)
-    if (right) return originalTile(2, 9)
+    if (open(x, y - 1))
+        return left || right
+            ? connectedWall(left ? 4 : 7, 1)
+            : connectedWall(5, 3)
+    // The straight side pieces run the full height at the edge facing the floor.
+    if (left) return originalTile(2, 10)
+    if (right) return originalTile(3, 10)
     return open(x, y + 2) ? originalTile(2, 0) : 0
+}
+
+function cornerWallTile(open, floor, x, y) {
+    if (floor(x + 1, y + 1)) return wallCornerGid + 2
+    if (floor(x - 1, y + 1)) return wallCornerGid + 3
+    if (floor(x + 1, y - 1)) return wallCornerGid + 4
+    if (floor(x - 1, y - 1)) return wallCornerGid + 5
+    // The north cap is a separate tile directly above the corner facade.
+    if (open(x + 1, y + 1) || open(x - 1, y + 1)) return 0
+    if (floor(x + 1, y + 2)) return wallCornerGid
+    return floor(x - 1, y + 2) ? wallCornerGid + 1 : 0
 }
 
 function roomDoorway(room, grid, outward) {
@@ -556,10 +581,10 @@ function carvePassages(links, rooms, grid) {
 function passageTiles(link) {
     if (link.surfaceExit) {
         return [
-            originalTile(5, 15),
-            originalTile(6, 15),
-            originalTile(5, 16),
-            originalTile(6, 16),
+            surfaceExitGid,
+            surfaceExitGid + 1,
+            surfaceExitGid + 2,
+            surfaceExitGid + 3,
         ]
     }
     return link.direction === 'up'
@@ -567,12 +592,18 @@ function passageTiles(link) {
         : [stairGid + 6, stairGid + 7, stairGid + 2, stairGid + 3]
 }
 
-function wallGids({ width, height, at, solid }) {
+function wallGids({ width, height, at, solid }, upperSteps, passageCells) {
     const walls = Array(solid.length).fill(0)
-    const open = (x, y) => solid[at(x, y)] === 0
+    // The upper steps sit behind the wall face and must not interrupt its cap.
+    const open = (x, y) => solid[at(x, y)] === 0 && !upperSteps.has(at(x, y))
+    const floor = (x, y) => open(x, y) && !passageCells.has(at(x, y))
     for (let y = 1; y < height - 1; y++)
-        for (let x = 1; x < width - 1; x++)
-            if (!open(x, y)) walls[at(x, y)] = wallTile(open, x, y)
+        for (let x = 1; x < width - 1; x++) {
+            const cell = at(x, y)
+            if (solid[cell])
+                walls[cell] =
+                    wallTile(open, x, y) || cornerWallTile(open, floor, x, y)
+        }
     return walls
 }
 
@@ -611,7 +642,11 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
     const grid = { width, height, at, solid }
     const entry = rooms[0]
     const entrances = carvePassages(links, rooms, grid)
-    const walls = wallGids(grid)
+    const [upstairs] = entrances
+    const upperSteps = new Set(upstairs.arch.slice(0, 2))
+    const passageCells = new Set(entrances.flatMap(({ arch }) => arch))
+    const buildWalls = (layout) => wallGids(layout, upperSteps, passageCells)
+    const walls = buildWalls(grid)
     const floorVariants = [
         [1, 4],
         [2, 4],
@@ -760,7 +795,7 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
                             rewardRoll: seededRoll(`${seed}:${id}:loot`),
                         }),
                   floorGid: (choice) => originalTile(...floorVariants[choice]),
-                  wallGids,
+                  wallGids: buildWalls,
                   point,
                   prop,
               })
@@ -870,6 +905,8 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
             ...(entrances.some(({ link }) => !link.surfaceExit)
                 ? [stairTileset]
                 : []),
+            ...(upstairs.link.surfaceExit ? [surfaceExitTileset] : []),
+            wallCornerTileset,
         ],
         tilewidth: tileSize,
         type: 'map',

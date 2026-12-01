@@ -292,6 +292,8 @@ function checkStair(map, passage, reachable, firstFloor) {
     const surfaces = layer(map, 'Footstep surfaces').data
     const collision = layer(map, 'Collision').data
     assert.ok(walls[left - 1] || walls[right + 1])
+    if (up && firstFloor)
+        assert.ok(map.tilesets.some(({ firstgid }) => firstgid === 3157))
     assert.deepEqual(
         [
             furnishings[left + outward],
@@ -301,7 +303,7 @@ function checkStair(map, passage, reachable, firstFloor) {
         ],
         up
             ? firstFloor
-                ? [2533, 2534, 2565, 2566]
+                ? [3157, 3158, 3159, 3160]
                 : [3149, 3150, 3153, 3154]
             : [3155, 3156, 3151, 3152]
     )
@@ -378,6 +380,35 @@ test('only the room wall frames a descending staircase', () => {
     }
 })
 
+test('cave side walls join the upper and lower masonry at solid corners', () => {
+    const [, definition] = debugDungeonDefinitions(CENTER_LOCATION_ID)
+    const [floor] = generateDungeonFloors(definition)
+    const map = generateDebugDungeonMap(floor, 'loot-0', REGION_NAME)
+    const [room] = layer(map, 'Dungeon rooms').objects
+    const walls = layer(map, 'Dungeon walls').data
+    const collision = layer(map, 'Collision').data
+    const bottom = room.y + room.height
+    for (const [x, sideGid, cornerGids] of [
+        [room.x - 16, 2371, [3161, 3163, 3165]],
+        [room.x + room.width, 2370, [3162, 3164, 3166]],
+    ]) {
+        for (let y = room.y; y < bottom; y += 16) {
+            const cell = cellAt(map, x, y)
+            assert.equal(walls[cell], sideGid)
+            assert.equal(collision[cell], 1)
+        }
+        const corners = [room.y - 32, room.y - 16, bottom].map((y) =>
+            cellAt(map, x, y)
+        )
+        assert.deepEqual(
+            corners.map((cell) => walls[cell]),
+            cornerGids
+        )
+        assert.ok(corners.every((cell) => collision[cell] === 1))
+    }
+    assert.equal(walls[cellAt(map, room.x, bottom)], 3142)
+})
+
 test('debug caves have fixed floors, marked final passages, and seed-dependent treasure only', () => {
     const definitions = debugDungeonDefinitions(CENTER_LOCATION_ID)
     assert.deepEqual(
@@ -402,6 +433,21 @@ test('debug caves have fixed floors, marked final passages, and seed-dependent t
         )
         for (const [floorIndex, floor] of floors.entries()) {
             const map = maps[floorIndex]
+            const [upstairs] = layer(map, 'Dungeon passages').objects
+            const walls = layer(map, 'Dungeon walls').data
+            const left = cellAt(map, upstairs.x - 8, upstairs.y)
+            const outer = left - map.width
+            assert.deepEqual(
+                walls.slice(outer - 1, outer + 3),
+                [2050, 0, 0, 2050]
+            )
+            for (const row of [2, 3]) {
+                const behind = left - row * map.width
+                assert.deepEqual(
+                    walls.slice(behind - 1, behind + 3),
+                    [0, 0, 0, 0]
+                )
+            }
             assert.equal(map.width, 25)
             assert.equal(map.height, 25)
             assert.equal(layer(map, 'Dungeon rooms').objects.length, 1)

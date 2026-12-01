@@ -7,6 +7,7 @@ import type {
 } from '@my-game-ratata/contracts'
 import { interactionApproachPoints } from '@my-game-ratata/contracts'
 
+import type { DungeonWallTrim } from './mapDungeonWallTrim'
 import { WorldInterestCache } from './worldInterest'
 
 export interface MapVisibility {
@@ -15,6 +16,8 @@ export interface MapVisibility {
     tileWidth: number
     tileHeight: number
     solid: boolean[]
+    dungeonWallTrim?: { walls: readonly number[]; tiles: ReadonlyMap<number, DungeonWallTrim> }
+    dungeonExitFacade?: WorldObjectBounds
     resourceBase?: boolean[]
     obstacleSignature?: string
     resourceInterest?: WorldInterestCache<AdventureResourceNode>

@@ -108,11 +108,14 @@ export function dungeonOcclusion(
         for (let column = left; column < right; column++) {
             const cell = row * map.width + column
             if (!map.solid[cell]) continue
+            const firstFace = cell * (wallDirections.length + 1)
             for (const [side, direction] of wallDirections.entries()) {
                 if (blocksLight(map, column + direction.x, row + direction.y)) continue
                 const face = visibleWallFace(map, point, radius, column, row, direction)
-                if (face) walls.set(cell * wallDirections.length + side, face)
+                if (face) walls.set(firstFace + side, face)
             }
+            const trim = visibleWallTrim(map, point, radius, column, row)
+            if (trim) walls.set(firstFace + wallDirections.length, trim)
         }
     }
     return { floor, walls }
@@ -139,13 +142,63 @@ function visibleWallFace(
         const along = index + 0.5
         const dx = (vertical ? edgeX : x + along) - point.x
         const dy = (vertical ? y + along : edgeY) - point.y
-        const distance = Math.hypot(dx, dy)
-        if (distance > radius) return false
-        if (distance === 0) return true
-        const ray = { x: dx / distance, y: dy / distance }
-        return dungeonRayDistance(map, point, ray, distance) >= distance - rayTolerance
+        return reachesWall(map, point, radius, dx, dy)
     })
     if (visible.some(Boolean)) return { x, y, width, height, vertical, visible }
+}
+
+function visibleWallTrim(
+    map: MapVisibility,
+    point: Vector2,
+    radius: number,
+    column: number,
+    row: number
+): WallFace | undefined {
+    const trim = map.dungeonWallTrim
+    const shape = trim?.tiles.get(trim.walls[row * map.width + column] ?? 0)
+    if (!shape) return
+
+    const { floorOffset, left, top, width, height } = shape
+    const floorColumn = column + floorOffset.x
+    const floorRow = row + floorOffset.y
+    if (blocksLight(map, floorColumn, floorRow)) return
+
+    // Project the visible near edge of the floor onto the decorative masonry above it.
+    const floorX = floorColumn * map.tileWidth + (floorOffset.x < 0 ? map.tileWidth - width : 0)
+    const floorY = floorRow * map.tileHeight + (floorOffset.y > 0 ? 0.5 : map.tileHeight - 0.5)
+    const visible = Array.from({ length: width }, (_, index) =>
+        reachesWall(map, point, radius, floorX + index + 0.5 - point.x, floorY - point.y)
+    )
+    if (!visible.some(Boolean)) return
+    return {
+        x: column * map.tileWidth + left,
+        y: row * map.tileHeight + top,
+        width,
+        height,
+        vertical: false,
+        visible,
+    }
+}
+
+function reachesWall(map: MapVisibility, point: Vector2, radius: number, dx: number, dy: number) {
+    const distance = Math.hypot(dx, dy)
+    if (distance > radius) return false
+    if (distance === 0) return true
+    const ray = { x: dx / distance, y: dy / distance }
+    return dungeonRayDistance(map, point, ray, distance) >= distance - rayTolerance
+}
+
+export function visibleDungeonExit(map: MapVisibility, point: Vector2) {
+    const facade = map.dungeonExitFacade
+    if (!facade) return
+    const bottom = facade.y + facade.height
+    if (point.y < bottom - map.tileHeight) return
+
+    // Test the threshold from the room and reveal the whole facade as one surface.
+    const dy = bottom + 0.5 - point.y
+    for (const x of [facade.x + 0.5, facade.x + facade.width / 2, facade.x + facade.width - 0.5]) {
+        if (reachesWall(map, point, Infinity, x - point.x, dy)) return facade
+    }
 }
 
 export function dungeonLightPath(

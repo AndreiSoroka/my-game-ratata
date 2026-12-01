@@ -6,7 +6,12 @@ import {
 } from '@my-game-ratata/contracts'
 import { Canvas, type Engine, type PostDrawEvent } from 'excalibur'
 
-import { dungeonLightPath, type DungeonOcclusion, dungeonOcclusion } from './dungeonShadow'
+import {
+    dungeonLightPath,
+    type DungeonOcclusion,
+    dungeonOcclusion,
+    visibleDungeonExit,
+} from './dungeonShadow'
 import type { DungeonLight } from './mapDungeonLights'
 import type { MapVisibility } from './mapVisibility'
 
@@ -170,6 +175,7 @@ export class SceneDungeonLighting {
             Math.max(Math.abs(observer.y - bounds.top), Math.abs(observer.y - bounds.bottom))
         )
         const view = dungeonOcclusion(visibility, observer, viewRadius, bounds)
+        context.save()
         context.clip(dungeonLightPath(view))
         context.globalCompositeOperation = 'destination-out'
 
@@ -178,6 +184,23 @@ export class SceneDungeonLighting {
         for (const light of lights) {
             const occlusion = light.occlusion ?? dungeonOcclusion(visibility, light, light.radius)
             revealLight(context, light, dungeonLightPath(occlusion, view))
+        }
+        context.restore()
+
+        const exit = visibleDungeonExit(visibility, observer)
+        if (exit) {
+            context.globalCompositeOperation = 'destination-out'
+            const { x, y, width, height } = exit
+            // Keep the continuous masonry around the opening visible in low light.
+            context.fillStyle = 'rgba(0, 0, 0, 0.82)'
+            context.fillRect(x, y, width, height)
+            // Match the outline of the three stone courses in the exit atlas.
+            context.fillStyle = '#000'
+            context.beginPath()
+            context.rect(x + 10, y, width - 20, 5)
+            context.rect(x + 6, y + 5, width - 12, 5)
+            context.rect(x + 4, y + 10, width - 8, height - 10)
+            context.fill()
         }
     }
 }

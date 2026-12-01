@@ -1,6 +1,7 @@
 import { Actor, Color, ImageSource, vec } from 'excalibur'
 
 import { MagicViews } from '../../src/game/runtime/magicViews'
+import { readDungeonWallTrim } from '../../src/game/runtime/mapDungeonWallTrim'
 import type { MapVisibility } from '../../src/game/runtime/mapVisibility'
 import { SceneDungeonLighting } from '../../src/game/runtime/sceneDungeonLighting'
 import { characterFixture, worldFixture } from '../../src/game/testing/characterFixture'
@@ -70,11 +71,99 @@ export async function verifyDungeonLighting() {
             torches: { visible: pixel(torches, 70, 48), hiddenMarker: pixel(torches, 104, 60) },
             openedMarker: pixel(opened, 104, 60),
             wallFaces,
+            corner: await captureCorner(run, traveler),
+            exit: await captureExitFacade(run, traveler),
             portal,
             surface: { ground: pixel(surface, 52, 60), marker: pixel(surface, 104, 60) },
         }
     } finally {
         await run.owner.cancel()
+    }
+}
+
+async function captureCorner(
+    run: ReturnType<typeof mountEngine>,
+    traveler: ReturnType<typeof characterFixture>
+) {
+    const width = 10
+    const height = 8
+    const walls = Array<number>(width * height).fill(0)
+    walls[width + 2] = 3161
+    walls[width + 3] = 2050
+    walls[2 * width + 2] = 3163
+    let position = { x: 54, y: 58 }
+    const lighting = new SceneDungeonLighting(run.engine, () => position)
+    const visibility: MapVisibility = {
+        width,
+        height,
+        tileWidth: 16,
+        tileHeight: 16,
+        solid: walls.map((_, index) => {
+            const row = Math.floor(index / width)
+            const column = index % width
+            return !(row >= 3 && column >= 3) && !(row === 3 && column === 0)
+        }),
+        dungeonWallTrim: {
+            walls,
+            tiles: readDungeonWallTrim([
+                { firstgid: 2048, source: 'tilesets/0x72Dungeon/dungeon.json' },
+                { firstgid: 3161, source: 'tilesets/Novogorod/dungeon-wall-corners.json' },
+            ]),
+        },
+    }
+    try {
+        lighting.setMap([{ x: 54, y: 51, radius: 64 }], visibility)
+        lighting.sync([traveler], traveler.id)
+        const inside = await capture(run, 16)
+        position = { x: 8, y: 56 }
+        const outside = await capture(run, 16)
+        return {
+            cap: pixel(inside, 45, 29)[0],
+            rim: pixel(inside, 51, 29)[0],
+            upright: pixel(inside, 45, 38)[0],
+            behind: pixel(inside, 40, 38)[0],
+            blocked: pixel(outside, 45, 38)[0],
+        }
+    } finally {
+        lighting.dispose()
+    }
+}
+
+async function captureExitFacade(
+    run: ReturnType<typeof mountEngine>,
+    traveler: ReturnType<typeof characterFixture>
+) {
+    const width = 10
+    const height = 8
+    let position = { x: 104, y: 66 }
+    const lighting = new SceneDungeonLighting(run.engine, () => position)
+    const visibility: MapVisibility = {
+        width,
+        height,
+        tileWidth: 16,
+        tileHeight: 16,
+        solid: Array.from({ length: width * height }, (_, index) => {
+            const row = Math.floor(index / width)
+            const column = index % width
+            return column === 2 || ((row === 2 || row === 3) && column !== 4 && column !== 5)
+        }),
+        dungeonExitFacade: { x: 64, y: 44, width: 32, height: 20 },
+    }
+    try {
+        lighting.setMap([], visibility)
+        lighting.sync([traveler], traveler.id)
+        const dimRoom = await capture(run, 16)
+        position = { x: 24, y: 70 }
+        const occluded = await capture(run, 16)
+        return {
+            arch: pixel(dimRoom, 80, 46)[0],
+            stair: pixel(dimRoom, 77, 61)[0],
+            masonry: pixel(dimRoom, 70, 46)[0],
+            beyondMasonry: pixel(dimRoom, 61, 46)[0],
+            blocked: pixel(occluded, 80, 46)[0],
+        }
+    } finally {
+        lighting.dispose()
     }
 }
 

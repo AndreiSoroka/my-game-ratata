@@ -85,8 +85,9 @@ remain in their windows. Gold and item condition are shown in the inventory.
 
 ## Dungeons
 
-Walk through a stone tower's open doorway to reach the first floor. The stone
-arch leads back to that tower. Walk onto the stone stairs to move between floors.
+Walk through a stone tower's open doorway to reach the first floor. The short
+staircase in the brick arch leads back to that tower. Walk onto the stone stairs
+to move between floors.
 Each dungeon has one to five floors, with a separate room count and layout on
 each floor. Each world seed places at least one small crypt and one large dungeon,
 with up to two medium dungeons. Rooms range from 3×3 to 30×30 tiles and connect
@@ -109,8 +110,9 @@ world session. Otherwise, it rises where it fell with half its maximum health.
 
 General merchants in Novogorod sell torches for 3
 gold and lanterns for 10. Equip one in the inventory's Light slot. Torches
-illuminate four tiles and lanterns six. Wall torches light pockets of the dungeon,
-and the exit arch and floor immediately underfoot are faintly visible in the dark.
+illuminate four tiles and lanterns six. Wall torches light pockets of the dungeon.
+The floor immediately underfoot is faintly visible in the dark, and the stone
+exit remains visible from the room side.
 Darkness affects the rendered scene. Server reach and line of sight use the
 usual rules.
 

@@ -87,6 +87,15 @@ test('renders dungeon darkness, moving lantern light and wall shadows in WebGL2'
     expect(result.portal.lit[2]).toBeGreaterThan(120)
     expect(result.portal.lit[2]).toBeGreaterThan(result.portal.lit[0]!)
     expect(Math.max(...result.portal.expired)).toBeLessThan(15)
+    expect(result.corner.cap).toBeGreaterThan(150)
+    expect(result.corner.rim).toBeGreaterThan(150)
+    expect(result.corner.upright).toBeGreaterThan(150)
+    expect(result.corner.behind).toBeLessThan(15)
+    expect(result.corner.blocked).toBeLessThan(15)
+    expect(result.exit).toMatchObject({ arch: 255, stair: 255 })
+    expect(result.exit.masonry).toBeGreaterThan(180)
+    expect(result.exit.beyondMasonry).toBeLessThan(15)
+    expect(result.exit.blocked).toBeLessThan(15)
 })
 
 test('animates the shoreline of shipped ponds and lakes in WebGL2', async ({ page }) => {
