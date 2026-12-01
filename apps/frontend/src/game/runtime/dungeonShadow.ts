@@ -1,5 +1,9 @@
 import type { Vector2, ViewportBounds, WorldObjectBounds } from '@my-game-ratata/contracts'
-import { DUNGEON_MASONRY } from '@my-game-ratata/contracts'
+import {
+    DUNGEON_MASONRY,
+    DUNGEON_MASONRY_CORNERS,
+    DUNGEON_MASONRY_RAIL_WIDTH,
+} from '@my-game-ratata/contracts'
 
 import { blocksLight, columnFootprint, dungeonRayDistance, rayTolerance } from './dungeonLightRay'
 import type { MapVisibility } from './mapVisibility'
@@ -19,6 +23,7 @@ interface WallFace {
     y: number
     width: number
     height: number
+    capHeight: number
     vertical: boolean
     visible: boolean[]
 }
@@ -35,6 +40,7 @@ const wallDirections = [
     { piece: DUNGEON_MASONRY.horizontal, x: 0, y: -1 },
     { piece: DUNGEON_MASONRY.horizontal, x: 0, y: 1 },
 ] as const
+const facesPerCell = wallDirections.length + DUNGEON_MASONRY_CORNERS.length
 
 export function dungeonOcclusion(
     map: MapVisibility,
@@ -65,7 +71,8 @@ export function dungeonOcclusion(
     const left = Math.max(0, Math.floor(bounds.left / tileWidth))
     const top = Math.max(0, Math.floor(bounds.top / tileHeight))
     const right = Math.min(map.width, Math.ceil(bounds.right / tileWidth))
-    const bottom = Math.min(map.height, Math.ceil(bounds.bottom / tileHeight))
+    const overhang = map.dungeonMasonry?.overhang?.height ?? 0
+    const bottom = Math.min(map.height, Math.ceil((bounds.bottom + overhang) / tileHeight))
     for (let row = top; row < bottom; row++) {
         for (let column = left; column < right; column++) {
             projectWallCell(map, point, radius, column, row, walls)
@@ -83,7 +90,7 @@ function projectWallCell(
     walls: Map<number, WallFace>
 ): void {
     const cell = row * map.width + column
-    const firstFace = cell * wallDirections.length
+    const firstFace = cell * facesPerCell
     const flushPassage = map.dungeonMasonry?.passageTiles.get(cell) === 'facade'
     if (!flushPassage && !blocksLight(map, column, row)) return
 
@@ -97,6 +104,42 @@ function projectWallCell(
         if (!art) continue
         const face = visibleWallFace(map, point, radius, bounds, direction, art)
         if (face) walls.set(firstFace + side, face)
+    }
+    projectCornerReturns(map, point, radius, column, row, walls)
+}
+
+function projectCornerReturns(
+    map: MapVisibility,
+    point: Vector2,
+    radius: number,
+    column: number,
+    row: number,
+    walls: Map<number, WallFace>
+): void {
+    const masonry = map.dungeonMasonry
+    if (!masonry) return
+    const cell = row * map.width + column
+    const mask = (masonry.walls[cell] ?? 0) - masonry.firstgid
+    if (mask <= 0) return
+    const { tileWidth, tileHeight } = map
+    const railWidth = DUNGEON_MASONRY_RAIL_WIDTH
+    const capHeight = masonry.overhang?.height ?? 0
+    for (const [index, corner] of DUNGEON_MASONRY_CORNERS.entries()) {
+        if (!(mask & corner.piece) || blocksLight(map, column + corner.x, row + corner.y)) continue
+        // The shared vertex belongs to the diagonal floor, not the solid return.
+        // An inset sample avoids tracing through either of the two incident walls.
+        const anchorX = (column + Math.max(0, corner.x)) * tileWidth + corner.x * 0.5
+        const anchorY = (row + Math.max(0, corner.y)) * tileHeight + corner.y * 0.5
+        if (!reachesWall(map, point, radius, anchorX - point.x, anchorY - point.y)) continue
+        walls.set(cell * facesPerCell + wallDirections.length + index, {
+            x: column * tileWidth + (corner.x < 0 ? 0 : tileWidth - railWidth),
+            y: row * tileHeight - capHeight,
+            width: railWidth,
+            height: tileHeight + capHeight,
+            capHeight,
+            vertical: false,
+            visible: Array<boolean>(railWidth).fill(true),
+        })
     }
 }
 
@@ -119,8 +162,28 @@ function wallFaceArt(
     // Doors are solid at runtime and use their full footprint to anchor the arch.
     if (mask <= 0) return map.resourceBase?.[cell] ? undefined : fullFace
     if ((mask & direction.piece) === 0) return
-    if (direction.x === 0) return fullFace
-    return { x: direction.x < 0 ? 0 : width - 5, y: 0, width: 5, height }
+    return masonryFaceBounds(fullFace, direction, mask, masonry.overhang?.height ?? 0)
+}
+
+function masonryFaceBounds(
+    { width, height }: WorldObjectBounds,
+    direction: Vector2,
+    mask: number,
+    cap: number
+): WorldObjectBounds {
+    const { horizontal, west, east } = DUNGEON_MASONRY
+    const terminal = horizontal | west | east
+    if (cap && (mask & terminal) === terminal)
+        return { x: 3, y: -cap, width: 10, height: height + cap }
+    if (direction.x === 0) return { x: 0, y: -cap, width, height: height + cap }
+    const rail = DUNGEON_MASONRY_RAIL_WIDTH
+    const railCap = mask & horizontal ? cap : 0
+    return {
+        x: direction.x < 0 ? 0 : width - rail,
+        y: -railCap,
+        width: rail,
+        height: height + railCap,
+    }
 }
 
 // Let tall sprites receive light from the visible face of their grounded footprint.
@@ -157,7 +220,7 @@ function columnSurfaceSides(
 function raisedSurfaceSides(cells: readonly number[], walls: ReadonlyMap<number, WallFace>) {
     let sides = 0
     for (const cell of cells) {
-        const firstFace = cell * wallDirections.length
+        const firstFace = cell * facesPerCell
         for (let side = 0; side < wallDirections.length; side++) {
             if (walls.has(firstFace + side)) sides |= 1 << side
         }
@@ -180,13 +243,20 @@ function visibleWallFace(
 
     // Sample the front edge at the native art resolution, including at grazing angles.
     const visible = Array.from({ length: vertical ? art.height : art.width }, (_, index) => {
-        const along = index + 0.5 + (vertical ? art.y : art.x)
+        const along = vertical ? Math.max(0, index + art.y) + 0.5 : index + art.x + 0.5
         const dx = (vertical ? edgeX : x + along) - point.x
         const dy = (vertical ? y + along : edgeY) - point.y
         return reachesWall(map, point, radius, dx, dy)
     })
     if (visible.some(Boolean)) {
-        return { ...art, x: x + art.x, y: y + art.y, vertical, visible }
+        return {
+            ...art,
+            x: x + art.x,
+            y: y + art.y,
+            capHeight: Math.max(0, -art.y),
+            vertical,
+            visible,
+        }
     }
 }
 
@@ -211,23 +281,40 @@ export function dungeonLightPath(
     return path
 }
 
+export function dungeonCapLightPath(
+    occlusion: DungeonOcclusion,
+    observer: DungeonOcclusion = occlusion
+): Path2D {
+    const path = new Path2D()
+    addWallFaces(path, occlusion.walls, observer.walls, true)
+    return path
+}
+
 function addWallFaces(
     path: Path2D,
     walls: ReadonlyMap<number, WallFace>,
-    observerWalls: ReadonlyMap<number, WallFace>
+    observerWalls: ReadonlyMap<number, WallFace>,
+    capsOnly = false
 ): void {
-    for (const [key, { x, y, width, height, vertical, visible }] of walls) {
+    for (const [key, face] of walls) {
         // A light on the other side of a one-tile wall illuminates a different face.
         const seen = observerWalls.get(key)?.visible
-        if (!seen) continue
-        let start = 0
-        for (let index = 0; index <= visible.length; index++) {
-            if (visible[index] && seen[index]) continue
-            if (index > start) {
-                if (vertical) path.rect(x, y + start, width, index - start)
-                else path.rect(x + start, y, index - start, height)
-            }
-            start = index + 1
+        if (seen) appendVisibleRuns(path, face, seen, capsOnly)
+    }
+}
+
+function appendVisibleRuns(path: Path2D, face: WallFace, seen: boolean[], capsOnly: boolean): void {
+    const { x, y, width, capHeight, vertical, visible } = face
+    const height = capsOnly ? capHeight : face.height
+    if (!height) return
+    const samples = vertical ? height : visible.length
+    let start = 0
+    for (let index = 0; index <= samples; index++) {
+        if (index < samples && visible[index] && seen[index]) continue
+        if (index > start) {
+            if (vertical) path.rect(x, y + start, width, index - start)
+            else path.rect(x + start, y, index - start, height)
         }
+        start = index + 1
     }
 }

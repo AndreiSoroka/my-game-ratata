@@ -8,29 +8,17 @@ import {
 import { type AmbientTerrain, readAmbientTerrain } from './mapAmbientTerrain'
 import type { MapBuilding } from './mapBuildings'
 import type { MapDepthProp } from './mapDepthProps'
-import { type DungeonDoorArt, readDungeonArt } from './mapDungeonArt'
-import { type DungeonFixtures, readDungeonFixtures } from './mapDungeonFixtures'
-import { type DungeonLight, readDungeonLights } from './mapDungeonLights'
-import { setDungeonMasonry } from './mapDungeonMasonry'
-import { createDungeonRevealUpdater } from './mapDungeonReveals'
+import type { DungeonDoorArt, DungeonMasonryColumns } from './mapDungeonArt'
+import type { DungeonFixtures } from './mapDungeonFixtures'
+import type { DungeonLight } from './mapDungeonLights'
+import { readTiledTerrain } from './mapDungeonTerrain'
 import type { TiledLandmark } from './mapLandmarks'
-import { type FootstepMap, readFootstepLegend, readFootstepMap } from './mapSurfaces'
-import { type MapVisibility, readMapVisibility } from './mapVisibility'
+import type { FootstepMap } from './mapSurfaces'
+import type { MapVisibility } from './mapVisibility'
 import { type AnimatedWater, readWaterAnimation } from './mapWaterAnimation'
 import type { AnimatedWaterRocks } from './mapWaterRocks'
-import {
-    fetchJson,
-    findTileset,
-    type LoadedTileset,
-    loadTileset,
-    type TiledTilesetRef,
-} from './tiledMapAssets'
-import {
-    redrawDungeonTiles,
-    renderDepthProp,
-    renderMap,
-    renderMapDecorations,
-} from './tiledMapRendering'
+import { fetchJson, type LoadedTileset, loadTileset, type TiledTilesetRef } from './tiledMapAssets'
+import { renderDepthProp, renderMap, renderMapDecorations } from './tiledMapRendering'
 
 interface TiledLayer {
     data?: number[]
@@ -44,7 +32,7 @@ interface TiledLayer {
     width: number
 }
 
-interface TiledMap {
+export interface TiledMap {
     height: number
     layers: TiledLayer[]
     properties?: { name: string; value: unknown }[]
@@ -66,6 +54,7 @@ export interface RenderedTiledMap {
     dungeonFixtures?: DungeonFixtures
     facadeDoorIds: ReadonlySet<string>
     dungeonDoorArt?: DungeonDoorArt
+    dungeonMasonryColumns?: DungeonMasonryColumns
     applyDungeonReveals?: (reveals: readonly DungeonRevealSnapshot[]) => boolean
     harvestGraphics: HarvestGraphics
     footsteps: FootstepMap
@@ -103,7 +92,7 @@ export async function loadRenderedTiledMap(
     const bitmap = renderMap(map, tilesets)
     const waterTileset = tilesets.find(({ tileset }) => tileset.name === 'water')
     const { woodObjectsFirstGid, ...decorations } = renderMapDecorations(map, tilesets, bitmap)
-    const terrain = readTerrain(map, bitmap, tilesets)
+    const terrain = readTiledTerrain(map, bitmap, tilesets, decorations.depthProps, mapName)
 
     return {
         animatedWater: readWaterAnimation(map, tilesets, waterTileset),
@@ -120,7 +109,6 @@ export async function loadRenderedTiledMap(
         ),
         bitmap,
         ...decorations,
-        ...readMapDoors(map, tilesets, terrain.visibility, decorations.depthProps),
         harvestGraphics: readHarvestGraphics(map, tilesets, woodObjectsFirstGid),
         ...terrain,
         height: map.height,
@@ -130,93 +118,6 @@ export async function loadRenderedTiledMap(
         worldHeight: map.height * map.tileheight,
         worldWidth: map.width * map.tilewidth,
     }
-}
-
-function readMapDoors(
-    map: TiledMap,
-    tilesets: readonly LoadedTileset[],
-    visibility: MapVisibility,
-    depthProps: readonly MapDepthProp[]
-): Pick<RenderedTiledMap, 'facadeDoorIds' | 'dungeonDoorArt'> {
-    const interactions = map.layers.find(
-        (layer) => layer.type === 'objectgroup' && layer.name === 'World interactions'
-    )
-    const doors = interactions?.objects?.filter(({ type }) => type === 'door') ?? []
-    const facadeDoorIds = new Set(doorsWithAppearance(doors, 'facade').keys())
-    const atlasIndex = map.tilesets.findIndex(
-        ({ source }) => source === 'tilesets/0x72Dungeon/dungeon.json'
-    )
-    const dungeonDoorArt = readDungeonArt(
-        visibility,
-        depthProps,
-        doorsWithAppearance(doors, 'dungeon'),
-        tilesets[atlasIndex]?.image
-    )
-    return { facadeDoorIds, dungeonDoorArt }
-}
-
-function doorsWithAppearance(doors: readonly TiledLandmark[], appearance: string) {
-    const result = new Map<string, TiledLandmark>()
-    for (const door of doors) {
-        const { properties } = door
-        const style = properties?.find(({ name }) => name === 'doorAppearance')?.value
-        if (style !== appearance) continue
-        const id = properties?.find(({ name }) => name === 'interactionId')?.value
-        if (typeof id === 'string') result.set(id, door)
-    }
-    return result
-}
-
-function readTerrain(map: TiledMap, bitmap: HTMLCanvasElement, tilesets: LoadedTileset[]) {
-    const dungeonLights = readDungeonLights(map)
-    const footsteps = readFootstepMap(map)
-    const visibility = readMapVisibility(map)
-    const applyDungeonReveals =
-        dungeonLights === undefined
-            ? undefined
-            : dungeonUpdater(map, bitmap, tilesets, visibility, footsteps)
-    const dungeonFixtures =
-        dungeonLights === undefined
-            ? undefined
-            : readDungeonFixtures(map, tilesets, (cells) =>
-                  redrawDungeonTiles(bitmap, map, tilesets, cells)
-              )
-    return {
-        dungeonLights,
-        dungeonFixtures,
-        footsteps,
-        visibility,
-        ...(applyDungeonReveals === undefined ? {} : { applyDungeonReveals }),
-    }
-}
-
-function dungeonUpdater(
-    map: TiledMap,
-    bitmap: HTMLCanvasElement,
-    tilesets: LoadedTileset[],
-    visibility: MapVisibility,
-    footsteps: FootstepMap
-) {
-    const floor = map.layers.find(({ name }) => name === 'Stone floor')?.data
-    const walls = map.layers.find(({ name }) => name === 'Dungeon walls')?.data
-    if (!floor || !walls) return undefined
-    const furnishings = map.layers.find(({ name }) => name === 'Exit arch and wall torches')?.data
-    setDungeonMasonry(visibility, walls, map.tilesets, furnishings)
-    const surfaces = map.layers.find(({ name }) => name === 'Footstep surfaces')?.properties
-    return createDungeonRevealUpdater({
-        floor,
-        walls,
-        visibility,
-        footsteps,
-        surfaceLegend: readFootstepLegend(surfaces),
-        hasTile: (gid) => {
-            const atlas = findTileset(gid, tilesets)
-            return (
-                atlas !== undefined && gid - atlas.firstgid < (atlas.tileset.tilecount ?? Infinity)
-            )
-        },
-        redraw: (indices) => redrawDungeonTiles(bitmap, map, tilesets, indices),
-    })
 }
 
 function readHarvestGraphics(

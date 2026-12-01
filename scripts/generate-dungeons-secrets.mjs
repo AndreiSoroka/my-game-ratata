@@ -41,10 +41,17 @@ export function createSecretLayerObjects(options) {
             : floor[index]
     )
     const stageTiles = (solid) => {
+        const walls = options.wallGids({ ...grid, solid })
         return {
             solid,
-            floor: newFloors.map((gid, index) => (solid[index] ? 0 : gid)),
-            walls: options.wallGids({ ...grid, solid }),
+            floor: newFloors.map((gid, index) =>
+                solid[index]
+                    ? walls[index] === options.columnGid
+                        ? stoneSurface
+                        : 0
+                    : gid
+            ),
+            walls,
             surfaces: solid.map((blocked) => (blocked ? 0 : stoneSurface)),
         }
     }

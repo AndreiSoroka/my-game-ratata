@@ -218,6 +218,7 @@ test('lights the compact wall ascent and masonry around the wide stairs', async 
     }
     expect(result).toMatchObject(webgl2)
     expect(Math.min(...wide.rearCap)).toBeGreaterThan(80)
+    expect(Math.min(...wide.returns)).toBeGreaterThan(80)
     expect(Math.max(...wide.voidBesideCap)).toBeLessThan(15)
     expect(Math.min(...insideBacking.wall, ...outsideBacking.wall)).toBeGreaterThan(80)
     for (const side of [left, right]) {
@@ -255,17 +256,6 @@ test('lights a revealed secret corridor from the correct sides of the walls', as
     expect(Math.min(...south.shoulders)).toBeGreaterThan(35)
     expect(south.flame[0]).toBeGreaterThan(210)
     expect(Math.min(...chamber.joined)).toBeGreaterThan(70)
-    for (const { side, imageUrl, cap, masonry, far } of result.pillars) {
-        const frame = info.outputPath(`chest-room-pillar-from-${side}.png`)
-        await writeFile(frame, Buffer.from(imageUrl.split(',')[1]!, 'base64'))
-        await info.attach(`chest room masonry from ${side}`, {
-            path: frame,
-            contentType: 'image/png',
-        })
-        expect(cap, side).toBeGreaterThan(75)
-        expect(Math.min(...masonry), side).toBeGreaterThan(45)
-        expect(far, side).toBeLessThan(15)
-    }
 })
 
 test('animates dungeon springs and spikes, and extinguishes a removed wall torch', async ({

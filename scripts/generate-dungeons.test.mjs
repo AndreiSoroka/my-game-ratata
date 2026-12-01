@@ -2,6 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+    DUNGEON_MASONRY as masonry,
+    DUNGEON_MASONRY_COLUMN_TILE,
+    DUNGEON_MASONRY_FIRST_GID,
+} from '../contracts/src/dungeonMasonry.ts'
+import {
     CENTER_LOCATION_ID,
     REGION_NAME,
     WESTERN_RUINS_LOCATION_ID,
@@ -42,8 +47,11 @@ const cellAt = (map, x, y) =>
 const interactions = (map) => layer(map, 'World interactions')?.objects ?? []
 const doorObjects = (map) =>
     interactions(map).filter(({ type }) => type === 'door')
-const masonry = { horizontal: 1, west: 2, east: 4 }
-const wallFaces = (gid) => (gid > 3161 && gid < 3169 ? gid - 3161 : 0)
+const columnGid = DUNGEON_MASONRY_FIRST_GID + DUNGEON_MASONRY_COLUMN_TILE
+const wallFaces = (gid) =>
+    gid > DUNGEON_MASONRY_FIRST_GID && gid < columnGid
+        ? gid - DUNGEON_MASONRY_FIRST_GID
+        : 0
 const hasWallFaces = (gid, faces) => (wallFaces(gid) & faces) === faces
 
 function assertWallFaces(map, cell, faces) {
@@ -232,6 +240,7 @@ function checkWallTorchMounts(map) {
         assert.equal(collision[mount], 1)
         assert.equal(collision[mount - map.width], 1)
         assert.equal(collision[mount + map.width], 0)
+        assert.ok(collision[mount - 1] || collision[mount + 1])
         assert.ok(horizontalFace(walls[mount]))
         assert.equal(furnishings[mount], 2148)
         assert.equal(furnishings[mount + map.width], 2180)
@@ -558,7 +567,8 @@ function checkStair(map, passage, reachable, firstFloor) {
             (collision[backing + outward] === 0 ? masonry.horizontal : 0) |
             (collision[backing - 1] === 0 ? masonry.west : 0) |
             (collision[backing + 1] === 0 ? masonry.east : 0)
-        assert.equal(wallFaces(walls[backing]), nearbyFaces)
+        const cardinalWall = masonry.horizontal | masonry.west | masonry.east
+        assert.equal(wallFaces(walls[backing]) & cardinalWall, nearbyFaces)
         assert.notEqual(floor[cell - outward], 0)
     }
 }
@@ -811,6 +821,48 @@ test('the cave uses one horizontal wall tile on both sides and full-height side 
     assertWallFaces(map, topWall, masonry.horizontal)
     assertWallFaces(map, bottomWall, masonry.horizontal)
     assert.equal(walls[topWall], walls[bottomWall])
+    for (const [x, y, corner] of [
+        [room.x - 16, room.y - 16, masonry.southEast],
+        [room.x + room.width, room.y - 16, masonry.southWest],
+        [room.x - 16, bottom, masonry.northEast],
+        [room.x + room.width, bottom, masonry.northWest],
+    ]) {
+        const cell = cellAt(map, x, y)
+        assertWallFaces(map, cell, corner)
+        assert.equal(wallFaces(walls[cell]), corner)
+    }
+})
+
+test('only an isolated four-sided block becomes a column with a stone floor underneath', () => {
+    const [cave] = debugDungeonDefinitions(CENTER_LOCATION_ID)
+    const [floor] = generateDungeonFloors(cave)
+    const map = generateDungeonMap(floor, 'wall-island', REGION_NAME, {
+        width: 22,
+        height: 22,
+        rooms: [{ x: 4, y: 6, width: 12, height: 5, centerX: 10, centerY: 8 }],
+        corridors: [
+            { x: 4, y: 11, width: 3, height: 1 },
+            { x: 8, y: 11, width: 8, height: 1 },
+            { x: 4, y: 12, width: 12, height: 3 },
+            { x: 4, y: 15, width: 8, height: 3 },
+            { x: 13, y: 15, width: 3, height: 3 },
+        ],
+    })
+    const isolated = 11 * map.width + 7
+    const wallEnd = 15 * map.width + 12
+    const walls = layer(map, 'Dungeon walls').data
+    const solid = layer(map, 'Collision').data
+    const stone = layer(map, 'Stone floor').data
+    assert.equal(walls[isolated], columnGid)
+    assert.equal(stone[isolated], 2177)
+    assert.equal(solid[isolated], 1)
+    assert.equal(layer(map, 'Footstep surfaces').data[isolated], 0)
+    assertWallFaces(
+        map,
+        wallEnd,
+        masonry.horizontal | masonry.east | masonry.west
+    )
+    assert.equal(stone[wallEnd], 0)
 })
 
 test('debug caves have fixed floors, marked final passages, and seed-dependent treasure only', () => {
@@ -1768,7 +1820,7 @@ test('secret walls share the closed wall art and open one connected cluster with
     assert.ok(nestedCount > 0 && nestedCount < clusterCount)
 })
 
-test('opening the secret recomposes the mouth and uses all exposed faces around the chest', () => {
+test('opening the secret recomposes the mouth and reveals columns beside the chest', () => {
     const [cave] = debugDungeonDefinitions(CENTER_LOCATION_ID)
     const [floor] = generateDungeonFloors(cave)
     const map = generateDebugDungeonMap(floor, 'secret-mouth', REGION_NAME)
@@ -1788,8 +1840,18 @@ test('opening the secret recomposes the mouth and uses all exposed faces around 
     const chamberShoulder = mouth - 3 * map.width
     assertWallFaces(map, chamberShoulder - 1, horizontal | east)
     assertWallFaces(map, chamberShoulder + 1, horizontal | west)
-    for (const x of [15, 19])
-        assertWallFaces(map, 6 * map.width + x, horizontal | east | west)
+    const stone = layer(map, 'Stone floor').data
+    const solid = layer(map, 'Collision').data
+    const surfaces = layer(map, 'Footstep surfaces').data
+    for (const x of [15, 19]) {
+        const cell = 6 * map.width + x
+        assert.equal(walls[cell], columnGid)
+        assert.equal(stone[cell], 2177)
+        assert.equal(solid[cell], 1)
+        assert.equal(surfaces[cell], 0)
+        for (const side of [-1, 1, -map.width, map.width])
+            assert.equal(solid[cell + side], 0)
+    }
 })
 
 function checkSecrets(map, secrets) {
@@ -1862,7 +1924,8 @@ function checkSecrets(map, secrets) {
                 [cell - map.width, masonry.horizontal],
                 [cell + map.width, masonry.horizontal],
             ]) {
-                if (solid[neighbor]) assertWallFaces(map, neighbor, face)
+                if (solid[neighbor] && walls[neighbor] !== columnGid)
+                    assertWallFaces(map, neighbor, face)
             }
         }
         const after = connectedFloor(map, start)

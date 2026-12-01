@@ -51,8 +51,8 @@ export async function verifyDungeonWallJunctions(views: WallJunctionView[]) {
                 cap: sample(wall, 4),
                 masonry: sample(wall, 12),
                 rails: approachX === undefined ? [sample(edge, 14)] : [],
-                rearCap: continues ? [] : [sample(side === 'east' ? 19 : -3, 20)],
-                void: continues ? [] : [sample(wall, 20), sample(edge, 20)],
+                rearCap: continues ? [] : [sample(side === 'east' ? 19 : -4, 15), sample(edge, 20)],
+                void: continues ? [] : [sample(wall, 20), sample(wall, 26)],
             })
         }
         return { ...run.contextStatus(), captures }

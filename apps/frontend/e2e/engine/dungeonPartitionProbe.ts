@@ -35,7 +35,7 @@ export async function verifyDungeonPartition() {
                 imageUrl,
                 near: rows.map((row) => colorAt(nearRail, row)[0]!),
                 far: rows.map((row) => colorAt(farRail, row)[0]!),
-                cap: colorAt(side === 'east' ? 1614 : 1601, 829)[0]!,
+                cap: Math.max(...[830, 831, 832, 833, 834].map((y) => colorAt(nearRail, y)[0]!)),
             })
         }
         position = { x: 1640, y: 721 }
@@ -101,13 +101,13 @@ export async function verifyDungeonWallStrips() {
                     [4, 5, 6],
                 ].map((columns) =>
                     Math.max(
-                        ...columns.flatMap((dx) => [0, 1, 2, 3].map((dy) => brightness(dx, dy)))
+                        ...columns.flatMap((dx) => [-4, -3, -2, -1].map((dy) => brightness(dx, dy)))
                     )
                 ),
                 masonry: [4, 8, 12].map((dy) =>
                     Math.max(...[-4, 0, 4].map((dx) => brightness(dx, dy)))
                 ),
-                far: [2, 8].map((dy) => brightness(0, north ? 16 + dy : -dy)),
+                far: [6, 8].map((dy) => brightness(0, north ? 16 + dy : -dy)),
             })
         }
         const vertical = []

@@ -165,7 +165,8 @@ export class SceneActors {
         this.gravePositions.clear()
         this.mapBounds = new BoundingBox(0, 0, map.worldWidth, map.worldHeight)
         this.mapView.setMap(map)
-        this.depthProps.setProps(map.depthProps, map.harvestGraphics)
+        const { depthProps, harvestGraphics, dungeonMasonryColumns } = map
+        this.depthProps.setProps(depthProps, harvestGraphics, dungeonMasonryColumns?.props)
         this.buildingViews.setBuildings(map.buildings)
     }
 
@@ -251,6 +252,7 @@ export class SceneActors {
     private updateResourceViews(snapshot: WorldSnapshot): void {
         const { adventure, graves, serverTime, viewBounds } = snapshot
         const terrainChanged = this.mapView.revealDungeon(snapshot.dungeonReveals)
+        if (terrainChanged) this.depthProps.syncMasonryColumns()
         this.mapView.syncDungeonFixtures(serverTime, adventure?.worldObjects)
         this.gravePositions = new Map((graves ?? []).map((grave) => [grave.id, grave.position]))
         const nodes = adventure?.resourceNodes ?? []

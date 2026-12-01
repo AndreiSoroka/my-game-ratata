@@ -14,6 +14,7 @@ interface TiledTileset {
 
 export interface LoadedTileset {
     firstgid: number
+    source?: string
     image: HTMLImageElement
     tileset: TiledTileset
 }
@@ -40,6 +41,7 @@ export async function loadTileset(
 
     return {
         firstgid: reference.firstgid,
+        source: reference.source,
         image,
         tileset,
     }

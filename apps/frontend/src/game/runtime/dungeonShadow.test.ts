@@ -1,7 +1,8 @@
+import { DUNGEON_MASONRY, DUNGEON_MASONRY_FIRST_GID } from '@my-game-ratata/contracts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { dungeonRayDistance } from './dungeonLightRay'
-import { dungeonLightPath, dungeonOcclusion } from './dungeonShadow'
+import { dungeonCapLightPath, dungeonLightPath, dungeonOcclusion } from './dungeonShadow'
 import { readDungeonArt } from './mapDungeonArt'
 import { mapHasLineOfSight, type MapVisibility } from './mapVisibility'
 
@@ -66,6 +67,51 @@ it('lights a flush staircase without exposing the wall above it', () => {
     const from = (y: number) => dungeonOcclusion(map, { x: 40, y }, 64)
     expect([...from(56).walls.values()].map(({ y }) => y)).toEqual([32])
     expect([...from(8).walls.values()].map(({ y }) => y)).toEqual([16])
+})
+
+it('projects the cap only when the light and player reach the same wall face', () => {
+    vi.stubGlobal('Path2D', RecordedPath)
+    const map = mapWithWall(2, 1)
+    const walls = Array<number>(20).fill(0)
+    walls[7] = DUNGEON_MASONRY_FIRST_GID + DUNGEON_MASONRY.horizontal
+    map.resourceBase = map.solid.slice()
+    map.dungeonMasonry = {
+        firstgid: DUNGEON_MASONRY_FIRST_GID,
+        walls,
+        passageTiles: new Map(),
+        overhang: { height: 4, tiles: new Map() },
+    }
+
+    const north = dungeonOcclusion(map, { x: 40, y: 8 }, 64)
+    const south = dungeonOcclusion(map, { x: 40, y: 40 }, 64)
+    expect((dungeonCapLightPath(north) as unknown as RecordedPath).rects).toEqual([[32, 12, 16, 4]])
+    expect((dungeonCapLightPath(south, north) as unknown as RecordedPath).rects).toEqual([])
+
+    walls[7] = DUNGEON_MASONRY_FIRST_GID + (DUNGEON_MASONRY.horizontal | DUNGEON_MASONRY.east)
+    const east = dungeonOcclusion(map, { x: 56, y: 24 }, 64)
+    expect((dungeonCapLightPath(east) as unknown as RecordedPath).rects).toEqual([[43, 12, 5, 4]])
+})
+
+it('reveals a diagonal corner return from its floor anchor while the wall stays solid', () => {
+    vi.stubGlobal('Path2D', RecordedPath)
+    const map = mapWithWall(2, 1)
+    map.solid[8] = map.solid[12] = true
+    map.resourceBase = map.solid.slice()
+    const walls = Array<number>(20).fill(0)
+    walls[7] = DUNGEON_MASONRY_FIRST_GID + DUNGEON_MASONRY.southEast
+    map.dungeonMasonry = {
+        firstgid: DUNGEON_MASONRY_FIRST_GID,
+        walls,
+        passageTiles: new Map(),
+        overhang: { height: 4, tiles: new Map() },
+    }
+
+    const observer = { x: 56, y: 40 }
+    const view = dungeonOcclusion(map, observer, 64)
+    const hidden = dungeonOcclusion(map, { x: 24, y: 8 }, 64)
+    expect((dungeonCapLightPath(view) as unknown as RecordedPath).rects).toEqual([[43, 12, 5, 4]])
+    expect((dungeonCapLightPath(view, hidden) as unknown as RecordedPath).rects).toEqual([])
+    expect(mapHasLineOfSight(map, observer, { x: 24, y: 8 })).toBe(false)
 })
 
 it('projects opaque upper pixels on visible columns and closed arches without opening sight', () => {

@@ -29,6 +29,8 @@ interface ResourceView extends ResourceGraphic {
 
 export class DepthPropViews {
     private actors = new Map<string, Actor>()
+    private readonly masonryColumns = new Map<number, Actor>()
+    private masonryProps: ReadonlyMap<number, MapDepthProp> | undefined
     private resources = new Map<string, ResourceView>()
     private readonly thinTrunkProps = new Set<string>()
     private readonly resourceInterest = new WorldInterestCache<AdventureResourceNode>()
@@ -39,12 +41,32 @@ export class DepthPropViews {
         this.graves = new GraveViews(engine)
     }
 
-    public setProps(props: MapDepthProp[], graphics?: HarvestGraphics): void {
+    public setProps(
+        props: MapDepthProp[],
+        graphics?: HarvestGraphics,
+        masonryProps?: ReadonlyMap<number, MapDepthProp>
+    ): void {
         this.dispose()
         this.graphics = graphics
+        this.masonryProps = masonryProps
         for (const prop of props) {
             this.actors.set(prop.id, this.create(prop.bitmap, prop.x, prop.y, prop.baseY))
             if (prop.thinTrunk) this.thinTrunkProps.add(prop.id)
+        }
+        this.syncMasonryColumns()
+    }
+
+    public syncMasonryColumns(): void {
+        const props = this.masonryProps
+        for (const [index, actor] of this.masonryColumns) {
+            if (props?.has(index)) continue
+            actor.kill()
+            this.masonryColumns.delete(index)
+        }
+        for (const [index, prop] of props ?? []) {
+            if (!this.masonryColumns.has(index)) {
+                this.masonryColumns.set(index, this.create(prop.bitmap, prop.x, prop.y, prop.baseY))
+            }
         }
     }
 
@@ -87,6 +109,8 @@ export class DepthPropViews {
 
     public dispose(): void {
         for (const actor of this.actors.values()) actor.kill()
+        this.masonryProps = undefined
+        this.syncMasonryColumns()
         for (const view of this.resources.values()) this.removeResource(view)
         this.graves.dispose()
         this.actors.clear()

@@ -1,3 +1,5 @@
+import { DUNGEON_MASONRY_SOURCE } from '@my-game-ratata/contracts'
+
 import { readMapBuildings } from './mapBuildings'
 import { readDepthProps } from './mapDepthProps'
 import type { TiledLandmark } from './mapLandmarks'
@@ -81,16 +83,67 @@ export function redrawDungeonTiles(
 ): void {
     const context = canvas.getContext('2d')
     if (!context) return
+    const hasOverhang = tilesets.some((atlas) => masonryOverhang(map, atlas) > 0)
+    if (!hasOverhang) {
+        clearDungeonTiles(context, map, indices)
+        paintDungeonTiles(context, map, tilesets, indices)
+        return
+    }
+
+    // A changed facade can remove pixels over the cell above. A wall below
+    // that area can also paint into it, so replay both rows under a dirty clip.
+    const dirty = new Set(indices)
+    for (const index of indices) {
+        if (index >= map.width) dirty.add(index - map.width)
+    }
+    const repaint = new Set(dirty)
+    const clip = new Path2D()
+    for (const index of dirty) {
+        const { x, y } = tilePosition(map, index)
+        clip.rect(x, y, map.tilewidth, map.tileheight)
+        if (index + map.width < map.width * map.height) repaint.add(index + map.width)
+    }
+    context.save()
+    context.clip(clip)
+    context.clearRect(0, 0, canvas.width, canvas.height)
+    paintDungeonTiles(
+        context,
+        map,
+        tilesets,
+        [...repaint].sort((a, b) => a - b)
+    )
+    context.restore()
+}
+
+function clearDungeonTiles(
+    context: CanvasRenderingContext2D,
+    map: MapTiles,
+    indices: Iterable<number>
+): void {
     for (const index of indices) {
         const { x, y } = tilePosition(map, index)
         context.clearRect(x, y, map.tilewidth, map.tileheight)
     }
+}
+
+function paintDungeonTiles(
+    context: CanvasRenderingContext2D,
+    map: MapTiles,
+    tilesets: LoadedTileset[],
+    indices: Iterable<number>
+): void {
     for (const layer of map.layers) {
         if (layer.name === 'Building covers' || !isVisibleTileLayer(layer)) continue
         context.globalAlpha = layer.opacity ?? 1
         for (const index of indices) drawTile(context, map, layer.data[index] ?? 0, index, tilesets)
     }
     context.globalAlpha = 1
+}
+
+function masonryOverhang(map: MapTiles, atlas: LoadedTileset): number {
+    return atlas.source === DUNGEON_MASONRY_SOURCE
+        ? Math.max(0, atlas.tileset.tileheight - map.tileheight)
+        : 0
 }
 
 function isVisibleTileLayer(layer: MapTileLayer): layer is MapTileLayer & { data: number[] } {
@@ -133,6 +186,7 @@ function drawTile(
     const sourceX = (tileId % loaded.tileset.columns) * loaded.tileset.tilewidth
     const sourceY = Math.floor(tileId / loaded.tileset.columns) * loaded.tileset.tileheight
     const { x, y } = tilePosition(map, index)
+    const overhang = masonryOverhang(map, loaded)
     context.drawImage(
         loaded.image,
         sourceX,
@@ -140,9 +194,9 @@ function drawTile(
         loaded.tileset.tilewidth,
         loaded.tileset.tileheight,
         x,
-        y,
+        y - overhang,
         map.tilewidth,
-        map.tileheight
+        map.tileheight + overhang
     )
 }
 

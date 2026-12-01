@@ -13,6 +13,7 @@ import {
     verifySecretMouth,
 } from './dungeonLandingProbe'
 import { verifyDungeonLighting } from './dungeonLightingProbe'
+import { verifyNativeMasonry, verifyNativeMasonryColumns } from './dungeonNativeMasonryProbe'
 import { verifyDungeonPartition, verifyDungeonWallStrips } from './dungeonPartitionProbe'
 import { verifyDungeonSideStairs } from './dungeonSideStairsProbe'
 import { verifyDungeonWallJunctions } from './dungeonWallJunctionProbe'
@@ -40,6 +41,8 @@ interface EngineHarness {
     dungeonPartition: typeof verifyDungeonPartition
     dungeonWallStrips: typeof verifyDungeonWallStrips
     dungeonWallJunctions: typeof verifyDungeonWallJunctions
+    nativeMasonry: typeof verifyNativeMasonry
+    nativeMasonryColumns: typeof verifyNativeMasonryColumns
     dungeonExit: typeof verifyDungeonExit
     secretMouth: typeof verifySecretMouth
     dungeonFixtures: typeof verifyDungeonFixtures
@@ -97,6 +100,9 @@ window.engineHarness = {
     dungeonWallStrips: () => audioReady.promise.then(verifyDungeonWallStrips),
     dungeonWallJunctions: (views) =>
         audioReady.promise.then(() => verifyDungeonWallJunctions(views)),
+    nativeMasonry: () => audioReady.promise.then(verifyNativeMasonry),
+    nativeMasonryColumns: (reveals) =>
+        audioReady.promise.then(() => verifyNativeMasonryColumns(reveals)),
     dungeonExit: () => audioReady.promise.then(verifyDungeonExit),
     secretMouth: (reveals) => audioReady.promise.then(() => verifySecretMouth(reveals)),
     dungeonFixtures: (spikes) => audioReady.promise.then(() => verifyDungeonFixtures(spikes)),

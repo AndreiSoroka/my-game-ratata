@@ -1,5 +1,8 @@
 import {
     DUNGEON_MASONRY,
+    DUNGEON_MASONRY_COLUMN_TILE,
+    DUNGEON_MASONRY_CORNERS,
+    DUNGEON_MASONRY_FIRST_GID,
     DUNGEON_MASONRY_SOURCE,
 } from '../contracts/src/dungeonMasonry.ts'
 import { GENERATED_NPC_NAMES } from '../contracts/src/npcNames.ts'
@@ -38,7 +41,8 @@ const originalGid = 2048
 const propGid = 3072
 const towerGid = 3074
 const surfaceExitGid = 3157
-const masonryGid = 3161
+const masonryGid = DUNGEON_MASONRY_FIRST_GID
+const columnGid = masonryGid + DUNGEON_MASONRY_COLUMN_TILE
 const originalTileset = {
     firstgid: originalGid,
     source: 'tilesets/0x72Dungeon/dungeon.json',
@@ -669,20 +673,42 @@ function passageTiles(entrance) {
     return wideStairTiles(entrance)
 }
 
-function wallGids({ width, height, solid }, exitSteps, exitFacade) {
+function wallGids(
+    { width, height, solid },
+    exitSteps,
+    exitFacade,
+    protectedWalls
+) {
     const { horizontal, west, east } = DUNGEON_MASONRY
-    const open = (cell) => solid[cell] === 0 && !exitSteps.has(cell)
+    const open = (x, y) => {
+        const cell = y * width + x
+        return (
+            x >= 0 &&
+            x < width &&
+            y >= 0 &&
+            y < height &&
+            solid[cell] === 0 &&
+            !exitSteps.has(cell)
+        )
+    }
     return solid.map((blocked, cell) => {
         if (!blocked) return exitFacade.has(cell) ? masonryGid + horizontal : 0
         const x = cell % width
         const y = Math.floor(cell / width)
-        const mask =
-            ((y > 0 && open(cell - width)) ||
-            (y + 1 < height && open(cell + width))
-                ? horizontal
-                : 0) |
-            (x > 0 && open(cell - 1) ? west : 0) |
-            (x + 1 < width && open(cell + 1) ? east : 0)
+        const north = open(x, y - 1)
+        const south = open(x, y + 1)
+        const left = open(x - 1, y)
+        const right = open(x + 1, y)
+        if (north && south && left && right && !protectedWalls.has(cell))
+            return columnGid
+        let mask =
+            (north || south ? horizontal : 0) |
+            (left ? west : 0) |
+            (right ? east : 0)
+        for (const { piece, x: dx, y: dy } of DUNGEON_MASONRY_CORNERS) {
+            if ((dx < 0 ? left : right) || (dy < 0 ? north : south)) continue
+            if (open(x + dx, y + dy)) mask |= piece
+        }
         return mask ? masonryGid + mask : 0
     })
 }
@@ -745,7 +771,8 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
     const exitSteps = new Set(exit.slice(0, 2))
     const exitFacade = new Set(exit.slice(2))
     const protectedWalls = new Set(entrances.flatMap(({ wall }) => wall))
-    const buildWalls = (layout) => wallGids(layout, exitSteps, exitFacade)
+    const buildWalls = (layout) =>
+        wallGids(layout, exitSteps, exitFacade, protectedWalls)
     const walls = buildWalls(grid)
     const floorVariants = [
         [1, 4],
@@ -757,10 +784,12 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
         [1, 6],
         [2, 6],
     ]
+    const stoneSurface = originalTile(1, 4)
     for (let y = 1; y < height - 1; y++) {
         for (let x = 1; x < width - 1; x++) {
             const cell = at(x, y)
-            if (open(x, y))
+            if (walls[cell] === columnGid) floor[cell] = stoneSurface
+            else if (open(x, y))
                 floor[cell] = originalTile(
                     ...floorVariants[
                         roll(100) < 77 ? 0 : roll(floorVariants.length)
@@ -816,7 +845,6 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
     const spawns = spawnTiles.map(({ x, y, type }, index) =>
         point(35 + index, spawnNames[type], type, tileCenter(x), tileCenter(y))
     )
-    const stoneSurface = originalTile(1, 4)
     const surfaces = solid.map((blocked) => (blocked ? 0 : stoneSurface))
     const passages = entrances.map(
         ({ link, x, y, arrivalX, arrivalY, arch, entrySide }, index) =>
@@ -845,6 +873,7 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
                   protectedWalls,
                   surfaces,
                   stoneSurface,
+                  columnGid,
                   floorVariantCount: floorVariants.length,
                   roll: seededRoll(`${stream}:secret`),
                   ...(fixedLayout?.secret === undefined
@@ -913,7 +942,10 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
                       y,
                   })).filter(
                       ({ x, y }) =>
-                          canMountTorch(x, y) && furnishings[at(x, y)] === 0
+                          canMountTorch(x, y) &&
+                          furnishings[at(x, y)] === 0 &&
+                          // The basin needs a full-width facade behind it.
+                          !(open(x - 1, y - 1) && open(x + 1, y - 1))
                   )
               )
             : []
@@ -1086,10 +1118,10 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
             originalTileset,
             propTileset,
             ...(upstairs.link.surfaceExit ? [surfaceExitTileset] : []),
-            masonryTileset,
             ...(entrances.some(({ link }) => !link.surfaceExit)
                 ? [stairTileset]
                 : []),
+            masonryTileset,
         ],
         tilewidth: tileSize,
         type: 'map',

@@ -74,6 +74,25 @@ const grave: WorldGraveSnapshot = {
     material: 'stone',
 }
 
+it('updates revealed column actors by tile while keeping the authored scenery', () => {
+    const { actors, view, bitmap, graphics } = fixture()
+    const authored = { id: 'authored', bitmap, x: 16, y: 16, baseY: 24, width: 16, height: 16 }
+    const revealed = { ...authored, id: 'revealed', x: 32, y: 4, baseY: 40 }
+    const columns = new Map<number, typeof revealed>()
+    view.setProps([authored], graphics, columns)
+    columns.set(12, revealed)
+    view.syncMasonryColumns()
+    view.syncMasonryColumns()
+    expect(actors).toHaveLength(2)
+    expect(actors[1]?.options).toMatchObject({ pos: { x: 32, y: 4 }, z: 40 })
+    columns.clear()
+    view.syncMasonryColumns()
+    expect(actors[1]?.kill).toHaveBeenCalledOnce()
+    expect(actors[0]?.kill).not.toHaveBeenCalled()
+    view.dispose()
+    expect(actors[0]?.kill).toHaveBeenCalledOnce()
+})
+
 it('retains omitted resource art, updates its phase on reentry and removes it only inside the view', () => {
     const { actors, view, bitmap, graphics } = fixture()
     view.setProps(

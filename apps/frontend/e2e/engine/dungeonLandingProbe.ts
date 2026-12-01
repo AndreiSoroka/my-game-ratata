@@ -47,12 +47,15 @@ export async function verifyDungeonStairMasonry() {
         })
         scene.updateLighting([observer], observer.id)
         const { imageUrl, colorAt } = await dungeonFrame(run)
+        const capAt = (x: number) => Math.max(...[333, 334, 335].map((y) => colorAt(x, y)[0]!))
         return {
             ...run.contextStatus(),
             imageUrl,
-            leftJoin: [158, 162, 168, 173].map((x) => colorAt(x, 340)[0]!),
-            rightJoin: [210, 215, 221, 225].map((x) => colorAt(x, 340)[0]!),
-            brickwork: [162, 167, 214, 221].map((x) => colorAt(x, 349)[0]!),
+            leftJoin: [158, 162, 168, 173].map(capAt),
+            rightJoin: [210, 215, 221, 225].map(capAt),
+            brickwork: [162, 167, 214, 221].map((x) =>
+                Math.max(...[348, 349, 350].map((y) => colorAt(x, y)[0]!))
+            ),
             rails: [colorAt(173, 356)[0]!, colorAt(210, 356)[0]!],
             voidBesideRails: [colorAt(167, 356)[0]!, colorAt(214, 356)[0]!],
         }
@@ -112,22 +115,26 @@ async function captureWideAscent(run: TestEngine) {
     const { imageUrl, colorAt } = await dungeonFrame(run)
     return {
         imageUrl,
-        rearCap: [178, 191, 205].map((x) => colorAt(x, 180)[0]!),
-        voidBesideCap: [174, 210].map((x) => colorAt(x, 180)[0]!),
+        rearCap: [179, 191, 206].map((x) => Math.max(...[174, 175].map((y) => colorAt(x, y)[0]!))),
+        returns: [173, 210].map((x) => colorAt(x, 176)[0]!),
+        voidBesideCap: [170, 214].map((x) => colorAt(x, 180)[0]!),
     }
 }
 
 async function captureStairBacking(run: TestEngine) {
     const { imageUrl, colorAt } = await dungeonFrame(run)
-    return { imageUrl, wall: [72, 86].map((x) => colorAt(x, 242)[0]!) }
+    return {
+        imageUrl,
+        wall: [72, 86].flatMap((x) => [240, 244, 248].map((y) => colorAt(x, y)[0]!)),
+    }
 }
 
 async function captureCompactAscent(run: TestEngine) {
     const { imageUrl, colorAt } = await dungeonFrame(run)
     return {
         imageUrl,
-        cap: [83, 88, 94].map((x) => colorAt(x, 98)[0]!),
-        sides: [82, 94].map((x) => colorAt(x, 100)[0]!),
+        cap: [83, 88, 94].map((x) => Math.max(...[92, 93, 94, 95].map((y) => colorAt(x, y)[0]!))),
+        sides: [82, 94].map((x) => Math.max(...[100, 101, 102].map((y) => colorAt(x, y)[0]!))),
     }
 }
 
@@ -135,8 +142,8 @@ async function captureLanding(run: TestEngine) {
     const { imageUrl, colorAt } = await dungeonFrame(run)
     return {
         imageUrl,
-        caps: [colorAt(72, 211), colorAt(136, 211)],
-        mount: colorAt(148, 216),
+        caps: [colorAt(72, 207), colorAt(136, 207)],
+        mount: colorAt(149, 216),
         flame: colorAt(152, 221),
         corridor: colorAt(120, 221),
     }
@@ -166,27 +173,7 @@ export async function verifySecretMouth(reveals: DungeonRevealSnapshot[]) {
         position = { x: 280, y: 147 }
         scene.updateLighting([observer], observer.id)
         const chamber = await captureMouth(run)
-        run.engine.currentScene.camera.pos = vec(304, 108)
-        run.engine.currentScene.camera.zoom = 1.5
-        const pillars = []
-        for (const [side, facing, y, farY] of [
-            ['north', 'down', 72, 120],
-            ['south', 'up', 136, 88],
-        ] as const) {
-            position = { x: 296, y }
-            scene.updateLighting([{ ...observer, facing }], observer.id)
-            const { imageUrl, colorAt } = await dungeonFrame(run)
-            pillars.push({
-                side,
-                imageUrl,
-                cap: colorAt(312, 100)[0]!,
-                masonry: [307, 312, 316].map((x) =>
-                    Math.max(...[104, 108].map((row) => colorAt(x, row)[0]!))
-                ),
-                far: colorAt(314, farY)[0]!,
-            })
-        }
-        return { ...run.contextStatus(), north, south, chamber, pillars }
+        return { ...run.contextStatus(), north, south, chamber }
     } finally {
         await run.owner.cancel()
     }

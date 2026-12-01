@@ -166,21 +166,32 @@ it('gives both sides of the chamber walls the same rails and mirrored joints', (
     const right = (chamber.x + chamber.width) / map.tilewidth
     const top = chamber.y / map.tileheight
     const base = (chamber.y + chamber.height) / map.tileheight - 1
-    const { horizontal, west, east } = DUNGEON_MASONRY
-    for (const [column, outside] of [
-        [left, west],
-        [right, east],
+    const {
+        horizontal,
+        west,
+        east,
+        southEast,
+        southWest,
+        northEast,
+        northWest,
+    } = DUNGEON_MASONRY
+    for (const [column, outside, topReturn, lowerReturn] of [
+        [left, west, southEast, northEast],
+        [right, east, southWest, northWest],
     ] as const) {
         for (let row = top; row <= base; row++) {
             const cell = row * map.width + column
             expect(collision.slice(cell - 1, cell + 2)).toEqual([0, 1, 0])
             expect(walls[cell]).toBe(wallTiles.firstgid + (west | east))
         }
-        for (const row of [top - 1, base + 1]) {
+        for (const [row, returnPiece] of [
+            [top - 1, topReturn],
+            [base + 1, lowerReturn],
+        ] as const) {
             const corner = row * map.width + column
             expect(collision[corner]).toBe(1)
             expect(walls[corner]).toBe(
-                wallTiles.firstgid + (horizontal | outside)
+                wallTiles.firstgid + (horizontal | outside | returnPiece)
             )
         }
     }

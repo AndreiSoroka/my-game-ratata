@@ -1,0 +1,42 @@
+.dungeon-preview {
+    display: grid;
+    justify-items: start;
+    gap: 10px;
+    width: min(100%, 1060px);
+    box-sizing: border-box;
+    padding: 16px;
+    color: #e6decb;
+    background: #1b1819;
+}
+
+.dungeon-preview__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.dungeon-preview__toolbar button {
+    min-height: 36px;
+    padding: 4px 12px;
+    color: inherit;
+    background: #383034;
+    border: 1px solid #6b5b54;
+    cursor: pointer;
+}
+
+.dungeon-preview canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-width: 1024px;
+    image-rendering: pixelated;
+}
+
+.dungeon-preview :focus-visible {
+    outline: 2px solid #dcc499;
+    outline-offset: 2px;
+}
+
+.dungeon-preview p {
+    margin: 0;
+}

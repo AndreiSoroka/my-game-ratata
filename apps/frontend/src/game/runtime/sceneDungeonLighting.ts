@@ -6,8 +6,14 @@ import {
 } from '@my-game-ratata/contracts'
 import { Canvas, type Engine, type PostDrawEvent } from 'excalibur'
 
-import { dungeonLightPath, type DungeonOcclusion, dungeonOcclusion } from './dungeonShadow'
+import {
+    dungeonCapLightPath,
+    dungeonLightPath,
+    type DungeonOcclusion,
+    dungeonOcclusion,
+} from './dungeonShadow'
 import type { DungeonLight } from './mapDungeonLights'
+import { dungeonOverhangArea } from './mapDungeonMasonry'
 import type { MapVisibility } from './mapVisibility'
 
 const maxMaskSize = 480
@@ -194,20 +200,48 @@ export class SceneDungeonLighting {
             Math.max(Math.abs(observer.y - bounds.top), Math.abs(observer.y - bounds.bottom))
         )
         const view = dungeonOcclusion(visibility, observer, viewRadius, bounds)
-        context.save()
-        context.clip(dungeonLightPath(view))
-        context.globalCompositeOperation = 'destination-out'
-
-        // A faint pool of reflected light lets the player see the ground underfoot.
-        revealLight(context, { ...observer, radius: footingRadius, strength: 0.28 })
-        for (const light of lights) {
+        const lighting = lights.map((light) => ({
+            ...light,
             // Shift the halo, but still trace every shadow ray from the carrier.
-            const reach = light.radius * (light.gradientCenter ? 1 + portableOffsetRatio : 1)
-            const occlusion = light.occlusion ?? dungeonOcclusion(visibility, light, reach)
-            revealLight(context, light, dungeonLightPath(occlusion, view))
+            occlusion:
+                light.occlusion ??
+                dungeonOcclusion(
+                    visibility,
+                    light,
+                    light.radius * (light.gradientCenter ? 1 + portableOffsetRatio : 1)
+                ),
+        }))
+        const overhang = dungeonOverhangArea(visibility, bounds)
+        context.save()
+        if (overhang) {
+            const outsideCaps = new Path2D()
+            outsideCaps.rect(bounds.left, bounds.top, width, height)
+            outsideCaps.addPath(overhang)
+            context.clip(outsideCaps, 'evenodd')
         }
+        revealDungeonLayer(context, view, observer, lighting, dungeonLightPath)
+        context.restore()
+
+        if (!overhang) return
+        context.save()
+        context.clip(overhang)
+        revealDungeonLayer(context, view, observer, lighting, dungeonCapLightPath)
         context.restore()
     }
+}
+
+function revealDungeonLayer(
+    context: CanvasRenderingContext2D,
+    view: DungeonOcclusion,
+    observer: Vector2,
+    lights: readonly (LightMask & { occlusion: DungeonOcclusion })[],
+    lightPath: typeof dungeonLightPath
+): void {
+    context.clip(lightPath(view))
+    context.globalCompositeOperation = 'destination-out'
+    // A faint pool of reflected light lets the player see the ground underfoot.
+    revealLight(context, { ...observer, radius: footingRadius, strength: 0.28 })
+    for (const light of lights) revealLight(context, light, lightPath(light.occlusion, view))
 }
 
 function intersectsView(light: LightMask, bounds: ViewportBounds): boolean {

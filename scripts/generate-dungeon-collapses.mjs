@@ -591,8 +591,10 @@ function stampAlternateStair(floor, { x, y }, target, direction, kind) {
     floor.surfaces[index] = floor.surfaces[index + floor.width]
     floor.furnishing[index] = alternateAscentGid
     floor.walkable++
-    if (!map.tilesets.some(({ firstgid }) => firstgid === alternateAscentGid))
+    if (!map.tilesets.some(({ firstgid }) => firstgid === alternateAscentGid)) {
         map.tilesets.push(alternateAscentTileset)
+        map.tilesets.sort((a, b) => a.firstgid - b.firstgid)
+    }
 }
 
 function validPlacement(upper, lower, position, destination) {
