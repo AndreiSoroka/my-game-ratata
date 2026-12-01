@@ -106,6 +106,25 @@ describe('exact-first reachable route destinations', () => {
 })
 
 describe('route resolution map geometry', () => {
+    it('chooses a cart-safe destination when a wall blocks the requested off-center position', () => {
+        const { navigation } = routeFixture()
+        navigation.grid.solid[5 * navigation.grid.width + 6] = true
+        const from = { x: 40, y: 104 }
+        const requested = { x: 104, y: 98 }
+        expect(
+            resolveRouteDestination(from, requested, navigation)?.destination
+        ).toEqual(requested)
+        const towing = resolveRouteDestination(
+            from,
+            requested,
+            navigation,
+            false,
+            true
+        )
+        expect(towing?.destination).toEqual({ x: 104, y: 104 })
+        expect(towing?.path.at(-1)).toEqual(towing?.destination)
+    })
+
     it('uses tile dimensions for the radius, including rectangular tiles', () => {
         const navigation = new NavigationService({
             id: 'rectangle',

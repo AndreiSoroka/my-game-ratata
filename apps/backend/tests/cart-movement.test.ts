@@ -6,12 +6,14 @@ import {
 } from '@my-game-ratata/contracts'
 import { describe, expect, it } from 'vitest'
 
+import { cartTranslationFits } from '../src/game/cartCollision'
+import { cartFits } from '../src/game/cartMovement'
 import { GameCharacter } from '../src/game/character'
 import { createItemInstance } from '../src/game/inventory'
 import { advanceCharacter } from '../src/game/movement'
 import { handleMovementCommand } from '../src/game/movementActions'
 import { NavigationService } from '../src/game/navigation'
-import type { WorldCart } from '../src/game/worldCart'
+import { handleCartControl, type WorldCart } from '../src/game/worldCart'
 import { WorldLocations } from '../src/game/worldLocations'
 import { required } from './containerTestHelpers'
 
@@ -67,6 +69,12 @@ function step(
 
 function roadRow(y: number) {
     return new Set(Array.from({ length: 32 }, (_, x) => y * 32 + x))
+}
+
+function addRoof(navigation: NavigationService) {
+    for (let x = 8; x <= 12; x++) {
+        navigation.grid.solid[6 * navigation.grid.width + x] = true
+    }
 }
 
 describe('authoritative cart movement', () => {
@@ -190,6 +198,204 @@ describe('authoritative cart movement', () => {
             cart.id
         )
     })
+})
+
+describe('towing along solid edges', () => {
+    it('can steer away when the next part of the carrier trail is too close to a roof', () => {
+        const { actor, cart, navigation } = movementFixture(
+            new Set(),
+            'network_player',
+            { x: 106, y: 91 }
+        )
+        addRoof(navigation)
+        step(actor, navigation, 1000)
+        expect(actor.position.x).toBeGreaterThan(106)
+        expect(actor.position.x).toBeLessThanOrEqual(121)
+        const stoppedAt = { ...actor.position }
+        const parkedAt = { ...cart.position }
+        step(actor, navigation, 1250, 250)
+        expect(actor.position).toEqual(stoppedAt)
+        expect(cart.position).toEqual(parkedAt)
+
+        actor.setMoveInput({ x: 0, y: -1 })
+        step(actor, navigation, 1750, 500)
+        expect(actor.position.y).toBeLessThan(stoppedAt.y - CART_HITCH_DISTANCE)
+        actor.setMoveInput(right)
+        step(actor, navigation, 2750)
+        expect(actor.position.x).toBeGreaterThan(160)
+        expect(cart.position.x).toBeGreaterThan(140)
+        expect(actor.cart).toBe(cart)
+        expect(cartFits(navigation, cart.position, cart.facing)).toBe(true)
+    })
+
+    it('walks flush along a roof and rolls away before rotating into the turn', () => {
+        const { actor, cart, navigation } = movementFixture(
+            new Set(),
+            'network_player',
+            { x: 150, y: 90 }
+        )
+        addRoof(navigation)
+        step(actor, navigation, 1250, 250)
+        expect(actor.position).toEqual({ x: 161.25, y: 90 })
+        expect(cart.position).toEqual({ x: 145.25, y: 90 })
+        expect(cartFits(navigation, actor.position, 'up')).toBe(false)
+
+        actor.setMoveInput({ x: 0, y: -1 })
+        step(actor, navigation, 1750, 500)
+        expect(actor.position.y).toBeCloseTo(67.5)
+        expect(cart.position.y).toBeCloseTo(83.5)
+        expect(cart.facing).toBe('up')
+        expect(actor.cart).toBe(cart)
+    })
+
+    it('keeps the previous footprint for a whole leg approaching the edge', () => {
+        const { actor, cart, navigation } = movementFixture(
+            new Set(),
+            'network_player',
+            { x: 136, y: 88 }
+        )
+        addRoof(navigation)
+        actor.setMoveInput(down)
+        step(actor, navigation, 1000, 2 / 0.045)
+        actor.setMoveInput(right)
+        for (let index = 1; index <= 6; index++) {
+            step(actor, navigation, 1000 + (index * 1000) / 12, 1000 / 12)
+            expect(cartFits(navigation, cart.position, cart.facing)).toBe(true)
+        }
+        expect(actor.position.x).toBeCloseTo(158.5)
+        expect(cart.position).toEqual({ x: 142.5, y: 90 })
+        expect(cart.facing).toBe('right')
+    })
+
+    it('slides along the larger axis around a solid corner within the movement budget', () => {
+        const { actor, cart, navigation, start } = movementFixture(
+            new Set(),
+            'network_player',
+            { x: 119.9, y: 88.9 }
+        )
+        addRoof(navigation)
+        const energy = actor.energy
+        actor.setMoveInput({ x: 0.6, y: 0.8 })
+        step(actor, navigation, 1080, 80)
+        expect(actor.position.x).toBe(start.x)
+        expect(actor.position.y).toBeCloseTo(start.y + 2.88)
+        expect(cart.position.x).toBeCloseTo(
+            start.x - CART_HITCH_DISTANCE + 2.88
+        )
+        expect(actor.energy).toBeCloseTo(energy - 6 * 0.08 * 0.8)
+    })
+})
+
+describe('recovering the hitch trail', () => {
+    it('steers from a reachable off-center hitch until the cart can roll again', () => {
+        const { actor, cart, navigation } = movementFixture(
+            new Set(),
+            'network_player',
+            { x: 136, y: 91 }
+        )
+        addRoof(navigation)
+        actor.cart = undefined
+        cart.carrierId = undefined
+        cart.position = { x: 104, y: 91 }
+        expect(
+            handleCartControl(
+                actor,
+                cart,
+                'attach',
+                navigation,
+                1000,
+                () => undefined
+            ).accepted
+        ).toBe(true)
+        actor.setMoveInput(right)
+        step(actor, navigation, 1050, 50)
+        expect(actor.position).toEqual({ x: 136, y: 91 })
+        expect(cart.position).toEqual({ x: 104, y: 91 })
+
+        actor.setMoveInput({ x: 0, y: -1 })
+        step(actor, navigation, 1100, 50)
+        expect(actor.position.y).toBeLessThan(90)
+        expect(cart.position).toEqual({ x: 104, y: 91 })
+        step(actor, navigation, 1650, 550)
+        expect(actor.position.y).toBeLessThan(70)
+        expect(cart.position.x).toBeGreaterThan(104)
+        expect(cartFits(navigation, cart.position, cart.facing)).toBe(true)
+        expect(actor.cart).toBe(cart)
+    })
+
+    it('retains the initial recovery reach and reconnects around a nearby corner', () => {
+        const { actor, cart, navigation } = movementFixture(
+            new Set(),
+            'network_player',
+            { x: 136, y: 91 }
+        )
+        addRoof(navigation)
+        cart.position = { x: 104, y: 91 }
+        actor.setMoveInput({ x: -1, y: 0 })
+        step(actor, navigation, 1050, 50)
+        expect(actor.position.x).toBeCloseTo(133.75)
+        actor.setMoveInput(right)
+        step(actor, navigation, 1100, 50)
+        expect(actor.position.x).toBeCloseTo(136)
+        expect(cart.position).toEqual({ x: 104, y: 91 })
+
+        actor.setMoveInput({ x: 0, y: -1 })
+        step(actor, navigation, 1127, 27)
+        const corner = { ...actor.position }
+        expect(corner.y).toBeLessThan(90)
+        expect(
+            cartTranslationFits(navigation, cart.position, corner, 'right')
+        ).toBe(false)
+        actor.setMoveInput(right)
+        step(actor, navigation, 1177, 50)
+        expect(actor.position.x).toBeGreaterThan(corner.x + 2)
+        expect(cart.position.x).toBeGreaterThan(104)
+        expect(actor.cart).toBe(cart)
+    })
+
+    it('backs out if a new obstacle blocks an already recorded part of the trail', () => {
+        const { actor, cart, navigation } = movementFixture(
+            new Set(),
+            'network_player',
+            { x: 113, y: 91 }
+        )
+        step(actor, navigation, 1400, 400)
+        expect(actor.position.x).toBeCloseTo(131)
+        expect(cart.position.x).toBeCloseTo(115)
+        addRoof(navigation)
+        expect(cartFits(navigation, cart.position, cart.facing)).toBe(true)
+
+        actor.setMoveInput({ x: -1, y: 0 })
+        step(actor, navigation, 1500, 100)
+        expect(actor.position.x).toBeCloseTo(126.5)
+        expect(cart.position.x).toBeCloseTo(115)
+        actor.setMoveInput({ x: 0, y: -1 })
+        step(actor, navigation, 2000, 500)
+        expect(actor.position.y).toBeLessThan(72)
+        expect(cartFits(navigation, cart.position, cart.facing)).toBe(true)
+        expect(actor.cart).toBe(cart)
+    })
+})
+
+it('allows a diagonal sweep grazing a corner and rejects one entering it', () => {
+    const { navigation } = movementFixture()
+    addRoof(navigation)
+    expect(
+        cartTranslationFits(
+            navigation,
+            { x: 119, y: 92 },
+            { x: 122, y: 89 },
+            'right'
+        )
+    ).toBe(true)
+    expect(
+        cartTranslationFits(
+            navigation,
+            { x: 119, y: 92 },
+            { x: 122, y: 90 },
+            'right'
+        )
+    ).toBe(false)
 })
 
 it.each([

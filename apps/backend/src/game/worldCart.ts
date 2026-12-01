@@ -1,5 +1,7 @@
 import {
+    CART_HITCH_DISTANCE,
     cartAccessPoint,
+    cartApproachPoint,
     cartBounds,
     type CartClientMessage,
     cartInteractionSide,
@@ -8,12 +10,17 @@ import {
     type GameEventPayload,
     MARKET_CART_ANCHOR,
     MARKET_CART_ID,
+    type Vector2,
+    type WorldObjectBounds,
 } from '@my-game-ratata/contracts'
 
+import { cartFits } from './cartMovement'
 import type { GameCharacter } from './character'
 import { cancelCharacterControl } from './characterControl'
+import { distance } from './math'
 import { cancelMovementMode } from './movementActions'
-import type { NavigationService } from './navigation'
+import { isRoad, type NavigationService } from './navigation'
+import { overlaps } from './resourcePlacement'
 import { canPerformSkillAction } from './skillProgression'
 import type { WorldCart, WorldChest } from './worldChest'
 
@@ -21,21 +28,26 @@ export type { WorldCart } from './worldChest'
 
 export function initialCartStorage(
     navigation: NavigationService,
-    locationId: string
+    locationId: string,
+    occupied: readonly WorldObjectBounds[]
 ) {
     const chests = new Map<string, WorldChest>()
     const marketCart =
         locationId === CENTER_LOCATION_ID
             ? navigation.grid.cityAnchors?.[MARKET_CART_ANCHOR]
             : undefined
-    if (marketCart === undefined) {
+    const berth =
+        marketCart === undefined
+            ? undefined
+            : marketCartBerth(navigation, marketCart, occupied)
+    if (berth === undefined) {
         return { chests, cartAreas: [] }
     }
     const cart: WorldCart = {
         id: MARKET_CART_ID,
         kind: 'cart',
         facing: 'right',
-        position: { ...marketCart },
+        position: { ...berth.position },
         locationId,
         carrierId: undefined,
         attachmentRevision: 0,
@@ -43,7 +55,83 @@ export function initialCartStorage(
         opened: false,
     }
     chests.set(cart.id, cart)
-    return { chests, cartAreas: [cartBounds(cart.position, cart.facing)] }
+    return { chests, cartAreas: [berth.bounds] }
+}
+
+function marketCartBerth(
+    navigation: NavigationService,
+    preferred: Vector2,
+    occupied: readonly WorldObjectBounds[]
+) {
+    const {
+        cartPlacementObstacles,
+        cityAnchors,
+        roads,
+        tileHeight,
+        tileWidth,
+        width,
+    } = navigation.grid
+    const reserved = Object.entries(cityAnchors ?? {})
+        .filter(
+            ([id]) => id.startsWith('resource.') || id.startsWith('portal.')
+        )
+        .map(([, point]) => {
+            const { x, y } = navigation.worldToTile(point)
+            return {
+                x: x * tileWidth,
+                y: y * tileHeight,
+                width: tileWidth,
+                height: tileHeight,
+            }
+        })
+    const blocked = [
+        ...occupied,
+        ...(cartPlacementObstacles ?? []),
+        ...reserved,
+    ]
+    const place = (position: Vector2, requireRoad: boolean) => {
+        const facing = 'right'
+        const cart = cartBounds(position, facing)
+        const bounds = {
+            ...cart,
+            x: cart.x - CART_HITCH_DISTANCE,
+            width: cart.width + 2 * CART_HITCH_DISTANCE,
+        }
+        const points = [
+            position,
+            cartApproachPoint(position, facing, 'front'),
+            cartApproachPoint(position, facing, 'rear'),
+        ]
+        return points.every(
+            (point) =>
+                (!requireRoad || isRoad(navigation, point)) &&
+                cartFits(navigation, point, facing)
+        ) && !blocked.some((area) => overlaps(area, bounds))
+            ? { position, bounds }
+            : undefined
+    }
+    const authored = place(preferred, false)
+    if (authored !== undefined || roads === undefined) {
+        return authored
+    }
+    const candidates = Array.from(roads, (index) => {
+        const position = navigation.tileToWorld({
+            x: index % width,
+            y: Math.floor(index / width),
+        })
+        return { position, index, separation: distance(position, preferred) }
+    }).sort((a, b) =>
+        a.separation === b.separation
+            ? a.index - b.index
+            : a.separation - b.separation
+    )
+    for (const { position } of candidates) {
+        const berth = place(position, true)
+        if (berth !== undefined) {
+            return berth
+        }
+    }
+    return undefined
 }
 
 export function canReachCartSide(

@@ -16,9 +16,24 @@ export function boundedPursuitStep(
     next: Vector2,
     now: number
 ): Vector2 {
+    if (pursuitAllowsStep(actor, next, now)) {
+        return next
+    }
+    returnFromPursuit(actor)
+    actor.movement.dashUntil = 0
+    actor.clearPath()
+    actor.setMoveInput({ x: 0, y: 0 })
+    return before
+}
+
+export function pursuitAllowsStep(
+    actor: GameCharacter,
+    next: Vector2,
+    now: number
+): boolean {
     const state = pursuits.get(actor)
     if (state?.phase === 'return') {
-        return next
+        return true
     }
     const foreign = state?.foreign
     const outside =
@@ -35,12 +50,5 @@ export function boundedPursuitStep(
                 ? PURSUIT_RULES.guardianPatrolRadius
                 : PURSUIT_RULES.guardianChaseRadius
         )
-    if (!outside && !guardianOutside) {
-        return next
-    }
-    returnFromPursuit(actor)
-    actor.movement.dashUntil = 0
-    actor.clearPath()
-    actor.setMoveInput({ x: 0, y: 0 })
-    return before
+    return !outside && !guardianOutside
 }

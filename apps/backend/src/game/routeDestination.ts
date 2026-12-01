@@ -1,6 +1,6 @@
 import type { Vector2 } from '@my-game-ratata/contracts'
 
-import { canTowThroughTile } from './cartMovement'
+import { findTowPath } from './doorNavigation'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
 import {
@@ -34,9 +34,7 @@ export function resolveRouteDestination(
     )
     const findPath = (point: Vector2) => {
         if (towing) {
-            return navigation.findPathWorld(from, point, false, (tile) =>
-                canTowThroughTile(navigation, tile)
-            )
+            return findTowPath(navigation, from, point)
         }
         if (dungeonPassages !== undefined) {
             return navigation.findPathWorld(

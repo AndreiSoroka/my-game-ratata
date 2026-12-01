@@ -11,6 +11,7 @@ import type {
 import type { DungeonPassage } from './dungeonMapData'
 import type { AuthoredEncounters } from './encounterData'
 import type { MapBuildingDefinition } from './mapBuildings'
+import type { CityMapMetadata } from './mapCityAnchors'
 import type { MapLandmarkDefinition } from './mapLandmarks'
 export { resolveMapRoot } from './mapFiles'
 import { clamp } from './math'
@@ -32,10 +33,8 @@ export interface TileCoordinate {
     y: number
 }
 
-export interface MapGrid {
+export interface MapGrid extends CityMapMetadata {
     asset?: MapSummary['asset']
-    cityAnchors?: Readonly<Record<string, Vector2>>
-    cityAreas?: Readonly<Record<string, WorldObjectBounds>>
     landmarks?: MapLandmarkDefinition[]
     buildings?: MapBuildingDefinition[]
     containers?: AuthoredContainerDefinition[]

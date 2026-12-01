@@ -1,13 +1,13 @@
 import {
     CART_HITCH_DISTANCE,
-    cartBounds,
     type CharacterFacing,
     type Vector2,
-    type WorldObjectBounds,
 } from '@my-game-ratata/contracts'
 
+import { cartFits, cartTranslationFits } from './cartCollision'
+import { cartStepSize, type CartTrail, nextTowStep } from './cartTrail'
 import type { GameCharacter } from './character'
-import { clamp, distance, moveToward, resolveFacing } from './math'
+import { distance, moveToward, resolveFacing } from './math'
 import {
     isRoad,
     type NavigationService,
@@ -16,17 +16,11 @@ import {
 import { distanceToTravelZone, travelZoneEntryFraction } from './travelZone'
 import type { WorldCart } from './worldCart'
 
+export { cartFits } from './cartCollision'
+
 const rollingEnergyPerSecond = 6
 const resumeEnergy = 6
 const epsilon = 1e-7
-
-interface CartTrail {
-    cart: WorldCart
-    attachmentRevision: number
-    points: Vector2[]
-    length: number
-    exhausted: boolean
-}
 
 const trails = new WeakMap<GameCharacter, CartTrail>()
 
@@ -42,21 +36,14 @@ export function cartSpeedMultiplier(
           : 0.5
 }
 
-export function cartFits(
-    navigation: NavigationService,
-    position: Vector2,
-    facing: CharacterFacing
-): boolean {
-    return clearCartBounds(navigation, cartBounds(position, facing))
-}
-
 /** The cart rolls through the carrier's resolved trail, including turns. */
 export function towCart(
     actor: GameCharacter,
     cart: WorldCart,
     navigation: NavigationService,
     destination: Vector2,
-    speed: number
+    speed: number,
+    permitsStep?: (from: Vector2, to: Vector2) => boolean
 ): Vector2 {
     const trail = cartTrail(actor, cart)
     if (trail.exhausted && actor.energy < resumeEnergy) {
@@ -72,48 +59,35 @@ export function towCart(
         destination,
         actor.energy / energyPerPixel
     )
-    const steps = Math.ceil(
-        distance(actor.position, target) / cartStepSize(navigation)
+    const steps = Math.max(
+        1,
+        Math.ceil(distance(actor.position, target) / cartStepSize(navigation))
     )
-    const start = actor.position
-    let carrier = start
-    for (let index = 1; index <= steps; index++) {
-        const next = navigation.moveWithCollision(carrier, {
-            x: start.x + ((target.x - start.x) * index) / steps - carrier.x,
-            y: start.y + ((target.y - start.y) * index) / steps - carrier.y,
+    const delta = {
+        x: (target.x - actor.position.x) / steps,
+        y: (target.y - actor.position.y) / steps,
+    }
+    let carrier = actor.position
+    for (let index = 0; index < steps; index++) {
+        const step = nextTowStep(navigation, trail, carrier, delta, (next) => {
+            const traveled = distance(carrier, next)
+            return (
+                traveled > epsilon &&
+                traveled * energyPerPixel <= actor.energy + epsilon &&
+                !entersDungeon(navigation, carrier, next) &&
+                permitsStep?.(carrier, next) !== false
+            )
         })
-        const traveled = distance(carrier, next)
-        const cost = traveled * energyPerPixel
-        if (
-            traveled <= epsilon ||
-            cost > actor.energy + epsilon ||
-            entersDungeon(navigation, carrier, next)
-        ) {
+        if (step === undefined) {
             break
         }
-        // An actor can hitch from several distances. Settle the gap through
-        // the same collision-checked trail as ordinary towing.
-        const hitchCorrection = clamp(
-            trail.length - CART_HITCH_DISTANCE,
-            -traveled,
-            traveled
-        )
-        const pose = rollAlongTrail(
-            trail.points,
-            traveled + hitchCorrection,
-            next,
-            navigation,
-            cart.facing
-        )
-        if (pose === undefined) {
-            break
-        }
-        trail.points = pose.points
-        trail.length -= hitchCorrection
-        cart.position = pose.position
-        cart.facing = pose.facing
-        carrier = next
-        actor.drainEnergy(cost)
+        actor.drainEnergy(distance(carrier, step.carrier) * energyPerPixel)
+        trail.points = step.points
+        trail.length = step.length
+        trail.recovery = step.recovery
+        cart.position = step.position
+        cart.facing = step.facing
+        carrier = step.carrier
     }
     trail.exhausted = actor.energy <= epsilon
     return carrier
@@ -135,6 +109,7 @@ function cartTrail(actor: GameCharacter, cart: WorldCart): CartTrail {
         points: [cart.position, actor.position],
         length: distance(cart.position, actor.position),
         exhausted: actor.energy <= epsilon,
+        recovery: undefined,
     }
     trails.set(actor, trail)
     return trail
@@ -175,7 +150,7 @@ export function cartRoadArrival(
         [entrance, middle, carrier, position].every((point) =>
             isRoad(navigation, point)
         ) &&
-        cartSweepFits(navigation, entrance, position, facing, facing) &&
+        cartTranslationFits(navigation, entrance, position, facing) &&
         distance(
             navigation.moveWithCollision(entrance, {
                 x: carrier.x - entrance.x,
@@ -187,80 +162,6 @@ export function cartRoadArrival(
         return { position, facing }
     }
     return undefined
-}
-
-function rollAlongTrail(
-    previous: readonly Vector2[],
-    amount: number,
-    next: Vector2,
-    navigation: NavigationService,
-    facing: CharacterFacing
-) {
-    const points = [...previous, next]
-    let position = points.shift()
-    if (position === undefined) {
-        return undefined
-    }
-    while (amount > epsilon) {
-        const target = points[0]
-        if (target === undefined) {
-            return undefined
-        }
-        const length = distance(position, target)
-        const direction = { x: target.x - position.x, y: target.y - position.y }
-        const heading = resolveFacing(direction, facing)
-        const moved = moveToward(position, target, amount)
-        if (!cartSweepFits(navigation, position, moved, facing, heading)) {
-            return undefined
-        }
-        amount -= length
-        position = moved
-        facing = heading
-        if (amount >= 0) {
-            points.shift()
-        }
-    }
-    return { position, facing, points: [position, ...points] }
-}
-
-function cartStepSize(navigation: NavigationService): number {
-    return Math.min(navigation.grid.tileWidth, navigation.grid.tileHeight) / 4
-}
-
-function cartSweepFits(
-    navigation: NavigationService,
-    from: Vector2,
-    to: Vector2,
-    facing: CharacterFacing,
-    heading: CharacterFacing
-): boolean {
-    const a = cartBounds(from, facing)
-    const b = cartBounds(to, heading)
-    const x = Math.min(a.x, b.x)
-    const y = Math.min(a.y, b.y)
-    const width = Math.max(a.x + a.width, b.x + b.width) - x
-    const height = Math.max(a.y + a.height, b.y + b.height) - y
-    return clearCartBounds(navigation, { x, y, width, height })
-}
-
-function clearCartBounds(
-    navigation: NavigationService,
-    bounds: WorldObjectBounds
-): boolean {
-    const { worldWidth, worldHeight, width } = navigation.summary
-    return (
-        bounds.x >= 0 &&
-        bounds.y >= 0 &&
-        bounds.x + bounds.width <= worldWidth &&
-        bounds.y + bounds.height <= worldHeight &&
-        navigation.cellsInBounds(bounds).every(
-            (cell) =>
-                !navigation.isSolidTile({
-                    x: cell % width,
-                    y: Math.floor(cell / width),
-                })
-        )
-    )
 }
 
 function entersDungeon(

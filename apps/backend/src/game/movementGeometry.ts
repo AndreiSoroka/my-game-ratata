@@ -11,7 +11,7 @@ import {
 import { movementSpeed, nextPosition } from './movementNavigation'
 import { prayerAuraEffects } from './prayerAuras'
 import { resolvePrayerMovement } from './prayerFearMovement'
-import { boundedPursuitStep } from './pursuitMovement'
+import { boundedPursuitStep, pursuitAllowsStep } from './pursuitMovement'
 import { slimeMovementMultiplier } from './slimeCombat'
 import {
     hasMovementAxis,
@@ -223,7 +223,19 @@ function resolveLeg(
     const position =
         character.cart === undefined
             ? actual
-            : towCart(character, character.cart, navigation, actual, speed)
+            : towCart(
+                  character,
+                  character.cart,
+                  navigation,
+                  actual,
+                  speed,
+                  (from, to) =>
+                      pursuitAllowsStep(character, to, now) &&
+                      distance(
+                          limitMovementByChains(character, to, now, from),
+                          to
+                      ) <= 1e-8
+              )
     character.position = position
     const traveled = distance(before, position)
     result.traveled += traveled

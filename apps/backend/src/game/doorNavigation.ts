@@ -1,6 +1,6 @@
 import type { Vector2 } from '@my-game-ratata/contracts'
 
-import { canTowThroughTile } from './cartMovement'
+import { canTowThroughTile, cartFits } from './cartMovement'
 import type { GameCharacter } from './character'
 import type { NavigationService, TileCoordinate } from './navigation'
 
@@ -38,20 +38,35 @@ export function findActorPath(
     canVisit?: (tile: TileCoordinate) => boolean
 ): Vector2[] {
     if (actor.cart !== undefined) {
-        return navigation.findPathWorld(
-            from,
-            target,
-            false,
-            (tile) =>
-                canTowThroughTile(navigation, tile) &&
-                canVisit?.(tile) !== false
-        )
+        return findTowPath(navigation, from, target, canVisit)
     }
     return navigation.findPathWorld(
         from,
         target,
         scriptedDoorControl(actor),
         canVisit
+    )
+}
+
+export function findTowPath(
+    navigation: NavigationService,
+    from: Vector2,
+    target: Vector2,
+    canVisit?: (tile: TileCoordinate) => boolean
+): Vector2[] {
+    const destination = navigation.clampWorld(target)
+    if (
+        !cartFits(navigation, destination, 'right') &&
+        !cartFits(navigation, destination, 'down')
+    ) {
+        return []
+    }
+    return navigation.findPathWorld(
+        from,
+        destination,
+        false,
+        (tile) =>
+            canTowThroughTile(navigation, tile) && canVisit?.(tile) !== false
     )
 }
 

@@ -1,3 +1,4 @@
+import { CART_HITCH_DISTANCE, PURSUIT_RULES } from '@my-game-ratata/contracts'
 import { describe, expect, it } from 'vitest'
 
 import { handleAbilityCommand } from '../src/game/abilityCommands'
@@ -104,6 +105,41 @@ describe('receipt history cannot bypass authoritative movement gates', () => {
 })
 
 describe('constraints remain authoritative between historical legs', () => {
+    it('rejects a cart wall slide that would cross the guardian boundary', () => {
+        const f = timedMovementFixture()
+        const { navigation } = f.context
+        const start = { x: 136, y: 102 }
+        f.actor.position = start
+        for (let x = 6; x <= 12; x++) {
+            navigation.grid.solid[5 * navigation.grid.width + x] = true
+        }
+        f.actor.cart = {
+            id: 'cart',
+            kind: 'cart',
+            position: { x: start.x - CART_HITCH_DISTANCE, y: start.y },
+            facing: 'right',
+            locationId: f.actor.locationId,
+            carrierId: f.actor.id,
+            attachmentRevision: 1,
+            opened: false,
+            contents: [],
+        }
+        const offset = PURSUIT_RULES.guardianPatrolRadius / Math.SQRT2 - 0.1
+        territories.set(f.actor, {
+            sourceId: 'test-territory',
+            locationId: f.actor.locationId,
+            position: { x: start.x - offset, y: start.y - offset },
+        })
+        f.actor.setMoveInput({ x: 1, y: -1 })
+        f.step()
+        expect(f.actor.position).toEqual(start)
+
+        territories.delete(f.actor)
+        f.step(1100)
+        expect(f.actor.position.x).toBeGreaterThan(start.x)
+        expect(f.actor.position.y).toBe(start.y)
+    })
+
     it('stops later legs when a guardian boundary changes pursuit ownership', () => {
         const f = timedMovementFixture()
         territories.set(f.actor, {

@@ -1,3 +1,4 @@
+import { MARKET_CART_ANCHOR } from '../contracts/src/carts.ts'
 import { worldLocationNeighbor } from '../contracts/src/world.ts'
 import { addInteriorBuilding, doorInteraction } from './generate-interiors.mjs'
 import { addTrainingGround } from './generate-training.mjs'
@@ -253,16 +254,18 @@ export function addNovogorod(ctx, location) {
         if (portalTiles.length === 4) break
     }
     const reservedBerths = [...resourceTiles, ...portalTiles]
+    const cartBerthOffsets = [-1, 0, 1]
     const cartTile = rectangleCells(plan.plaza)
         .filter(
             ([x, y]) =>
                 standingPoint(x, y) &&
-                [-1, 0, 1].every((dx) => {
+                cartBerthOffsets.every((dx) => {
                     const index = at(x + dx, y)
                     return (
                         roads[index] &&
                         !solid[index] &&
                         !objects[index] &&
+                        !structures[index] &&
                         !reservedBerths.some(
                             ([px, py]) => px === x + dx && py === y
                         )
@@ -275,7 +278,7 @@ export function addNovogorod(ctx, location) {
                 Math.hypot(bx - plan.plaza.x - 3, by - plan.plaza.y - 3)
         )[0]
     if (cartTile === undefined) throw new Error('No road berth for market cart')
-    anchors.push(cityAnchor(nextId(), 'cart.market', ...cartTile))
+    anchors.push(cityAnchor(nextId(), MARKET_CART_ANCHOR, ...cartTile))
     anchors.push({
         id: nextId(),
         name: 'Площадь Новогорода',
@@ -358,6 +361,8 @@ export function addNovogorod(ctx, location) {
                 signExclusion[at(x, y)] = true
     }
     for (const [x, y] of resourceTiles) signExclusion[at(x, y)] = true
+    for (const dx of cartBerthOffsets)
+        signExclusion[at(cartTile[0] + dx, cartTile[1])] = true
     ctx.signExclusion = signExclusion
     ctx.signSearchRadius = 24
     ctx.cityPlan = plan

@@ -2,6 +2,12 @@ import type { Vector2, WorldObjectBounds } from '@my-game-ratata/contracts'
 
 import type { NavigationService, TileCoordinate } from './navigation'
 
+export interface CityMapMetadata {
+    cityAnchors?: Readonly<Record<string, Vector2>>
+    cityAreas?: Readonly<Record<string, WorldObjectBounds>>
+    cartPlacementObstacles?: readonly WorldObjectBounds[]
+}
+
 interface CityMapObject {
     type?: string
     x: number

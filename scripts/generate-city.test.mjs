@@ -4,6 +4,11 @@ import fs from 'node:fs'
 import test from 'node:test'
 
 import {
+    cartApproachPoint,
+    cartBounds,
+    MARKET_CART_ANCHOR,
+} from '../contracts/src/carts.ts'
+import {
     CENTER_LOCATION_ID,
     QUEST_BOARD_OBJECT_ID,
     WORLD_LOCATION_DEFINITIONS,
@@ -307,6 +312,32 @@ function verify(map, style, label) {
                 )
             }
     const anchors = layer(map, 'City anchors').objects
+    const cart = anchors.find(
+        (entry) => value(entry, 'anchorId') === MARKET_CART_ANCHOR
+    )
+    assert.ok(cart, `${label}: market cart anchor`)
+    const cartObstacles = [
+        ...layer(map, 'World interactions').objects,
+        ...layer(map, 'Depth props').objects,
+    ].map(tileRect)
+    for (const point of [
+        cart,
+        cartApproachPoint(cart, 'right', 'front'),
+        cartApproachPoint(cart, 'right', 'rear'),
+    ]) {
+        const index = Math.floor(point.y / 16) * 96 + Math.floor(point.x / 16)
+        const footprint = tileRect(cartBounds(point, 'right'))
+        assert.equal(solid[index], 0, `${label}: clear cart berth and approach`)
+        assert.equal(
+            layer(map, 'Paths and ponds').data[index],
+            pavingGid,
+            label
+        )
+        assert.ok(
+            !cartObstacles.some((obstacle) => intersect(footprint, obstacle)),
+            `${label}: no props in the cart berth or approaches`
+        )
+    }
     const graves = anchors.filter((entry) =>
         value(entry, 'anchorId')?.startsWith('spawn.grave-')
     )

@@ -4,6 +4,7 @@ import {
     MARKET_CART_ANCHOR,
     MARKET_CART_ID,
     type Vector2,
+    type WorldObjectBounds,
 } from '@my-game-ratata/contracts'
 import { expect, type Page, test } from '@playwright/test'
 
@@ -21,7 +22,7 @@ test('opens the cart actions, tows close to the player between snapshots, and pa
     })
     const playerId = await joinSocial(page, 'cart-driver')
     const city = (await (await map).json()) as {
-        layers: Array<{ name: string; objects?: Array<Vector2 & { name: string }> }>
+        layers: Array<{ name: string; objects?: Array<WorldObjectBounds & { name: string }> }>
     }
     const berth = city.layers
         .find((layer) => layer.name === 'City anchors')
@@ -30,6 +31,12 @@ test('opens the cart actions, tows close to the player between snapshots, and pa
     await walk(page, cartApproachPoint(berth!, 'right', 'rear'))
     await expect.poll(() => cartState(page)).toMatchObject({ facing: 'right' })
     const cart = (await cartState(page))!
+    expect(cart.position).toEqual({ x: berth!.x, y: berth!.y })
+    expect(cart.bounds).toBeDefined()
+    const occupied = city.layers
+        .filter((layer) => ['World interactions', 'Depth props'].includes(layer.name))
+        .flatMap((layer) => layer.objects ?? [])
+    expect(occupied.filter((object) => overlaps(cart.bounds!, object))).toEqual([])
     const facing = cart.facing!
     await selectCart(page)
     await page.keyboard.press('KeyF')
@@ -83,6 +90,12 @@ test('opens the cart actions, tows close to the player between snapshots, and pa
     )
     expect((await cartState(page))?.position).toEqual(beforeDash?.position)
 })
+
+function overlaps(a: WorldObjectBounds, b: WorldObjectBounds): boolean {
+    return (
+        a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y
+    )
+}
 
 function captureTow(page: Page, playerId: string) {
     return page.evaluate(

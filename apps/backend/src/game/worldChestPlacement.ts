@@ -21,16 +21,20 @@ export function createWorldChests(
     random: () => number = Math.random,
     dungeon = false
 ): Map<string, WorldChest> {
-    const { chests, cartAreas } = initialCartStorage(navigation, locationId)
     const authoredContainers = navigation.grid.containers ?? []
     const farmChests = FARM_SUPPLY_CHESTS.filter(
         (chest) => chest.locationId === locationId
     )
     const occupied = [
-        ...cartAreas,
         ...authoredContainers.map((container) => container.bounds),
         ...farmChests.map((chest) => containerBounds(chest.position)),
     ]
+    const { chests, cartAreas } = initialCartStorage(
+        navigation,
+        locationId,
+        occupied
+    )
+    occupied.push(...cartAreas)
     const passageClearance = chestPassageClearanceCells(navigation)
     const isCellClear = (cell: number) =>
         navigation.grid.solid[cell] !== true && !passageClearance.has(cell)

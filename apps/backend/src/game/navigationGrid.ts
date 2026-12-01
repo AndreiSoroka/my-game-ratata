@@ -1,17 +1,26 @@
 import {
     CENTER_LOCATION_ID,
+    MARKET_CART_ANCHOR,
     readTrainingMapData,
 } from '@my-game-ratata/contracts'
 
 import { readDungeonMapData } from './dungeonMapData'
 import { type EncounterMapObject, readEncounterData } from './encounterData'
 import { readMapBuildings } from './mapBuildings'
-import { readCityAnchors, readCityAreas } from './mapCityAnchors'
+import {
+    type CityMapMetadata,
+    readCityAnchors,
+    readCityAreas,
+} from './mapCityAnchors'
 import { readMapLandmarks } from './mapLandmarks'
 import type { MapGrid } from './navigation'
 import { readRoadCells } from './navigationRoads'
 import { readNavigationSurfaces } from './navigationSurfaces'
-import { readWorldContainers, readWorldDoors } from './worldObjectData'
+import {
+    readWorldContainers,
+    readWorldDoors,
+    readWorldObjects,
+} from './worldObjectData'
 
 interface TiledProperty {
     name: string
@@ -88,7 +97,7 @@ export function buildGrid(mapId: string, map: TiledMap): MapGrid {
     )?.data
     const encounters = readEncounterData(map, mapId)
     return {
-        ...cityMetadata(map),
+        ...cityMetadata(map, mapId),
         ...readDungeonMapData(map, mapId),
         buildings: readMapBuildings(map),
         landmarks: readMapLandmarks(
@@ -120,6 +129,22 @@ export function buildGrid(mapId: string, map: TiledMap): MapGrid {
         tileWidth: map.tilewidth,
         width: map.width,
     }
+}
+
+function readCartPlacementObstacles(map: TiledMap, mapId: string) {
+    // Ponds provide exact wet cells so the cart may still park on dry ground.
+    const interactions = readWorldObjects(map, mapId).flatMap(
+        ({ bounds, interactionAreas }) => interactionAreas ?? [bounds]
+    )
+    const props = map.layers.find(
+        ({ name, type }) => name === 'Depth props' && type === 'objectgroup'
+    )?.objects
+    return [
+        ...interactions,
+        ...(props ?? [])
+            .filter(({ type }) => type === 'depth_prop')
+            .map(({ x, y, width, height }) => ({ x, y, width, height })),
+    ]
 }
 
 function authoredRoads(map: TiledMap): ReadonlySet<number> {
@@ -188,14 +213,20 @@ function speechFootprint(prop: EncounterMapObject, map: TiledMap) {
     return { left, top, right, bottom }
 }
 
-function cityMetadata(
-    map: TiledMap
-): Pick<MapGrid, 'cityAnchors' | 'cityAreas'> {
+function cityMetadata(map: TiledMap, mapId: string): CityMapMetadata {
     const cityAnchors = readCityAnchors(map)
     const cityAreas = readCityAreas(map)
     return {
         ...(cityAnchors === undefined ? {} : { cityAnchors }),
         ...(cityAreas === undefined ? {} : { cityAreas }),
+        ...(cityAnchors?.[MARKET_CART_ANCHOR] === undefined
+            ? {}
+            : {
+                  cartPlacementObstacles: readCartPlacementObstacles(
+                      map,
+                      mapId
+                  ),
+              }),
     }
 }
 
