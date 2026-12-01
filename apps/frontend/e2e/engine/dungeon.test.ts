@@ -38,6 +38,24 @@ test('shades the surface exit like the surrounding masonry', async ({ page }, in
     expect(Math.min(lit.arch, lit.tread, lit.wall)).toBeGreaterThan(75)
 })
 
+test('joins the masonry to both side walls at the wide descent', async ({ page }, info) => {
+    const [floor] = generateDungeonFloors(debugDungeonDefinitions(CENTER_LOCATION_ID)[1]!)
+    const map = generateDebugDungeonMap(floor!, 'ratata-debug', REGION_NAME)
+    await page.route('**/game/map/debug-stair-masonry.json', (route) =>
+        route.fulfill({ json: map })
+    )
+    const result = await page.evaluate(() => window.engineHarness.dungeonStairMasonry())
+    const frame = info.outputPath('wide-descent-masonry.png')
+    await writeFile(frame, Buffer.from(result.imageUrl.split(',')[1]!, 'base64'))
+    await info.attach('wide descent masonry', { path: frame, contentType: 'image/png' })
+    expect(result).toMatchObject(webgl2)
+    expect(Math.min(...result.leftJoin)).toBeGreaterThan(70)
+    expect(Math.min(...result.rightJoin)).toBeGreaterThan(70)
+    expect(Math.min(...result.brickwork)).toBeGreaterThan(45)
+    expect(Math.min(...result.rails)).toBeGreaterThan(70)
+    expect(Math.max(...result.voidBesideRails)).toBeLessThan(15)
+})
+
 test('lights a revealed secret corridor from the correct sides of the walls', async ({
     page,
 }, info) => {

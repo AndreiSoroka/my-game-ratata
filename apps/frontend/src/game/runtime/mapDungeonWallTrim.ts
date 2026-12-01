@@ -65,6 +65,14 @@ export function readDungeonWallFaces(tilesets: readonly TiledTilesetRef[]) {
             west: westRail,
             north: { ...northFace, x: 5, width: 11 },
         })
+        faces.set(corners.firstgid + 10, {
+            east: eastRail,
+            north: { ...wallFace, width: 11 },
+        })
+        faces.set(corners.firstgid + 11, {
+            west: westRail,
+            north: { ...wallFace, x: 5, width: 11 },
+        })
     }
     return faces
 }

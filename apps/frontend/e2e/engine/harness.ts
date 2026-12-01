@@ -5,7 +5,11 @@ import { verifyAudio } from './audioProbe'
 import { verifyBattleMusic } from './battleMusicProbe'
 import { verifyCastAndWaterAudio } from './castAndWaterProbe'
 import { verifyDungeonExit, verifyDungeonFixtures } from './dungeonFixturesProbe'
-import { verifyDungeonLanding, verifySecretMouth } from './dungeonLandingProbe'
+import {
+    verifyDungeonLanding,
+    verifyDungeonStairMasonry,
+    verifySecretMouth,
+} from './dungeonLandingProbe'
 import { verifyDungeonLighting } from './dungeonLightingProbe'
 import { verifyCancellation, verifyReentry, verifyStartupFailures } from './lifecycleProbe'
 import {
@@ -25,6 +29,7 @@ interface EngineHarness {
     holyImpact: () => ReturnType<typeof verifyHolyImpactRendering>
     dungeon: () => ReturnType<typeof verifyDungeonLighting>
     dungeonLanding: () => ReturnType<typeof verifyDungeonLanding>
+    dungeonStairMasonry: typeof verifyDungeonStairMasonry
     dungeonExit: typeof verifyDungeonExit
     secretMouth: typeof verifySecretMouth
     dungeonFixtures: typeof verifyDungeonFixtures
@@ -74,6 +79,7 @@ window.engineHarness = {
     holyImpact: () => audioReady.promise.then(verifyHolyImpactRendering),
     dungeon: () => audioReady.promise.then(verifyDungeonLighting),
     dungeonLanding: () => audioReady.promise.then(verifyDungeonLanding),
+    dungeonStairMasonry: () => audioReady.promise.then(verifyDungeonStairMasonry),
     dungeonExit: () => audioReady.promise.then(verifyDungeonExit),
     secretMouth: (reveals) => audioReady.promise.then(() => verifySecretMouth(reveals)),
     dungeonFixtures: (spikes) => audioReady.promise.then(() => verifyDungeonFixtures(spikes)),

@@ -604,6 +604,15 @@ function checkWideStair(map, passage, reachable, side) {
         assert.equal(collision[index], 1)
         assert.ok(walls[index])
     }
+    if (side === 'north') {
+        for (const [flank, outside, corner] of [
+            [-1, -2, 3171],
+            [2, 3, 3172],
+        ]) {
+            if (floor[cell(flank, -1)] && walls[cell(outside, 0)] === 3142)
+                assert.equal(walls[cell(flank, 0)], corner)
+        }
+    }
     for (const secret of layer(map, 'Dungeon secrets')?.objects ?? [])
         assert.ok(
             JSON.parse(property(secret, 'tiles')).every(
@@ -664,6 +673,14 @@ test('the fixed wide descent has masonry on both sides and behind both steps', (
         (passage) => property(passage, 'direction') === 'down'
     )
     assert.equal(property(downstairs, 'entrySide'), 'north')
+    const walls = layer(map, 'Dungeon walls').data
+    const leftStep = cellAt(map, downstairs.x - 8, downstairs.y)
+    assert.deepEqual(
+        walls.slice(leftStep - 2, leftStep + 4),
+        [3142, 3171, 0, 0, 3172, 3142]
+    )
+    const nextRow = leftStep + map.width
+    assert.deepEqual(walls.slice(nextRow - 1, nextRow + 3), [2371, 0, 0, 2370])
     checkWideStair(
         map,
         downstairs,

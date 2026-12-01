@@ -772,16 +772,20 @@ function stairWalls(walls, entrances) {
             : [westRail, eastRail]
         for (const [index, side] of flanks.entries()) {
             for (const cell of side) {
-                if (
-                    walls[cell] === wallCornerGid + 6 ||
-                    walls[cell] === wallCornerGid + 7
-                )
+                const gid = walls[cell]
+                if (gid === wallCornerGid + 6 || gid === wallCornerGid + 7)
                     continue
-                if (
-                    cell === side[0] &&
-                    (isSouthWallFace(walls[cell]) || walls[cell] === northFace)
-                )
-                    continue
+                if (cell === side[0]) {
+                    if (
+                        entrySide === 'north' &&
+                        (gid === wallCornerGid + 8 || gid === wallCornerGid + 9)
+                    ) {
+                        // The room wall joins a north-facing stair rail at full height.
+                        walls[cell] = gid + 2
+                        continue
+                    }
+                    if (isSouthWallFace(gid) || gid === northFace) continue
+                }
                 walls[cell] = flankTiles[index]
             }
         }

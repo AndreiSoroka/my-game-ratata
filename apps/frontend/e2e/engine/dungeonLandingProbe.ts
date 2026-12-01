@@ -29,6 +29,36 @@ export async function verifyDungeonLanding() {
     }
 }
 
+export async function verifyDungeonStairMasonry() {
+    const run = mountEngine()
+    const position = { x: 192, y: 324 }
+    const scene = new SceneMapView(run.engine, () => position)
+    run.owner.addCleanup(() => scene.dispose())
+    try {
+        const map = await loadRenderedTiledMap('/game/map', 'debug-stair-masonry.json')
+        await startEngine(run)
+        scene.setMap(map)
+        run.engine.currentScene.camera.pos = vec(192, 336)
+        const observer = characterFixture('dungeon-stair-observer', {
+            facing: 'down',
+            lightSource: 'lantern',
+        })
+        scene.updateLighting([observer], observer.id)
+        const { imageUrl, colorAt } = await dungeonFrame(run)
+        return {
+            ...run.contextStatus(),
+            imageUrl,
+            leftJoin: [158, 162, 168, 173].map((x) => colorAt(x, 338)[0]!),
+            rightJoin: [210, 215, 221, 225].map((x) => colorAt(x, 338)[0]!),
+            brickwork: [162, 167, 214, 221].map((x) => colorAt(x, 349)[0]!),
+            rails: [colorAt(173, 356)[0]!, colorAt(210, 356)[0]!],
+            voidBesideRails: [colorAt(167, 356)[0]!, colorAt(214, 356)[0]!],
+        }
+    } finally {
+        await run.owner.cancel()
+    }
+}
+
 async function captureLanding(run: TestEngine) {
     const { imageUrl, colorAt } = await dungeonFrame(run)
     return {
