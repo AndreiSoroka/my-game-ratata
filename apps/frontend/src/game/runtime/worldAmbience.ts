@@ -1,4 +1,4 @@
-import type { Vector2, WorldSnapshot } from '@my-game-ratata/contracts'
+import type { CharacterSnapshot, Vector2, WorldSnapshot } from '@my-game-ratata/contracts'
 import { AudioContextFactory, type Engine, type SoundTrack } from 'excalibur'
 
 import { isAudioMuted } from './audioPreference'
@@ -66,6 +66,7 @@ export class WorldAmbience {
     private readonly ownsSounds: boolean
     private readonly terrain: TerrainAmbience
     private readonly dungeonDraft: DungeonDraftAmbience
+    private readonly dungeonRubble: DungeonDraftAmbience
     private readonly now: () => number
     private readonly audioContext: NonNullable<WorldAmbienceOptions['audioContext']>
     private active = false
@@ -84,6 +85,7 @@ export class WorldAmbience {
         this.ownsSounds = options.sounds === undefined
         this.terrain = new TerrainAmbience(this.sounds, options.random ?? Math.random)
         this.dungeonDraft = new DungeonDraftAmbience(this.sounds)
+        this.dungeonRubble = new DungeonDraftAmbience(this.sounds)
         this.now = options.now ?? (() => performance.now())
         this.audioContext = options.audioContext ?? (() => AudioContextFactory.create())
     }
@@ -135,10 +137,7 @@ export class WorldAmbience {
             return [{ id: portal.id, expiresAt: portal.expiresAt, distance }]
         })
         this.terrain.observe(snapshot, listener.position, map, now)
-        this.observeCaveWind(map, listener.position, snapshot.dungeonDraft === true, now, {
-            nearby: snapshot.dungeonRubble === true,
-            moving: Math.hypot(listener.velocity.x, listener.velocity.y) > 0.01,
-        })
+        this.observeCaveAmbience(map, listener, snapshot, now)
     }
 
     /** Invalidate observations and voices while keeping the applied map available for resume. */
@@ -148,6 +147,7 @@ export class WorldAmbience {
         this.failedPortalStart = undefined
         this.terrain.clear()
         this.dungeonDraft.clear()
+        this.dungeonRubble.clear()
     }
 
     public dispose(): void {
@@ -175,6 +175,7 @@ export class WorldAmbience {
         if (
             !this.terrain.hasWork &&
             !this.dungeonDraft.hasWork &&
+            !this.dungeonRubble.hasWork &&
             this.portals.length === 0 &&
             !this.portalVoice
         )
@@ -187,31 +188,29 @@ export class WorldAmbience {
         this.updatePortal(now)
         this.terrain.update(now)
         this.dungeonDraft.update(now)
+        this.dungeonRubble.update(now)
     }
 
-    private observeCaveWind(
+    private observeCaveAmbience(
         map: AmbienceMap,
-        listener: Vector2,
-        draft: boolean,
-        now: number,
-        rubble: { nearby: boolean; moving: boolean }
+        { position, velocity }: CharacterSnapshot,
+        { dungeonDraft, dungeonDraftLevel, dungeonRubble }: WorldSnapshot,
+        now: number
     ): void {
+        if (map.underground) {
+            const draftLevel = dungeonDraft === true ? (dungeonDraftLevel ?? 1) : 0
+            const moving = Math.hypot(velocity.x, velocity.y) > 0.01
+            const rubbleGain = moving ? movingRubbleGain : stillRubbleGain
+            this.dungeonDraft.observe(caveWindGain * draftLevel, now, 'caveWind')
+            this.dungeonRubble.observe(dungeonRubble === true ? rubbleGain : 0, now, 'rubble')
+            // Cache the clip before a short pass, once audio can play in this location.
+            if (this.audioContext().state === 'running') this.sounds.request('caveWind')
+            return
+        }
         const entrances = map.ambientTerrain?.caveEntrances ?? []
-        if (!map.underground && entrances.length === 0) return
-        const sound = map.underground ? (rubble.nearby ? 'rubble' : 'caveWind') : 'wind'
-        const gain =
-            sound === 'rubble'
-                ? rubble.moving
-                    ? movingRubbleGain
-                    : stillRubbleGain
-                : sound === 'caveWind'
-                  ? draft
-                      ? caveWindGain
-                      : 0
-                  : entranceGain(entrances, listener, map)
-        this.dungeonDraft.observe(gain, now, sound)
-        // Cache the clip before a short pass, once audio can play in this location.
-        if (this.audioContext().state === 'running') this.sounds.request(sound)
+        if (entrances.length === 0) return
+        this.dungeonDraft.observe(entranceGain(entrances, position, map), now, 'wind')
+        if (this.audioContext().state === 'running') this.sounds.request('wind')
     }
 
     private updatePortal(now: number): void {
@@ -267,6 +266,7 @@ export class WorldAmbience {
         this.failedPortalStart = undefined
         this.terrain.stopPlayback()
         this.dungeonDraft.stopPlayback()
+        this.dungeonRubble.stopPlayback()
     }
 
     private stopPortal(): void {

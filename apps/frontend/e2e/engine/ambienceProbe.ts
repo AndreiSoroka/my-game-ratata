@@ -234,6 +234,7 @@ interface SnapshotOptions {
     secondPortal?: boolean
     expiresIn?: number
     dungeonDraft?: boolean
+    dungeonDraftLevel?: number
 }
 
 function snapshot(
@@ -245,6 +246,7 @@ function snapshot(
         secondPortal = false,
         expiresIn = 60_000,
         dungeonDraft = false,
+        dungeonDraftLevel,
     }: SnapshotOptions = {}
 ): WorldSnapshot {
     const definition = getWorldLocationDefinition(locationId)
@@ -286,6 +288,7 @@ function snapshot(
         location,
         adventure,
         dungeonDraft,
+        dungeonDraftLevel,
         portals: portal
             ? (secondPortal ? [32, 160] : [32]).map((portalX) => ({
                   id: `portal-${portalX}`,

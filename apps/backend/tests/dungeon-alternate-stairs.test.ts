@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { CENTER_LOCATION_ID } from '@my-game-ratata/contracts'
 import { expect, it, vi } from 'vitest'
 
+import { dungeonPassageDraftLevel } from '../src/game/dungeonDraft'
 import { validateDungeonLinks } from '../src/game/dungeonLinks'
 import {
     type DungeonPassage,
@@ -74,6 +75,9 @@ it('walks down either staircase to the same lower landing and returns through th
             actor.inventory.push(createItemInstance('food'))
             const { hp, id } = actor
             const inventory = [...actor.inventory]
+            expect(
+                room.snapshot(room.gameplayNow(), upper, id).dungeonDraftLevel
+            ).toBeGreaterThan(0.5)
             walkToStair(room, player, down)
             expect(actor).toMatchObject({
                 id,
@@ -82,6 +86,9 @@ it('walks down either staircase to the same lower landing and returns through th
                 position: up.arrival,
                 inventory,
             })
+            expect(
+                room.snapshot(room.gameplayNow(), lower, id).dungeonDraftLevel
+            ).toBeGreaterThan(0.5)
             walkToStair(room, player, up)
             expect(actor).toMatchObject({
                 id,
@@ -119,6 +126,25 @@ function walkToStair(
         vi.advanceTimersByTime(50)
     }
 }
+
+it('lets the draft spread along an open staircase edge and blocks it from the side corridor', () => {
+    const maps = new WorldMaps({ profile: 'debug', seed: 'ratata-debug' })
+    const open = maps.navigation('dungeon-debug-deep').grid
+    const behindWall = maps.navigation('dungeon-debug-deepest-floor-2').grid
+    const surfaceExit = maps.navigation('dungeon-debug-shallow').grid
+
+    expect(
+        dungeonPassageDraftLevel(open, { x: 148, y: 335.5 })
+    ).toBeGreaterThan(0.3)
+    expect(dungeonPassageDraftLevel(open, { x: 192, y: 328 })).toBeCloseTo(1)
+    expect(
+        dungeonPassageDraftLevel(behindWall, { x: 80, y: 184 })
+    ).toBeGreaterThan(0)
+    expect(dungeonPassageDraftLevel(behindWall, { x: 120, y: 216 })).toBe(0)
+    expect(
+        dungeonPassageDraftLevel(surfaceExit, { x: 148, y: 224.5 })
+    ).toBeGreaterThan(0.3)
+})
 
 it('requires the lower staircase to point back to the exact regular descent', () => {
     const { world, source, destination, alternate, up } = alternateStairs()

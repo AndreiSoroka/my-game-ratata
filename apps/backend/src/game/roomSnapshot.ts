@@ -7,6 +7,7 @@ import type {
 import type { AdventureService } from './adventure'
 import type { GameCharacter } from './character'
 import { observeGraveCombat } from './combatObservation'
+import { dungeonPassageDraftLevel } from './dungeonDraft'
 import { heardFootsteps } from './hearing'
 import { knowsHerbalism } from './herbalism'
 import { observeHerbItem } from './herbObservation'
@@ -173,7 +174,10 @@ function dungeonView(
     location: LocationState,
     observer: GameCharacter | undefined,
     now: number
-): Pick<WorldSnapshot, 'dungeonReveals' | 'dungeonDraft' | 'dungeonRubble'> {
+): Pick<
+    WorldSnapshot,
+    'dungeonReveals' | 'dungeonDraft' | 'dungeonDraftLevel' | 'dungeonRubble'
+> {
     const { secrets, collapse, spikes } = location
     const dungeonReveals = [
         ...(secrets?.snapshot ?? []),
@@ -187,19 +191,26 @@ function dungeonView(
 }
 
 function dungeonSounds(
-    { description, secrets, collapse }: LocationState,
+    { description, navigation, secrets, collapse }: LocationState,
     observer: GameCharacter | undefined,
     now: number
-): Pick<WorldSnapshot, 'dungeonDraft' | 'dungeonRubble'> {
-    if (!isDraftListener(description.id, observer, now)) {
+): Pick<WorldSnapshot, 'dungeonDraft' | 'dungeonDraftLevel' | 'dungeonRubble'> {
+    if (
+        description.biome !== 'dungeon' ||
+        !isDraftListener(description.id, observer, now)
+    ) {
         return {}
     }
-    const hearsDraft =
-        secrets?.draftAt(observer.position) === true ||
-        collapse?.draftAt(observer.position) === true
+    const draftLevel = Math.max(
+        dungeonPassageDraftLevel(navigation.grid, observer.position),
+        secrets?.draftAt(observer.position) ?? 0,
+        collapse?.draftAt(observer.position) ?? 0
+    )
     const hearsRubble = collapse?.rubbleAt(observer.position) === true
     return {
-        ...(hearsDraft ? { dungeonDraft: true } : {}),
+        ...(draftLevel > 0
+            ? { dungeonDraft: true, dungeonDraftLevel: draftLevel }
+            : {}),
         ...(hearsRubble ? { dungeonRubble: true } : {}),
     }
 }

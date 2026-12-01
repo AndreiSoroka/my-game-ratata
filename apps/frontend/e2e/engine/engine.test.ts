@@ -308,7 +308,8 @@ test('plays attenuated portal and dungeon loops and spaces real forest cues with
             beforeWalking: 0,
             started: 1,
             loop: true,
-            pitch: -300,
+            pitch: 0,
+            channels: 2,
             heldDuringFade: true,
             stopped: true,
         },
@@ -334,6 +335,12 @@ test('plays attenuated portal and dungeon loops and spaces real forest cues with
     expect(result.entranceWind.nearGain).toBeGreaterThan(0.075)
     expect(result.entranceWind.nearGain).toBeLessThan(0.085)
     expect(result.draft.attackGain).toBeLessThan(0.28)
+    expect(result.draft.duration).toBeCloseTo(2.35)
+    expect(result.draft.thirdTileGain).toBeGreaterThan(0.0058)
+    expect(result.draft.thirdTileGain).toBeLessThan(0.007)
+    expect(result.draft.thirdTileRms).toBeGreaterThan(0.00055)
+    expect(result.draft.distantGain).toBeGreaterThan(0.023)
+    expect(result.draft.distantGain).toBeLessThan(0.028)
     expect(result.draft.audibleGain).toBeGreaterThan(0.075)
     expect(result.draft.audibleGain).toBeLessThan(0.085)
     expect(result.draft.audibleRms).toBeGreaterThan(0.003)

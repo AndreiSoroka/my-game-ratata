@@ -70,7 +70,10 @@ Moving between inventory cells and selecting an item use `rollover2.ogg`. Succes
 - `forest-bird-1.mp3` uses the first 2.48 seconds of [Turdus_merula_06.wav by tinga](https://freesound.org/people/tinga/sounds/189526/).
 - `forest-bird-2.mp3` uses the first 2.25 seconds of [Turdus_merula_19.wav by tinga](https://freesound.org/people/tinga/sounds/189549/).
 - `forest-wind.mp3` uses the gust from 40.5 to 46.5 seconds with a 0.6-second fade in and a one-second fade out. [Forest, close up of trees rustling in the wind.wav by Anya_Media](https://freesound.org/people/Anya_Media/sounds/523389/)
-- `cave-draft.mp3` uses the same excerpt with 22 dB of added gain. [Forest, close up of trees rustling in the wind.wav by Anya_Media](https://freesound.org/people/Anya_Media/sounds/523389/)
+
+## Cave wind
+
+`cave-draft.mp3` uses 0.80–3.50 seconds of the stereo MP3 preview with 17 dB of added gain and a 0.35-second overlap for looping. [SFX_Ghost_Wind_D-2 by Dawix67.mxf](https://freesound.org/people/Dawix67.mxf/sounds/845144/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
 ## Casting voices and shore ambience
 

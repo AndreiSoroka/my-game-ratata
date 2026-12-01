@@ -6,7 +6,7 @@ const draftFadeMs = 400
 const snapshotGraceMs = 500
 type CaveAmbience = 'wind' | 'caveWind' | 'rubble'
 
-/** One wind loop driven by the listener's most recent cave observation. */
+/** One ambient loop driven by the listener's most recent cave observation. */
 export class DungeonDraftAmbience {
     private audibleUntil: number | undefined
     private gain = 0
@@ -61,11 +61,11 @@ export class DungeonDraftAmbience {
         const sound = this.sound
         this.sounds.request(sound)
         if (this.startFailed || !this.sounds.isReady(sound)) return undefined
-        // Start past the recording’s leading fade and lower its pitch underground.
+        // Start past the leading fade on the outdoor wind recording.
         const track = this.sounds.play(sound, {
             loop: true,
-            position: sound === 'rubble' ? 0 : 650,
-            pitch: sound === 'rubble' ? 0 : -300,
+            position: sound === 'wind' ? 650 : 0,
+            pitch: sound === 'wind' ? -300 : 0,
             volume: 0,
         })
         this.startFailed = track === undefined

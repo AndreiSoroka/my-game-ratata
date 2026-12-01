@@ -124,11 +124,17 @@ export async function checkDungeonDraft(probe: AmbienceProbe) {
     probe.advance(15_000)
     const beforeWalking = probe.gains.size - before
 
-    probe.observe({ ...underground, dungeonDraft: true })
+    probe.observe({ ...underground, dungeonDraft: true, dungeonDraftLevel: 0.082 })
     const track = sound.instances.find(({ isPlaying }) => isPlaying)
     const gain = track && probe.gains.get(track)
     if (!track || !gain) throw new Error('Dungeon draft did not start')
     const attackGain = gain.value
+    await waitForEngine(probe.run, () => gain.value > 0.045)
+    const thirdTileGain = gain.value * sound.volume
+    probe.observe({ ...underground, dungeonDraft: true, dungeonDraftLevel: 0.32 })
+    await waitForEngine(probe.run, () => gain.value > 0.18)
+    const distantGain = gain.value * sound.volume
+    probe.observe({ ...underground, dungeonDraft: true, dungeonDraftLevel: 1 })
     await waitForEngine(probe.run, () => gain.value > 0.58)
     const audibleGain = gain.value * sound.volume
     probe.observe(underground)
@@ -138,14 +144,20 @@ export async function checkDungeonDraft(probe: AmbienceProbe) {
     const heldDuringFade = track.isPlaying
     probe.advance(1)
 
+    const rms = soundRms(sound.data, 0, sound.data.duration)
     return {
         beforeWalking,
         started: probe.gains.size - before,
         loop: track.loop,
         pitch: track.pitch,
+        duration: sound.data.duration,
+        channels: sound.data.numberOfChannels,
         attackGain,
+        thirdTileGain,
+        thirdTileRms: rms * thirdTileGain,
+        distantGain,
         audibleGain,
-        audibleRms: soundRms(sound.data, 1, 5) * audibleGain,
+        audibleRms: rms * audibleGain,
         fadedGain,
         heldDuringFade,
         stopped: track.isStopped,

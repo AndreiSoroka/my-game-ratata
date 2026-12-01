@@ -177,7 +177,7 @@ if (seed === 'dungeon-832')
         const combat = observeCombat(page, () => explorer)
         await page.goto('/?test=1')
         await page.waitForFunction(() => Boolean(window.__ratataTest))
-        await page.evaluate(() => window.__ratataTest!.join('Secret explorer', 'vanguard'))
+        await page.evaluate(() => window.__ratataTest!.join('Secret explorer', 'arcanist'))
         explorer = await page.evaluate(() => window.__ratataTest!.getState().localPlayerId!)
         await crossDungeon(page, await currentPassage(page, first.id))
         await expectViewportFor(page, first.id)
@@ -185,7 +185,7 @@ if (seed === 'dungeon-832')
         expect(publicMap.layers.some(({ name }) => name === 'Dungeon secrets')).toBe(false)
 
         for (const [index, wall] of secrets.entries()) {
-            await approachWall(page, wall, authored.tileheight)
+            const levelAtWall = await approachWall(page, wall, authored.tileheight)
             await expectNoSecretTarget(page, wall)
             expect(await secretState(page, finalId)).toEqual({
                 revealed: secrets.slice(0, index).map(({ id }) => id),
@@ -195,15 +195,34 @@ if (seed === 'dungeon-832')
             await page.waitForFunction(
                 () => window.__ratataTest!.getState().player?.cooldowns.attackMsLeft === 0
             )
-            await page.evaluate(() => window.__ratataTest!.send({ type: 'attack' }))
+            // Spark follows the explorer's facing even with a spring slime nearby.
+            await page.evaluate(() =>
+                window.__ratataTest!.send({ type: 'use_ability', abilityId: 'spark' })
+            )
             await expectReveal(page, finalId, combat, {
                 revealed: secrets.slice(0, index + 1).map(({ id }) => id),
                 chest: index === secrets.length - 1,
                 guards: index === secrets.length - 1 ? 2 : 0,
             })
-            expect(await hearsDraft(page), 'Opening the wall clears the draft').toBe(false)
+            await expect
+                .poll(() => currentDraftLevel(page), {
+                    message: 'Opening the wall removes its nearby draft',
+                })
+                .toBeLessThan(levelAtWall)
         }
 
+        // The small chamber puts both guards in reach of the chest approach.
+        await walkTo(page, { x, y: y + 96 }, 1)
+        await page.evaluate(() =>
+            window.__ratataTest!.send({ type: 'use_ability', abilityId: 'barrier' })
+        )
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    () => window.__ratataTest!.getState().player?.abilities?.barrier?.expiresAt ?? 0
+                )
+            )
+            .toBeGreaterThan(0)
         await walkTo(page, chestApproach, 3)
         const opened = await openDungeonContainer(page, chestId)
         expect(opened.items).toHaveLength(3)
@@ -275,11 +294,8 @@ if (seed === 'dungeon-9')
         await expectZombieShove(page, zombieId, { x, y }, contacts)
     })
 
-function hearsDraft(page: Page) {
-    return page.evaluate(() => {
-        const { snapshot } = window.__ratataTest!.getState()
-        return snapshot && snapshot.dungeonDraft === true
-    })
+function currentDraftLevel(page: Page): Promise<number> {
+    return page.evaluate(() => window.__ratataTest!.getState().snapshot?.dungeonDraftLevel ?? 0)
 }
 
 async function expectLootInBag(page: Page, instanceId: string): Promise<void> {
@@ -365,12 +381,14 @@ async function expectAwayFromThreshold(page: Page, passage: Passage): Promise<vo
     )
 }
 
-async function approachWall(page: Page, wall: Vector2, tileHeight: number): Promise<void> {
-    const outside = { x: wall.x, y: wall.y + 2.5 * tileHeight + 2 }
+async function approachWall(page: Page, wall: Vector2, tileHeight: number): Promise<number> {
+    const distant = { x: wall.x, y: wall.y + 3.5 * tileHeight }
     const nearby = { x: wall.x, y: wall.y + 1.25 * tileHeight }
     const against = { x: wall.x, y: wall.y + tileHeight - 1 }
-    await walkTo(page, outside, 1)
-    expect((await atRest(page, outside)).draft, 'Outside two tiles from the wall face').toBe(false)
+    await walkTo(page, distant, 1)
+    const distantLevel = (await atRest(page, distant)).draftLevel
+    expect(distantLevel, 'A faint draft three tiles from the wall face').toBeGreaterThan(0)
+    expect(distantLevel).toBeLessThan(0.15)
 
     await Promise.all([
         page.waitForFunction(
@@ -389,14 +407,17 @@ async function approachWall(page: Page, wall: Vector2, tileHeight: number): Prom
     ])
     const nearbyRest = await atRest(page, nearby)
     expect((await atRest(page, nearby, nearbyRest.tick + 12)).draft).toBe(true)
+    expect(nearbyRest.draftLevel).toBeGreaterThan(distantLevel)
 
     await walkTo(page, against, 1)
     const stopped = await atRest(page, against)
     expect(stopped).toMatchObject({ draft: true, facing: 'up' })
+    expect(stopped.draftLevel).toBeGreaterThan(nearbyRest.draftLevel)
     const stayed = await atRest(page, against, stopped.tick + 12)
     expect(stayed.draft, 'Stationary against the closed wall after several server updates').toBe(
         true
     )
+    return stayed.draftLevel
 }
 
 async function atRest(page: Page, point: Vector2, earliestTick = 0) {
@@ -416,6 +437,7 @@ async function atRest(page: Page, point: Vector2, earliestTick = 0) {
             return {
                 tick: snapshot.tick,
                 draft: snapshot.dungeonDraft === true,
+                draftLevel: snapshot.dungeonDraftLevel ?? 0,
                 facing: player.facing,
             }
         },
@@ -444,7 +466,9 @@ async function secretState(page: Page, id: string) {
     return page.evaluate((id) => {
         const snapshot = window.__ratataTest!.getState().snapshot!
         return {
-            revealed: (snapshot.dungeonReveals ?? []).map(({ id }) => id),
+            revealed: (snapshot.dungeonReveals ?? [])
+                .map(({ id }) => id)
+                .filter((id) => id.endsWith(':secret') || id.endsWith(':secret-nested')),
             chest: snapshot.chests.some((chest) => chest.id === `${id}:chest`),
             guards: snapshot.characters.filter(({ id: actorId }) =>
                 actorId.startsWith(`mob_skeleton_1_${id}_`)

@@ -283,6 +283,10 @@ it('keeps the warning private and plays the fall for the victim and nearby liste
         expect(collapse.rubbleAt({ x: position.x + 49, y: position.y })).toBe(
             false
         )
+        expect(
+            collapse.draftAt({ x: position.x + 48, y: position.y })
+        ).toBeGreaterThan(0)
+        expect(collapse.draftAt({ x: position.x + 64, y: position.y })).toBe(0)
         expect(room.snapshot(tick, deep).dungeonReveals).toBeUndefined()
         actor.setMoveInput({ x: 0, y: -1 })
         room.start()
@@ -312,6 +316,12 @@ it('keeps the warning private and plays the fall for the victim and nearby liste
         expect(fallSounds(lower.sent)).toEqual([])
         const reveals = room.snapshot(room.gameplayNow(), deep).dungeonReveals
         expect(reveals).toMatchObject([{ id: collapse.definition.id }])
+        expect(
+            room.snapshot(room.gameplayNow(), deep, nearby.actor.id)
+        ).toMatchObject({
+            dungeonDraft: true,
+            dungeonRubble: true,
+        })
         expect(
             room.snapshot(room.gameplayNow(), destinationLocationId, actor.id)
                 .dungeonReveals

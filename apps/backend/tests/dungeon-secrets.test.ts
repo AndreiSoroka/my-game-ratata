@@ -335,27 +335,38 @@ it('позволяет открыть тестовый сундук из кор�
     }
 })
 
-it('слышен только у ближайшей нераскрытой стены через свободный подход', () => {
-    const outer = secretWall('outer', 7)
+it('сквозняк расходится от нижней грани тайника и затихает за стенами', () => {
+    const outer = secretWall('outer', 10)
     const inner = { ...secretWall('inner', 8), reward }
     const { navigation, secrets } = wallFixture('vanguard', [outer, inner])
+    for (const x of [4, 5, 7, 8]) {
+        navigation.grid.solid[10 * 32 + x] = true
+    }
 
-    expect(secrets.draftAt({ x: 104, y: 80 })).toBe(true)
-    expect(secrets.draftAt({ x: 104, y: 79 })).toBe(false)
-    expect(secrets.draftAt({ x: 122, y: 84 })).toBe(true)
-    expect(secrets.draftAt({ x: 132, y: 84 })).toBe(false)
-    expect(secrets.draftAt(outer.position)).toBe(false)
-    expect(secrets.draftAt({ x: 112, y: 120 })).toBe(true)
-    navigation.grid.solid[6 * 32 + 6] = true
-    expect(secrets.draftAt({ x: 104, y: 94 })).toBe(false)
+    expect(secrets.draftAt({ x: 104, y: 184 })).toBe(1)
+    const left = secrets.draftAt({ x: 72, y: 184 })
+    const right = secrets.draftAt({ x: 136, y: 184 })
+    expect(left).toBeCloseTo(right)
+    expect(left).toBeGreaterThan(0.4)
+    expect(left).toBeLessThan(0.6)
+    expect(secrets.draftAt({ x: 104, y: 200 })).toBeGreaterThan(0)
+    expect(secrets.draftAt({ x: 104, y: 216 })).toBeLessThan(left)
+    const thirdTile = secrets.draftAt({ x: 104, y: 224 })
+    expect(thirdTile).toBeGreaterThan(0.05)
+    expect(thirdTile).toBeLessThan(0.1)
+    expect(secrets.draftAt({ x: 104, y: 240 })).toBe(0)
+    expect(secrets.draftAt({ x: 104, y: 156 })).toBe(0)
+    expect(secrets.draftAt(outer.position)).toBe(0)
+    navigation.grid.solid[12 * 32 + 6] = true
+    expect(secrets.draftAt({ x: 104, y: 216 })).toBe(0)
 
     secrets.damage(outer.id, 1)
-    expect(secrets.draftAt({ x: 104, y: 120 })).toBe(true)
+    expect(secrets.draftAt({ x: 104, y: 152 })).toBe(1)
     secrets.damage(inner.id, 1)
-    expect(secrets.draftAt({ x: 104, y: 120 })).toBe(false)
+    expect(secrets.draftAt({ x: 104, y: 152 })).toBe(0)
 })
 
-it('передаёт сквозняк только слушателю в пределах двух клеток от грани', () => {
+it('передаёт каждому слушателю только его громкость сквозняка', () => {
     vi.stubGlobal('Bun', { env: {} })
     const maps = new WorldMaps({ seed: 'dungeon-832' })
     const room = new GameRoom(maps.navigation('map-2-2'), { worldMaps: maps })
@@ -368,15 +379,19 @@ it('передаёт сквозняк только слушателю в пре�
         const { actor } = joinChestRoom(room, 'Draft walker')
         const { actor: other } = joinChestRoom(room, 'Draft observer')
         actor.locationId = floor
-        actor.position = { x: wall.x, y: wall.y + 22 }
+        actor.position = { x: wall.x, y: wall.y + 16 }
         other.locationId = floor
         other.position = { x: wall.x, y: wall.y + 41 }
         const now = room.gameplayNow()
         actor.velocity = { x: 1, y: 0 }
         const snapshot = room.snapshot(now, floor, actor.id)
         expect(snapshot.dungeonDraft).toBe(true)
-        expect(room.snapshot(now, floor, other.id).dungeonDraft).toBeUndefined()
+        const far = room.snapshot(now, floor, other.id)
+        expect(far.dungeonDraft).toBe(true)
+        expect(far.dungeonDraftLevel).toBeGreaterThan(0)
+        expect(far.dungeonDraftLevel).toBeLessThan(0.4)
         expect(room.snapshot(now, floor).dungeonDraft).toBeUndefined()
+        expect(room.snapshot(now, floor).dungeonDraftLevel).toBeUndefined()
         expect(
             room.snapshot(now, 'map-2-2', actor.id).dungeonDraft
         ).toBeUndefined()

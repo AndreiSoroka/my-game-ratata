@@ -1,9 +1,9 @@
 import type { DungeonRevealSnapshot, Vector2 } from '@my-game-ratata/contracts'
 
+import { dungeonDraftLevel } from './dungeonDraft'
 import type { DungeonSecretDefinition } from './dungeonSecretData'
 import { createItemInstance } from './inventory'
-import type { MapGrid, NavigationService } from './navigation'
-import { firstSolidImpact } from './tileRay'
+import type { NavigationService } from './navigation'
 import type { WorldInventory } from './worldInventory'
 
 export class DungeonSecrets {
@@ -27,19 +27,28 @@ export class DungeonSecrets {
         return this.opened
     }
 
-    public draftAt(position: Vector2): boolean {
+    public draftAt(position: Vector2): number {
         const wall = this.closedWall
-        const { grid } = this.navigation
-        if (
-            wall === undefined ||
-            !withinDungeonDraftRange(position, wall.position, grid) ||
-            this.navigation.isSolidTile(this.navigation.worldToTile(position))
-        ) {
-            return false
+        if (wall === undefined) {
+            return 0
         }
+
+        const { grid } = this.navigation
+        const { tileWidth, tileHeight } = grid
         const tile = this.navigation.worldToTile(wall.position)
-        const impact = firstSolidImpact(grid, position, wall.position)
-        return impact?.tile.x === tile.x && impact.tile.y === tile.y
+        // Generated secret passages open to the south. The draft leaves the
+        // exposed face, so it can spread sideways along the room's upper wall.
+        const left = tile.x * tileWidth
+        const mouth = {
+            x: Math.max(
+                left + 0.5,
+                Math.min(position.x, left + tileWidth - 0.5)
+            ),
+            y: (tile.y + 1) * tileHeight,
+        }
+        return position.y < mouth.y
+            ? 0
+            : dungeonDraftLevel(grid, position, mouth)
     }
 
     public damage(id: string, amount: number): boolean {
@@ -64,20 +73,4 @@ export class DungeonSecrets {
         }
         return true
     }
-}
-
-export function withinDungeonDraftRange(
-    listener: Vector2,
-    source: Vector2,
-    { tileWidth, tileHeight }: Pick<MapGrid, 'tileWidth' | 'tileHeight'>
-): boolean {
-    const fromEdgeX = Math.max(
-        0,
-        Math.abs(listener.x - source.x) / tileWidth - 0.5
-    )
-    const fromEdgeY = Math.max(
-        0,
-        Math.abs(listener.y - source.y) / tileHeight - 0.5
-    )
-    return Math.hypot(fromEdgeX, fromEdgeY) <= 2
 }

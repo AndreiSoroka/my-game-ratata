@@ -57,6 +57,10 @@
 - License: CC0 1.0
 - Used file: `ambience/spark-flight.mp3`, a short excerpt with fades. [089_bzz_t3.wav](https://freesound.org/people/freesound/sounds/50277/)
 
+## Cave wind
+
+- `ambience/cave-draft.mp3` uses 0.80–3.50 seconds of the stereo MP3 preview with 17 dB of added gain and a 0.35-second overlap for looping. [SFX_Ghost_Wind_D-2 by Dawix67.mxf](https://freesound.org/people/Dawix67.mxf/sounds/845144/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
 ## Dropping Rocks
 
 - The unmodified high-quality MP3 preview is used as `sfx/dungeon-fall.mp3`. [Dropping Rocks by iwanPlays](https://freesound.org/people/iwanPlays/sounds/567250/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)

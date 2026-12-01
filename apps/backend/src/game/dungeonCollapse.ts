@@ -12,11 +12,11 @@ import { attackDelivery } from './combatDefense'
 import { isInAttackGeometry } from './combatGeometry'
 import { available } from './crimeRules'
 import type { DungeonCollapseDefinition } from './dungeonCollapseData'
+import { dungeonDraftLevel } from './dungeonDraft'
 import {
     type DungeonHazardContact,
     dungeonHazardContact,
 } from './dungeonHazardContact'
-import { withinDungeonDraftRange } from './dungeonSecrets'
 import { resolvedWeaponWear } from './itemDurability'
 import { facingDirection } from './math'
 import type { MovementLeg } from './movement'
@@ -79,11 +79,11 @@ export class DungeonCollapse {
         }
     }
 
-    public draftAt(position: Vector2): boolean {
-        const source = this.definition.position
-        return (
-            withinDungeonDraftRange(position, source, this.navigation.grid) &&
-            this.navigation.hasLineOfSight(position, source)
+    public draftAt(position: Vector2): number {
+        return dungeonDraftLevel(
+            this.navigation.grid,
+            position,
+            this.definition.position
         )
     }
 

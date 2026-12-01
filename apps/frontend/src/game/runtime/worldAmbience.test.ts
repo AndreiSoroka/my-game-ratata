@@ -389,8 +389,8 @@ it('uses one louder cave wind loop and reverses its fade when the draft returns'
     await test.step()
     expect(wind.start).toHaveBeenCalledExactlyOnceWith({
         loop: true,
-        position: 650,
-        pitch: -300,
+        position: 0,
+        pitch: 0,
         volume: 0,
     })
     const [track] = wind.voices
@@ -412,21 +412,20 @@ it('uses one louder cave wind loop and reverses its fade when the draft returns'
     expect(track?.isStopped).toBe(true)
 })
 
-it('keeps one rubble loop and lowers the same track when the player stops', async () => {
+it('keeps one wind and one rubble loop by a hole and quiets rubble when the player stops', async () => {
     const test = setup()
     test.ambience.setMap(locationId, { ...map, underground: true })
-    const near = { ...snapshot(), dungeonRubble: true as const }
+    const near: WorldSnapshot = { ...snapshot(), dungeonDraft: true, dungeonRubble: true }
     near.characters[0]!.velocity = { x: 25, y: 0 }
     test.observe(near)
     await test.step()
-    const sound = test.sounds.get('cave-floor-rubble.mp3')!
-    const track = sound.voices[0]
-    expect(track?.volume).toBe(0.9)
+    const rubble = test.sounds.get('cave-floor-rubble.mp3')!.voices
+    const wind = test.sounds.get('cave-draft.mp3')!.voices
+    expect([rubble, wind]).toMatchObject([[{ volume: 0.9 }], [{ volume: 0.65 }]])
     near.characters[0]!.velocity = { x: 0, y: 0 }
     test.observe(near)
     await test.step()
-    expect(track?.volume).toBe(0.25)
-    expect(sound.start).toHaveBeenCalledOnce()
+    expect([rubble, wind]).toMatchObject([[{ volume: 0.25 }], [{ volume: 0.65 }]])
 })
 
 it('does not replay a late draft decode and drops a current gust on disconnect or travel', async () => {
