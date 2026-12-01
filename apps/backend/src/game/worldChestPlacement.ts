@@ -7,6 +7,7 @@ import {
 import { createItemInstance } from './inventory'
 import type { NavigationService } from './navigation'
 import { overlaps } from './resourcePlacement'
+import { travelZoneBounds } from './travelZone'
 import { initialCartStorage } from './worldCart'
 import type { WorldChest } from './worldChest'
 import {
@@ -114,18 +115,18 @@ function chestPassageClearanceCells(
     const marginX = 3 * tileWidth
     const marginY = 3 * tileHeight
     return new Set(
-        dungeonPassages.flatMap(({ position, arrival, triggerRadius }) => {
-            const landing = navigation.worldToTile(arrival)
+        dungeonPassages.flatMap((passage) => {
+            const trigger = travelZoneBounds(passage)
+            const landing = navigation.worldToTile(passage.arrival)
             const landingX = landing.x * tileWidth
             const landingY = landing.y * tileHeight
-            const left =
-                Math.min(position.x - triggerRadius, landingX) - marginX
+            const left = Math.min(trigger.x, landingX) - marginX
             const right =
-                Math.max(position.x + triggerRadius, landingX + tileWidth) +
+                Math.max(trigger.x + trigger.width, landingX + tileWidth) +
                 marginX
-            const top = Math.min(position.y - triggerRadius, landingY) - marginY
+            const top = Math.min(trigger.y, landingY) - marginY
             const bottom =
-                Math.max(position.y + triggerRadius, landingY + tileHeight) +
+                Math.max(trigger.y + trigger.height, landingY + tileHeight) +
                 marginY
             return navigation.cellsInBounds({
                 x: left,

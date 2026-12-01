@@ -229,6 +229,9 @@ function resolveLeg(
     result.traveled += traveled
     if (traveled > 0) {
         result.facing = { x: position.x - before.x, y: position.y - before.y }
+        if (!result.forced && context.idleDestination === undefined) {
+            context.travelSteps?.push({ from: before, to: position })
+        }
     }
     if (desired.x !== actual.x || desired.y !== actual.y) {
         result.clipping = { desired, actual }

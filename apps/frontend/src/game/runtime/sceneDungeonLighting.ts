@@ -6,7 +6,7 @@ import {
 } from '@my-game-ratata/contracts'
 import { Canvas, type Engine, type PostDrawEvent } from 'excalibur'
 
-import { dungeonLightPath } from './dungeonShadow'
+import { dungeonLightPath, type DungeonOcclusion, dungeonOcclusion } from './dungeonShadow'
 import type { DungeonLight } from './mapDungeonLights'
 import type { MapVisibility } from './mapVisibility'
 
@@ -17,7 +17,7 @@ const portalRadius = 34
 const shade = 'rgba(4, 3, 8, 0.985)'
 
 interface LightMask extends DungeonLight {
-    path?: Path2D
+    occlusion?: DungeonOcclusion
     strength: number
     cool?: boolean
 }
@@ -61,7 +61,7 @@ export class SceneDungeonLighting {
     public refreshOcclusion(): void {
         if (!this.visibility) return
         for (const light of this.wallLights)
-            light.path = dungeonLightPath(this.visibility, light, light.radius)
+            light.occlusion = dungeonOcclusion(this.visibility, light, light.radius)
         this.signature = undefined
     }
 
@@ -169,12 +169,16 @@ export class SceneDungeonLighting {
             Math.max(Math.abs(observer.x - bounds.left), Math.abs(observer.x - bounds.right)),
             Math.max(Math.abs(observer.y - bounds.top), Math.abs(observer.y - bounds.bottom))
         )
-        context.clip(dungeonLightPath(visibility, observer, viewRadius))
+        const view = dungeonOcclusion(visibility, observer, viewRadius, bounds)
+        context.clip(dungeonLightPath(view))
         context.globalCompositeOperation = 'destination-out'
 
         // Just enough reflected light to orient oneself and find the ladder without equipment.
         revealLight(context, { ...observer, radius: footingRadius, strength: 0.28 })
-        for (const light of lights) revealLight(context, light, visibility)
+        for (const light of lights) {
+            const occlusion = light.occlusion ?? dungeonOcclusion(visibility, light, light.radius)
+            revealLight(context, light, dungeonLightPath(occlusion, view))
+        }
     }
 }
 
@@ -191,11 +195,7 @@ function distanceSquared(a: Vector2, b: Vector2): number {
     return (a.x - b.x) ** 2 + (a.y - b.y) ** 2
 }
 
-function revealLight(
-    context: CanvasRenderingContext2D,
-    light: LightMask,
-    visibility?: MapVisibility
-): void {
+function revealLight(context: CanvasRenderingContext2D, light: LightMask, path?: Path2D): void {
     const { x, y, radius, strength } = light
     const halo = context.createRadialGradient(x, y, 0, x, y, radius)
     halo.addColorStop(0, `rgba(0, 0, 0, ${strength})`)
@@ -203,7 +203,7 @@ function revealLight(
     halo.addColorStop(0.7, `rgba(0, 0, 0, ${strength * 0.34})`)
     halo.addColorStop(1, 'rgba(0, 0, 0, 0)')
     context.save()
-    if (visibility) context.clip(light.path ?? dungeonLightPath(visibility, light, radius))
+    if (path) context.clip(path)
     context.fillStyle = halo
     context.fillRect(x - radius, y - radius, radius * 2, radius * 2)
     if (light.cool) {

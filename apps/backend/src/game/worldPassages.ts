@@ -11,15 +11,22 @@ import { sparkBlocksTravel } from './combatMovement'
 import { available } from './crimeRules'
 import type { DungeonPassage } from './dungeonMapData'
 import { magicBlocksMovement } from './magicState'
-import { circleEntryFraction, distance } from './math'
+import type { MovementLeg } from './movement'
 import { cancelMovementMode } from './movementActions'
 import type { NavigationService, TileCoordinate } from './navigation'
+import {
+    isInsideTravelZone,
+    travelZoneEntryFraction,
+    travelZoneIntersectsBounds,
+} from './travelZone'
+
+export type PassageMovement = Vector2 | readonly MovementLeg[]
 
 export function isInsideDungeonPassage(
     position: Vector2,
     passage: DungeonPassage
 ): boolean {
-    return distance(position, passage.position) <= passage.triggerRadius
+    return isInsideTravelZone(position, passage)
 }
 
 export function canUsePassage(character: GameCharacter, now: number): boolean {
@@ -42,32 +49,72 @@ export function stopForPassage(character: GameCharacter): void {
 
 export function crossedDungeonPassage(
     navigation: NavigationService,
-    before: Vector2 | undefined,
+    movement: PassageMovement | undefined,
     after: Vector2,
     intent: Vector2
 ): DungeonPassage | undefined {
-    if (before === undefined || (intent.x === 0 && intent.y === 0)) {
+    if (movement === undefined) {
         return undefined
     }
+    const hasIntent = intent.x !== 0 || intent.y !== 0
+    if ('x' in movement) {
+        return hasIntent
+            ? firstCrossedPassage(
+                  navigation,
+                  { from: movement, to: after },
+                  true
+              )
+            : undefined
+    }
+    for (const step of movement) {
+        const passage = firstCrossedPassage(navigation, step, hasIntent)
+        if (passage !== undefined) {
+            return passage
+        }
+    }
+    return undefined
+}
+
+function firstCrossedPassage(
+    navigation: NavigationService,
+    { from, to }: MovementLeg,
+    includeCircles: boolean
+): DungeonPassage | undefined {
     let first: DungeonPassage | undefined
     let earliest = Infinity
     for (const passage of navigation.grid.dungeonPassages ?? []) {
-        const entry = circleEntryFraction(
-            before,
-            after,
-            passage.position,
-            passage.triggerRadius
-        )
+        if (!includeCircles && passage.triggerBounds === undefined) {
+            continue
+        }
+        const entry = travelZoneEntryFraction(from, to, passage)
         if (
             entry !== undefined &&
             entry < earliest &&
-            navigation.hasLineOfSight(before, passage.position)
+            passageEntranceVisible(navigation, from, to, passage, entry)
         ) {
             first = passage
             earliest = entry
         }
     }
     return first
+}
+
+function passageEntranceVisible(
+    navigation: NavigationService,
+    before: Vector2,
+    after: Vector2,
+    passage: DungeonPassage,
+    entry: number
+): boolean {
+    if (passage.triggerBounds === undefined) {
+        return navigation.hasLineOfSight(before, passage.position)
+    }
+    // Test the crossing itself so a flank wall cannot occlude a different edge of the stairs.
+    const fraction = Math.min(1, entry + 1e-6)
+    return navigation.hasLineOfSight(before, {
+        x: before.x + (after.x - before.x) * fraction,
+        y: before.y + (after.y - before.y) * fraction,
+    })
 }
 
 export function dungeonPassageApproach(
@@ -86,21 +133,16 @@ export function outsideUnchosenPassages(
     chosen?: DungeonPassage
 ): boolean {
     const { tileWidth, tileHeight } = navigation.grid
-    const center = navigation.tileToWorld(tile)
-    return (navigation.grid.dungeonPassages ?? []).every((passage) => {
-        if (passage === chosen) {
-            return true
-        }
-        const dx = Math.max(
-            0,
-            Math.abs(center.x - passage.position.x) - tileWidth / 2
-        )
-        const dy = Math.max(
-            0,
-            Math.abs(center.y - passage.position.y) - tileHeight / 2
-        )
-        return Math.hypot(dx, dy) > passage.triggerRadius
-    })
+    const bounds = {
+        x: tile.x * tileWidth,
+        y: tile.y * tileHeight,
+        width: tileWidth,
+        height: tileHeight,
+    }
+    return (navigation.grid.dungeonPassages ?? []).every(
+        (passage) =>
+            passage === chosen || !travelZoneIntersectsBounds(passage, bounds)
+    )
 }
 
 export function dungeonPassageTo(

@@ -16,11 +16,15 @@ import { NavigationService } from '../src/game/navigation'
 import { PartyService } from '../src/game/parties'
 import {
     characterMovementIntent,
+    stairMovementSteps,
     travelRoomCharacter,
 } from '../src/game/roomTravel'
 import { type TravelNotice, WorldLocations } from '../src/game/worldLocations'
 import { WorldMaps } from '../src/game/worldMaps'
-import { crossedDungeonPassage } from '../src/game/worldPassages'
+import {
+    crossedDungeonPassage,
+    isInsideDungeonPassage,
+} from '../src/game/worldPassages'
 import { chestHero } from './chestTestHelpers'
 
 const floors = [
@@ -79,6 +83,7 @@ it('walks both ways through all floors without replacing the player or regional 
         assert(arrived !== undefined)
         expect(arrived.destinationLocationId).toBe(from)
         expect(player.position).toEqual(arrived.arrival)
+        expect(isInsideDungeonPassage(player.position, arrived)).toBe(false)
         expect(player.getMoveInput()).toEqual({ x: 0, y: 0 })
         expect(player.inventory).toEqual(inventory)
         expect(
@@ -269,19 +274,10 @@ it('walks to the downstairs on the third floor without crossing the entry stairs
 })
 
 it('chooses the earliest trigger crossed by a movement segment independent of array order', () => {
-    const navigation = new NavigationService({
-        id: floors[1],
-        width: 12,
-        height: 8,
-        tileWidth: 16,
-        tileHeight: 16,
-        solid: Array<boolean>(96).fill(false),
-        solidLayerNames: [],
-        dungeonPassages: [
-            testPassage('down', { x: 104, y: 72 }, floors[2]),
-            testPassage('up', { x: 56, y: 72 }, floors[0]),
-        ],
-    })
+    const navigation = passageNavigation([
+        testPassage('down', { x: 112, y: 72 }, floors[2]),
+        testPassage('up', { x: 64, y: 72 }, floors[0]),
+    ])
     const start = { x: 24, y: 72 }
     const end = { x: 136, y: 72 }
     expect(
@@ -292,13 +288,124 @@ it('chooses the earliest trigger crossed by a movement segment independent of ar
             ?.direction
     ).toBe('down')
     expect(
-        crossedDungeonPassage(navigation, { x: 56, y: 72 }, end, { x: 1, y: 0 })
+        crossedDungeonPassage(navigation, { x: 64, y: 72 }, end, { x: 1, y: 0 })
             ?.direction
     ).toBe('down')
     expect(
         crossedDungeonPassage(navigation, start, start, { x: 1, y: 0 })
     ).toBeUndefined()
 })
+
+it('crosses a staircase from any edge, outside the former center trigger', () => {
+    const stair = testPassage('down', { x: 64, y: 72 }, floors[2])
+    const navigation = passageNavigation([stair])
+    for (const [from, to] of [
+        [
+            { x: 49, y: 60 },
+            { x: 49, y: 64 },
+        ],
+        [
+            { x: 84, y: 65 },
+            { x: 79, y: 65 },
+        ],
+        [
+            { x: 79, y: 100 },
+            { x: 79, y: 95 },
+        ],
+        [
+            { x: 44, y: 95 },
+            { x: 49, y: 95 },
+        ],
+        [
+            { x: 44, y: 95 },
+            { x: 84, y: 95 },
+        ],
+        [
+            { x: 43, y: 60 },
+            { x: 49, y: 65 },
+        ],
+    ] as const) {
+        expect(
+            Math.hypot(to.x - stair.position.x, to.y - stair.position.y)
+        ).toBeGreaterThan(12)
+        expect(
+            crossedDungeonPassage(navigation, from, to, {
+                x: to.x - from.x,
+                y: to.y - from.y,
+            })
+        ).toBe(stair)
+    }
+
+    expect(
+        crossedDungeonPassage(
+            navigation,
+            { x: 44, y: 96 },
+            { x: 84, y: 96 },
+            { x: 1, y: 0 }
+        )
+    ).toBeUndefined()
+    expect(
+        crossedDungeonPassage(
+            navigation,
+            { x: 44, y: 95 },
+            { x: 49, y: 95 },
+            { x: 0, y: 0 }
+        )
+    ).toBeUndefined()
+})
+
+it('uses resolved movement legs for stair entries within one tick', () => {
+    const stair = testPassage('down', { x: 64, y: 72 }, floors[2])
+    const navigation = passageNavigation([stair])
+    const outside = { x: 49, y: 60 }
+    const inside = { x: 49, y: 65 }
+    const released = { x: 0, y: 0 }
+    expect(
+        crossedDungeonPassage(
+            navigation,
+            [
+                { from: outside, to: inside },
+                { from: inside, to: outside },
+            ],
+            outside,
+            released
+        )
+    ).toBe(stair)
+
+    const left = { x: 44, y: 65 }
+    const right = { x: 84, y: 65 }
+    const aroundLeft = { x: left.x, y: outside.y }
+    const aroundRight = { x: right.x, y: outside.y }
+    const east = { x: 1, y: 0 }
+    expect(crossedDungeonPassage(navigation, left, right, east)).toBe(stair)
+    expect(
+        crossedDungeonPassage(
+            navigation,
+            [
+                { from: left, to: aroundLeft },
+                { from: aroundLeft, to: aroundRight },
+                { from: aroundRight, to: right },
+            ],
+            right,
+            east
+        )
+    ).toBeUndefined()
+})
+
+function passageNavigation(
+    dungeonPassages: DungeonPassage[]
+): NavigationService {
+    return new NavigationService({
+        id: floors[1],
+        width: 12,
+        height: 8,
+        tileWidth: 16,
+        tileHeight: 16,
+        solid: Array<boolean>(96).fill(false),
+        solidLayerNames: [],
+        dungeonPassages,
+    })
+}
 
 function testPassage(
     direction: DungeonPassage['direction'],
@@ -311,8 +418,16 @@ function testPassage(
         destinationLocationId,
         destinationPassageId: 'opposite',
         position,
-        arrival: { ...position, y: position.y + 16 },
-        triggerRadius: 6,
+        arrival: {
+            ...position,
+            y: position.y + (direction === 'up' ? 16 : -16),
+        },
+        triggerBounds: {
+            x: position.x - 16,
+            y: position.y - (direction === 'up' ? 24 : 8),
+            width: 32,
+            height: 32,
+        },
     }
 }
 
@@ -362,11 +477,13 @@ function walkThrough(
         clock.now += deltaMs
         const before = { ...actor.position }
         const intent = characterMovementIntent(actor, clock.now, deltaMs)
+        const travelSteps = stairMovementSteps(navigation)
         advanceCharacter({
             character: actor,
             deltaMs,
             navigation,
             now: clock.now,
+            travelSteps,
         })
         const notice = travelRoomCharacter(
             actor,
@@ -374,7 +491,7 @@ function walkThrough(
             world,
             actors,
             clock.now,
-            before
+            travelSteps ?? before
         )
         if (actor.locationId !== from) {
             return notice

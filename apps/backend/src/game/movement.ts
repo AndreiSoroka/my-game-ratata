@@ -35,6 +35,11 @@ import { confirmResourceSpend } from './resourcePractice'
 import { invalidateManualStop } from './stopCorrection'
 import { parkCart } from './worldCart'
 
+export interface MovementLeg {
+    from: Vector2
+    to: Vector2
+}
+
 export interface MovementContext {
     character: GameCharacter
     deltaMs: number
@@ -45,6 +50,7 @@ export interface MovementContext {
     onOrdinaryWalk?: (before: Vector2) => void
     onEvents?: (events: GameEventPayload[]) => void
     onEnergyRegen?: (rate: EnergyRecoveryRate) => void
+    travelSteps?: MovementLeg[] | undefined
     /** Presentation metadata only; it cannot change resolved movement. */
     onMotionResolved?: (
         sample: Readonly<{ continuationUntil?: number }>

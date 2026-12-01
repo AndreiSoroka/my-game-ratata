@@ -26,6 +26,7 @@ import {
     mapObjects,
     openDungeonContainer,
     type Passage,
+    passageBounds,
     property,
 } from './dungeon-navigation'
 import { expectZombieShove, recordZombieDamage } from './fat-zombie-encounter'
@@ -100,6 +101,40 @@ test('walks through a tower and every floor with Bran and a working viewport', a
     await expectBranInLocation(page, nearest.id)
     expect(await page.evaluate(() => window.__ratataTest!.getState().player!.id)).toBe(playerId)
 })
+
+if (seed === 'dungeon-832')
+    test('changes floors when walking onto either edge of a staircase', async ({ page }) => {
+        test.setTimeout(120_000)
+        const [entrance, depth] = generateDungeonFloors(
+            dungeons.find(({ surfaceLocationId }) => surfaceLocationId === CENTER_LOCATION_ID)!
+        )
+        assert(entrance && depth, 'The seeded tower has at least two floors')
+
+        await page.goto('/?test=1')
+        await page.waitForFunction(() => Boolean(window.__ratataTest))
+        await page.evaluate(() => window.__ratataTest!.join('Stair explorer', 'vanguard'))
+        await cross(page, await currentPassage(page, entrance.id))
+        await expectViewportFor(page, entrance.id)
+
+        for (const [from, destination, axisY] of [
+            [entrance.id, depth.id, 1],
+            [depth.id, entrance.id, -1],
+        ] as const) {
+            const stair = await currentPassage(page, destination)
+            const bounds = passageBounds(stair)
+            assert(bounds, 'Inter-floor stairs cover the whole landing')
+            const approach = {
+                x: bounds.x + bounds.width / 2 - axisY * (bounds.width / 2 - 2),
+                y: bounds.y + bounds.height / 2 - axisY * (bounds.height / 2 + 4),
+            }
+            await walkTo(page, approach, 1)
+            await atRest(page, approach)
+            expect(await playerLocation(page)).toBe(from)
+            await page.evaluate((y) => window.__ratataTest!.moveFor({ x: 0, y }, 350), axisY)
+            await expectViewportFor(page, destination)
+            await expectAwayFromThreshold(page, await currentPassage(page, from))
+        }
+    })
 
 if (seed === 'dungeon-832')
     test('hears nested walls and preserves the remaining loot after travel and reload', async ({
@@ -300,6 +335,16 @@ function playerLocation(page: Page) {
 
 async function expectAwayFromThreshold(page: Page, passage: Passage): Promise<void> {
     const point = await page.evaluate(() => window.__ratataTest!.getState().player!.position)
+    const bounds = passageBounds(passage)
+    if (bounds) {
+        expect(
+            point.x >= bounds.x &&
+                point.x < bounds.x + bounds.width &&
+                point.y >= bounds.y &&
+                point.y < bounds.y + bounds.height
+        ).toBe(false)
+        return
+    }
     expect(Math.hypot(point.x - passage.x, point.y - passage.y)).toBeGreaterThan(
         Number(property(passage, 'triggerRadius') ?? 7)
     )

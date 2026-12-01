@@ -12,7 +12,6 @@ import { creditFatZombieKill } from './fatZombieConstellation'
 import { fatZombieBonuses } from './fatZombieModifiers'
 import { limitMovementByChains, magicRootedUntil } from './magicState'
 import {
-    circleEntryFraction,
     distance,
     facingDirection,
     moveToward,
@@ -21,12 +20,13 @@ import {
 } from './math'
 import type { NavigationService } from './navigation'
 import { markPositionDiscontinuity } from './positionDiscontinuity'
+import {
+    isInsideTravelZone,
+    type TravelZone,
+    travelZoneBounds,
+    travelZoneEntryFraction,
+} from './travelZone'
 import { parkCart } from './worldCart'
-
-interface ProtectedZone {
-    position: Vector2
-    triggerRadius: number
-}
 
 const zoneClearance = 1e-5
 
@@ -80,7 +80,7 @@ export function resolveFatZombieMeleeHit(
 function activeTravelZones(
     { actor, now, portals }: AttackContext,
     navigation: NavigationService
-): readonly ProtectedZone[] {
+): readonly TravelZone[] {
     const triggerRadius = portalReach(navigation)
     return [
         ...(navigation.grid.dungeonPassages ?? []),
@@ -104,7 +104,7 @@ function resolvePush(
     target: GameCharacter,
     delta: Vector2,
     navigation: NavigationService,
-    protectedZones: readonly ProtectedZone[],
+    protectedZones: readonly TravelZone[],
     now: number
 ): Vector2 {
     let destination = target.position
@@ -125,22 +125,22 @@ function resolvePush(
 function stopBeforeZone(
     from: Vector2,
     to: Vector2,
-    zones: readonly ProtectedZone[]
+    zones: readonly TravelZone[]
 ): Vector2 {
     let entry = Infinity
-    for (const { position, triggerRadius } of zones) {
-        if (distance(from, position) <= triggerRadius) {
+    for (const zone of zones) {
+        if (isInsideTravelZone(from, zone)) {
+            const { x, y, width, height } = travelZoneBounds(zone)
             const inward =
-                (to.x - from.x) * (position.x - from.x) +
-                (to.y - from.y) * (position.y - from.y)
+                (to.x - from.x) * (x + width / 2 - from.x) +
+                (to.y - from.y) * (y + height / 2 - from.y)
             if (inward > 0) {
                 return from
             }
         } else {
             entry = Math.min(
                 entry,
-                circleEntryFraction(from, to, position, triggerRadius) ??
-                    Infinity
+                travelZoneEntryFraction(from, to, zone) ?? Infinity
             )
         }
     }

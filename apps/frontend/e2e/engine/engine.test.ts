@@ -70,6 +70,20 @@ test('renders dungeon darkness, moving lantern light and wall shadows in WebGL2'
     expect(Math.min(...result.torches.visible)).toBeGreaterThan(220)
     expect(Math.max(...result.torches.hiddenMarker)).toBeLessThan(15)
     expect(result.openedMarker[0]).toBeGreaterThan(120)
+    for (const { near, far, opposite } of Object.values(result.wallFaces)) {
+        for (const view of [near, far]) {
+            expect(view.torch[0]).toBeGreaterThan(200)
+            expect(view.torch[0]! - view.torch[2]!).toBeGreaterThan(100)
+            expect(view.wall).toBeGreaterThan(100)
+            expect(view.falloff).toBeGreaterThan(25)
+            expect(view.falloff).toBeLessThan(150)
+            expect(view.unlit).toBeLessThan(15)
+            expect(view.behind).toBeLessThan(15)
+            expect(view.aroundCorner).toBeLessThan(15)
+        }
+        expect(Math.abs(near.torch[0]! - far.torch[0]!)).toBeLessThan(8)
+        expect(opposite).toBeLessThan(15)
+    }
     expect(result.portal.lit[2]).toBeGreaterThan(120)
     expect(result.portal.lit[2]).toBeGreaterThan(result.portal.lit[0]!)
     expect(Math.max(...result.portal.expired)).toBeLessThan(15)

@@ -7,18 +7,13 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
-import {
-    circleEntryFraction,
-    clamp,
-    distance,
-    moveToward,
-    resolveFacing,
-} from './math'
+import { clamp, distance, moveToward, resolveFacing } from './math'
 import {
     isRoad,
     type NavigationService,
     type TileCoordinate,
 } from './navigation'
+import { distanceToTravelZone, travelZoneEntryFraction } from './travelZone'
 import type { WorldCart } from './worldCart'
 
 const rollingEnergyPerSecond = 6
@@ -275,9 +270,8 @@ function entersDungeon(
 ) {
     return (
         navigation.grid.dungeonPassages?.some(
-            ({ position, triggerRadius }) =>
-                circleEntryFraction(from, to, position, triggerRadius) !==
-                undefined
+            (passage) =>
+                travelZoneEntryFraction(from, to, passage) !== undefined
         ) === true
     )
 }
@@ -291,9 +285,8 @@ export function canTowThroughTile(
         cartFits(navigation, point, 'right') &&
         cartFits(navigation, point, 'down') &&
         !(navigation.grid.dungeonPassages ?? []).some(
-            ({ position, triggerRadius }) =>
-                distance(point, position) <=
-                triggerRadius + cartStepSize(navigation)
+            (passage) =>
+                distanceToTravelZone(point, passage) <= cartStepSize(navigation)
         )
     )
 }

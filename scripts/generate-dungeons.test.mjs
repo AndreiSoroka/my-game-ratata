@@ -275,7 +275,17 @@ function checkStair(map, passage, reachable, firstFloor) {
     assert.equal(passage.x % 16, 0)
     assert.equal(arrivalX, passage.x)
     assert.equal(arrivalY - passage.y, up ? 16 : -16)
-    assert.equal(property(passage, 'triggerRadius'), 12)
+    if (up && firstFloor) {
+        assert.equal(property(passage, 'triggerRadius'), 12)
+    } else {
+        assert.equal(property(passage, 'triggerRadius'), undefined)
+        assert.deepEqual(
+            ['triggerX', 'triggerY', 'triggerWidth', 'triggerHeight'].map(
+                (name) => property(passage, name)
+            ),
+            [passage.x - 16, passage.y - (up ? 24 : 8), 32, 32]
+        )
+    }
     const floor = layer(map, 'Stone floor').data
     const walls = layer(map, 'Dungeon walls').data
     const furnishings = layer(map, 'Exit arch and wall torches').data
@@ -350,6 +360,23 @@ function checkLinks(definition, maps) {
         }
     }
 }
+
+test('only the room wall frames a descending staircase', () => {
+    const [, definition] = debugDungeonDefinitions(CENTER_LOCATION_ID)
+    const [floor] = generateDungeonFloors(definition)
+    const map = generateDebugDungeonMap(floor, 'loot-0', REGION_NAME)
+    const downstairs = layer(map, 'Dungeon passages').objects.find(
+        (passage) => property(passage, 'direction') === 'down'
+    )
+    const left = cellAt(map, downstairs.x - 8, downstairs.y)
+    const walls = layer(map, 'Dungeon walls').data
+    const collision = layer(map, 'Collision').data
+    for (const cell of [left - 1, left + 2]) {
+        assert.notEqual(walls[cell], 0)
+        assert.equal(walls[cell + map.width], 0)
+        assert.equal(collision[cell + map.width], 1)
+    }
+})
 
 test('debug caves have fixed floors, marked final passages, and seed-dependent treasure only', () => {
     const definitions = debugDungeonDefinitions(CENTER_LOCATION_ID)

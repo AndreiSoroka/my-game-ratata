@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-import type { ChestContainerSnapshot, Vector2 } from '@my-game-ratata/contracts'
+import type { ChestContainerSnapshot, Vector2, WorldObjectBounds } from '@my-game-ratata/contracts'
 import { expect, type Page } from '@playwright/test'
 
 export interface Passage extends Vector2 {
@@ -54,6 +54,23 @@ export function mapObjects(map: DungeonMap, layer: string): Passage[] {
 
 export function property(object: Passage, key: string): unknown {
     return object.properties.find(({ name }) => name === key)?.value
+}
+
+export function passageBounds(passage: Passage): WorldObjectBounds | undefined {
+    const x = property(passage, 'triggerX')
+    if (x === undefined) return undefined
+
+    const y = property(passage, 'triggerY')
+    const width = property(passage, 'triggerWidth')
+    const height = property(passage, 'triggerHeight')
+    assert(
+        typeof x === 'number' &&
+            typeof y === 'number' &&
+            typeof width === 'number' &&
+            typeof height === 'number',
+        'The stair has a rectangular trigger'
+    )
+    return { x, y, width, height }
 }
 
 export async function currentPassage(page: Page, destination: string): Promise<Passage> {

@@ -1,8 +1,8 @@
 import type { WorldLocation } from '@my-game-ratata/contracts'
 
 import type { DungeonPassage } from './dungeonMapData'
-import { distance } from './math'
 import type { NavigationService } from './navigation'
+import { travelZonesOverlap } from './travelZone'
 import {
     dungeonPassageDestination,
     isInsideDungeonPassage,
@@ -97,12 +97,26 @@ function validPlacement(
         !passages.some(
             (other) =>
                 isInsideDungeonPassage(passage.arrival, other) ||
-                (other !== passage &&
-                    distance(other.position, passage.position) <=
-                        other.triggerRadius + passage.triggerRadius)
+                (other !== passage && travelZonesOverlap(passage, other))
         ) &&
         !navigation.isSolidTile(navigation.worldToTile(passage.position)) &&
+        stairTilesAreWalkable(navigation, passage) &&
         !navigation.isSolidTile(navigation.worldToTile(passage.arrival)) &&
         navigation.findPathWorld(passage.arrival, passage.position).length > 0
+    )
+}
+
+function stairTilesAreWalkable(
+    navigation: NavigationService,
+    passage: DungeonPassage
+): boolean {
+    const bounds = passage.triggerBounds
+    const { width } = navigation.grid
+    return (
+        bounds === undefined ||
+        navigation.cellsInBounds(bounds).every((cell) => {
+            const tile = { x: cell % width, y: Math.floor(cell / width) }
+            return !navigation.isSolidTile(tile)
+        })
     )
 }

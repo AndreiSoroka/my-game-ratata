@@ -7,12 +7,11 @@ import {
 import type { GameCharacter } from './character'
 import { visibilityRadius } from './characterSight'
 import { hasAttackRelationship } from './combatTargets'
-import { segmentDistanceSquared } from './constellationGeometry'
 import { available } from './crimeRules'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
 import { edgeExitDirection } from './regionalNavigation'
-import { isInsideDungeonPassage } from './worldPassages'
+import { travelZoneEntryFraction } from './travelZone'
 
 const wanderRadiusTiles = 3
 
@@ -92,9 +91,6 @@ function leavesLocation(
         return true
     }
     return (navigation.grid.dungeonPassages ?? []).some(
-        (passage) =>
-            !isInsideDungeonPassage(from, passage) &&
-            segmentDistanceSquared(passage.position, from, to) <=
-                passage.triggerRadius ** 2
+        (passage) => travelZoneEntryFraction(from, to, passage) !== undefined
     )
 }

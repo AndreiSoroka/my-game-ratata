@@ -3,15 +3,14 @@ import type { Vector2 } from '@my-game-ratata/contracts'
 import type { EncounterMapObject } from './encounterData'
 import type { MapGrid } from './navigation'
 import type { TiledMap } from './navigationGrid'
+import { isInsideTravelZone, type TravelZone } from './travelZone'
 
-export interface DungeonPassage {
+export type DungeonPassage = TravelZone & {
     id: string
     destinationLocationId: string
     destinationPassageId: string
     direction: 'up' | 'down'
-    position: Vector2
     arrival: Vector2
-    triggerRadius: number
 }
 
 export function readDungeonMapData(
@@ -120,9 +119,8 @@ function readDungeonPassage(
         destinationLocationId,
         destinationPassageId,
         direction,
-        position,
         arrival,
-        triggerRadius: readTriggerRadius(object, mapId),
+        ...readTravelZone(object, map, mapId, position),
     }
 }
 
@@ -140,6 +138,47 @@ function objects(map: TiledMap, name: string): readonly EncounterMapObject[] {
 
 function property(object: EncounterMapObject, name: string): unknown {
     return object.properties?.find((entry) => entry.name === name)?.value
+}
+
+function readTravelZone(
+    object: EncounterMapObject,
+    map: TiledMap,
+    mapId: string,
+    position: Vector2
+): TravelZone {
+    const origin = {
+        x: property(object, 'triggerX'),
+        y: property(object, 'triggerY'),
+    }
+    const width = property(object, 'triggerWidth')
+    const height = property(object, 'triggerHeight')
+    if (
+        [origin.x, origin.y, width, height].every(
+            (value) => value === undefined
+        )
+    ) {
+        return { position, triggerRadius: readTriggerRadius(object, mapId) }
+    }
+    if (
+        !isDungeonMap(map) ||
+        property(object, 'triggerRadius') !== undefined ||
+        !inside(origin, map) ||
+        !positiveDimension(width) ||
+        !positiveDimension(height) ||
+        origin.x + width > map.width * map.tilewidth ||
+        origin.y + height > map.height * map.tileheight
+    ) {
+        throw new Error(`Invalid dungeon passage bounds on ${mapId}`)
+    }
+    const zone = { position, triggerBounds: { ...origin, width, height } }
+    if (!isInsideTravelZone(position, zone)) {
+        throw new Error(`Invalid dungeon passage bounds on ${mapId}`)
+    }
+    return zone
+}
+
+function positiveDimension(value: unknown): value is number {
+    return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
 }
 
 function readTriggerRadius(object: EncounterMapObject, mapId: string): number {

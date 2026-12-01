@@ -33,6 +33,7 @@ import {
     crossedDungeonPassage,
     dungeonPassageDestination,
     nextLocationToward,
+    type PassageMovement,
     stopForPassage,
 } from './worldPassages'
 
@@ -122,12 +123,12 @@ export class WorldLocations {
         character: GameCharacter,
         intent: Vector2,
         now = Date.now(),
-        beforeMovement?: Vector2
+        movement?: PassageMovement
     ): TravelNotice | undefined {
         const current = this.get(character.locationId)
         const passage = crossedDungeonPassage(
             current.navigation,
-            beforeMovement,
+            movement,
             character.position,
             intent
         )
@@ -204,8 +205,7 @@ export class WorldLocations {
         passage: DungeonPassage,
         now: number
     ): TravelNotice | undefined {
-        const destination = passage.destinationLocationId
-        const next = this.locations.get(destination)
+        const next = this.locations.get(passage.destinationLocationId)
         const target =
             next === undefined
                 ? undefined
@@ -224,7 +224,7 @@ export class WorldLocations {
             next.navigation.isSolidTile(
                 next.navigation.worldToTile(target.arrival)
             ) ||
-            !this.canTravel(character, destination, now)
+            !this.canTravel(character, next.description.id, now)
         ) {
             return undefined
         }

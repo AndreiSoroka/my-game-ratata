@@ -158,7 +158,7 @@ function objectLayer(id, name, objects) {
     }
 }
 
-function passage(id, link, x, y, arrivalY) {
+function passage(id, link, x, y, arrivalY, trigger = []) {
     return point(
         id,
         link.name,
@@ -175,8 +175,19 @@ function passage(id, link, x, y, arrivalY) {
             ...(link.radius === undefined
                 ? []
                 : [prop('triggerRadius', 'int', link.radius)]),
+            ...trigger,
         ]
     )
+}
+
+function stairTrigger(arch, width) {
+    const topLeft = Math.min(...arch)
+    return [
+        prop('triggerX', 'int', (topLeft % width) * tileSize),
+        prop('triggerY', 'int', Math.floor(topLeft / width) * tileSize),
+        prop('triggerWidth', 'int', 2 * tileSize),
+        prop('triggerHeight', 'int', 2 * tileSize),
+    ]
 }
 
 export function walkDistances({ at, height, solid, width }, start, extraWalls) {
@@ -506,8 +517,8 @@ function floorLinks(definition) {
                 : `${dungeonFloorId(dungeonId, floor - 1)}:down`,
         direction: 'up',
         name: floor === 1 ? 'Выход на поверхность' : 'Лестница наверх',
-        radius: 12,
         surfaceExit: floor === 1,
+        radius: floor === 1 ? 12 : undefined,
     }
     if (floor >= floorCount) return [up]
     const lowerFloorId = dungeonFloorId(dungeonId, floor + 1)
@@ -519,7 +530,6 @@ function floorLinks(definition) {
             destinationPassageId: `${lowerFloorId}:up`,
             direction: 'down',
             name: 'Лестница вниз',
-            radius: 12,
         },
     ]
 }
@@ -677,6 +687,22 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
         }
         // Draw the stair or arch before its opaque backing, not as a hole in a floor.
         for (const cell of backing) walls[cell] = 0
+        if (link.direction === 'down') {
+            // The outer steps have their own edges. Only adjacent room floor needs wall art.
+            const [outerLeft, outerRight] = arch
+            const roomOpen = (x, y) => {
+                const cell = at(x, y)
+                return cell !== outerLeft && cell !== outerRight && !solid[cell]
+            }
+            for (const cell of [outerLeft - 1, outerRight + 1]) {
+                if (!walls[cell]) continue
+                walls[cell] = wallTile(
+                    roomOpen,
+                    cell % width,
+                    Math.floor(cell / width)
+                )
+            }
+        }
     }
     const guardRooms = distantRooms.filter(
         (room) => !entrances.some((entrance) => entrance.room === room)
@@ -710,8 +736,15 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
     )
     const stoneSurface = originalTile(1, 4)
     const surfaces = solid.map((blocked) => (blocked ? 0 : stoneSurface))
-    const passages = entrances.map(({ link, x, y, arrivalY }, index) =>
-        passage(10 + index, link, x + 0.5, y, arrivalY)
+    const passages = entrances.map(({ link, x, y, arrivalY, arch }, index) =>
+        passage(
+            10 + index,
+            link,
+            x + 0.5,
+            y,
+            arrivalY,
+            link.surfaceExit ? [] : stairTrigger(arch, width)
+        )
     )
     const secrets =
         fixedLayout === undefined || fixedLayout.secret !== undefined

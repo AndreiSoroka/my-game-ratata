@@ -28,6 +28,7 @@ import { prepareRoomStopCorrections } from './roomStopCorrections'
 import {
     characterMovementIntent,
     sendTravelNotice,
+    stairMovementSteps,
     travelRoomCharacter,
 } from './roomTravel'
 import { advanceSavvaTerritory, SAVVA_ID } from './savvaTerritory'
@@ -178,6 +179,7 @@ function advanceWorldCharacter(
     const intent = characterMovementIntent(character, now, deltaMs)
     const before = { ...character.position }
     const navigation = world.get(character.locationId).navigation
+    const travelSteps = stairMovementSteps(navigation)
     const idleDestination = yielding.has(character.id)
         ? idleSideStep(
               character,
@@ -193,6 +195,7 @@ function advanceWorldCharacter(
         now,
         ...(idleDestination === undefined ? {} : { idleDestination }),
         ...(onMotionResolved === undefined ? {} : { onMotionResolved }),
+        travelSteps,
         navigation,
         onEvents,
         onOrdinaryWalk: (origin) =>
@@ -229,7 +232,7 @@ function advanceWorldCharacter(
         world,
         context.characters,
         now,
-        before
+        travelSteps ?? before
     )
     if (notice !== undefined) {
         sendTravelNotice(character, notice, context)
