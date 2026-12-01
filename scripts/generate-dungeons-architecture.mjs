@@ -42,14 +42,27 @@ export function walkDistances({ at, height, solid, width }, start, extraWalls) {
 export function addDungeonArchitecture(grid, rooms, entrances, roll) {
     const chamber = addChamber(grid, rooms)
     const stairs = entrances.map(({ approach }) => approach[1])
-    const gate = corridorGate(grid, rooms, stairs, roll)
+    const stairTiles = new Set(
+        entrances.flatMap(({ arch, approach, wall }) => [
+            ...arch,
+            ...approach,
+            ...wall,
+        ])
+    )
+    const gate = corridorGate(grid, rooms, stairs, stairTiles, roll)
     const doors = []
     if (chamber) doors.push({ ...chamber.door, kind: 'chamber' })
     if (gate) {
         grid.solid[gate.flank] = 1
+        for (const cell of gate.approach) grid.solid[cell] = 0
         doors.push({ x: gate.x, y: gate.y, kind: 'corridor' })
     }
-    return { chamber: chamber?.interior, doors, stairs }
+    return {
+        chamber: chamber?.interior,
+        doors,
+        stairs,
+        gateApproach: gate?.approach ?? [],
+    }
 }
 
 function addChamber(grid, rooms) {
@@ -86,28 +99,26 @@ function addChamber(grid, rooms) {
     }
 }
 
-function corridorGate(grid, rooms, [entry, downstairs], roll) {
+function corridorGate(grid, rooms, [entry, downstairs], stairTiles, roll) {
     const { width, height, at, solid } = grid
     const sites = []
+    const straightRow = (x, y) =>
+        solid[at(x - 2, y)] &&
+        solid[at(x + 2, y)] &&
+        [-1, 0, 1].every((dx) => !solid[at(x + dx, y)])
     for (let y = 2; y < height - 2; y++) {
         for (let x = 2; x < width - 2; x++) {
             if (solid[at(x, y)] || rooms.some((room) => nearRoom(room, x, y)))
                 continue
-            if (
-                ![-1, 0, 1].every(
-                    (dy) =>
-                        solid[at(x - 2, y + dy)] &&
-                        solid[at(x + 2, y + dy)] &&
-                        [-1, 0, 1].every((dx) => !solid[at(x + dx, y + dy)])
-                )
-            ) {
-                continue
-            }
+            if (![-1, 0, 1].every((dy) => straightRow(x, y + dy))) continue
             const left = roll(2) === 0
             sites.push({
                 x: left ? x - 1 : x,
                 y,
                 flank: at(left ? x + 1 : x - 1, y),
+                lane: left ? x - 2 : x + 2,
+                support: left ? x - 3 : x + 3,
+                wide: [-2, 2].every((dy) => straightRow(x, y + dy)),
             })
         }
     }
@@ -116,18 +127,76 @@ function corridorGate(grid, rooms, [entry, downstairs], roll) {
     let optional
     while (sites.length) {
         const [site] = sites.splice(roll(sites.length), 1)
-        const { x, y, flank } = site
-        const closed = new Set([flank, at(x, y), at(x + 1, y)])
-        const reachable = walkDistances(grid, [entry], closed)
-        const remaining = openCount - closed.size - reachableCount(reachable)
-        if (remaining < 9) continue
-        // Adding a threshold must never isolate open tiles, even at existing bends.
-        const open = walkDistances(grid, [entry], new Set([flank]))
-        if (reachableCount(open) !== openCount - 1) continue
-        if (downstairs === undefined || reachable[downstairs] < 0) return site
-        optional ??= site
+        const { x, y, flank, lane, support, wide } = site
+        const threshold = [at(x, y), at(x + 1, y)]
+        if ([flank, ...threshold].some((cell) => stairTiles.has(cell))) continue
+        if (support < 0 || support >= width || !solid[at(support, y)]) continue
+        for (const span of wide ? [2, 1] : [1]) {
+            const approach = gateApproach(
+                grid,
+                rooms,
+                lane,
+                support,
+                y,
+                span,
+                stairTiles
+            )
+            if (!approach) continue
+            // Widen the landing but retain both masonry tiles outside the threshold.
+            const widened = { ...grid, solid: solid.slice() }
+            widened.solid[flank] = 1
+            for (const cell of approach) widened.solid[cell] = 0
+            const openFloor = openCount - 1 + approach.length
+            const open = walkDistances(widened, [entry])
+            if (reachableCount(open) !== openFloor) continue
+            const reachable = walkDistances(
+                widened,
+                [entry],
+                new Set(threshold)
+            )
+            const reachesNorth = reachable[threshold[0] - width] >= 0
+            const reachesSouth = reachable[threshold[0] + width] >= 0
+            if (reachesNorth === reachesSouth) continue
+            const remaining =
+                openFloor - threshold.length - reachableCount(reachable)
+            if (remaining < 9) continue
+            const gate = { x, y, flank, approach }
+            if (downstairs === undefined || reachable[downstairs] < 0)
+                return gate
+            optional ??= gate
+        }
     }
     return optional
+}
+
+function gateApproach(
+    { at, height, solid },
+    rooms,
+    lane,
+    support,
+    y,
+    span,
+    stairTiles
+) {
+    const north = y - span - 1
+    const south = y + span + 1
+    if (north < 0 || south >= height) return undefined
+    if (!solid[at(lane, north)] || !solid[at(lane, south)]) return undefined
+
+    const approach = []
+    for (let row = y - span; row <= y + span; row++) {
+        if (row === y) continue
+        const cell = at(lane, row)
+        if (
+            !solid[cell] ||
+            !solid[at(support, row)] ||
+            stairTiles.has(cell) ||
+            rooms.some((room) => nearRoom(room, lane, row))
+        )
+            return undefined
+        approach.push(cell)
+    }
+    return approach
 }
 
 function nearRoom(room, x, y) {

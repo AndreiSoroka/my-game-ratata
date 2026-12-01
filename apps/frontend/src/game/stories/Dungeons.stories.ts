@@ -13,6 +13,7 @@ const meta = {
         floor: 1,
         maximumRooms: true,
         revealSecrets: false,
+        doorsOpen: false,
         portableLight: 'lantern',
         wallLights: true,
     },
@@ -33,6 +34,7 @@ const meta = {
         },
         maximumRooms: { control: 'boolean', description: 'Максимум комнат для выбранного размера' },
         revealSecrets: { control: 'boolean', description: 'Результат раскрытия тайников' },
+        doorsOpen: { control: 'boolean', description: 'Показать двери открытыми' },
         portableLight: {
             control: 'select',
             options: ['lantern', 'torch', 'none'],

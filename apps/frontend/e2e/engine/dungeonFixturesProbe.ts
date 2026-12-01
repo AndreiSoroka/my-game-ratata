@@ -16,7 +16,9 @@ export async function verifyDungeonExit() {
         const map = await loadRenderedTiledMap('/game/map', 'debug-combat-exit.json')
         await startEngine(run)
         scene.setMap(map)
-        run.engine.currentScene.camera.pos = vec(336, 111)
+        const art = readExitArt(map.bitmap)
+        run.engine.currentScene.camera.pos = vec(352, 68)
+        run.engine.currentScene.camera.zoom = 3
         const observer = characterFixture('dungeon-exit-observer', { facing: 'up' })
         scene.updateLighting([observer], observer.id)
         const dark = await captureExit(run)
@@ -28,9 +30,35 @@ export async function verifyDungeonExit() {
         const left = await captureExit(run)
         position = { x: 376, y: 96 }
         const right = await captureExit(run)
-        return { ...run.contextStatus(), dark, lit, left, right }
+        return { ...run.contextStatus(), art, dark, lit, left, right }
     } finally {
         await run.owner.cancel()
+    }
+}
+
+function readExitArt(bitmap: HTMLCanvasElement) {
+    const context = bitmap.getContext('2d')
+    if (!context) throw new Error('Surface exit readback context is missing')
+    const occupied = (x: number, y: number, width: number, height: number) => {
+        const { data } = context.getImageData(x, y, width, height)
+        let count = 0
+        for (let index = 3; index < data.length; index += 4) {
+            if (data[index] !== 0) count++
+        }
+        return count
+    }
+    const adjacentCap = context.getImageData(320, 60, 16, 4).data
+    const matchesWallCap = [336, 352].every((x) =>
+        context
+            .getImageData(x, 60, 16, 4)
+            .data.every((value, index) => value === adjacentCap[index])
+    )
+    return {
+        behind: occupied(320, 48, 64, 12),
+        acrossOpening: occupied(336, 60, 32, 4),
+        matchesWallCap,
+        leftShoulder: occupied(336, 64, 4, 16),
+        rightShoulder: occupied(364, 64, 4, 16),
     }
 }
 
@@ -39,7 +67,8 @@ async function captureExit(run: TestEngine) {
     const capAt = (x: number) => Math.max(...[60, 61, 62, 63].map((y) => colorAt(x, y)[0]!))
     return {
         imageUrl,
-        cap: [337, 342, 350, 355, 362, 366].map(capAt),
+        acrossOpening: [337, 342, 350, 355, 362, 366].map(capAt),
+        crown: [348, 355].map((x) => colorAt(x, 66)[0]!),
         jambs: [342, 362].map((x) => colorAt(x, 72)[0]!),
         tread: colorAt(352, 79)[0]!,
         walls: [332, 374].map(capAt),

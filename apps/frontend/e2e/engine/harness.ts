@@ -5,6 +5,7 @@ import { verifyAudio } from './audioProbe'
 import { verifyBattleMusic } from './battleMusicProbe'
 import { verifyCastAndWaterAudio } from './castAndWaterProbe'
 import { verifyDungeonDoorCry } from './doorCryProbe'
+import { verifyDungeonDoorArt } from './dungeonDoorArtProbe'
 import { verifyDungeonExit, verifyDungeonFixtures } from './dungeonFixturesProbe'
 import {
     verifyDungeonAscents,
@@ -44,6 +45,7 @@ interface EngineHarness {
     nativeMasonry: typeof verifyNativeMasonry
     nativeMasonryColumns: typeof verifyNativeMasonryColumns
     dungeonExit: typeof verifyDungeonExit
+    dungeonDoorArt: typeof verifyDungeonDoorArt
     secretMouth: typeof verifySecretMouth
     dungeonFixtures: typeof verifyDungeonFixtures
     water: () => ReturnType<typeof verifyWaterRendering>
@@ -104,6 +106,7 @@ window.engineHarness = {
     nativeMasonryColumns: (reveals) =>
         audioReady.promise.then(() => verifyNativeMasonryColumns(reveals)),
     dungeonExit: () => audioReady.promise.then(verifyDungeonExit),
+    dungeonDoorArt: (doors, id) => audioReady.promise.then(() => verifyDungeonDoorArt(doors, id)),
     secretMouth: (reveals) => audioReady.promise.then(() => verifySecretMouth(reveals)),
     dungeonFixtures: (spikes) => audioReady.promise.then(() => verifyDungeonFixtures(spikes)),
     water: () => audioReady.promise.then(verifyWaterRendering),

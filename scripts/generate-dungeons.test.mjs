@@ -343,6 +343,18 @@ function checkArchitecture(map) {
         } else {
             features.push('corridor gate')
             assert.ok(!rooms.some((room) => contains(room, door.x, door.y)))
+            for (const jamb of [doorCell - 1, doorCell + 2]) {
+                assert.equal(wallFaces(walls[jamb]), masonry.horizontal)
+                for (const approach of [jamb - map.width, jamb + map.width]) {
+                    assert.equal(collision[approach], 0)
+                    assert.ok(floor[approach] && surfaces[approach])
+                }
+            }
+            for (const cell of threshold) assert.equal(walls[cell], 0)
+            assert.notEqual(
+                closed.has(doorCell - map.width),
+                closed.has(doorCell + map.width)
+            )
             assert.ok(
                 closed.size < collision.filter((cell) => !cell).length - 2
             )
@@ -542,8 +554,7 @@ function checkStair(map, passage, reachable, firstFloor) {
     const surfaces = layer(map, 'Footstep surfaces').data
     const collision = layer(map, 'Collision').data
     assert.ok(walls[left - 1] || walls[right + 1])
-    if (up && firstFloor)
-        assert.ok(map.tilesets.some(({ firstgid }) => firstgid === 3157))
+    assert.ok(map.tilesets.some(({ firstgid }) => firstgid === 3157))
     assert.deepEqual(
         [
             furnishings[left + outward],
@@ -559,8 +570,9 @@ function checkStair(map, passage, reachable, firstFloor) {
             assert.equal(surfaces[row], 2177)
         }
         assert.equal(floor[cell], 0)
-        assert.ok(hasWallFaces(walls[cell], masonry.horizontal))
+        assert.equal(wallFaces(walls[cell]), masonry.horizontal)
         assert.equal(floor[cell + outward], 0)
+        assert.equal(walls[cell + outward], 0)
         const backing = cell + 2 * outward
         assert.equal(floor[backing], 0)
         assert.equal(collision[backing], 1)
@@ -571,6 +583,13 @@ function checkStair(map, passage, reachable, firstFloor) {
         const cardinalWall = masonry.horizontal | masonry.west | masonry.east
         assert.equal(wallFaces(walls[backing]) & cardinalWall, nearbyFaces)
         assert.notEqual(floor[cell - outward], 0)
+    }
+    for (const [jamb, innerBorder] of [
+        [left - 1, masonry.east],
+        [right + 1, masonry.west],
+    ]) {
+        assert.equal(wallFaces(walls[jamb]) & innerBorder, 0)
+        assert.equal(wallFaces(walls[jamb + outward]) & innerBorder, 0)
     }
 }
 

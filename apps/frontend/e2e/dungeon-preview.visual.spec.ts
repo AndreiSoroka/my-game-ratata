@@ -44,6 +44,23 @@ test('inspects light separately and moves the preview observer', async ({ page }
     await expect(ready).not.toHaveAttribute('data-dungeon-focus', focus!)
 })
 
+for (const story of ['default', 'lighting']) {
+    test(`switches between open and authored doors in the ${story} dungeon preview`, async ({
+        page,
+    }) => {
+        await page.goto(`/?path=/story/game-dungeons--${story}`)
+        const preview = page.frameLocator('#storybook-preview-iframe')
+        const ready = preview.locator('canvas[data-gallery-ready=true]')
+        await expect(ready).toHaveAttribute('data-dungeon-doors', 'authored')
+        await page.getByRole('tab', { name: /^Controls/ }).click()
+        const toggle = page.locator('label[for="control-doorsOpen"]')
+        await toggle.click()
+        await expect(ready).toHaveAttribute('data-dungeon-doors', 'open')
+        await toggle.click()
+        await expect(ready).toHaveAttribute('data-dungeon-doors', 'authored')
+    })
+}
+
 async function lightLevel(page: Page, screenshot: Buffer): Promise<number> {
     return page.evaluate(
         async (source) => {

@@ -30,7 +30,7 @@ test.beforeEach(async ({ page }) => {
     await page.getByRole('button', { name: 'Enable engine audio' }).click()
 })
 
-test('shades the surface exit like the surrounding masonry', async ({ page }, info) => {
+test('joins the cap across the flush surface exit and shades its arch', async ({ page }, info) => {
     const cave = debugDungeonDefinitions(CENTER_LOCATION_ID).find(
         ({ id }) => id === DEBUG_COMBAT_CAVE_ID
     )!
@@ -45,10 +45,21 @@ test('shades the surface exit like the surrounding masonry', async ({ page }, in
         await info.attach(name, { path: frame, contentType: 'image/png' })
     }
     expect(result).toMatchObject(webgl2)
-    expect(Math.max(...dark.cap, ...dark.jambs, dark.tread, ...dark.walls)).toBeLessThan(15)
-    expect(Math.min(...lit.cap, ...lit.jambs, lit.tread, ...lit.walls)).toBeGreaterThan(75)
+    expect(result.art).toEqual({
+        behind: 0,
+        acrossOpening: 128,
+        matchesWallCap: true,
+        leftShoulder: 64,
+        rightShoulder: 64,
+    })
+    expect(
+        Math.max(...dark.acrossOpening, ...dark.crown, ...dark.jambs, dark.tread, ...dark.walls)
+    ).toBeLessThan(15)
+    expect(
+        Math.min(...lit.acrossOpening, ...lit.crown, ...lit.jambs, lit.tread, ...lit.walls)
+    ).toBeGreaterThan(75)
     for (const side of [left, right]) {
-        expect(Math.min(...side.cap, ...side.jambs)).toBeGreaterThan(55)
+        expect(Math.min(...side.acrossOpening, ...side.crown, ...side.jambs)).toBeGreaterThan(55)
         expect(Math.min(...side.walls)).toBeGreaterThan(75)
     }
     expect(Math.max(...lit.above, ...left.above, ...right.above)).toBeLessThan(15)

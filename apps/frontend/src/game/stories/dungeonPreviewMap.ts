@@ -28,6 +28,7 @@ export interface DungeonPreviewParameters {
     floor: number
     maximumRooms: boolean
     revealSecrets: boolean
+    doorsOpen: boolean
 }
 
 export interface DungeonPreviewMap {
@@ -78,7 +79,9 @@ export async function loadDungeonPreview(
             depth,
             roomCount: rooms.length,
             entry: previewStart(source, rooms[0]!),
-            doors: objects(source, 'World interactions').flatMap(readDoor),
+            doors: objects(source, 'World interactions').flatMap((door) =>
+                readDoor(door, options.doorsOpen)
+            ),
             reveals: options.revealSecrets ? secretPatches(source) : [],
         }
     } finally {
@@ -117,7 +120,7 @@ function previewStart(map: TiledMap, room: TiledLandmark): Vector2 {
     throw new Error('В подземелье отсутствует точка входа')
 }
 
-function readDoor(door: TiledLandmark): WorldObjectSnapshot[] {
+function readDoor(door: TiledLandmark, open: boolean): WorldObjectSnapshot[] {
     const id = property(door, 'interactionId')
     const state = property(door, 'doorState')
     if (
@@ -131,7 +134,7 @@ function readDoor(door: TiledLandmark): WorldObjectSnapshot[] {
         {
             id,
             kind: 'door',
-            door: { state },
+            door: { state: open ? 'open' : state },
             bounds: { x, y, width, height },
             position: { x, y },
             depleted: false,

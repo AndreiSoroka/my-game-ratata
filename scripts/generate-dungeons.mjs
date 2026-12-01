@@ -676,7 +676,7 @@ function passageTiles(entrance) {
 
 function wallGids(
     { width, height, solid },
-    exitSteps,
+    wallOpenings,
     exitFacade,
     protectedWalls
 ) {
@@ -689,7 +689,7 @@ function wallGids(
             y >= 0 &&
             y < height &&
             solid[cell] === 0 &&
-            !exitSteps.has(cell)
+            !wallOpenings.has(cell)
         )
     }
     return solid.map((blocked, cell) => {
@@ -774,13 +774,20 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
               )
             : undefined
     const [upstairs] = entrances
-    // A flush exit replaces the facade in the wall plane. Wide stairs open a recess.
+    // The surface arch uses the wall's facade. Its cells must not add side rails.
     const exit = upstairs.link.surfaceExit ? upstairs.arch : []
-    const exitSteps = new Set(exit.slice(0, 2))
     const exitFacade = new Set(exit.slice(2))
+    const doorSites = fixedLayout?.doors ?? architecture?.doors ?? []
+    const wallOpenings = new Set(exit)
     const protectedWalls = new Set(entrances.flatMap(({ wall }) => wall))
+    for (const { x, y } of doorSites) {
+        wallOpenings.add(at(x, y))
+        wallOpenings.add(at(x + 1, y))
+        protectedWalls.add(at(x - 1, y))
+        protectedWalls.add(at(x + 2, y))
+    }
     const buildWalls = (layout) =>
-        wallGids(layout, exitSteps, exitFacade, protectedWalls)
+        wallGids(layout, wallOpenings, exitFacade, protectedWalls)
     const walls = buildWalls(grid)
     const floorVariants = [
         [1, 4],
@@ -793,10 +800,13 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
         [2, 6],
     ]
     const stoneSurface = originalTile(1, 4)
+    const gateApproach = new Set(architecture?.gateApproach)
     for (let y = 1; y < height - 1; y++) {
         for (let x = 1; x < width - 1; x++) {
             const cell = at(x, y)
-            if (walls[cell] === columnGid) floor[cell] = stoneSurface
+            // Widening a doorway must not advance the floor's fixture placement roll.
+            if (walls[cell] === columnGid || gateApproach.has(cell))
+                floor[cell] = stoneSurface
             else if (open(x, y))
                 floor[cell] = originalTile(
                     ...floorVariants[
@@ -964,10 +974,7 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
         fixtures.push({ x: spring.x, y: spring.y - 1, kind: 'spring' })
     }
     const chamber = architecture?.chamber
-    const doors = dungeonDoorObjects(
-        id,
-        fixedLayout?.doors ?? architecture?.doors ?? []
-    )
+    const doors = dungeonDoorObjects(id, doorSites)
     const columns = architecture
         ? addDungeonColumns({
               grid,

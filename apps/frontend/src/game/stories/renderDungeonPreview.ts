@@ -53,6 +53,7 @@ export function renderDungeonPreview(
         canvas.tabIndex = 0
         canvas.setAttribute('aria-label', lighting ? 'Освещение подземелья' : 'Карта подземелья')
         canvas.dataset.seed = options.seed
+        canvas.dataset.dungeonDoors = options.doorsOpen ? 'open' : 'authored'
         if (lighting) canvas.dataset.dungeonLight = options.portableLight
         const panel = document.createElement('section')
         panel.className = 'dungeon-preview'
