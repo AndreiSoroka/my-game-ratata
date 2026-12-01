@@ -382,6 +382,7 @@ function cityAnchors() {
         ['service.debug-merchant', 11, 6],
         ['service.chapel', 17, 6],
         ['service.herbalist', 21, 6],
+        ['resident.vera', 15, 6],
     ].map(([id, x, y], index) =>
         point(3000 + index, id, 'city_anchor', x, y, [property('anchorId', id)])
     )

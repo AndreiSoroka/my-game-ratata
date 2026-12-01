@@ -29,6 +29,7 @@ import type { SpawnedCharacter } from './spawns'
 
 interface SupportDefinition {
     anchorId?: string
+    preferredAnchorId?: string
     spawnOffset?: Vector2
     requiresCityState?: { locationId: string; state: CityBellState }
     knownPrayers?: readonly PrayerAbilityId[]
@@ -56,6 +57,7 @@ const definitions: SupportDefinition[] = [
         creatureType: 'humanoid',
         id: 'npc_cleric_1',
         anchorId: 'service.chapel',
+        preferredAnchorId: 'resident.vera',
         npcIdentityKey: 'vera',
         nickname: NPC_NAMES.npc_cleric_1[0],
         heroClass: 'cleric',
@@ -144,12 +146,7 @@ export function createSupportNpcs(
                 ? {}
                 : { spawnedAt: options.spawnedAt }),
             soul: companionSoul(definition.id),
-            spawnPosition: citySpawnPosition(
-                navigation,
-                definition.anchorId ?? `resident.${definition.id}`,
-                definition.tile,
-                definition.spawnOffset
-            ),
+            spawnPosition: supportSpawnPosition(navigation, definition),
             visualId: definition.visualId,
         })
         if (definition.id === 'npc_guard_1') {
@@ -233,8 +230,9 @@ function eligibleDefinitions(
 
 /** Authored public service homes, not live actor positions. */
 export function supportNpcHomeDefinitions(navigation?: NavigationService) {
-    return definitions.map(
-        ({ id, nickname, tile, anchorId, spawnOffset, requiresCityState }) => ({
+    return definitions.map((definition) => {
+        const { id, nickname, tile, requiresCityState } = definition
+        return {
             id,
             name: nickname,
             tile: { ...tile },
@@ -243,14 +241,19 @@ export function supportNpcHomeDefinitions(navigation?: NavigationService) {
                 : { requiresCityState: { ...requiresCityState } }),
             ...(navigation === undefined
                 ? {}
-                : {
-                      position: citySpawnPosition(
-                          navigation,
-                          anchorId ?? `resident.${id}`,
-                          tile,
-                          spawnOffset
-                      ),
-                  }),
-        })
-    )
+                : { position: supportSpawnPosition(navigation, definition) }),
+        }
+    })
+}
+
+function supportSpawnPosition(
+    navigation: NavigationService,
+    { anchorId, preferredAnchorId, id, tile, spawnOffset }: SupportDefinition
+): Vector2 {
+    const anchor =
+        preferredAnchorId !== undefined &&
+        navigation.grid.cityAnchors?.[preferredAnchorId] !== undefined
+            ? preferredAnchorId
+            : (anchorId ?? `resident.${id}`)
+    return citySpawnPosition(navigation, anchor, tile, spawnOffset)
 }
