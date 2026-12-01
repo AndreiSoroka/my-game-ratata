@@ -5,7 +5,7 @@ import {
 
 /** A drinkable pond is one exact authored footprint, not an arbitrary shore tile. */
 export function createPondDrinkingAreas(ctx, perimeterReachable) {
-    const { width, height, terrain } = ctx
+    const { width } = ctx
     const maxCells =
         ctx.settings?.smallPondMaxCells ??
         WORLD_GENERATION_SETTINGS.smallPondMaxCells
@@ -17,9 +17,39 @@ export function createPondDrinkingAreas(ctx, perimeterReachable) {
         throw new Error(
             `smallPondMaxCells must be between 1 and ${SMALL_POND_MAX_CELLS}`
         )
+    return waterPonds(ctx)
+        .filter(
+            (cells) =>
+                cells.length <= maxCells &&
+                cells.some((cell) =>
+                    perimeterReachable(
+                        cell % width,
+                        Math.floor(cell / width),
+                        1,
+                        1
+                    )
+                )
+        )
+        .map((cells) => {
+            const xs = cells.map((cell) => cell % width)
+            const ys = cells.map((cell) => Math.floor(cell / width))
+            const x = Math.min(...xs)
+            const y = Math.min(...ys)
+            return {
+                x,
+                y,
+                width: Math.max(...xs) - x + 1,
+                height: Math.max(...ys) - y + 1,
+                anchor: pondAnchor(cells[0], width),
+                interactionAreas: rowAreas(cells, width),
+            }
+        })
+}
+
+export function waterPonds({ width, height, terrain }) {
     const seen = new Set()
     const ponds = []
-    const water = (cell) => terrain[cell] >= 110 && terrain[cell] < 134
+    const water = (cell) => isWaterTile(terrain[cell])
     for (let start = 0; start < terrain.length; start++) {
         if (seen.has(start) || !water(start)) continue
         const cells = [start]
@@ -47,27 +77,24 @@ export function createPondDrinkingAreas(ctx, perimeterReachable) {
                 cells.push(next)
             }
         }
-        if (
-            cells.length > maxCells ||
-            !cells.some((cell) =>
-                perimeterReachable(cell % width, Math.floor(cell / width), 1, 1)
-            )
-        )
-            continue
-        const xs = cells.map((cell) => cell % width)
-        const ys = cells.map((cell) => Math.floor(cell / width))
-        const x = Math.min(...xs),
-            y = Math.min(...ys)
-        ponds.push({
-            x,
-            y,
-            width: Math.max(...xs) - x + 1,
-            height: Math.max(...ys) - y + 1,
-            anchor: `${start % width}:${Math.floor(start / width)}`,
-            interactionAreas: rowAreas(cells, width),
-        })
+        ponds.push(cells)
     }
     return ponds
+}
+
+export const isWaterTile = (gid) => gid >= 110 && gid < 134
+export const pondAnchor = (cell, width) =>
+    `${cell % width}:${Math.floor(cell / width)}`
+
+export function pondInteractionProperties(areas, living) {
+    return [
+        {
+            name: 'interactionAreas',
+            type: 'string',
+            value: JSON.stringify(areas),
+        },
+        ...(living ? [{ name: 'pondLife', type: 'bool', value: true }] : []),
+    ]
 }
 
 function rowAreas(cells, width) {

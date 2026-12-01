@@ -202,6 +202,7 @@ export interface CharacterSnapshot extends CharacterInventorySnapshot {
         expiresAt: number
     }
     herbPoison?: { expiresAt?: number; burden?: true }
+    pondPoisonUntil?: number
     feeding?: { kind: 'herb' | 'corpse'; msLeft: number }
     soul?: SoulSnapshot
     progression?: ProgressionSnapshot

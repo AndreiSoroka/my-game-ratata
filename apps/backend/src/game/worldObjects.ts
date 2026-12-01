@@ -3,6 +3,7 @@ import {
     authoredRussian,
     type FurnaceSnapshot,
     type GameEventPayload,
+    isStorageKind,
     type WorldObjectSnapshot,
 } from '@my-game-ratata/contracts'
 
@@ -10,15 +11,13 @@ import type { PlayerAdventure } from './adventureState'
 import type { AdventureActionResult } from './adventureTrading'
 import type { GameCharacter } from './character'
 import type { CityWorldState } from './cityWorldState'
-import { resetMartyrStreak } from './martyr'
 import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
-import { restoreEnergy } from './resourcePractice'
 import { nextSpeechId } from './speechReceipts'
 import { parkCart } from './worldCart'
 import { loadWorldObjects, type WorldObjectDefinition } from './worldObjectData'
 import { canInteractWithWorldObject as canInteract } from './worldObjectReach'
-import { withWorldSound } from './worldSound'
+import { drinkWater } from './worldWater'
 
 export class WorldObjects {
     private readonly drinkAllowedAt = new Map<string, number>()
@@ -33,7 +32,8 @@ export class WorldObjects {
         private readonly cities?: CityWorldState,
         private readonly navigationForLocation?: (
             id: string
-        ) => NavigationService
+        ) => NavigationService,
+        private readonly waterRandom: () => number = Math.random
     ) {}
 
     public forgetActor(actorId: string): void {
@@ -47,7 +47,7 @@ export class WorldObjects {
     ): AdventureActionResult | undefined {
         if (
             !this.inLocation(actor.locationId).some(
-                (object) => object.id === id && object.kind === 'barrel'
+                (object) => object.id === id && isStorageKind(object.kind)
             )
         ) {
             return undefined
@@ -71,7 +71,7 @@ export class WorldObjects {
         return this.inLocation(locationId)
             .filter(
                 (object) =>
-                    object.kind !== 'barrel' &&
+                    !isStorageKind(object.kind) &&
                     (object.kind !== 'door' ||
                         navigation === undefined ||
                         navigation.door(object.id) !== undefined)
@@ -146,7 +146,7 @@ export class WorldObjects {
         const object = this.inLocation(actor.locationId).find(
             (candidate) => candidate.id === objectId
         )
-        if (object?.kind === 'barrel') {
+        if (object !== undefined && isStorageKind(object.kind)) {
             return this.open(actor, object.id, now)?.events ?? []
         }
         if (
@@ -164,7 +164,9 @@ export class WorldObjects {
         if (object.kind === 'bell') {
             return this.ringBell(actor, state, object)
         }
-        return object.kind === 'water' ? this.drink(actor, state, now) : []
+        return object.kind === 'water'
+            ? this.drink(actor, state, object, now)
+            : []
     }
 
     private bellSnapshot(
@@ -225,35 +227,16 @@ export class WorldObjects {
     private drink(
         actor: GameCharacter,
         state: PlayerAdventure,
+        object: WorldObjectDefinition,
         now: number
     ): GameEventPayload[] {
         if (now < (this.drinkAllowedAt.get(actor.id) ?? 0)) {
             setAuthoredNotice(state, 'world.drinkWait')
             return []
         }
-        parkCart(actor)
-        const { restored: recovered, events } = restoreEnergy(actor, 15, now)
-        if (recovered > 0) {
-            resetMartyrStreak(actor)
-        }
+        const events = drinkWater(actor, state, object, now, this.waterRandom)
         this.drinkAllowedAt.set(actor.id, now + 5_000)
-        const key = recovered > 0 ? 'world.drinkRestore' : 'world.drinkFull'
-        const text = setAuthoredNotice(state, key)
-        return [
-            ...events,
-            withWorldSound(
-                {
-                    kind: 'water_drink',
-                    actorId: actor.id,
-                    text,
-                    textMessage: authoredMessage(key),
-                },
-                'drink',
-                actor.locationId,
-                actor.position,
-                { sourceActorId: actor.id }
-            ),
-        ]
+        return events
     }
 
     private inLocation(locationId: string): WorldObjectDefinition[] {

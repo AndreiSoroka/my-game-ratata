@@ -1,22 +1,29 @@
 import { expect, type Locator, test } from '@playwright/test'
 
 for (const width of [1280, 390, 320]) {
-    for (const state of ['barrel', 'empty-barrel']) {
+    for (const state of ['barrel', 'empty-barrel', 'full-jar']) {
         test(`production ${state} at ${width}px`, async ({ page }) => {
             await page.setViewportSize({ width, height: 844 })
             await page.goto(
                 `/iframe.html?id=pages-gameplay-chestcontainer--${state}&viewMode=story`
             )
-            const window = page.getByRole('dialog', { name: 'Рюкзак и бочка' })
+            const jar = state === 'full-jar'
+            const window = page.getByRole('dialog', {
+                name: jar ? 'Рюкзак и кувшин' : 'Рюкзак и бочка',
+            })
             await expect(window).toBeVisible()
             await page.evaluate(async () => {
                 await document.fonts.ready
             })
             await expect(
-                window.getByRole('heading', { name: 'Бочка общих припасов' })
+                window.getByRole('heading', {
+                    name: jar
+                        ? 'Кувшин 4 / 4'
+                        : `Бочка общих припасов ${state === 'barrel' ? 2 : 0} / 16`,
+                })
             ).toBeVisible()
             await expect(window.getByRole('button', { name: 'Закрыть контейнер' })).toBeVisible()
-            await expect(window.getByRole('button', { name: /Топор/ })).toBeEnabled()
+            await expect(window.getByRole('button', { name: /Топор/ })).toBeDisabled()
             await expectContents(window, state)
             await expectContained(window)
             await expect(window).toHaveScreenshot(`${state}-${width}.png`)
@@ -26,6 +33,14 @@ for (const width of [1280, 390, 320]) {
 
 async function expectContents(panel: Locator, state: string): Promise<void> {
     const takeAll = panel.getByRole('button', { name: 'Забрать всё' })
+    const bag = panel.locator('[data-chest-pane="bag"]')
+    if (state === 'full-jar') {
+        await expect(bag.getByRole('button', { name: /Зерно × 2/ })).toBeEnabled()
+        await expect(bag.getByRole('button', { name: /Магическая трава/ })).toBeDisabled()
+        await expect(takeAll).toBeEnabled()
+        return
+    }
+    await expect(bag.getByRole('button', { name: /Хворост/ })).toBeEnabled()
     if (state === 'barrel') {
         await expect(panel.getByRole('button', { name: /Древесина/ })).toBeEnabled()
         await expect(panel.getByRole('button', { name: /Волокно/ })).toBeEnabled()

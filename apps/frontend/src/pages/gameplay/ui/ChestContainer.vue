@@ -6,7 +6,9 @@ import {
     type CharacterSnapshot,
     type ChestContainerSnapshot,
     type ClientMessage,
+    containerAcceptsItem,
     INVENTORY_CAPACITY,
+    isStorageKind,
     ITEM_DEFINITIONS,
 } from '@my-game-ratata/contracts'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
@@ -28,20 +30,12 @@ const titleId = useId()
 const focusedId = ref('')
 const isCorpse = computed(() => props.chest.kind === 'corpse')
 const containerTitle = computed(() => containerLabel(props.chest))
-const containerName = computed(() =>
-    props.chest.kind === 'cart'
-        ? tGame('game.world.cartLower')
-        : props.chest.kind === 'barrel'
-          ? tGame('game.world.barrelLower')
-          : tGame('game.world.chestLower')
-)
-const containerPlace = computed(() =>
-    props.chest.kind === 'cart'
-        ? tGame('game.world.cartPrepositional')
-        : props.chest.kind === 'barrel'
-          ? tGame('game.world.barrelPrepositional')
-          : tGame('game.world.chestPrepositional')
-)
+const containerKind = computed(() => {
+    const kind = props.chest.kind
+    return kind === 'cart' || isStorageKind(kind) ? kind : 'chest'
+})
+const containerName = computed(() => tGame(`game.world.${containerKind.value}Lower`))
+const containerPlace = computed(() => tGame(`game.world.${containerKind.value}Prepositional`))
 const hasGold = computed(() => (props.chest.gold ?? 0) > 0)
 const freeSlots = computed(() => Math.max(0, INVENTORY_CAPACITY - props.player.inventory.length))
 const takeableItems = computed(() =>
@@ -56,12 +50,12 @@ const bagItems = computed(() =>
     )
 )
 const placeableItemIds = computed(() => {
-    if (isCorpse.value) return new Set<string>()
-    const { capacity, items } = props.chest
+    const { capacity, items, kind } = props.chest
+    const admitted = bagItems.value.filter((item) => containerAcceptsItem(kind, item.itemId))
     const placeable =
         capacity === undefined
-            ? bagItems.value
-            : bagItems.value.filter(
+            ? admitted
+            : admitted.filter(
                   (item) =>
                       canAcceptInventoryItem(items, item, capacity, false) ||
                       (item.itemId === 'unknown_herb' &&

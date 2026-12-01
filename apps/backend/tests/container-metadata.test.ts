@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 import {
     interactionApproachPoints,
+    isStorageKind,
     WORLD_LOCATION_DEFINITIONS,
 } from '@my-game-ratata/contracts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -40,25 +41,29 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('authored physical container and tree metadata', () => {
     it.each(WORLD_LOCATION_DEFINITIONS.map((location) => location.id))(
-        '%s has finite reachable barrels matched to their original art and explicit tree profiles',
+        '%s has finite reachable containers matched to their original art and explicit tree profiles',
         (id) => {
             vi.stubGlobal('Bun', { env: {} })
             const map = load(id)
             const definitions = readWorldContainers(map, id)
             const navigation = loadNavigationService(id)
-            const barrels = new WorldInventory(navigation)
+            const containers = new WorldInventory(navigation)
                 .snapshotChests()
-                .filter((item) => item.kind === 'barrel')
-            expect(barrels).toHaveLength(definitions.length)
+                .filter((item) => isStorageKind(item.kind))
+            expect(containers).toHaveLength(definitions.length)
             expect(definitions.length).toBeGreaterThan(0)
-            expect(new Set(barrels.map((item) => item.id)).size).toBe(
-                barrels.length
+            expect(new Set(containers.map((item) => item.id)).size).toBe(
+                containers.length
             )
             for (const definition of definitions) {
-                expect(definition.contents).toEqual([
-                    { itemId: 'wood', quantity: 1 },
-                    { itemId: 'fiber', quantity: 1 },
-                ])
+                expect(definition.contents).toEqual(
+                    definition.kind === 'barrel'
+                        ? [
+                              { itemId: 'wood', quantity: 1 },
+                              { itemId: 'fiber', quantity: 1 },
+                          ]
+                        : []
+                )
                 const center = {
                     x: definition.bounds.x + 8,
                     y: definition.bounds.y + 8,
@@ -103,11 +108,16 @@ describe('authored physical container and tree metadata', () => {
             }
         }
     )
+})
+
+describe('invalid authored metadata', () => {
     it.each([
         'missing-prop',
         'wrong-geometry',
         'unknown-item',
         'negative-quantity',
+        'disallowed-item',
+        'over-capacity',
     ] as const)('rejects invalid container metadata: %s', (problem) => {
         const map = load('map-2-2')
         const barrel = required(
@@ -132,6 +142,14 @@ describe('authored physical container and tree metadata', () => {
             required(
                 barrel.properties.find((entry) => entry.name === 'contents')
             ).value = '[{"itemId":"wood","quantity":-1}]'
+        }
+        if (problem === 'disallowed-item' || problem === 'over-capacity') {
+            required(
+                barrel.properties.find((entry) => entry.name === 'contents')
+            ).value =
+                problem === 'disallowed-item'
+                    ? '[{"itemId":"simple_sword","quantity":1}]'
+                    : '[{"itemId":"wood","quantity":17}]'
         }
         expect(() => readWorldContainers(map, 'map-2-2')).toThrow()
     })

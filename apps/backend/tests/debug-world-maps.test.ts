@@ -2,10 +2,12 @@ import assert from 'node:assert/strict'
 
 import {
     CENTER_LOCATION_ID,
+    CHEST_CAPACITY,
     DEBUG_MERCHANT_ID,
     formatAuthoredText,
     HERB_KINDS,
     HERBALIST_MERCHANT_ID,
+    storageCapacities,
 } from '@my-game-ratata/contracts'
 import { afterEach, expect, it, vi } from 'vitest'
 
@@ -100,6 +102,37 @@ it('keeps the perimeter walkable and stops movement at the map bounds', () => {
     }
 })
 
+it('provides a reachable test grove with forest trees, apple trees and small pines', () => {
+    const { maps, navigation } = fixture()
+    const trees = (maps.adventureData().resourceNodes ?? []).filter(
+        ({ source }) => source === 'tree'
+    )
+    expect(trees).toHaveLength(6)
+    expect(trees.map(({ treeProfile }) => treeProfile)).toEqual([
+        'forest',
+        'forest',
+        'apple',
+        'apple',
+        'pine',
+        'pine',
+    ])
+    const start = playerSpawn(navigation, 1)
+    for (const tree of trees) {
+        const bounds = tree.collisionBounds
+        assert(bounds !== undefined)
+        expect(tree.remaining).toBe(tree.treeSize === 'small' ? 2 : 8)
+        expect(
+            navigation.isSolidTile(navigation.worldToTile(tree.position))
+        ).toBe(true)
+        expect(
+            navigation.findPathWorld(start, {
+                x: tree.position.x,
+                y: bounds.y + bounds.height + 8,
+            })
+        ).not.toEqual([])
+    }
+})
+
 it('names the debug hub when leaving a cave even though it shares the city identity', () => {
     const { maps, world } = fixture()
     const cave = maps.dungeons.find(({ floor }) => floor === 1)
@@ -168,7 +201,9 @@ it('keeps combat behind an operable gate and makes every herb and service reacha
         })
     }
 
-    const herbs = data.resourceNodes ?? []
+    const herbs = (data.resourceNodes ?? []).filter(
+        ({ kind }) => kind === 'herbs'
+    )
     expect(herbs).toHaveLength(32)
     for (const kind of HERB_KINDS) {
         expect(herbs.filter(({ herbKind }) => herbKind === kind)).toHaveLength(
@@ -288,14 +323,58 @@ it('keeps surface contents and all placements fixed while the world seed changes
         )
     expect(caveLoot(first.maps)).toEqual(caveLoot(replay.maps))
     expect(caveLoot(first.maps)).not.toEqual(caveLoot(different.maps))
-    expect(
-        first.world
-            .get()
-            .inventory.snapshotChests()
-            .map(({ id }) => id)
-    ).toEqual(['debug:ash-chest'])
+    expect(first.world.get().inventory.snapshotChests()).toEqual(
+        different.world.get().inventory.snapshotChests()
+    )
     for (const { id } of first.maps.dungeons) {
         expect(first.world.get(id).inventory.snapshotChests()).toEqual([])
+    }
+})
+
+it('provides six reachable shared storage fixtures with distinct capacities and finite contents', () => {
+    const { maps, navigation, world } = fixture()
+    const { inventory } = world.get()
+    const chests = inventory.snapshotChests()
+    expect(chests).toHaveLength(7)
+    expect(chests.some(({ id }) => id === 'debug:ash-chest')).toBe(true)
+    expect(maps.adventureData().worldObjects).toEqual(
+        expect.arrayContaining([
+            expect.objectContaining({ id: 'debug:sign:storage', kind: 'sign' }),
+        ])
+    )
+    const start = playerSpawn(navigation, 1)
+    for (const [kind, capacity, count] of [
+        ['chest', CHEST_CAPACITY, 3],
+        ['jar', storageCapacities.jar, 3],
+        ['tub', storageCapacities.tub, 3],
+        ['dresser', storageCapacities.dresser, 3],
+        ['barrel', storageCapacities.barrel, 2],
+        ['crate', storageCapacities.crate, 0],
+    ] as const) {
+        const id = `debug:storage:${kind}`
+        const chest = chests.find((entry) => entry.id === id)
+        assert(chest !== undefined)
+        expect(chest).toMatchObject({ kind, itemCount: count, state: 'closed' })
+        const tile = navigation.worldToTile(chest.position)
+        expect(navigation.isSolidTile(tile)).toBe(kind !== 'chest')
+        const approach = navigation.tileToWorld({
+            x: tile.x,
+            y: tile.y < 30 ? tile.y + 1 : tile.y - 1,
+        })
+        expect(navigation.findPathWorld(start, approach).at(-1)).toEqual(
+            approach
+        )
+        const actor = new GameCharacter({
+            id: 'storage-tester',
+            nickname: 'Tester',
+            archetype: 'human',
+            controllerKind: 'network_player',
+            spawnPosition: approach,
+        })
+        inventory.openChestById(actor, id, 1000)
+        const open = inventory.containers.snapshot(actor, 1000)
+        expect(open).toMatchObject({ kind, chestId: id, capacity })
+        expect(open?.items).toHaveLength(count)
     }
 })
 

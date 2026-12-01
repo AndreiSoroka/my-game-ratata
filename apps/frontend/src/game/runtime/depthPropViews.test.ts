@@ -8,6 +8,7 @@ import type { Engine } from 'excalibur'
 import { describe, expect, it, vi } from 'vitest'
 
 import { DepthPropViews } from './depthPropViews'
+import { readDepthProps } from './mapDepthProps'
 import type { HarvestGraphics } from './tiledMap'
 
 interface Graphic {
@@ -43,12 +44,21 @@ function fixture() {
     const view = new DepthPropViews({
         add: (actor: ViewActor) => actors.push(actor),
     } as unknown as Engine)
-    const bitmap = document.createElement('canvas')
-    bitmap.width = bitmap.height = 16
+    const sprite = (width = 16, height = 16) => {
+        const bitmap = document.createElement('canvas')
+        bitmap.width = width
+        bitmap.height = height
+        return bitmap
+    }
+    const bitmap = sprite()
     const graphics: HarvestGraphics = {
         forest: bitmap,
         sapling: bitmap,
-        stump: bitmap,
+        stumps: { thick: sprite(32, 32), thin: sprite(32, 32) },
+        logs: {
+            long: { plain: sprite(48), mossy: sprite(48) },
+            short: { plain: sprite(32), mossy: sprite(32) },
+        },
         grave: bitmap,
     }
     view.setProps([], graphics)
@@ -106,6 +116,110 @@ it('retains omitted resource art, updates its phase on reentry and removes it on
     view.updateResources([tree], nearby)
     expect(original.graphics.isVisible).toBe(true)
 })
+
+it.each([
+    [5 * 16, 'thick'],
+    [9 * 16 + 3, 'thin'],
+] as const)(
+    'uses the atlas trunk variant and keeps each log aligned at the stump',
+    (tile, size) => {
+        const { actors, view, graphics } = fixture()
+        const props = readDepthProps(
+            [
+                {
+                    id: 1,
+                    name: 'tree',
+                    type: 'depth_prop',
+                    x: 64,
+                    y: 48,
+                    width: 48,
+                    height: 64,
+                    properties: [
+                        { name: 'propId', value: 'authored-tree' },
+                        { name: 'baseY', value: 110 },
+                        { name: 'columns', value: 3 },
+                        { name: 'tiles', value: JSON.stringify([198 + tile]) },
+                    ],
+                },
+            ],
+            () => undefined,
+            198
+        )
+        view.setProps(props, graphics)
+        const tree = {
+            id: 'tree',
+            propId: 'authored-tree',
+            source: 'tree',
+            phase: 'ready',
+            kind: 'wood',
+            remaining: 8,
+            locationId: 'map-2-2',
+            position: { x: 88, y: 104 },
+        } satisfies AdventureResourceNode
+        const phase = (length: 'long' | 'short', mossy: boolean) =>
+            view.updateResources([{ ...tree, treeLog: { length, mossy } }])
+        view.updateResources([tree])
+        expect(actors).toHaveLength(1)
+        phase('long', false)
+        const [original, stump, long] = actors
+        expect(original?.graphics.isVisible).toBe(false)
+        expect(drawnBitmap(stump!)).toBe(graphics.stumps[size])
+        expect(stump?.pos).toEqual({ x: 72, y: size === 'thin' ? 81 : 85 })
+        expect(stump?.options.z).toBe(110)
+        expect(drawnBitmap(long!)).toBe(graphics.logs.long.plain)
+        expect(long?.pos).toEqual({ x: 64, y: 80 })
+        expect(long?.options.z).toBe(94)
+        expect(
+            view.treeCaptionPosition(tree.position, { profile: 'apple', logLength: 'long' })
+        ).toEqual({
+            x: 88,
+            y: 78,
+        })
+
+        phase('long', true)
+        const mossy = actors[3]!
+        expect(long?.kill).toHaveBeenCalledOnce()
+        expect(drawnBitmap(mossy)).toBe(graphics.logs.long.mossy)
+        expect(mossy.options.width).toBe(48)
+        phase('short', true)
+        const short = actors[4]!
+        expect(mossy.kill).toHaveBeenCalledOnce()
+        expect(drawnBitmap(short)).toBe(graphics.logs.short.mossy)
+        expect(short.pos).toEqual(long?.pos)
+        expect(short.options.width).toBe(32)
+        view.updateResources([{ ...tree, phase: 'stump', remaining: 0 }])
+        expect(short.kill).toHaveBeenCalledOnce()
+        expect(stump?.kill).not.toHaveBeenCalled()
+        view.updateResources([{ ...tree, phase: 'removed', remaining: 0 }])
+        expect(stump?.kill).toHaveBeenCalledOnce()
+    }
+)
+
+it('draws a thin stump after a small pine is harvested', () => {
+    const { actors, view, graphics } = fixture()
+    view.updateResources([
+        {
+            id: 'pine',
+            source: 'tree',
+            phase: 'stump',
+            kind: 'wood',
+            treeSize: 'small',
+            remaining: 0,
+            locationId: 'map-2-2',
+            position: { x: 88, y: 104 },
+        },
+    ])
+    expect(drawnBitmap(actors[0]!)).toBe(graphics.stumps.thin)
+    expect(actors).toHaveLength(1)
+})
+
+function drawnBitmap(actor: ViewActor): HTMLCanvasElement {
+    const drawImage = vi.fn<(bitmap: HTMLCanvasElement, x: number, y: number) => void>()
+    actor.graphics.use.mock.lastCall![0].options.draw({
+        drawImage,
+    } as unknown as CanvasRenderingContext2D)
+    return drawImage.mock.lastCall![0]
+}
 
 it('drops cached resource state on map disposal and retains full-list removal behavior', () => {
     const { actors, view, graphics } = fixture()

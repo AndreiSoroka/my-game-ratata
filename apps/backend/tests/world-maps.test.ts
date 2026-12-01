@@ -7,6 +7,7 @@ import {
     FARM_PLOTS,
     FARM_SUPPLY_CHESTS,
     GRID_SIZE,
+    isStorageKind,
     WORLD_LOCATION_DEFINITIONS,
 } from '@my-game-ratata/contracts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -56,7 +57,7 @@ describe('explorable world maps', () => {
             ]
             const chests = new WorldInventory(navigation)
                 .snapshotChests()
-                .filter((chest) => chest.kind !== 'barrel')
+                .filter((chest) => !isStorageKind(chest.kind))
             const destinations = [
                 ...[1, 2, 3, 4].map((index) =>
                     navigation.worldToTile(playerSpawn(navigation, index))

@@ -39,6 +39,14 @@ export const containerNoticeLines = {
         'В тележке нет места.',
         'There is no room in the cart.',
     ],
+    'container.storageFull': [
+        'В контейнере нет места.',
+        'There is no room in this container.',
+    ],
+    'container.storageItemNotAllowed': [
+        'Этот предмет нельзя положить в этот контейнер.',
+        'This item cannot be stored in this container.',
+    ],
     'container.itemGone': [
         'Предмета больше нет в сумке.',
         'This item is no longer in your bag.',

@@ -32,7 +32,7 @@ export interface PlayerEffect {
 
 export interface PlayerEffectsSnapshot extends Pick<
     CharacterSnapshot,
-    'alive' | 'ashExhaustion' | 'combat' | 'herbPoison' | 'prayerAuraEffects'
+    'alive' | 'ashExhaustion' | 'combat' | 'herbPoison' | 'pondPoisonUntil' | 'prayerAuraEffects'
 > {
     abilities?: Pick<NonNullable<CharacterSnapshot['abilities']>, 'barrier' | 'rootedUntil'>
     cooldowns: Pick<CharacterSnapshot['cooldowns'], 'stunMsLeft'>
@@ -62,13 +62,21 @@ function livingEffects(
     character: PlayerEffectsSnapshot,
     serverTime: number | undefined
 ): PlayerEffect[] {
-    const { abilities, ashExhaustion, combat, cooldowns, herbPoison, movement, prayerAuraEffects } =
-        character
+    const {
+        abilities,
+        ashExhaustion,
+        combat,
+        cooldowns,
+        herbPoison,
+        movement,
+        pondPoisonUntil,
+        prayerAuraEffects,
+    } = character
     const effects: PlayerEffect[] = []
     appendTimed(effects, 'stun', cooldowns.stunMsLeft)
     appendTimed(effects, 'barrier', remainingUntil(abilities?.barrier?.expiresAt, serverTime))
     appendTimed(effects, 'chains', remainingUntil(abilities?.rootedUntil, serverTime))
-    appendHerbPoisonEffects(effects, herbPoison, serverTime)
+    appendPoisonEffects(effects, herbPoison, pondPoisonUntil, serverTime)
     const exhaustionRemaining = remainingUntil(ashExhaustion?.expiresAt, serverTime)
     if (ashExhaustion && exhaustionRemaining > 0) {
         effects.push({
@@ -85,13 +93,15 @@ function livingEffects(
     return effects
 }
 
-function appendHerbPoisonEffects(
+function appendPoisonEffects(
     effects: PlayerEffect[],
-    poison: PlayerEffectsSnapshot['herbPoison'],
+    herbPoison: PlayerEffectsSnapshot['herbPoison'],
+    pondPoisonUntil: number | undefined,
     serverTime: number | undefined
 ): void {
-    appendTimed(effects, 'herb_poison', remainingUntil(poison?.expiresAt, serverTime))
-    if (poison?.burden === true) effects.push({ kind: 'herb_burden' })
+    const expiresAt = Math.max(herbPoison?.expiresAt ?? 0, pondPoisonUntil ?? 0)
+    appendTimed(effects, 'herb_poison', remainingUntil(expiresAt, serverTime))
+    if (herbPoison?.burden === true) effects.push({ kind: 'herb_burden' })
 }
 
 function appendMovementEffects(

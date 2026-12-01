@@ -51,16 +51,42 @@ function tileset(name, image, columns, rows) {
     }
 }
 
-for (const [name, image, columns, rows] of [
+for (const [name, image, columns, rows, frameMs] of [
     ['plains', 'tilesets/plains.png', 6, 12],
     ['water', 'tilesets/water1.png', 6, 4],
+    ['water-lilies', 'tilesets/water_lillies.png', 6, 1],
+    ['water-decorations', 'tilesets/water_decorations.png', 6, 2],
+    ['water-rocks', 'objects/rock_in_water_01-sheet.png', 6, 1, 200],
     ['walls', 'tilesets/walls/walls.png', 8, 8],
     ['objects', 'objects/objects.png', 16, 13],
 ]) {
     fs.writeFileSync(
         path.join(mapRoot, `tilesets/MysticWoods/${name}.json`),
         JSON.stringify(
-            tileset(name, `../../assets/MysticWoods/${image}`, columns, rows),
+            {
+                ...tileset(
+                    name,
+                    `../../assets/MysticWoods/${image}`,
+                    columns,
+                    rows
+                ),
+                ...(frameMs === undefined
+                    ? {}
+                    : {
+                          tiles: [
+                              {
+                                  id: 0,
+                                  animation: Array.from(
+                                      { length: columns },
+                                      (_, tileid) => ({
+                                          duration: frameMs,
+                                          tileid,
+                                      })
+                                  ),
+                              },
+                          ],
+                      }),
+            },
             null,
             2
         ) + '\n'

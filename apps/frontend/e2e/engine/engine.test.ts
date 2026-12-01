@@ -155,6 +155,7 @@ test('animates the shoreline of shipped ponds and lakes in WebGL2', async ({ pag
         ...webgl2,
         fractional: { outsideShoreline: 0, shore: animatedShoreColors },
         dry: { oldActorRemoved: true, hasWaterOverlay: false, differentPixels: 0 },
+        rock: [true, true, true, true, true, true, true],
     })
     expect(result.fractional.animatedStrongPixels).toBeGreaterThan(
         result.fractional.expectedStrongPixels * 0.75
@@ -200,7 +201,7 @@ test('keeps the shore static after an atlas failure and retries when revisiting'
     expect(result).toEqual({
         failedFrames: 1,
         staticDifferentPixels: 0,
-        hadOverlay: false,
+        hadOverlay: true,
         staticNorthBank: northBankShadow,
         retriedShore: animatedShoreColors,
         retriedNorthBank: animatedNorthBankColors,
@@ -211,7 +212,11 @@ test('keeps the shore static after an atlas failure and retries when revisiting'
 test('holds the still shoreline when reduced motion is requested', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const result = await page.evaluate(() => window.engineHarness.waterReducedMotion())
-    expect(result).toEqual({ differentPixels: 0, northBank: northBankShadow })
+    expect(result).toEqual({
+        differentPixels: 0,
+        northBank: northBankShadow,
+        rock: [true, true, true, true, true, true, true],
+    })
 })
 
 test('plays isolated real tracks and restores one music track when visible', async ({ page }) => {

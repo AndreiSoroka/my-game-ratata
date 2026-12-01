@@ -9,9 +9,14 @@ import { describe, expect, it } from 'vitest'
 
 import { AdventureService } from '../src/game/adventure'
 import { GameCharacter } from '../src/game/character'
+import { creditsDefeat } from '../src/game/damageEvents'
 import { NavigationService } from '../src/game/navigation'
 import { practiceResourceMissing } from '../src/game/resourcePractice'
-import type { WorldObjectDefinition } from '../src/game/worldObjectData'
+import { advanceCharacterPoison } from '../src/game/slimePoison'
+import {
+    readWorldObjects,
+    type WorldObjectDefinition,
+} from '../src/game/worldObjectData'
 import { readInteractionAreas } from '../src/game/worldObjectGeometry'
 
 const areas = [
@@ -19,7 +24,11 @@ const areas = [
     { x: 80, y: 144, width: 80, height: 16 },
 ]
 const bounds = { x: 64, y: 64, width: 96, height: 96 }
-function fixture(position: Vector2) {
+function fixture(
+    position: Vector2,
+    source: 'plain' | 'living' | 'well' = 'plain',
+    waterRandom: () => number = () => 1
+) {
     const clock = { now: 1000 }
     const pond: WorldObjectDefinition = {
         id: 'one-pond',
@@ -28,7 +37,8 @@ function fixture(position: Vector2) {
         text: 'Берег',
         locationId: CENTER_LOCATION_ID,
         bounds,
-        interactionAreas: areas,
+        ...(source === 'well' ? {} : { interactionAreas: areas }),
+        ...(source === 'living' ? { pondLife: true } : {}),
     }
     const navigation = new NavigationService({
         id: 'pond',
@@ -56,6 +66,7 @@ function fixture(position: Vector2) {
     actor.energy = 20
     const service = new AdventureService({
         now: () => clock.now,
+        waterRandom,
         worldObjects: [pond],
     })
     const drink = () =>
@@ -126,7 +137,145 @@ describe('exact pond reach', () => {
     })
 })
 
+describe('pond poisoning', () => {
+    it.each([
+        ['living', 0.9499, true],
+        ['living', 0.95, false],
+        ['plain', 0.0999, true],
+        ['plain', 0.1, false],
+        ['well', 0, false],
+    ] as const)(
+        'rolls only for pond water (%s at %s)',
+        (source, roll, poisoned) => {
+            let rolls = 0
+            const { actor, clock, drink, service } = fixture(
+                { x: 40, y: 88 },
+                source,
+                () => {
+                    rolls += 1
+                    return roll
+                }
+            )
+            actor.energy = actor.config.resources.maxEnergy
+            const events = drink()
+            expect(events).toMatchObject([{ kind: 'water_drink' }])
+            expect(events[0]?.text).not.toContain('отравление')
+            expect(rolls).toBe(source === 'well' ? 0 : 1)
+            expect(actor.snapshot(clock.now).pondPoisonUntil).toBe(
+                poisoned ? clock.now + 300_000 : undefined
+            )
+            expect(
+                actor.snapshot(clock.now, false).pondPoisonUntil
+            ).toBeUndefined()
+            const snapshot = service.snapshot(actor.id, actor.locationId, actor)
+            expect(snapshot.notice?.includes('отравление')).toBe(poisoned)
+        }
+    )
+
+    it('never rolls on rejected commands, and repeated accepted drinks preserve the first deadline', () => {
+        let rolls = 0
+        const { actor, clock, drink } = fixture(
+            { x: 152, y: 72 },
+            'living',
+            () => {
+                rolls += 1
+                return 0
+            }
+        )
+        expect(drink()).toEqual([])
+        expect(rolls).toBe(0)
+        actor.position = { x: 40, y: 88 }
+        expect(drink()[0]?.kind).toBe('water_drink')
+        expect(actor.energy).toBe(35)
+        const expiresAt = actor.snapshot(clock.now).pondPoisonUntil
+        expect(drink()).toEqual([])
+        clock.now += 5_000
+        expect(drink()[0]?.kind).toBe('water_drink')
+        expect(actor.energy).toBe(50)
+        expect(rolls).toBe(1)
+        expect(actor.snapshot(clock.now).pondPoisonUntil).toBe(expiresAt)
+    })
+
+    it('deals one untrainable health every fifteen seconds and expires after exactly five minutes', () => {
+        const { actor, clock, drink } = fixture(
+            { x: 40, y: 88 },
+            'living',
+            () => 0
+        )
+        drink()
+        const start = clock.now
+        const hp = actor.hp
+        advanceCharacterPoison(actor, start + 14_999, 14_999)
+        expect(actor.hp).toBe(hp)
+        advanceCharacterPoison(actor, start + 15_000, 1)
+        expect(actor.hp).toBe(hp - 1)
+        advanceCharacterPoison(actor, start + 300_000, 285_000)
+        expect(actor.hp).toBe(hp - 20)
+        expect(actor.abilities.untrainableHpDamage).toBe(20)
+        expect(actor.snapshot(start + 300_000).pondPoisonUntil).toBeUndefined()
+        advanceCharacterPoison(actor, start + 315_000, 15_000)
+        expect(actor.hp).toBe(hp - 20)
+    })
+
+    it('can kill a wounded character once without combat credit', () => {
+        const { actor, clock, drink } = fixture(
+            { x: 40, y: 88 },
+            'living',
+            () => 0
+        )
+        actor.hp = 0.5
+        drink()
+        const events = advanceCharacterPoison(actor, clock.now + 15_000, 15_000)
+        expect(actor.alive).toBe(false)
+        expect(events).toEqual([
+            expect.objectContaining({ kind: 'death', targetId: actor.id }),
+        ])
+        expect(events.some(creditsDefeat)).toBe(false)
+        expect(
+            actor.snapshot(clock.now + 15_000).pondPoisonUntil
+        ).toBeUndefined()
+        expect(
+            advanceCharacterPoison(actor, clock.now + 30_000, 15_000)
+        ).toEqual([])
+    })
+})
+
 describe('compound geometry authoring', () => {
+    it('accepts living-pond metadata only for exact, compound water footprints', () => {
+        const region = (footprint: boolean) => ({
+            layers: [
+                {
+                    name: 'World interactions',
+                    type: 'objectgroup',
+                    objects: [
+                        {
+                            ...bounds,
+                            type: 'water',
+                            properties: [
+                                { name: 'interactionId', value: 'one-pond' },
+                                { name: 'text', value: 'Пруд' },
+                                { name: 'pondLife', value: true },
+                                ...(footprint
+                                    ? [
+                                          {
+                                              name: 'interactionAreas',
+                                              value: JSON.stringify(areas),
+                                          },
+                                      ]
+                                    : []),
+                            ],
+                        },
+                    ],
+                },
+            ],
+        })
+        expect(
+            readWorldObjects(region(true), CENTER_LOCATION_ID)[0]?.pondLife
+        ).toBe(true)
+        expect(() =>
+            readWorldObjects(region(false), CENTER_LOCATION_ID)
+        ).toThrow('Invalid pond life metadata')
+    })
     it('removes internal seams without filling the dry envelope corner', () => {
         const edges = interactionBoundary(areas)
         expect(

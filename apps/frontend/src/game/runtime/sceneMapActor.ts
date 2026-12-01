@@ -35,7 +35,7 @@ export class SceneMapView {
         this.applyReveals = map.applyDungeonReveals
         this.actor = createSceneMapActor(map)
         this.engine.add(this.actor)
-        this.water.setMap(this.actor, map.animatedWater)
+        this.water.setMap(this.actor, map.animatedWater, map.animatedWaterRocks)
         this.lighting.setMap(map.dungeonLights, map.visibility)
     }
 

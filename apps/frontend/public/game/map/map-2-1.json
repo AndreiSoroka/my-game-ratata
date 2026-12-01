@@ -2216,7 +2216,7 @@
                 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0,
-                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+                0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
                 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1,
@@ -15145,6 +15145,110 @@
                 },
                 {
                     "id": 10174,
+                    "name": "pond plants",
+                    "type": "depth_prop",
+                    "x": 208,
+                    "y": 1072,
+                    "width": 16,
+                    "height": 16,
+                    "rotation": 0,
+                    "visible": true,
+                    "properties": [
+                        {
+                            "name": "speechTransparent",
+                            "type": "bool",
+                            "value": true
+                        },
+                        {
+                            "name": "propId",
+                            "type": "string",
+                            "value": "map-2-1:prop:13:67"
+                        },
+                        { "name": "baseY", "type": "float", "value": 1086 },
+                        { "name": "columns", "type": "int", "value": 1 },
+                        { "name": "tiles", "type": "string", "value": "[448]" }
+                    ]
+                },
+                {
+                    "id": 10175,
+                    "name": "pond plants",
+                    "type": "depth_prop",
+                    "x": 224,
+                    "y": 1088,
+                    "width": 16,
+                    "height": 16,
+                    "rotation": 0,
+                    "visible": true,
+                    "properties": [
+                        {
+                            "name": "speechTransparent",
+                            "type": "bool",
+                            "value": true
+                        },
+                        {
+                            "name": "propId",
+                            "type": "string",
+                            "value": "map-2-1:prop:14:68"
+                        },
+                        { "name": "baseY", "type": "float", "value": 1102 },
+                        { "name": "columns", "type": "int", "value": 1 },
+                        { "name": "tiles", "type": "string", "value": "[451]" }
+                    ]
+                },
+                {
+                    "id": 10176,
+                    "name": "pond plants",
+                    "type": "depth_prop",
+                    "x": 240,
+                    "y": 1104,
+                    "width": 16,
+                    "height": 16,
+                    "rotation": 0,
+                    "visible": true,
+                    "properties": [
+                        {
+                            "name": "speechTransparent",
+                            "type": "bool",
+                            "value": true
+                        },
+                        {
+                            "name": "propId",
+                            "type": "string",
+                            "value": "map-2-1:prop:15:69"
+                        },
+                        { "name": "baseY", "type": "float", "value": 1118 },
+                        { "name": "columns", "type": "int", "value": 1 },
+                        { "name": "tiles", "type": "string", "value": "[456]" }
+                    ]
+                },
+                {
+                    "id": 10177,
+                    "name": "water rock",
+                    "type": "depth_prop",
+                    "x": 208,
+                    "y": 1104,
+                    "width": 16,
+                    "height": 16,
+                    "rotation": 0,
+                    "visible": true,
+                    "properties": [
+                        {
+                            "name": "speechTransparent",
+                            "type": "bool",
+                            "value": true
+                        },
+                        {
+                            "name": "propId",
+                            "type": "string",
+                            "value": "map-2-1:prop:13:69"
+                        },
+                        { "name": "baseY", "type": "float", "value": 1118 },
+                        { "name": "columns", "type": "int", "value": 1 },
+                        { "name": "tiles", "type": "string", "value": "[466]" }
+                    ]
+                },
+                {
+                    "id": 10178,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 720,
@@ -15165,7 +15269,7 @@
                     ]
                 },
                 {
-                    "id": 10175,
+                    "id": 10179,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 544,
@@ -15186,7 +15290,7 @@
                     ]
                 },
                 {
-                    "id": 10176,
+                    "id": 10180,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 560,
@@ -15207,7 +15311,7 @@
                     ]
                 },
                 {
-                    "id": 10177,
+                    "id": 10181,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 624,
@@ -15228,7 +15332,7 @@
                     ]
                 },
                 {
-                    "id": 10178,
+                    "id": 10182,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 640,
@@ -15249,7 +15353,7 @@
                     ]
                 },
                 {
-                    "id": 10179,
+                    "id": 10183,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 880,
@@ -15270,7 +15374,7 @@
                     ]
                 },
                 {
-                    "id": 10180,
+                    "id": 10184,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 704,
@@ -15291,7 +15395,7 @@
                     ]
                 },
                 {
-                    "id": 10181,
+                    "id": 10185,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 720,
@@ -15312,7 +15416,7 @@
                     ]
                 },
                 {
-                    "id": 10182,
+                    "id": 10186,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 880,
@@ -15333,7 +15437,7 @@
                     ]
                 },
                 {
-                    "id": 10183,
+                    "id": 10187,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 1440,
@@ -15354,7 +15458,7 @@
                     ]
                 },
                 {
-                    "id": 10184,
+                    "id": 10188,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 80,
@@ -15375,7 +15479,7 @@
                     ]
                 },
                 {
-                    "id": 10185,
+                    "id": 10189,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 1440,
@@ -15396,7 +15500,7 @@
                     ]
                 },
                 {
-                    "id": 10186,
+                    "id": 10190,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 480,
@@ -15417,7 +15521,7 @@
                     ]
                 },
                 {
-                    "id": 10187,
+                    "id": 10191,
                     "name": "complete prop",
                     "type": "depth_prop",
                     "x": 640,
@@ -15442,7 +15546,7 @@
                     ]
                 },
                 {
-                    "id": 10188,
+                    "id": 10192,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 320,
@@ -15463,7 +15567,7 @@
                     ]
                 },
                 {
-                    "id": 10189,
+                    "id": 10193,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 320,
@@ -15484,7 +15588,7 @@
                     ]
                 },
                 {
-                    "id": 10190,
+                    "id": 10194,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 640,
@@ -15505,7 +15609,7 @@
                     ]
                 },
                 {
-                    "id": 10191,
+                    "id": 10195,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 448,
@@ -15526,7 +15630,7 @@
                     ]
                 },
                 {
-                    "id": 10192,
+                    "id": 10196,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 592,
@@ -15547,7 +15651,7 @@
                     ]
                 },
                 {
-                    "id": 10193,
+                    "id": 10197,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 320,
@@ -15568,7 +15672,7 @@
                     ]
                 },
                 {
-                    "id": 10194,
+                    "id": 10198,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 336,
@@ -15589,7 +15693,7 @@
                     ]
                 },
                 {
-                    "id": 10195,
+                    "id": 10199,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 352,
@@ -15610,7 +15714,7 @@
                     ]
                 },
                 {
-                    "id": 10196,
+                    "id": 10200,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 416,
@@ -15631,7 +15735,7 @@
                     ]
                 },
                 {
-                    "id": 10197,
+                    "id": 10201,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 432,
@@ -15652,7 +15756,7 @@
                     ]
                 },
                 {
-                    "id": 10198,
+                    "id": 10202,
                     "name": "complete prop",
                     "type": "depth_prop",
                     "x": 448,
@@ -15677,7 +15781,7 @@
                     ]
                 },
                 {
-                    "id": 10199,
+                    "id": 10203,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 496,
@@ -15698,7 +15802,7 @@
                     ]
                 },
                 {
-                    "id": 10200,
+                    "id": 10204,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 512,
@@ -15719,7 +15823,7 @@
                     ]
                 },
                 {
-                    "id": 10201,
+                    "id": 10205,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 544,
@@ -15740,7 +15844,7 @@
                     ]
                 },
                 {
-                    "id": 10202,
+                    "id": 10206,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 560,
@@ -15761,7 +15865,7 @@
                     ]
                 },
                 {
-                    "id": 10203,
+                    "id": 10207,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 592,
@@ -15782,7 +15886,7 @@
                     ]
                 },
                 {
-                    "id": 10204,
+                    "id": 10208,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 960,
@@ -15803,7 +15907,7 @@
                     ]
                 },
                 {
-                    "id": 10205,
+                    "id": 10209,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 976,
@@ -15824,7 +15928,7 @@
                     ]
                 },
                 {
-                    "id": 10206,
+                    "id": 10210,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 1040,
@@ -15845,7 +15949,7 @@
                     ]
                 },
                 {
-                    "id": 10207,
+                    "id": 10211,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 1056,
@@ -15866,7 +15970,7 @@
                     ]
                 },
                 {
-                    "id": 10208,
+                    "id": 10212,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 720,
@@ -16146,6 +16250,68 @@
                 },
                 {
                     "id": 2007,
+                    "name": "Кувшин",
+                    "type": "jar",
+                    "x": 880,
+                    "y": 576,
+                    "width": 16,
+                    "height": 16,
+                    "rotation": 0,
+                    "visible": true,
+                    "properties": [
+                        {
+                            "name": "interactionId",
+                            "type": "string",
+                            "value": "map-2-1:jar:55:36"
+                        },
+                        { "name": "action", "type": "string", "value": "open" },
+                        { "name": "text", "type": "string", "value": "Кувшин" },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.jar.name"
+                        },
+                        {
+                            "name": "propId",
+                            "type": "string",
+                            "value": "map-2-1:prop:55:36"
+                        },
+                        { "name": "contents", "type": "string", "value": "[]" }
+                    ]
+                },
+                {
+                    "id": 2008,
+                    "name": "Комод",
+                    "type": "dresser",
+                    "x": 416,
+                    "y": 720,
+                    "width": 16,
+                    "height": 16,
+                    "rotation": 0,
+                    "visible": true,
+                    "properties": [
+                        {
+                            "name": "interactionId",
+                            "type": "string",
+                            "value": "map-2-1:dresser:26:45"
+                        },
+                        { "name": "action", "type": "string", "value": "open" },
+                        { "name": "text", "type": "string", "value": "Комод" },
+                        {
+                            "name": "nameMessageKey",
+                            "type": "string",
+                            "value": "authored.map.dresser.name"
+                        },
+                        {
+                            "name": "propId",
+                            "type": "string",
+                            "value": "map-2-1:prop:26:45"
+                        },
+                        { "name": "contents", "type": "string", "value": "[]" }
+                    ]
+                },
+                {
+                    "id": 2009,
                     "name": "Бочка общих припасов",
                     "type": "barrel",
                     "x": 416,
@@ -16189,7 +16355,7 @@
                     ]
                 },
                 {
-                    "id": 2008,
+                    "id": 2010,
                     "name": "Бочка общих припасов",
                     "type": "barrel",
                     "x": 640,
@@ -16233,7 +16399,7 @@
                     ]
                 },
                 {
-                    "id": 2009,
+                    "id": 2011,
                     "name": "Бочка общих припасов",
                     "type": "barrel",
                     "x": 592,
@@ -16277,7 +16443,7 @@
                     ]
                 },
                 {
-                    "id": 2010,
+                    "id": 2012,
                     "name": "Поилка с водой",
                     "type": "water",
                     "x": 448,
@@ -16315,7 +16481,7 @@
                     ]
                 },
                 {
-                    "id": 2011,
+                    "id": 2013,
                     "name": "Вода у берега",
                     "type": "water",
                     "x": 1120,
@@ -16358,7 +16524,7 @@
                     ]
                 },
                 {
-                    "id": 2012,
+                    "id": 2014,
                     "name": "Вода у берега",
                     "type": "water",
                     "x": 176,
@@ -16397,7 +16563,8 @@
                             "name": "interactionAreas",
                             "type": "string",
                             "value": "[{\"x\":192,\"y\":1040,\"width\":80,\"height\":16},{\"x\":192,\"y\":1056,\"width\":80,\"height\":16},{\"x\":176,\"y\":1072,\"width\":112,\"height\":16},{\"x\":176,\"y\":1088,\"width\":112,\"height\":16},{\"x\":176,\"y\":1104,\"width\":112,\"height\":16},{\"x\":192,\"y\":1120,\"width\":80,\"height\":16},{\"x\":192,\"y\":1136,\"width\":80,\"height\":16}]"
-                        }
+                        },
+                        { "name": "pondLife", "type": "bool", "value": true }
                     ]
                 },
                 {
@@ -17541,6 +17708,12 @@
         { "firstgid": 110, "source": "tilesets/MysticWoods/water.json" },
         { "firstgid": 134, "source": "tilesets/MysticWoods/walls.json" },
         { "firstgid": 198, "source": "tilesets/MysticWoods/objects.json" },
+        { "firstgid": 448, "source": "tilesets/MysticWoods/water-lilies.json" },
+        {
+            "firstgid": 454,
+            "source": "tilesets/MysticWoods/water-decorations.json"
+        },
+        { "firstgid": 466, "source": "tilesets/MysticWoods/water-rocks.json" },
         { "firstgid": 512, "source": "tilesets/KenneyTinyTown/town.json" },
         { "firstgid": 768, "source": "tilesets/KenneyTinyFarm/farm.json" },
         { "firstgid": 1024, "source": "tilesets/Novogorod/paving.json" },

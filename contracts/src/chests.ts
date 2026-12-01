@@ -1,4 +1,5 @@
 import type { WorldObjectBounds } from './environment'
+import { HERB_ITEM_IDS } from './herbs'
 import type {
     CharacterFacing,
     CharacterVisualId,
@@ -6,9 +7,55 @@ import type {
     ItemInstanceSnapshot,
     Vector2,
 } from './index'
+import { clothingItemIds } from './inventory'
 import type { LocalizedMessage } from './locales'
+import { PORTABLE_LIGHT_RADIUS } from './portableLights'
 
-export type ContainerKind = 'chest' | 'barrel' | 'corpse' | 'cart'
+export const storageCapacities = {
+    jar: 4,
+    tub: 8,
+    dresser: 12,
+    barrel: 16,
+    crate: 20,
+} as const
+export type StorageKind = keyof typeof storageCapacities
+export type ContainerKind = 'chest' | StorageKind | 'corpse' | 'cart'
+
+const storageKinds = new Set<string>(Object.keys(storageCapacities))
+export function isStorageKind(kind: unknown): kind is StorageKind {
+    return typeof kind === 'string' && storageKinds.has(kind)
+}
+
+const jarSupplies = [
+    'grain',
+    'wheat_seed',
+    'unknown_herb',
+    ...Object.values(HERB_ITEM_IDS),
+]
+const tubSupplies = [...jarSupplies, 'food', 'fiber', 'sapling']
+const restrictedContainerItems: Partial<
+    Record<ContainerKind, ReadonlySet<string>>
+> = {
+    jar: new Set(jarSupplies),
+    tub: new Set(tubSupplies),
+    dresser: new Set([
+        ...clothingItemIds,
+        'fiber',
+        ...Object.keys(PORTABLE_LIGHT_RADIUS),
+    ]),
+    barrel: new Set([...tubSupplies, 'wood', 'brushwood']),
+    corpse: new Set(),
+}
+
+export function containerAcceptsItem(
+    kind: ContainerKind | undefined,
+    itemId: ItemId
+): boolean {
+    return (
+        kind === undefined ||
+        (restrictedContainerItems[kind]?.has(itemId) ?? true)
+    )
+}
 export const containerLabels = {
     savvaChest: ['Сундук Саввы', 'Savva’s chest'],
     bones: ['Старые кости', 'Old bones'],
@@ -33,7 +80,7 @@ export interface ContainerContentsDefinition {
 }
 export interface AuthoredContainerDefinition {
     id: string
-    kind: 'barrel'
+    kind: StorageKind
     title: string
     titleMessage?: LocalizedMessage
     propId: string

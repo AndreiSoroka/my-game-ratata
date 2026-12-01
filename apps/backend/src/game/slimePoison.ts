@@ -4,6 +4,7 @@ import { resolveCharacterDamage } from './abilityDamage'
 import type { GameCharacter } from './character'
 import { resolveRespawnDelayMs } from './characterDamage'
 import { advanceHerbPoison } from './herbPoison'
+import { advancePondPoison } from './pondPoison'
 import { applySlimeStickyHit } from './slimeCombat'
 import { slimeBonuses } from './slimeProgression'
 
@@ -27,7 +28,7 @@ export function advanceCharacterPoison(
 ): GameEventPayload[] {
     const herb = advanceHerbPoison(actor, now, deltaMs)
     const venom = advanceSlimePoison(actor, now)
-    return [...herb, ...venom]
+    return [...herb, ...venom, ...advancePondPoison(actor, now)]
 }
 
 /** Call only when an ordinary melee hit dealt real damage to an opponent. */

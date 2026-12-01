@@ -365,6 +365,52 @@ function verify(map, style, label) {
             connected.has(Math.floor(y / 16) * 96 + Math.floor(x / 16)),
             `${label}: reachable ${x}/${y}`
         )
+    const props = layer(map, 'Depth props').objects
+    const outdoorFurniture = props.filter((entry) =>
+        /^(novogorod:bench:|novogorod:storage:)/u.test(
+            value(entry, 'propId') ?? ''
+        )
+    )
+    assert.equal(outdoorFurniture.length, 5, label)
+    for (const [key, gids] of [
+        ['bench:north', [217, 218]],
+        ['bench:south', [217, 218]],
+        ['storage:inn:tub', [199]],
+        ['storage:baker:jar', [202]],
+        ['storage:workshop:crate', [203]],
+    ]) {
+        const prop = outdoorFurniture.find(
+            (entry) => value(entry, 'propId') === `novogorod:${key}`
+        )
+        assert.ok(prop, `${label}: ${key}`)
+        assert.equal(prop.width, gids.length * 16, label)
+        assert.equal(prop.height, 16, label)
+        assert.deepEqual(JSON.parse(value(prop, 'tiles')), gids, label)
+        assert.equal(value(prop, 'baseY'), prop.y + prop.height - 2, label)
+        const { x, y, w } = tileRect(prop)
+        const terrain = layer(map, 'Paths and ponds').data
+        for (let dx = 0; dx < w; dx++) {
+            assert.equal(solid[y * 96 + x + dx], 1, label)
+            assert.notEqual(terrain[y * 96 + x + dx], pavingGid, label)
+        }
+        assert.ok(
+            [
+                [x - 1, y],
+                [x + w, y],
+                ...Array.from({ length: w }, (_, dx) => [
+                    [x + dx, y - 1],
+                    [x + dx, y + 1],
+                ]).flat(),
+            ].some(([px, py]) => {
+                const cell = py * 96 + px
+                return connected.has(cell) && terrain[cell] === pavingGid
+            }),
+            `${label}: accessible roadside furniture ${key}`
+        )
+        if (key === 'bench:north') assert.ok(prop.y < plaza.y, label)
+        if (key === 'bench:south')
+            assert.ok(prop.y >= plaza.y + plaza.height, label)
+    }
     const portals = anchors.filter((entry) =>
         value(entry, 'anchorId')?.startsWith('portal.')
     )

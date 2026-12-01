@@ -7,6 +7,10 @@ const defaultLabels = {
     chest: 'game.world.chest',
     corpse: 'game.world.body',
     barrel: 'game.world.barrel',
+    crate: 'game.world.crate',
+    dresser: 'game.world.dresser',
+    jar: 'game.world.jar',
+    tub: 'game.world.tub',
     cart: 'game.world.cart',
 } as const
 

@@ -131,7 +131,7 @@ function exerciseWorldCues(
 
     audio.playEventSound({ kind: 'death', targetId: actorId }, serverTime + 6200)
     const deathVoice = death.instances.find((track) => track.isPlaying)
-    audio.invalidateWorld(true)
+    audio.invalidateWorld('death')
     const deathVoiceSurvivesInvalidation = deathVoice?.isPlaying
     setAudioMuted(true)
     return {

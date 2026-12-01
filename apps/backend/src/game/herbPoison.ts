@@ -5,8 +5,10 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
-import { applyCharacterDamage, resolveRespawnDelayMs } from './characterDamage'
-import { combatDeathEvent } from './damageEvents'
+import {
+    applyEnvironmentalPoisonDamage,
+    canSufferPoison,
+} from './environmentalPoisonDamage'
 import { herbRank, knowsHerbalism } from './herbalism'
 import { countInventoryItem } from './inventory'
 
@@ -31,7 +33,15 @@ export function herbContact(
     if (rank >= 1) {
         return []
     }
-    const events = applyHerbDamage(actor, contactDamage, now, 'hit')
+    const events = applyEnvironmentalPoisonDamage(
+        actor,
+        contactDamage,
+        now,
+        'hit'
+    )
+    if (!actor.alive) {
+        acutePoison.delete(actor)
+    }
     if (actor.alive && !knowsHerbalism(actor)) {
         const previous = currentDose(actor)
         acutePoison.set(actor, {
@@ -70,7 +80,16 @@ export function advanceHerbPoison(
                 burdenDamagePerHerbPerSecond *
                 carriedPoisonousHerbs(actor)) /
         1000
-    return applyHerbDamage(actor, amount, now, 'periodic')
+    const events = applyEnvironmentalPoisonDamage(
+        actor,
+        amount,
+        now,
+        'periodic'
+    )
+    if (!actor.alive) {
+        acutePoison.delete(actor)
+    }
+    return events
 }
 
 export function snapshotHerbPoison(
@@ -99,41 +118,4 @@ function carriedPoisonousHerbs(actor: GameCharacter): number {
     return herbRank(actor, 'poisonous') >= 2
         ? 0
         : countInventoryItem(actor.inventory, HERB_ITEM_IDS.poisonous)
-}
-
-function canSufferPoison(actor: GameCharacter): boolean {
-    return (
-        actor.alive &&
-        actor.trainingTarget === undefined &&
-        !actor.tags.has('state.retired')
-    )
-}
-
-function applyHerbDamage(
-    actor: GameCharacter,
-    amount: number,
-    now: number,
-    kind: 'hit' | 'periodic'
-): GameEventPayload[] {
-    if (amount <= 0 || !canSufferPoison(actor)) {
-        return []
-    }
-    const previousHp = actor.hp
-    const existingTaint = Math.min(
-        actor.maxHp - previousHp,
-        actor.abilities.untrainableHpDamage
-    )
-    applyCharacterDamage(actor, amount, now, kind)
-    actor.abilities.untrainableHpDamage = Math.min(
-        actor.maxHp - actor.hp,
-        existingTaint + previousHp - actor.hp
-    )
-    if (actor.alive) {
-        return []
-    }
-    acutePoison.delete(actor)
-    actor.abilities.barrier = null
-    actor.abilities.casting = null
-    actor.queueRespawn(now, resolveRespawnDelayMs(actor))
-    return [combatDeathEvent(actor, actor, false)]
 }

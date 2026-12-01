@@ -1,7 +1,9 @@
 import {
     type AuthoredContainerDefinition,
-    CHEST_CAPACITY,
     INVENTORY_CAPACITY,
+    type ItemId,
+    storageCapacities,
+    type StorageKind,
 } from '@my-game-ratata/contracts'
 import { describe, expect, it } from 'vitest'
 
@@ -24,7 +26,10 @@ const definition: AuthoredContainerDefinition = {
         { itemId: 'fiber', quantity: 1 },
     ],
 }
-function fixture() {
+function fixture(
+    authored = definition,
+    otherStorage: AuthoredContainerDefinition[] = []
+) {
     const navigation = new NavigationService({
         id: 'map-2-2',
         width: 32,
@@ -33,7 +38,7 @@ function fixture() {
         tileHeight: 16,
         solidLayerNames: [],
         solid: Array<boolean>(1024).fill(false),
-        containers: [definition],
+        containers: [authored, ...otherStorage],
     })
     navigation.grid.solid[10 * 32 + 10] = true
     const inventory = new WorldInventory(navigation)
@@ -57,12 +62,12 @@ function fixture() {
         resourceNodes: [],
         worldObjects: [
             {
-                id: definition.id,
-                kind: 'barrel',
-                name: definition.title,
+                id: authored.id,
+                kind: authored.kind,
+                name: authored.title,
                 text: '',
                 locationId: actor.locationId,
-                bounds: definition.bounds,
+                bounds: authored.bounds,
             },
         ],
         openContainer: (who, id, now) =>
@@ -77,37 +82,150 @@ function fixture() {
         executeContainerCommand(
             inventory.containers,
             who,
-            { type: 'open_chest', chestId: definition.id },
+            { type: 'open_chest', chestId: authored.id },
             1000
         )
     return { navigation, inventory, actor, other, service, command }
 }
 describe('barrel capacity', () => {
-    it('accepts deposits beyond the ordinary chest limit', () => {
+    it('preserves initial supplies, counts their slots and rejects overflow atomically', () => {
         const f = fixture()
-        expect(f.command().chest).not.toHaveProperty('capacity')
-        const items = Array.from({ length: CHEST_CAPACITY }, () =>
+        const capacity = storageCapacities.barrel
+        expect(f.command().chest?.capacity).toBe(capacity)
+        const items = Array.from({ length: capacity - 1 }, () =>
             createItemInstance('food')
         )
         f.actor.inventory = items.slice()
-        for (const item of items) {
+        const put = (item: (typeof items)[number]) =>
+            ({
+                type: 'put_chest_item',
+                chestId: definition.id,
+                itemInstanceId: item.instanceId,
+            }) as const
+        for (const item of items.slice(0, -1)) {
             expect(
-                f.inventory.containers.handle(
-                    f.actor,
-                    {
-                        type: 'put_chest_item',
-                        chestId: definition.id,
-                        itemInstanceId: item.instanceId,
-                    },
-                    1000
-                )[0]?.kind
+                f.inventory.containers.handle(f.actor, put(item), 1000)[0]?.kind
             ).toBe('item_stash')
         }
-        expect(f.actor.inventory).toEqual([])
+        const remainder = required(items.at(-1))
+        const overflow = f.inventory.containers.handle(
+            f.actor,
+            put(remainder),
+            1000
+        )
+        expect(overflow[0]?.text).toBe('В контейнере нет места.')
+        expect(f.actor.inventory).toEqual([remainder])
         expect(
             f.inventory.containers.snapshot(f.actor, 1000)?.items
-        ).toHaveLength(CHEST_CAPACITY + 2)
+        ).toHaveLength(capacity)
     })
+})
+
+const storageCases = [
+    ['jar', 'grain', 'food'],
+    ['tub', 'sapling', 'wood'],
+    ['dresser', 'lantern', 'herbs'],
+    ['barrel', 'brushwood', 'stone'],
+    ['crate', 'simple_sword', undefined],
+] as const satisfies ReadonlyArray<
+    readonly [StorageKind, ItemId, ItemId | undefined]
+>
+
+it.each(storageCases)(
+    'shares %s capacity and admission rules across command paths',
+    (kind, allowed, denied) => {
+        const authored = {
+            ...definition,
+            kind,
+            id: `test:${kind}`,
+            contents: [],
+        }
+        const f = fixture(authored)
+        const accepted = createItemInstance(allowed)
+        f.actor.inventory = [accepted]
+        expect(
+            f.service.handleResult(
+                f.actor,
+                {
+                    type: 'world_interact',
+                    objectId: authored.id,
+                },
+                [],
+                f.navigation,
+                1000
+            ).accepted
+        ).toBe(true)
+        expect(f.inventory.containers.snapshot(f.actor, 1000)).toMatchObject({
+            kind,
+            capacity: storageCapacities[kind],
+            items: [],
+        })
+        const put = (itemInstanceId: string) =>
+            ({
+                type: 'put_chest_item',
+                chestId: authored.id,
+                itemInstanceId,
+            }) as const
+        expect(
+            executeContainerCommand(
+                f.inventory.containers,
+                f.actor,
+                put(accepted.instanceId),
+                1000
+            ).accepted
+        ).toBe(true)
+        if (denied !== undefined) {
+            const rejected = createItemInstance(denied)
+            f.actor.inventory = [rejected]
+            const direct = executeContainerCommand(
+                f.inventory.containers,
+                f.actor,
+                put(rejected.instanceId),
+                1000
+            )
+            expect(direct.accepted).toBe(false)
+            const legacy = f.inventory.applyInventoryAction(
+                f.actor,
+                'stash',
+                rejected.instanceId,
+                1000
+            )
+            expect(legacy[0]?.text).toBe(direct.error)
+            expect(f.actor.inventory).toEqual([rejected])
+        }
+        expect(
+            f.command(f.other).chest?.items.map((item) => item.itemId)
+        ).toEqual([allowed])
+    }
+)
+
+it('legacy stash prefers the nearest compatible storage', () => {
+    const jar: AuthoredContainerDefinition = {
+        ...definition,
+        kind: 'jar',
+        contents: [],
+    }
+    const crate: AuthoredContainerDefinition = {
+        ...definition,
+        id: 'test:crate',
+        kind: 'crate',
+        bounds: { x: 192, y: 192, width: 16, height: 16 },
+        contents: [],
+    }
+    const f = fixture(jar, [crate])
+    const item = createItemInstance('simple_sword')
+    f.actor.inventory = [item]
+    expect(
+        f.inventory.applyInventoryAction(
+            f.actor,
+            'stash',
+            item.instanceId,
+            1000
+        )
+    ).toEqual([
+        expect.objectContaining({ kind: 'item_stash', chestId: crate.id }),
+    ])
+    expect(f.actor.inventory).toEqual([])
 })
 
 describe('barrels share the authoritative chest inventory', () => {

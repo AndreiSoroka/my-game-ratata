@@ -40,6 +40,19 @@ describe('forest automatic work through shared simulation', () => {
         expect(snapshotControl(f.actor).mode).toBe('none')
         f.tick(12000)
         expect(f.read()?.phase).toBe('stump')
+        expect(
+            f.start(
+                {
+                    kind: 'gather',
+                    nodeId: 'selected',
+                    operation: 'clear_stump',
+                },
+                12000
+            )
+        ).toBe(true)
+        f.tick(12000)
+        expect(f.read()?.phase).toBe('removed')
+        expect(countInventoryItem(f.actor.inventory, 'wood')).toBe(3)
     })
     it('releases the work movement lock on cancel without resetting cooldown', () => {
         const f = fixture(8)

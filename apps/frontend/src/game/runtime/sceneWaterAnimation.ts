@@ -8,12 +8,22 @@ import {
 } from 'excalibur'
 
 import { type AnimatedWater, waterAtlasHeight, waterAtlasWidth } from './mapWaterAnimation'
+import { type AnimatedWaterRocks, waterRockFrameCount } from './mapWaterRocks'
 import type { TerrainRegion } from './terrainAutotile'
 import { loadImage } from './tiledMapAssets'
 
 const frameMs = 200
+const cycleMs = waterRockFrameCount * frameMs
 
-/** Loads the optional shoreline frames once and draws them on the current map actor. */
+interface WaterLayers {
+    shore?: {
+        regions: readonly TerrainRegion[]
+        frames: readonly HTMLCanvasElement[]
+    }
+    rocks: AnimatedWaterRocks | undefined
+}
+
+/** Draw the animated water and decorative rocks on one scene clock. */
 export class SceneWaterAnimation {
     private readonly atlases = new Map<string, Promise<readonly HTMLCanvasElement[] | undefined>>()
     private readonly reducedMotion =
@@ -24,20 +34,27 @@ export class SceneWaterAnimation {
 
     public constructor(private readonly engine: Pick<Engine, 'currentScene'>) {}
 
-    public setMap(actor: Actor, water?: AnimatedWater): void {
+    public setMap(actor: Actor, water?: AnimatedWater, rocks?: AnimatedWaterRocks): void {
         this.detach?.()
         this.detach = undefined
-        if (!water) return
+        if (!water && !rocks) return
 
         let retired = false
+        const layers: WaterLayers = { rocks }
         let stop: (() => void) | undefined
         this.detach = () => {
             retired = true
             stop?.()
         }
-        void this.loadFrames(water).then((frames) => {
-            if (!retired && frames) stop = this.animate(actor, water.regions, frames)
-        })
+        if (water) {
+            void this.loadFrames(water).then((frames) => {
+                if (retired || (!frames && !rocks)) return
+                if (frames) layers.shore = { regions: water.regions, frames }
+                stop = this.animate(actor, layers)
+            })
+        } else {
+            stop = this.animate(actor, layers)
+        }
     }
 
     public dispose(): void {
@@ -59,13 +76,8 @@ export class SceneWaterAnimation {
         return pending
     }
 
-    private animate(
-        actor: Actor,
-        regions: readonly TerrainRegion[],
-        frames: readonly HTMLCanvasElement[]
-    ): () => void {
+    private animate(actor: Actor, layers: WaterLayers): () => void {
         let elapsedMs: number | undefined
-        const cycleMs = (frames.length + 1) * frameMs
         const update = actor.on('postupdate', ({ elapsed }) => {
             elapsedMs =
                 elapsedMs === undefined || this.reducedMotion?.matches
@@ -74,9 +86,14 @@ export class SceneWaterAnimation {
         })
         actor.graphics.onPostDraw = (context) => {
             // Frame zero is already in the static map graphic.
-            const frame = frames[Math.floor((elapsedMs ?? 0) / frameMs) - 1]
-            if (frame && !this.reducedMotion?.matches) {
-                drawWaterFrame(context, frame, regions, this.engine.currentScene.camera)
+            const index = Math.floor((elapsedMs ?? 0) / frameMs)
+            if (index === 0 || this.reducedMotion?.matches) return
+            const camera = this.engine.currentScene.camera
+            const { shore, rocks } = layers
+            const frame = shore?.frames[index - 1]
+            if (frame && shore) drawWaterFrame(context, frame, shore.regions, camera)
+            if (rocks) {
+                drawWaterFrame(context, rocks.atlas, rocks.regions, camera, index * 16)
             }
         }
         return () => {
@@ -134,9 +151,10 @@ function keepChangedWaterPixels(frame: Uint8ClampedArray, baseline: Uint8Clamped
 
 function drawWaterFrame(
     context: ExcaliburGraphicsContext,
-    frame: HTMLCanvasElement,
+    frame: HTMLCanvasElement | HTMLImageElement,
     regions: readonly TerrainRegion[],
-    camera: Camera
+    camera: Camera,
+    sourceOffsetX = 0
 ): void {
     // The map actor draws at the world origin. Account for the camera's snapped draw position.
     const { viewport, drawPos } = camera
@@ -148,6 +166,16 @@ function drawWaterFrame(
     const bottom = viewport.bottom + dy
     for (const { sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height } of regions) {
         if (x >= right || x + width <= left || y >= bottom || y + height <= top) continue
-        context.drawImage(frame, sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height)
+        context.drawImage(
+            frame,
+            sourceX + sourceOffsetX,
+            sourceY,
+            sourceWidth,
+            sourceHeight,
+            x,
+            y,
+            width,
+            height
+        )
     }
 }

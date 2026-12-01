@@ -15,6 +15,7 @@ import type { GameCharacter } from './character'
 import { canAutoOpenDoors, findActorPath } from './doorNavigation'
 import { effectiveWorkEnergy } from './effectiveParameters'
 import {
+    growLogMoss,
     type HarvestDrops,
     resolveGather,
     stumpBounds,
@@ -75,6 +76,7 @@ export class HarvestResources {
         this.characters = [...characters]
         this.occupants = occupants
         for (const node of this.nodes) {
+            growLogMoss(node, now)
             if (!this.canGrow(node, now) || node.matureBounds === undefined) {
                 continue
             }
@@ -97,6 +99,7 @@ export class HarvestResources {
         navigation?: NavigationService,
         operation: GatherOperation = 'harvest'
     ): GameEventPayload[] {
+        const collisionBounds = node.collisionBounds
         const events = resolveGather(
             actor,
             state,
@@ -108,7 +111,8 @@ export class HarvestResources {
         )
         if (
             events.length > 0 &&
-            node.remaining === 0 &&
+            (node.remaining === 0 ||
+                node.collisionBounds !== collisionBounds) &&
             navigation !== undefined
         ) {
             this.dirty.add(node.locationId)

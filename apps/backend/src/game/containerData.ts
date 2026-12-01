@@ -1,8 +1,11 @@
 import {
     type AuthoredContainerDefinition,
+    containerAcceptsItem,
     type ContainerContentsDefinition,
     isConcreteItemId,
     type LocalizedMessage,
+    storageCapacities,
+    type StorageKind,
 } from '@my-game-ratata/contracts'
 
 interface PropertyObject {
@@ -16,6 +19,7 @@ export function readAuthoredContainer(
     source: PropertyObject,
     object: {
         id: string
+        kind: StorageKind
         name: string
         nameMessage?: LocalizedMessage
         bounds: AuthoredContainerDefinition['bounds']
@@ -46,16 +50,12 @@ export function readAuthoredContainer(
         throw new Error(`Container geometry differs from prop: ${object.id}`)
     }
     const contents: unknown = JSON.parse(encoded)
-    if (
-        !Array.isArray(contents) ||
-        contents.length > 50 ||
-        !contents.every(validContents)
-    ) {
+    if (!fitsStorage(contents, object.kind)) {
         throw new Error(`Invalid container contents: ${object.id}`)
     }
     return {
         id: object.id,
-        kind: 'barrel',
+        kind: object.kind,
         title: object.name,
         ...(object.nameMessage === undefined
             ? {}
@@ -64,6 +64,19 @@ export function readAuthoredContainer(
         bounds: { ...object.bounds },
         contents,
     }
+}
+
+function fitsStorage(
+    contents: unknown,
+    kind: StorageKind
+): contents is ContainerContentsDefinition[] {
+    return (
+        Array.isArray(contents) &&
+        contents.every(validContents) &&
+        contents.every((entry) => containerAcceptsItem(kind, entry.itemId)) &&
+        contents.reduce((slots, entry) => slots + entry.quantity, 0) <=
+            storageCapacities[kind]
+    )
 }
 function sameBounds(
     prop: PropertyObject,

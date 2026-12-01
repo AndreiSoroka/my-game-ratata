@@ -3,6 +3,8 @@ import {
     DOOR_INTERACTION_RANGE,
     doorActionForState,
     doorApproachPoints,
+    isStorageKind,
+    type StorageKind,
     type Vector2,
     type WorldObjectSnapshot,
     type WorldSnapshot,
@@ -20,19 +22,21 @@ const doorLabels = {
 } as const
 
 export function worldInteractionTargets(snapshot: WorldSnapshot, player: CharacterSnapshot) {
-    return (snapshot.adventure?.worldObjects ?? []).map((object) => ({
-        key: `world:${object.id}`,
-        name: tLocalized(object.nameMessage, object.name),
-        position: object.position,
-        bounds: object.bounds,
-        interactionAreas: object.interactionAreas,
-        door: object.door,
-        range: object.kind === 'door' ? DOOR_INTERACTION_RANGE : 48,
-        actions: worldInteractionActions(
-            { ...snapshot, adventure: { ...snapshot.adventure!, worldObjects: [object] } },
-            player
-        ),
-    }))
+    return (snapshot.adventure?.worldObjects ?? [])
+        .filter((object) => !isStorageKind(object.kind))
+        .map((object) => ({
+            key: `world:${object.id}`,
+            name: tLocalized(object.nameMessage, object.name),
+            position: object.position,
+            bounds: object.bounds,
+            interactionAreas: object.interactionAreas,
+            door: object.door,
+            range: object.kind === 'door' ? DOOR_INTERACTION_RANGE : 48,
+            actions: worldInteractionActions(
+                { ...snapshot, adventure: { ...snapshot.adventure!, worldObjects: [object] } },
+                player
+            ),
+        }))
 }
 
 export function worldInteractionActions(
@@ -43,8 +47,12 @@ export function worldInteractionActions(
     const distance = (target: WorldObjectSnapshot) =>
         targetInteractionDistance(player.position, target)
     const objects = (snapshot.adventure?.worldObjects ?? []).filter(
-        (target) =>
-            target.kind !== 'barrel' &&
+        (
+            target
+        ): target is WorldObjectSnapshot & {
+            kind: Exclude<WorldObjectSnapshot['kind'], StorageKind>
+        } =>
+            !isStorageKind(target.kind) &&
             (target.kind !== 'bell' || target.bell?.state === 'prepared') &&
             (target.kind === 'door'
                 ? target.door !== undefined &&
@@ -57,7 +65,6 @@ export function worldInteractionActions(
     )
     const labels = {
         sign: tGame('game.world.read'),
-        barrel: tGame('game.world.inspect'),
         water: tGame('game.world.drink'),
         bell: tGame('game.world.awaken'),
         quest_board: tGame('game.quests.readBoard'),

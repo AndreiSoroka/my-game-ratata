@@ -1,3 +1,4 @@
+import { storageCapacities } from '@my-game-ratata/contracts'
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
@@ -9,7 +10,10 @@ import ChestContainer from './ChestContainer.vue'
 describe('shared barrel inspection', () => {
     it('shows the real barrel title and retains original take/put command identities', async () => {
         const player = characterFixture('player', {
-            inventory: [{ instanceId: 'bag-axe', itemId: 'axe', durability: 77 }],
+            inventory: [
+                { instanceId: 'bag-axe', itemId: 'axe', durability: 77 },
+                { instanceId: 'bag-fiber', itemId: 'fiber' },
+            ],
         })
         const wrapper = mount(ChestContainer, {
             props: {
@@ -18,6 +22,7 @@ describe('shared barrel inspection', () => {
                     kind: 'barrel',
                     title: 'Бочка общих припасов',
                     chestId: 'barrel-1',
+                    capacity: storageCapacities.barrel,
                     items: [{ instanceId: 'barrel-wood', itemId: 'wood' }],
                 },
             },
@@ -29,10 +34,13 @@ describe('shared barrel inspection', () => {
             expect(wrapper.text()).toContain('Бочка общих припасов')
             expect(wrapper.emitted('command')).toBeUndefined()
             await wrapper.get('[data-dialog-action="chest:barrel-wood"]').trigger('click')
-            await wrapper.get('[data-dialog-action="bag:bag-axe"]').trigger('click')
+            const axe = wrapper.get('[data-dialog-action="bag:bag-axe"]')
+            expect(axe.attributes('disabled')).toBeDefined()
+            await axe.trigger('click')
+            await wrapper.get('[data-dialog-action="bag:bag-fiber"]').trigger('click')
             expect(wrapper.emitted('command')).toEqual([
                 [{ type: 'take_chest_item', chestId: 'barrel-1', itemInstanceId: 'barrel-wood' }],
-                [{ type: 'put_chest_item', chestId: 'barrel-1', itemInstanceId: 'bag-axe' }],
+                [{ type: 'put_chest_item', chestId: 'barrel-1', itemInstanceId: 'bag-fiber' }],
             ])
             await wrapper.setProps({ chest: { kind: 'barrel', chestId: 'barrel-1', items: [] } })
             expect(wrapper.text()).toContain('Контейнер пуст.')

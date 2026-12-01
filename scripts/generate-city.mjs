@@ -14,6 +14,7 @@ import {
     planFortifications,
 } from './city-fortifications.mjs'
 import {
+    addCityFurniture,
     addCityResources,
     cityAnchor,
     drawCemetery,
@@ -287,6 +288,11 @@ export function addNovogorod(ctx, location) {
         )[0]
     if (cartTile === undefined) throw new Error('No road berth for market cart')
     anchors.push(cityAnchor(nextId(), MARKET_CART_ANCHOR, ...cartTile))
+    addCityFurniture(
+        ctx,
+        plan.plaza,
+        new Map(CITY_BUILDINGS.map(({ key }, index) => [key, fronts[index]]))
+    )
     anchors.push({
         id: nextId(),
         name: 'Площадь Новогорода',

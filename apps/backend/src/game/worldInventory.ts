@@ -96,7 +96,7 @@ export class WorldInventory {
                     this.dropItemNear
                 )
             case 'stash':
-                return this.stashInventoryItem(player, itemInstanceId)
+                return this.stashInventoryItem(player, itemInstanceId, now)
         }
     }
 
@@ -273,13 +273,16 @@ export class WorldInventory {
 
     private stashInventoryItem(
         player: GameCharacter,
-        itemInstanceId: string
+        itemInstanceId: string,
+        now: number
     ): GameEventPayload[] {
         const chest = findNearestChest(
             [...this.chests.values()].filter(isFixedLootContainer),
-            player.position
+            player.position,
+            player.inventory.find((item) => item.instanceId === itemInstanceId)
+                ?.itemId
         )
-        return this.containers.stash(player, chest?.id, itemInstanceId)
+        return this.containers.stash(player, chest?.id, itemInstanceId, now)
     }
 
     private openChest(

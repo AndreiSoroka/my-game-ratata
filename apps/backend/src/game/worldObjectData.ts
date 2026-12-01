@@ -4,6 +4,7 @@ import path from 'node:path'
 import {
     type AuthoredContainerDefinition,
     type DoorState,
+    isStorageKind,
     type LocalizedMessage,
     worldLandmarkNameMessage,
     worldMapMessage,
@@ -27,6 +28,7 @@ export interface WorldObjectDefinition {
     locationId: string
     bounds: WorldObjectBounds
     interactionAreas?: WorldObjectBounds[]
+    pondLife?: true
     doorState?: DoorState
 }
 
@@ -86,6 +88,13 @@ export function readWorldObjects(
             object,
             object.type
         )
+        const pondLife = propertyValue(object, 'pondLife')
+        if (
+            pondLife !== undefined &&
+            (pondLife !== true || interactionAreas === undefined)
+        ) {
+            throw new Error(`Invalid pond life metadata in ${locationId}`)
+        }
         return [
             {
                 id,
@@ -94,6 +103,7 @@ export function readWorldObjects(
                 ...readWorldObjectText(object, locationId),
                 ...(doorState === undefined ? {} : { doorState }),
                 ...(interactionAreas === undefined ? {} : { interactionAreas }),
+                ...(pondLife === true ? { pondLife: true as const } : {}),
                 bounds: {
                     x: object.x,
                     y: object.y,
@@ -154,7 +164,7 @@ function readDoorState(object: MapObject): DoorState | undefined {
 function isWorldObjectKind(type: string): type is WorldObjectKind {
     return (
         type === 'sign' ||
-        type === 'barrel' ||
+        isStorageKind(type) ||
         type === 'water' ||
         type === 'bell' ||
         type === 'quest_board' ||
@@ -205,20 +215,26 @@ export function readWorldContainers(
     map: ObjectMap,
     locationId: string
 ): AuthoredContainerDefinition[] {
-    return readWorldObjects(map, locationId)
-        .filter((object) => object.kind === 'barrel')
-        .map((object) => {
-            const source = map.layers
-                .find((layer) => layer.name === 'World interactions')
-                ?.objects?.find(
-                    (entry) =>
-                        propertyValue(entry, 'interactionId') === object.id
-                )
-            if (source === undefined) {
-                throw new Error(`Missing container ${object.id}`)
-            }
-            return readAuthoredContainer(source, object, map)
-        })
+    return readWorldObjects(map, locationId).flatMap((object) => {
+        if (!isStorageKind(object.kind)) {
+            return []
+        }
+        const source = map.layers
+            .find((layer) => layer.name === 'World interactions')
+            ?.objects?.find(
+                (entry) => propertyValue(entry, 'interactionId') === object.id
+            )
+        if (source === undefined) {
+            throw new Error(`Missing container ${object.id}`)
+        }
+        return [
+            readAuthoredContainer(
+                source,
+                { ...object, kind: object.kind },
+                map
+            ),
+        ]
+    })
 }
 
 function propertyValue(object: MapObject, name: string): unknown {

@@ -153,3 +153,86 @@ export function addCityResources(ctx) {
     ])
         prop(`stone-${index++}`, x, y, 1, 1, [214], 'stone')
 }
+
+export function addCityFurniture(ctx, plaza, serviceFronts) {
+    const { at, width, height, objects, reserved, roads, solid, structures } =
+        ctx
+    const inside = (x, y) => x > 12 && y > 12 && x < 84 && y < 67
+    const walkableRoad = (x, y) => {
+        const index = at(x, y)
+        return inside(x, y) && roads[index] && !solid[index] && !objects[index]
+    }
+    function fits(x, y, columns) {
+        for (let dx = 0; dx < columns; dx++) {
+            const index = at(x + dx, y)
+            if (
+                !inside(x + dx, y) ||
+                reserved[index] ||
+                roads[index] ||
+                solid[index] ||
+                objects[index] ||
+                structures[index]
+            )
+                return false
+        }
+        return (
+            walkableRoad(x - 1, y) ||
+            walkableRoad(x + columns, y) ||
+            Array.from({ length: columns }, (_, dx) => x + dx).some(
+                (column) =>
+                    walkableRoad(column, y - 1) || walkableRoad(column, y + 1)
+            )
+        )
+    }
+    function place(key, x, y, tiles, kind) {
+        for (const [dx, gid] of tiles.entries()) {
+            const index = at(x + dx, y)
+            objects[index] = gid
+            solid[index] = 1
+            reserved[index] = true
+        }
+        recordProp(ctx, x, y, tiles.length, 1, tiles, kind, undefined, true)
+        ctx.propPlacements.at(-1).semanticId = `novogorod:${key}`
+    }
+    const center = plaza.x + (plaza.w - 1) / 2
+    const columns = Array.from(
+        { length: plaza.w + 3 },
+        (_, i) => plaza.x - 2 + i
+    ).sort(
+        (a, b) =>
+            Math.abs(a + 0.5 - center) - Math.abs(b + 0.5 - center) || a - b
+    )
+    for (const [side, start, step] of [
+        ['north', plaza.y - 1, -1],
+        ['south', plaza.y + plaza.h, 1],
+    ]) {
+        let placed = false
+        for (let y = start; inside(plaza.x, y); y += step) {
+            const x = columns.find((column) => fits(column, y, 2))
+            if (x === undefined) continue
+            place(`bench:${side}`, x, y, [217, 218], 'bench')
+            placed = true
+            break
+        }
+        if (!placed)
+            throw new Error(`No roadside bench location ${side} of the plaza`)
+    }
+    for (const [service, kind, gid] of [
+        ['inn', 'tub', 199],
+        ['baker', 'jar', 202],
+        ['workshop', 'crate', 203],
+    ]) {
+        const [fx, fy] = serviceFronts.get(service)
+        const candidates = []
+        for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+                if (fits(x, y, 1)) candidates.push([x, y])
+            }
+        }
+        const distance = ([x, y]) => Math.abs(x - fx) + Math.abs(y - fy)
+        const point = candidates.sort((a, b) => distance(a) - distance(b))[0]
+        if (!point)
+            throw new Error(`No roadside storage location by ${service}`)
+        place(`storage:${service}:${kind}`, ...point, [gid], kind)
+    }
+}

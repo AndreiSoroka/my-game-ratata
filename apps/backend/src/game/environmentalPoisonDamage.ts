@@ -1,0 +1,41 @@
+import type { GameEventPayload } from '@my-game-ratata/contracts'
+
+import type { GameCharacter } from './character'
+import { applyCharacterDamage, resolveRespawnDelayMs } from './characterDamage'
+import { combatDeathEvent } from './damageEvents'
+
+export function canSufferPoison(actor: GameCharacter): boolean {
+    return (
+        actor.alive &&
+        actor.trainingTarget === undefined &&
+        !actor.tags.has('state.retired')
+    )
+}
+
+export function applyEnvironmentalPoisonDamage(
+    actor: GameCharacter,
+    amount: number,
+    now: number,
+    kind: 'hit' | 'periodic'
+): GameEventPayload[] {
+    if (amount <= 0 || !canSufferPoison(actor)) {
+        return []
+    }
+    const previousHp = actor.hp
+    const existingTaint = Math.min(
+        actor.maxHp - previousHp,
+        actor.abilities.untrainableHpDamage
+    )
+    applyCharacterDamage(actor, amount, now, kind)
+    actor.abilities.untrainableHpDamage = Math.min(
+        actor.maxHp - actor.hp,
+        existingTaint + previousHp - actor.hp
+    )
+    if (actor.alive) {
+        return []
+    }
+    actor.abilities.barrier = null
+    actor.abilities.casting = null
+    actor.queueRespawn(now, resolveRespawnDelayMs(actor))
+    return [combatDeathEvent(actor, actor, false)]
+}

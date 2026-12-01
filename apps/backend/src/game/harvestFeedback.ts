@@ -128,6 +128,9 @@ export function fieldStrikeEvent(
               treeChop: {
                   ...artwork,
                   profile: node.treeProfile ?? node.visual ?? 'forest',
+                  ...(node.treeLog === undefined
+                      ? {}
+                      : { logLength: node.treeLog.length }),
               },
           }
 }

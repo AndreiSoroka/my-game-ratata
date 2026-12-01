@@ -1,6 +1,7 @@
 import {
     CHEST_INTERACTION_RANGE,
     chestInteractionDistance,
+    containerAcceptsItem,
     type ScenarioStep,
     type WorldChestSnapshot,
 } from '@my-game-ratata/contracts'
@@ -33,16 +34,15 @@ export function depositScenario(
             reason: scenarioReason('scenario.chestOtherLocation'),
         }
     }
-    const target = visibleScenarioTargets(
-        actor,
-        room,
-        'chest',
-        undefined,
-        now
-    ).find(
-        (candidate) =>
-            step.chestId === undefined || candidate.id === step.chestId
-    )
+    const targets = visibleScenarioTargets(actor, room, 'chest', undefined, now)
+    const target =
+        step.chestId === undefined
+            ? (targets.find(
+                  ({ chest }) =>
+                      chest !== undefined &&
+                      containerAcceptsItem(chest.kind, item.itemId)
+              ) ?? targets[0])
+            : targets.find((candidate) => candidate.id === step.chestId)
     const chest = target?.chest
     if (target === undefined || chest === undefined) {
         return {

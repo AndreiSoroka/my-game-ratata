@@ -236,6 +236,7 @@ function isStandingMatureTree(tree: AdventureResourceNode, locationId: string): 
         tree.locationId === locationId &&
         tree.source === 'tree' &&
         tree.treeSize === 'adult' &&
+        tree.treeLog === undefined &&
         tree.phase === 'ready'
     )
 }

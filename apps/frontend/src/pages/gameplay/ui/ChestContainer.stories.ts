@@ -1,4 +1,8 @@
-import { CHEST_CAPACITY, type ChestContainerSnapshot } from '@my-game-ratata/contracts'
+import {
+    CHEST_CAPACITY,
+    type ChestContainerSnapshot,
+    storageCapacities,
+} from '@my-game-ratata/contracts'
 import type { Meta, StoryObj } from '@storybook/web-components-vite'
 
 import { characterFixture } from '@/game/testing/characterFixture'
@@ -10,10 +14,14 @@ type Args = InstanceType<typeof ChestContainer>['$props']
 const player = characterFixture('owner', {
     inventory: [{ instanceId: 'axe', itemId: 'axe', durability: 700 }],
 })
+const barrelPlayer = characterFixture('owner', {
+    inventory: [...player.inventory, { instanceId: 'brushwood', itemId: 'brushwood' }],
+})
 const chest: ChestContainerSnapshot = {
     kind: 'barrel',
     chestId: 'supplies',
     title: 'Бочка общих припасов',
+    capacity: storageCapacities.barrel,
     items: [
         { instanceId: 'wood', itemId: 'wood' },
         { instanceId: 'fiber', itemId: 'fiber' },
@@ -21,7 +29,7 @@ const chest: ChestContainerSnapshot = {
 }
 const meta = {
     title: 'Pages/Gameplay/ChestContainer',
-    args: { player, chest },
+    args: { player: barrelPlayer, chest },
     argTypes: { player: { control: 'object' }, chest: { control: 'object' } },
 } satisfies Meta<Args>
 export default meta
@@ -36,6 +44,30 @@ export const Default: Story = {
 }
 export const Barrel: Story = { ...Default }
 export const EmptyBarrel: Story = { ...Default, args: { chest: { ...chest, items: [] } } }
+
+export const FullJar: Story = {
+    ...Default,
+    args: {
+        chest: {
+            kind: 'jar',
+            chestId: 'jar',
+            capacity: storageCapacities.jar,
+            items: [
+                { instanceId: 'jar-grain', itemId: 'grain', quantity: 6 },
+                { instanceId: 'jar-wheat-seed', itemId: 'wheat_seed' },
+                { instanceId: 'jar-herbs', itemId: 'herbs' },
+                { instanceId: 'jar-common-herb', itemId: 'common_herb' },
+            ],
+        },
+        player: characterFixture('owner', {
+            inventory: [
+                ...player.inventory,
+                { instanceId: 'bag-grain', itemId: 'grain', quantity: 2 },
+                { instanceId: 'bag-magical-herb', itemId: 'magical_herb' },
+            ],
+        }),
+    },
+}
 
 const fullChest: ChestContainerSnapshot = {
     kind: 'chest',

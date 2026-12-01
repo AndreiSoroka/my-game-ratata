@@ -208,6 +208,7 @@ it('keeps the forest delay at the treeline and stops a cue on entering a buildin
         tree(176),
         tree(16, { phase: 'stump' }),
         tree(32, { treeSize: 'small' }),
+        tree(48, { treeLog: { length: 'long', mossy: false }, remaining: 6 }),
     ]
     test.observe(snapshot([], otherTrees))
     await test.step()

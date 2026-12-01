@@ -15,7 +15,10 @@ import { expect, type Page, test } from '@playwright/test'
 
 import { dungeonHoleGid } from '../../../scripts/generate-dungeon-collapses.mjs'
 import { WorldMaps } from '../../backend/src/game/worldMaps'
+import { exerciseDebugGrove } from './debug-world-forest'
 import { exerciseDebugBellAndMerchant } from './debug-world-merchant'
+import { exerciseDebugPonds } from './debug-world-ponds'
+import { exerciseDebugStorage } from './debug-world-storage'
 import {
     cross,
     type DungeonMap,
@@ -71,6 +74,19 @@ test('walks to the open corner and stays on the debug map', async ({ page }) => 
         return { position: player?.position, locationId: location?.id }
     })
     expect(state).toEqual({ position: corner, locationId: CENTER_LOCATION_ID })
+})
+
+test('fells and shortens the same tree in the debug grove, then clears its stump', async ({
+    page,
+}) => {
+    test.setTimeout(180_000)
+    expect(await exerciseDebugGrove(page)).toMatchObject({ phase: 'removed' })
+})
+
+test('opens the debug jar and returns a real item through the shared storage UI', async ({
+    page,
+}) => {
+    expect(await exerciseDebugStorage(page)).toBe(3)
 })
 
 test('enters a tower northbound at either edge without taking a passing character inside', async ({
@@ -181,6 +197,18 @@ test('a heavy character collapses intact floor underfoot and falls to the linked
     await expectPitLanding(page, below, firstCollapseLanding, events, walker)
     await crossDebugPassage(page, upper)
     await expect.poll(() => collapsePatch(page, id)).toMatchObject({ id })
+})
+
+test('drinks from both small debug lakes through their ordinary shore interactions', async ({
+    page,
+}) => {
+    const events = recordEvents(page)
+    const actorId = await joinSocial(page, 'debug-ponds')
+    await expectViewportFor(page, CENTER_LOCATION_ID)
+    const drinkCount = () =>
+        events.filter(({ actorId: id, kind }) => id === actorId && kind === 'water_drink').length
+    await exerciseDebugPonds(page, await debugMap(page), drinkCount)
+    await expect.poll(drinkCount).toBe(2)
 })
 
 test('collects four kinds, learns from Zlata and harvests after regrowth', async ({ page }) => {

@@ -12,9 +12,25 @@ import type { MapDepthProp } from './mapDepthProps'
 import type { HarvestGraphics } from './tiledMap'
 import { WorldInterestCache } from './worldInterest'
 
+const logOffsetX = -24
+const logOffsetY = -24
+// The stump crops have different transparent padding below the roots.
+const resourceGroundOffset = { thick: 13, thin: 9, normal: 8 }
+type StumpWidth = 'thick' | 'thin'
+
+interface ResourceGraphic {
+    actor: Actor
+    bitmap: HTMLCanvasElement
+}
+
+interface ResourceView extends ResourceGraphic {
+    log?: ResourceGraphic
+}
+
 export class DepthPropViews {
     private actors = new Map<string, Actor>()
-    private resources = new Map<string, { actor: Actor; phase: string }>()
+    private resources = new Map<string, ResourceView>()
+    private readonly thinTrunkProps = new Set<string>()
     private readonly resourceInterest = new WorldInterestCache<AdventureResourceNode>()
     private readonly graveInterest = new WorldInterestCache<WorldGraveSnapshot>()
     private readonly graves: GraveViews
@@ -28,6 +44,7 @@ export class DepthPropViews {
         this.graphics = graphics
         for (const prop of props) {
             this.actors.set(prop.id, this.create(prop.bitmap, prop.x, prop.y, prop.baseY))
+            if (prop.thinTrunk) this.thinTrunkProps.add(prop.id)
         }
     }
 
@@ -35,6 +52,12 @@ export class DepthPropViews {
         position: Vector2,
         tree: NonNullable<GameEventPayload['treeChop']>
     ): Vector2 {
+        if (tree.logLength !== undefined) {
+            return {
+                x: position.x + logOffsetX + (tree.logLength === 'long' ? 24 : 16),
+                y: position.y + logOffsetY - 2,
+            }
+        }
         const height = this.graphics?.[tree.profile]?.height ?? 64
         return this.propCaptionAnchor(tree.propId) ?? { x: position.x, y: position.y + 6 - height }
     }
@@ -64,10 +87,11 @@ export class DepthPropViews {
 
     public dispose(): void {
         for (const actor of this.actors.values()) actor.kill()
-        for (const { actor } of this.resources.values()) actor.kill()
+        for (const view of this.resources.values()) this.removeResource(view)
         this.graves.dispose()
         this.actors.clear()
         this.resources.clear()
+        this.thinTrunkProps.clear()
         this.resourceInterest.clear()
         this.graveInterest.clear()
         this.graphics = undefined
@@ -96,7 +120,7 @@ export class DepthPropViews {
         }
         for (const [id, entry] of this.resources) {
             if (!active.has(id)) {
-                entry.actor.kill()
+                this.removeResource(entry)
                 this.resources.delete(id)
             }
         }
@@ -114,35 +138,75 @@ export class DepthPropViews {
     }
 
     private syncResource(node: AdventureResourceNode): boolean {
-        if (node.source === undefined) return false
-        const original = node.propId === undefined ? undefined : this.actors.get(node.propId)
-        if (original !== undefined) {
-            original.graphics.isVisible = node.phase === 'ready'
-            if (node.phase === 'ready') return false
-        }
+        if (node.source === undefined || this.showOriginalProp(node)) return false
         if (['stone', 'bush'].includes(node.source) || node.phase === 'removed') return false
-        const existing = this.resources.get(node.id)
-        if (existing?.phase === node.phase) return true
-        existing?.actor.kill()
-        const graphic = this.graphicFor(node)
-        if (graphic === undefined) return false
-        const x = node.position.x - graphic.width / 2
-        const y = node.position.y + 8 - graphic.height
-        this.resources.set(node.id, {
-            actor: this.create(graphic, x, y, node.position.y + 6),
-            phase: node.phase ?? 'ready',
-        })
+        const stump =
+            node.phase === 'stump' || node.treeLog !== undefined ? this.stumpWidth(node) : undefined
+        const bitmap = this.graphicFor(node, stump)
+        if (bitmap === undefined) return false
+        let view = this.resources.get(node.id)
+        if (view?.bitmap !== bitmap) {
+            if (view) this.removeResource(view)
+            const x = node.position.x - bitmap.width / 2
+            const groundOffset = resourceGroundOffset[stump ?? 'normal']
+            const y = node.position.y + groundOffset - bitmap.height
+            view = { bitmap, actor: this.create(bitmap, x, y, node.position.y + 6) }
+            this.resources.set(node.id, view)
+        }
+        this.syncLog(view, node)
         return true
     }
 
-    private graphicFor(node: AdventureResourceNode): HTMLCanvasElement | undefined {
-        if (node.source === 'branches') return this.graphics?.branches
+    private showOriginalProp({ phase, propId, treeLog }: AdventureResourceNode): boolean {
+        const prop = propId === undefined ? undefined : this.actors.get(propId)
+        if (prop === undefined) return false
+        const standing = phase === 'ready' && treeLog === undefined
+        prop.graphics.isVisible = standing
+        return standing
+    }
+
+    private graphicFor(
+        node: AdventureResourceNode,
+        stump: StumpWidth | undefined
+    ): HTMLCanvasElement | undefined {
+        const graphics = this.graphics
+        if (graphics === undefined) return undefined
+        if (node.source === 'branches') return graphics.branches
+        if (stump !== undefined) return graphics.stumps[stump]
         if (node.phase === 'ready')
-            return (
-                this.graphics?.[node.treeProfile ?? node.visual ?? 'forest'] ??
-                this.graphics?.forest
-            )
-        return node.phase === 'growing' ? this.graphics?.sapling : this.graphics?.stump
+            return graphics[node.treeProfile ?? node.visual ?? 'forest'] ?? graphics.forest
+        return node.phase === 'growing' ? graphics.sapling : undefined
+    }
+
+    private stumpWidth({ treeSize, propId }: AdventureResourceNode): StumpWidth {
+        return treeSize === 'small' || (propId !== undefined && this.thinTrunkProps.has(propId))
+            ? 'thin'
+            : 'thick'
+    }
+
+    private syncLog(view: ResourceView, { treeLog, position }: AdventureResourceNode): void {
+        const bitmap =
+            treeLog && this.graphics?.logs[treeLog.length][treeLog.mossy ? 'mossy' : 'plain']
+        if (view.log?.bitmap === bitmap) return
+        view.log?.actor.kill()
+        if (bitmap === undefined) {
+            delete view.log
+            return
+        }
+        view.log = {
+            bitmap,
+            actor: this.create(
+                bitmap,
+                position.x + logOffsetX,
+                position.y + logOffsetY,
+                position.y + logOffsetY + 14
+            ),
+        }
+    }
+
+    private removeResource(view: ResourceView): void {
+        view.actor.kill()
+        view.log?.actor.kill()
     }
 
     private create(bitmap: HTMLCanvasElement, x: number, y: number, baseY: number): Actor {

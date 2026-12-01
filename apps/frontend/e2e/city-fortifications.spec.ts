@@ -115,14 +115,18 @@ for (const viewport of [
             expect(corner.height).toBe(city.tileheight * 3)
             const east = corner.x < (city.width * city.tilewidth) / 2
             const south = corner.y < (city.height * city.tileheight) / 2
-            await walk(page, {
-                x: east
-                    ? corner.x + corner.width + city.tilewidth * 1.5
-                    : corner.x - city.tilewidth * 1.5,
-                y: south
-                    ? corner.y + corner.height + city.tileheight * 2.5
-                    : corner.y - city.tileheight * 2.5,
-            })
+            await walk(
+                page,
+                {
+                    x: east
+                        ? corner.x + corner.width + city.tilewidth * 1.5
+                        : corner.x - city.tilewidth * 1.5,
+                    y: south
+                        ? corner.y + corner.height + city.tileheight * 2.5
+                        : corner.y - city.tileheight * 2.5,
+                },
+                45_000
+            )
             await screenshot(page, corner.name, viewport.width, info)
         }
         await info.attach('ordinary-gate-crossings.json', {
@@ -151,10 +155,11 @@ async function enterCity(page: Page, width: number): Promise<CityMap> {
     expect(response.ok()).toBe(true)
     return (await response.json()) as CityMap
 }
-async function walk(page: Page, position: Vector2): Promise<void> {
+async function walk(page: Page, position: Vector2, timeoutMs = 25_000): Promise<void> {
     const result = await page.evaluate(
-        (point) => window.__ratataTest!.navigate(point, { tolerance: 1, timeoutMs: 25_000 }),
-        position
+        ({ point, timeout }) =>
+            window.__ratataTest!.navigate(point, { tolerance: 1, timeoutMs: timeout }),
+        { point: position, timeout: timeoutMs }
     )
     expect(result.status, `${JSON.stringify(position)}: ${result.reason}`).toBe('arrived')
     expect(result.locationId).toBe(CENTER_LOCATION_ID)

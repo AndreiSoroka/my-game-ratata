@@ -215,6 +215,32 @@ describe('chest stack capacity', () => {
     })
 })
 
+it('labels a jar and allows a projected herb while disabling incompatible deposits', async () => {
+    const player = characterFixture('self', {
+        inventory: [
+            { instanceId: 'herb', itemId: 'unknown_herb' },
+            { instanceId: 'food', itemId: 'food' },
+        ],
+    })
+    const chest: ChestContainerSnapshot = { chestId: 'jar', kind: 'jar', capacity: 4, items: [] }
+    const wrapper = mount(ChestContainer, { props: { chest, player }, attachTo: document.body })
+    try {
+        expect(wrapper.get('h2').text()).toBe('Рюкзак и кувшин')
+        expect(wrapper.get('[data-chest-pane="chest"] h3').text()).toBe('Кувшин 0 / 4')
+        const food = wrapper.get<HTMLButtonElement>('[data-dialog-action="bag:food"]')
+        const herb = wrapper.get<HTMLButtonElement>('[data-dialog-action="bag:herb"]')
+        expect(food.element.disabled).toBe(true)
+        expect(herb.element.disabled).toBe(false)
+        await food.trigger('click')
+        await herb.trigger('click')
+        expect(wrapper.emitted('command')).toEqual([
+            [{ type: 'put_chest_item', chestId: 'jar', itemInstanceId: 'herb' }],
+        ])
+    } finally {
+        wrapper.unmount()
+    }
+})
+
 describe('two-sided chest keyboard interaction', () => {
     it('switches sides with A/D or arrows and confirms exactly one put or take with F', async () => {
         const player = characterFixture('self', { inventory: [bagItem] })

@@ -58,4 +58,8 @@ export const HerbPoisoning: Story = {
     args: { effects: [{ kind: 'herb_poison', remainingMs: 8100 }, { kind: 'herb_burden' }] },
 }
 
+export const PondPoisoning: Story = {
+    args: { effects: [{ kind: 'herb_poison', remainingMs: 300_000 }] },
+}
+
 export const Empty: Story = { args: { effects: [] } }

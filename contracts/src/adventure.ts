@@ -193,6 +193,7 @@ export interface AdventureResourceNode {
     herbKind?: HerbKind
     treeSize?: 'adult' | 'small'
     treeProfile?: TreeProfile
+    treeLog?: { length: 'long' | 'short'; mossy: boolean }
     source?: 'tree' | 'stone' | 'bush' | 'branches'
     phase?: 'ready' | 'stump' | 'growing' | 'depleted' | 'removed'
     readyAt?: number

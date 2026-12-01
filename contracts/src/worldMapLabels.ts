@@ -16,6 +16,10 @@ export const worldMapLabels = {
         'Общие припасы путников. Открой бочку, чтобы осмотреть или переложить вещи.',
         'Supplies shared by travelers. Open the barrel to inspect or move items.',
     ],
+    'jar.name': ['Кувшин', 'Jar'],
+    'tub.name': ['Кадка', 'Tub'],
+    'dresser.name': ['Комод', 'Dresser'],
+    'crate.name': ['Ящик', 'Crate'],
     'well.name': ['Колодец', 'Well'],
     'water.name': ['Чистая вода', 'Fresh Water'],
     'water.text': [
@@ -49,8 +53,8 @@ export const worldMapLabels = {
     'debugCombatGate.name': ['Калитка боевого загона', 'Combat Yard Gate'],
     'debugOrientation.name': ['Полигон', 'Proving Grounds'],
     'debugOrientation.text': [
-        'Север: пещеры, торговцы и Колокол. Запад: скелеты и Савва. Восток: травы.',
-        'North: caves, merchants, and the Bell. West: skeletons and Savva. East: herbs.',
+        'Север: пещеры, торговцы и Колокол. Запад: скелеты и Савва. Восток: травы и водоёмы. Юго-восток: роща. Юго-запад: хранилища.',
+        'North: caves, merchants, and the Bell. West: skeletons and Savva. East: herbs and ponds. Southeast: grove. Southwest: storage.',
     ],
     'debugCombat.name': ['Скелеты', 'Skeletons'],
     'debugCombat.text': [
@@ -66,6 +70,11 @@ export const worldMapLabels = {
     'debugSavva.text': [
         'За забором убежище Саввы, его стража и сундук.',
         'Savva’s refuge, his guards, and a chest lie beyond the fence.',
+    ],
+    'debugStorage.name': ['Хранилища', 'Storage'],
+    'debugStorage.text': [
+        'Вдоль дорожки стоят сундук, кувшин, кадка, комод, бочка и ящик. В кувшине почти нет места, а ящик пуст.',
+        'The path leads past a chest, jar, tub, dresser, barrel, and crate. The jar is nearly full and the crate is empty.',
     ],
     'debugBell.text': [
         'Колокол памяти на полигоне.',

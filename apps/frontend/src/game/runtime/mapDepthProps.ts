@@ -9,11 +9,13 @@ export interface MapDepthProp {
     height: number
     baseY: number
     bitmap: HTMLCanvasElement
+    thinTrunk?: true
 }
 
 export function readDepthProps(
     objects: TiledLandmark[],
-    draw: (canvas: HTMLCanvasElement, tiles: number[], columns: number) => void
+    draw: (canvas: HTMLCanvasElement, tiles: number[], columns: number) => void,
+    woodObjectsFirstGid?: number
 ): MapDepthProp[] {
     return objects.flatMap((object) => {
         const data = depthPropData(object)
@@ -23,6 +25,12 @@ export function readDepthProps(
         bitmap.height = data.height
         draw(bitmap, data.tiles, data.columns)
         const propId = object.properties?.find((property) => property.name === 'propId')?.value
+        // The narrow broadleaf and apple variants start in row 9 of the source atlas.
+        const thinTrunk =
+            object.name === 'tree' &&
+            woodObjectsFirstGid !== undefined &&
+            (data.tiles[0] === woodObjectsFirstGid + 9 * 16 ||
+                data.tiles[0] === woodObjectsFirstGid + 9 * 16 + 3)
         return [
             {
                 id: typeof propId === 'string' ? propId : String(object.id),
@@ -31,6 +39,7 @@ export function readDepthProps(
                 y: object.y,
                 ...data,
                 bitmap,
+                ...(thinTrunk ? { thinTrunk: true } : {}),
             },
         ]
     })

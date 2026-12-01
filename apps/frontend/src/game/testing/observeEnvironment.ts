@@ -3,6 +3,7 @@ import {
     DOOR_INTERACTION_RANGE,
     FARM_INTERACTION_RANGE,
     GRAVE_INTERACTION_RANGE,
+    isStorageKind,
     PORTAL_INTERACTION_TILES,
     type WorldGraveSnapshot,
     type WorldSnapshot,
@@ -99,7 +100,7 @@ export function environmentTargets(snapshot: WorldSnapshot): TargetDescription[]
                 },
             })),
         ...(snapshot.adventure?.worldObjects ?? [])
-            .filter((object) => object.kind !== 'barrel')
+            .filter((object) => !isStorageKind(object.kind))
             .map((object): TargetDescription => ({
                 id: object.id,
                 kind: 'world',

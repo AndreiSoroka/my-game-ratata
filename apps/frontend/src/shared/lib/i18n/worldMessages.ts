@@ -1,7 +1,9 @@
 import { cartMessages } from './cartMessages'
+import { containerMessages } from './containerMessages'
 
 export const worldMessages = {
     ...cartMessages,
+    ...containerMessages,
     playerEffects: ['Эффекты игрока', 'Player effects'],
     playerVitals: ['Ресурсы игрока', 'Player vitals'],
     targetVitals: ['Выбранная цель', 'Selected target'],
@@ -46,9 +48,6 @@ export const worldMessages = {
     awaken: ['Пробудить', 'Awaken'],
     backpack: ['Рюкзак:', 'Backpack:'],
     backpackAndContainer: ['Рюкзак и {container}', 'Backpack and {container}'],
-    barrel: ['Бочка', 'Barrel'],
-    barrelLower: ['бочка', 'barrel'],
-    barrelPrepositional: ['бочке', 'barrel'],
     betweenLifeAndDeath: ['МЕЖДУ ЖИЗНЬЮ И СМЕРТЬЮ', 'BETWEEN LIFE AND DEATH'],
     bindsMovement: ['Сковывает движение в круге', 'Binds movement within the circle'],
     blacklisted: ['В чёрном списке Новогорода', 'Blacklisted in Novogorod'],
@@ -59,9 +58,6 @@ export const worldMessages = {
     cancellingIn: ['· отмена через', '· cancelling in'],
     cannotPray: ['Сейчас нельзя молиться', 'Cannot pray right now'],
     checkingPlot: ['Проверяем участок…', 'Checking the plot…'],
-    chest: ['Сундук', 'Chest'],
-    chestLower: ['сундук', 'chest'],
-    chestPrepositional: ['сундуке', 'chest'],
     chooseAction: ['Выбрать действие', 'Choose action'],
     clearHostility: ['Снять свою враждебность', 'Clear personal hostility'],
     declareEnemy: ['Объявить врагом', 'Declare enemy'],
@@ -175,8 +171,6 @@ export const worldMessages = {
     noSaplings: ['Нет саженцев', 'No saplings'],
     noSeeds: ['нет семян', 'no seeds'],
     offline: ['Не в сети', 'Offline'],
-    openBarrel: ['Открыть бочку', 'Open barrel'],
-    openChest: ['Открыть сундук', 'Open chest'],
     order: ['Заказать', 'Order'],
     orderBalance: [
         'Внесено {deposit} ◈ · осталось {remaining} ◈',

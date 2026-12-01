@@ -22,14 +22,21 @@ import {
     commitGatherYield,
     completeGatherOperation,
     gatheringTool,
+    growLogMoss,
     harvestOutputs,
     isFieldStrikeHarvest,
     operationMatches,
+    recordLogStrike,
 } from './harvestRules'
 import { type HarvestDrops, recordFieldYield } from './harvestYield'
 import { canAddInventoryItems, type InventoryItemInstance } from './inventory'
 import { resetMartyrStreak } from './martyr'
-export { STONE_REGROW_MS, stumpBounds, TREE_GROW_MS } from './harvestRules'
+export {
+    growLogMoss,
+    STONE_REGROW_MS,
+    stumpBounds,
+    TREE_GROW_MS,
+} from './harvestRules'
 export type { HarvestDrops } from './harvestYield'
 
 import { recordFieldWorkSwing } from './fieldWorkRecovery'
@@ -177,6 +184,7 @@ export function resolveGather(
     drops?: HarvestDrops,
     operation: GatherOperation = 'harvest'
 ): GameEventPayload[] {
+    growLogMoss(node, now)
     const check = inspectGather(actor, state, node, operation, now, navigation)
     if (check.status !== 'ready') {
         recordGatherRefusal(state, check)
@@ -224,6 +232,9 @@ export function resolveGather(
         collisionBounds
     )
     if (strike !== undefined) {
+        if (node.source === 'tree') {
+            recordLogStrike(node, now)
+        }
         if (outputs.length > 0) {
             events.push(...recordFieldYield(actor, node, now, drops))
         }

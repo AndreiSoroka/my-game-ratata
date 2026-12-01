@@ -11,7 +11,11 @@ import { doorInteraction } from './generate-interiors.mjs'
 import { mapObjectContent } from './generate-sign-text.mjs'
 import { addFarmSettlement } from './generate-farms.mjs'
 import { createSurfaceLayer } from './generate-surfaces.mjs'
-import { removePondFragments } from './generate-terrain.mjs'
+import { removePondFragments, terrainEdgeTile } from './generate-terrain.mjs'
+import {
+    placePondPlants,
+    pondDecorationTilesets,
+} from './generate-pond-life.mjs'
 import {
     connectFences,
     createDepthProps,
@@ -298,18 +302,26 @@ export function generateWorldMap(definition, options = {}) {
             }
         }
     }
-    function edgeTile(mask, x, y, firstgid) {
-        const has = (px, py) => inside(px, py) && mask[at(px, py)]
-        const tx = !has(x - 1, y) ? 1 : !has(x + 1, y) ? 3 : 2
-        const ty = !has(x, y - 1) ? 0 : !has(x, y + 1) ? 2 : 1
-        return firstgid + ty * 6 + tx
-    }
     for (let y = 0; y < height; y++)
         for (let x = 0; x < width; x++) {
             if (roads[at(x, y)])
-                terrain[at(x, y)] = edgeTile(roads, x, y, gid.plains)
+                terrain[at(x, y)] = terrainEdgeTile(
+                    roads,
+                    width,
+                    height,
+                    x,
+                    y,
+                    gid.plains
+                )
             if (water[at(x, y)])
-                terrain[at(x, y)] = edgeTile(water, x, y, gid.water)
+                terrain[at(x, y)] = terrainEdgeTile(
+                    water,
+                    width,
+                    height,
+                    x,
+                    y,
+                    gid.water
+                )
         }
     function sprite(x, y, sx, sy, w, h, blocks = true, kind) {
         if (x < 4 || y < 4 || x + w >= width - 4 || y + h >= height - 4)
@@ -517,10 +529,18 @@ export function generateWorldMap(definition, options = {}) {
           )
         : undefined
     if (options.ironMine) addIronMine(settlementContext, definition.id)
+    const pondLife = placePondPlants(settlementContext, (ponds) => {
+        const rank = (cells) =>
+            hashSeed(`${definition.id}:pond-life:${cells[0]}`)
+        const roundUp = hashSeed(`pond-count:${definition.id}`) % 2
+        const count =
+            ponds.length > 1 ? Math.floor((ponds.length + roundUp) / 2) : 0
+        return ponds.sort((a, b) => rank(a) - rank(b)).slice(0, count)
+    })
     pruneOverwrittenProps(settlementContext)
     connectFences(settlementContext)
     const interactions = createWorldInteractions(
-        settlementContext,
+        { ...settlementContext, pondLife },
         definition,
         landmarks
     )
@@ -756,6 +776,7 @@ export function generateWorldMap(definition, options = {}) {
                 firstgid: gid[name],
                 source: `tilesets/MysticWoods/${name}.json`,
             })),
+            ...(pondLife.size ? pondDecorationTilesets : []),
             { firstgid: gid.town, source: 'tilesets/KenneyTinyTown/town.json' },
             { firstgid: gid.farm, source: 'tilesets/KenneyTinyFarm/farm.json' },
             { firstgid: pavingGid, source: 'tilesets/Novogorod/paving.json' },

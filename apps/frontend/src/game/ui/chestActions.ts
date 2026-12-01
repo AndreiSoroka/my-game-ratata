@@ -4,6 +4,7 @@ import {
     CHEST_FOOTPRINT_SIZE,
     CHEST_INTERACTION_RANGE,
     chestInteractionDistance,
+    isStorageKind,
     type Vector2,
     type WorldChestSnapshot,
     type WorldSnapshot,
@@ -15,6 +16,14 @@ import { tGame } from '@/shared/lib/i18n'
 import { ashChestActions } from './ashActions'
 import { corpseSharesGrave } from './graveInteractions'
 import type { InteractionAction, InteractionTarget } from './nearbyInteractionActions'
+
+const storageOpenLabels = {
+    barrel: 'game.world.openBarrel',
+    crate: 'game.world.openCrate',
+    dresser: 'game.world.openDresser',
+    jar: 'game.world.openJar',
+    tub: 'game.world.openTub',
+} as const
 
 export function chestActions(
     snapshot: WorldSnapshot,
@@ -42,8 +51,8 @@ export function chestActions(
                                     ? ownerName === undefined
                                         ? tGame('game.world.searchUnnamedBody')
                                         : tGame('game.world.searchBody', { name: ownerName })
-                                    : chest.kind === 'barrel'
-                                      ? tGame('game.world.openBarrel')
+                                    : isStorageKind(chest.kind)
+                                      ? tGame(storageOpenLabels[chest.kind])
                                       : tGame('game.world.openChest'),
                             command: { type: 'open_chest' as const, chestId: chest.id },
                         },

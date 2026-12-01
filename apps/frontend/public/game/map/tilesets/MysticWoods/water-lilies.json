@@ -1,0 +1,15 @@
+{
+    "columns": 6,
+    "image": "../../assets/MysticWoods/tilesets/water_lillies.png",
+    "imageheight": 16,
+    "imagewidth": 96,
+    "margin": 0,
+    "name": "water-lilies",
+    "spacing": 0,
+    "tilecount": 6,
+    "tiledversion": "1.11.2",
+    "tileheight": 16,
+    "tilewidth": 16,
+    "type": "tileset",
+    "version": "1.10"
+}

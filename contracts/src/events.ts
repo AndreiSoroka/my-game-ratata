@@ -86,8 +86,12 @@ export interface GameEventPayload {
     delivery?: import('./combat').AttackDelivery
     attackGeometry?: import('./combat').AttackGeometry
     objectId?: string
-    /** Standing-tree artwork at the moment the chop was accepted. */
-    treeChop?: { profile: import('./trees').TreeProfile; propId?: string }
+    /** Tree artwork at the moment the chop was accepted. */
+    treeChop?: {
+        profile: import('./trees').TreeProfile
+        propId?: string
+        logLength?: 'long' | 'short'
+    }
     /** Stone deposit artwork at the moment the strike was accepted. */
     stoneMine?: { propId?: string; empty?: true }
     eventId?: string

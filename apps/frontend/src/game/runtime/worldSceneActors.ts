@@ -1,12 +1,13 @@
-import type {
-    AdventureResourceNode,
-    CharacterFacing,
-    FarmPlotSnapshot,
-    GameLocale,
-    ItemId,
-    Vector2,
-    WorldChestSnapshot,
-    WorldItemSnapshot,
+import {
+    type AdventureResourceNode,
+    type CharacterFacing,
+    type FarmPlotSnapshot,
+    type GameLocale,
+    isStorageKind,
+    type ItemId,
+    type Vector2,
+    type WorldChestSnapshot,
+    type WorldItemSnapshot,
 } from '@my-game-ratata/contracts'
 import {
     Actor,
@@ -95,7 +96,7 @@ export class WorldSceneActors {
         this.updateResources(adventure?.resourceNodes ?? [])
         this.updateItems(items)
         this.updateChests(
-            chests.filter((chest) => chest.kind !== 'barrel' && chest.kind !== 'corpse'),
+            chests.filter((chest) => !isStorageKind(chest.kind) && chest.kind !== 'corpse'),
             characters,
             now
         )

@@ -6,8 +6,8 @@ import {
 } from '@my-game-ratata/contracts'
 
 import { type AmbientTerrain, readAmbientTerrain } from './mapAmbientTerrain'
-import { type MapBuilding, readMapBuildings } from './mapBuildings'
-import { type MapDepthProp, readDepthProps } from './mapDepthProps'
+import type { MapBuilding } from './mapBuildings'
+import type { MapDepthProp } from './mapDepthProps'
 import { type DungeonDoorArt, readDungeonArt } from './mapDungeonArt'
 import { type DungeonLight, readDungeonLights } from './mapDungeonLights'
 import { createDungeonRevealUpdater } from './mapDungeonReveals'
@@ -16,6 +16,7 @@ import type { TiledLandmark } from './mapLandmarks'
 import { type FootstepMap, readFootstepLegend, readFootstepMap } from './mapSurfaces'
 import { type MapVisibility, readMapVisibility } from './mapVisibility'
 import { type AnimatedWater, readWaterAnimation } from './mapWaterAnimation'
+import type { AnimatedWaterRocks } from './mapWaterRocks'
 import {
     fetchJson,
     findTileset,
@@ -23,7 +24,12 @@ import {
     loadTileset,
     type TiledTilesetRef,
 } from './tiledMapAssets'
-import { redrawDungeonTiles, renderDepthProp, renderMap } from './tiledMapRendering'
+import {
+    redrawDungeonTiles,
+    renderDepthProp,
+    renderMap,
+    renderMapDecorations,
+} from './tiledMapRendering'
 
 interface TiledLayer {
     data?: number[]
@@ -50,6 +56,7 @@ interface TiledMap {
 export interface RenderedTiledMap {
     ambientTerrain?: AmbientTerrain
     animatedWater?: AnimatedWater
+    animatedWaterRocks?: AnimatedWaterRocks
     training: TrainingMapData
     bitmap: HTMLCanvasElement
     buildings: MapBuilding[]
@@ -74,7 +81,8 @@ export interface HarvestGraphics {
     forest: HTMLCanvasElement
     apple?: HTMLCanvasElement
     pine?: HTMLCanvasElement
-    stump: HTMLCanvasElement
+    stumps: { thick: HTMLCanvasElement; thin: HTMLCanvasElement }
+    logs: Record<'long' | 'short', { plain: HTMLCanvasElement; mossy: HTMLCanvasElement }>
     sapling: HTMLCanvasElement
     grave: HTMLCanvasElement
 }
@@ -92,16 +100,7 @@ export async function loadRenderedTiledMap(
     )
     const bitmap = renderMap(map, tilesets)
     const waterTileset = tilesets.find(({ tileset }) => tileset.name === 'water')
-    const buildings = map.layers.some((layer) => layer.name === 'Building covers')
-        ? readMapBuildings(
-              map.layers.find((layer) => layer.name === 'Buildings')?.objects ?? [],
-              renderMap(map, tilesets, true)
-          )
-        : []
-    const depthProps = readDepthProps(
-        map.layers.find((layer) => layer.name === 'Depth props')?.objects ?? [],
-        (canvas, tiles, columns) => renderDepthProp(canvas, tiles, columns, map, tilesets)
-    )
+    const { woodObjectsFirstGid, ...decorations } = renderMapDecorations(map, tilesets, bitmap)
     const terrain = readTerrain(map, bitmap, tilesets)
 
     return {
@@ -118,10 +117,9 @@ export async function loadRenderedTiledMap(
             mapName === 'map1.json' ? CENTER_LOCATION_ID : mapName.replace(/\.json$/, '')
         ),
         bitmap,
-        buildings,
-        depthProps,
-        ...readMapDoors(map, tilesets, terrain.visibility, depthProps),
-        harvestGraphics: readHarvestGraphics(map, tilesets),
+        ...decorations,
+        ...readMapDoors(map, tilesets, terrain.visibility, decorations.depthProps),
+        harvestGraphics: readHarvestGraphics(map, tilesets, woodObjectsFirstGid),
         ...terrain,
         height: map.height,
         tileHeight: map.tileheight,
@@ -224,10 +222,11 @@ function dungeonUpdater(
     })
 }
 
-function readHarvestGraphics(map: TiledMap, tilesets: LoadedTileset[]): HarvestGraphics {
-    const objects =
-        map.tilesets.find((tileset) => tileset.source === 'tilesets/MysticWoods/objects.json')
-            ?.firstgid ?? 198
+function readHarvestGraphics(
+    map: TiledMap,
+    tilesets: LoadedTileset[],
+    objects: number
+): HarvestGraphics {
     const bitmap = (x: number, y: number, columns: number, rows: number) => {
         const canvas = document.createElement('canvas')
         canvas.width = columns * 16
@@ -239,15 +238,45 @@ function readHarvestGraphics(map: TiledMap, tilesets: LoadedTileset[]): HarvestG
         renderDepthProp(canvas, tiles, columns, map, tilesets)
         return canvas
     }
+    const longLog = bitmap(6, 9, 3, 1)
+    const mossyShortLog = bitmap(6, 5, 2, 1)
     return {
         branches: branchesBitmap(),
         forest: bitmap(0, 5, 3, 4),
         apple: bitmap(3, 5, 3, 4),
         pine: pineBitmap(map, tilesets),
-        stump: bitmap(10, 5, 2, 2),
+        stumps: { thin: bitmap(10, 5, 2, 2), thick: bitmap(10, 7, 2, 2) },
+        logs: {
+            long: { plain: longLog, mossy: mossyLongLog(longLog, mossyShortLog) },
+            short: { plain: bitmap(6, 6, 2, 1), mossy: mossyShortLog },
+        },
         sapling: bitmap(6, 7, 2, 2),
         grave: bitmap(6, 0, 1, 1),
     }
+}
+
+function mossyLongLog(long: HTMLCanvasElement, mossy: HTMLCanvasElement): HTMLCanvasElement {
+    const canvas = document.createElement('canvas')
+    canvas.width = long.width
+    canvas.height = long.height
+    const context = canvas.getContext('2d')
+    const source = mossy.getContext('2d')
+    if (!context || !source) return long
+    context.drawImage(long, 0, 0)
+    const log = context.getImageData(0, 0, long.width, long.height)
+    const foliage = source.getImageData(0, 0, mossy.width, mossy.height)
+    for (let y = 0; y < mossy.height; y++) {
+        for (let x = 0; x < mossy.width; x++) {
+            const start = (y * mossy.width + x) * 4
+            const [red, green, blue, alpha] = foliage.data.subarray(start, start + 4)
+            // Transfer the opaque greens and pinks without the short log's wood or shadow.
+            if (alpha === 255 && (green! > red! || blue! > green!)) {
+                log.data.set(foliage.data.subarray(start, start + 4), (y * long.width + x) * 4)
+            }
+        }
+    }
+    context.putImageData(log, 0, 0)
+    return canvas
 }
 
 function branchesBitmap(): HTMLCanvasElement {

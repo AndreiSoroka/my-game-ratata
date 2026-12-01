@@ -15,6 +15,7 @@ import { WorldObjects } from './worldObjects'
 
 export interface AdventureServiceOptions {
     farmRandom?: () => number
+    waterRandom?: () => number
     herbRegrowMs?: number
     harvestDrops?: HarvestDrops
     openContainer?: (
@@ -47,7 +48,8 @@ export function createAdventureEnvironment(
             options.worldObjects,
             options.openContainer,
             cities,
-            options.navigationForLocation
+            options.navigationForLocation,
+            options.waterRandom
         ),
     ]
 }

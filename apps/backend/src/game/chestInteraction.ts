@@ -6,8 +6,12 @@ import {
     CHEST_CAPACITY,
     CHEST_INTERACTION_RANGE,
     chestInteractionDistance,
+    containerAcceptsItem,
     containerBounds,
     type GameEventPayload,
+    isStorageKind,
+    type ItemId,
+    storageCapacities,
     type Vector2,
     type WorldObjectBounds,
 } from '@my-game-ratata/contracts'
@@ -139,6 +143,9 @@ export function chestCapacity(chest: WorldChest): number | undefined {
     if (chest.kind === 'cart') {
         return CART_CAPACITY
     }
+    if (isStorageKind(chest.kind)) {
+        return storageCapacities[chest.kind]
+    }
     return chest.kind === undefined || chest.kind === 'chest'
         ? CHEST_CAPACITY
         : undefined
@@ -153,10 +160,17 @@ export function transferToChest(
     chest: WorldChest,
     instanceId: string,
     quantity?: number
-): InventoryItemInstance | 'full' | undefined {
+): InventoryItemInstance | 'full' | 'wrong_item' | undefined {
     const capacity = chestCapacity(chest) ?? Infinity
     const source = actor.inventory
     const destination = chest.contents
+    const item = source.find((entry) => entry.instanceId === instanceId)
+    if (item === undefined) {
+        return undefined
+    }
+    if (!containerAcceptsItem(chest.kind, item.itemId)) {
+        return 'wrong_item'
+    }
     const transferred =
         quantity === undefined
             ? transferInventoryItem(source, destination, instanceId, capacity)
@@ -169,10 +183,6 @@ export function transferToChest(
               )
     if (transferred !== undefined || capacity === Infinity) {
         return transferred
-    }
-    const item = source.find((entry) => entry.instanceId === instanceId)
-    if (item === undefined) {
-        return undefined
     }
     // Only report capacity if this deposit would otherwise be allowed.
     const amount = quantity ?? itemQuantity(item)
@@ -234,9 +244,10 @@ export function chestOpened(
 
 export function findNearestChest(
     chests: Iterable<WorldChest>,
-    position: Vector2
+    position: Vector2,
+    itemId?: ItemId
 ): WorldChest | undefined {
-    return [...chests]
+    const nearby = [...chests]
         .map((chest) => ({
             chest,
             distance: chestInteractionDistance(
@@ -246,5 +257,12 @@ export function findNearestChest(
             ),
         }))
         .filter((candidate) => candidate.distance <= CHEST_INTERACTION_RANGE)
-        .sort((a, b) => a.distance - b.distance)[0]?.chest
+        .sort((a, b) => a.distance - b.distance)
+    const compatible =
+        itemId === undefined
+            ? undefined
+            : nearby.find(({ chest }) =>
+                  containerAcceptsItem(chest.kind, itemId)
+              )
+    return (compatible ?? nearby[0])?.chest
 }

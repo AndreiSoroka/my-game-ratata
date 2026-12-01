@@ -3,6 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import {
+    isStorageKind,
     WORLD_LOCATION_DEFINITIONS,
     type WorldObjectBounds,
 } from '@my-game-ratata/contracts'
@@ -209,7 +210,7 @@ describe('whole interior furnishings', () => {
 
 describe('physical world interactions', () => {
     it.each(WORLD_LOCATION_DEFINITIONS.map((location) => location.id))(
-        '%s exposes reachable signs, solid barrels and water edges',
+        '%s exposes reachable signs, solid storage props and water edges',
         (id) => {
             const map = load(id)
             const interactions = objects(map, 'World interactions')
@@ -225,16 +226,13 @@ describe('physical world interactions', () => {
             for (const object of interactions.filter(
                 (object) => object.type !== 'door'
             )) {
-                expect(['sign', 'quest_board', 'barrel', 'water']).toContain(
-                    object.type
-                )
                 const readable = ['sign', 'quest_board'].includes(object.type)
+                const storage = isStorageKind(object.type)
+                expect(readable || storage || object.type === 'water').toBe(
+                    true
+                )
                 expect(property(object, 'action')).toBe(
-                    readable
-                        ? 'read'
-                        : object.type === 'barrel'
-                          ? 'open'
-                          : 'drink'
+                    readable ? 'read' : storage ? 'open' : 'drink'
                 )
                 expect(property(object, 'text')).toBeTypeOf('string')
                 const areas = readInteractionAreas(

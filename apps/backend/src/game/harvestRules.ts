@@ -26,6 +26,8 @@ export const STONE_REGROW_MS = 20 * 60_000
 export const MINE_ORE_CHANCE = 0.6
 export const MINE_STONE_CHANCE = 0.8
 export const STONE_ORE_CHANCE = 0.1
+const logMossMs = 5 * 60_000
+const logMossDeadlines = new WeakMap<AdventureResourceNode, number>()
 // Twelve divides evenly by every supported strike count in both professions.
 const effortPerYield = 12
 const fieldEffort = new WeakMap<AdventureResourceNode, number>()
@@ -253,11 +255,19 @@ export function completeGatherOperation(
     node.remaining -= 1
     if (node.remaining === 0) {
         deplete(node, now)
+    } else if (node.source === 'tree' && node.treeSize !== 'small') {
+        if (node.remaining === 6) {
+            node.treeLog = { length: 'long', mossy: false }
+            node.collisionBounds = stumpBounds(node.position)
+        } else if (node.remaining === 4 && node.treeLog !== undefined) {
+            node.treeLog.length = 'short'
+        }
     }
 }
 
 function deplete(node: AdventureResourceNode, now: number): void {
-    if (node.source === 'tree' && node.treeSize !== 'small') {
+    if (node.source === 'tree') {
+        delete node.treeLog
         node.phase = 'stump'
         node.readyAt = 0
         node.collisionBounds = stumpBounds(node.position)
@@ -274,6 +284,28 @@ function removeNode(node: AdventureResourceNode): void {
     node.remaining = 0
     node.readyAt = 0
     delete node.collisionBounds
+}
+export function growLogMoss(node: AdventureResourceNode, now: number): void {
+    const log = node.treeLog
+    if (log === undefined || log.mossy) {
+        return
+    }
+    const deadline = logMossDeadlines.get(node)
+    if (deadline !== undefined && now >= deadline) {
+        log.mossy = true
+        logMossDeadlines.delete(node)
+    }
+}
+export function recordLogStrike(
+    node: AdventureResourceNode,
+    now: number
+): void {
+    const log = node.treeLog
+    if (log === undefined) {
+        logMossDeadlines.delete(node)
+    } else if (!log.mossy) {
+        logMossDeadlines.set(node, now + logMossMs)
+    }
 }
 export function stumpBounds(position: Vector2): WorldObjectBounds {
     return { x: position.x - 8, y: position.y - 8, width: 16, height: 16 }

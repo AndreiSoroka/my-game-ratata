@@ -8,9 +8,22 @@ import {
     mapTextProperties,
     signContent,
 } from './generate-sign-text.mjs'
-import { createPondDrinkingAreas } from './generate-pond-interactions.mjs'
+import {
+    createPondDrinkingAreas,
+    pondInteractionProperties,
+} from './generate-pond-interactions.mjs'
 
-const barrelGids = new Set([198 + 3, 512 + 129, 512 + 130, 768 + 85])
+const storageGids = new Map([
+    [198 + 1, 'tub'],
+    [198 + 2, 'dresser'],
+    [198 + 3, 'barrel'],
+    [198 + 4, 'jar'],
+    [198 + 5, 'crate'],
+    [512 + 129, 'barrel'],
+    [512 + 130, 'barrel'],
+    [768 + 85, 'barrel'],
+])
+const storageKinds = new Set(storageGids.values())
 const waterGids = new Set([512 + 104, 512 + 131, 768 + 124])
 const signOffsetCache = new Map()
 function signOffsets(radius) {
@@ -32,7 +45,7 @@ export function createWorldInteractions(ctx, location, landmarks) {
         const action =
             type === 'sign' || type === 'quest_board'
                 ? 'read'
-                : type === 'barrel'
+                : storageKinds.has(type)
                   ? 'open'
                   : 'drink'
         result.push({
@@ -58,38 +71,53 @@ export function createWorldInteractions(ctx, location, landmarks) {
                     value: mapMessageText(content.textKey ?? content.nameKey),
                 },
                 ...mapTextProperties(content),
-                ...(type === 'barrel'
+                ...(storageKinds.has(type)
                     ? [
                           {
                               name: 'propId',
                               type: 'string',
-                              value: `${location.id}:prop:${x}:${y}`,
+                              value:
+                                  geometry.propId ??
+                                  `${location.id}:prop:${x}:${y}`,
                           },
                           {
                               name: 'contents',
                               type: 'string',
-                              value: JSON.stringify([
-                                  { itemId: 'wood', quantity: 1 },
-                                  { itemId: 'fiber', quantity: 1 },
-                              ]),
+                              value: JSON.stringify(
+                                  type === 'barrel'
+                                      ? [
+                                            { itemId: 'wood', quantity: 1 },
+                                            { itemId: 'fiber', quantity: 1 },
+                                        ]
+                                      : []
+                              ),
                           },
                       ]
                     : []),
                 ...(geometry.interactionAreas
-                    ? [
-                          {
-                              name: 'interactionAreas',
-                              type: 'string',
-                              value: JSON.stringify(geometry.interactionAreas),
-                          },
-                      ]
+                    ? pondInteractionProperties(
+                          geometry.interactionAreas,
+                          geometry.pondLife
+                      )
                     : []),
             ],
         })
     }
-    // Collision is explicit for every barrel, including legacy campsite props.
+    const recordedStorage = new Map(
+        ctx.propPlacements
+            .filter(
+                (prop) =>
+                    prop.valid &&
+                    prop.columns === 1 &&
+                    prop.rows === 1 &&
+                    prop.semanticId &&
+                    storageKinds.has(prop.kind)
+            )
+            .map((prop) => [at(prop.x, prop.y), prop])
+    )
+    // Collision is explicit for every container, including legacy campsite props.
     for (let i = 0; i < objects.length; i += 1)
-        if (barrelGids.has(objects[i]) || waterGids.has(objects[i]))
+        if (storageGids.has(objects[i]) || waterGids.has(objects[i]))
             solid[i] = 1
     const reachable = new Set([at(48, 40)])
     const queue = [...reachable]
@@ -163,19 +191,28 @@ export function createWorldInteractions(ctx, location, landmarks) {
     }
     for (let y = 0; y < height; y += 1)
         for (let x = 0; x < width; x += 1) {
-            const tile = objects[at(x, y)]
-            if (barrelGids.has(tile)) {
+            const index = at(x, y)
+            const tile = objects[index]
+            const storageKind = storageGids.get(tile)
+            if (storageKind !== undefined) {
                 if (!perimeterReachable(x, y, 1, 1))
                     throw new Error(
-                        `Inaccessible barrel ${location.id}/${x}/${y}`
+                        `Inaccessible ${storageKind} ${location.id}/${x}/${y}`
                     )
+                const prop = recordedStorage.get(index)
                 add(
-                    'barrel',
+                    storageKind,
                     x,
                     y,
                     1,
                     1,
-                    mapObjectContent('barrel.name', 'barrel.text')
+                    mapObjectContent(
+                        `${storageKind}.name`,
+                        storageKind === 'barrel' ? 'barrel.text' : undefined
+                    ),
+                    prop
+                        ? { id: prop.semanticId, propId: prop.semanticId }
+                        : undefined
                 )
             }
             if (waterGids.has(tile)) {
@@ -221,6 +258,7 @@ export function createWorldInteractions(ctx, location, landmarks) {
             {
                 id: `${location.id}:water:pond:${pond.anchor}`,
                 interactionAreas: pond.interactionAreas,
+                pondLife: ctx.pondLife?.has(pond.anchor),
             }
         )
     }

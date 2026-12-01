@@ -80,7 +80,69 @@ it('clears a stump with an axe, frees its whole footprint and replants using a f
         f.resources.snapshot().find((node) => node.id === planted?.id)?.phase
     ).toBe('removed')
 })
-it('small trees give two wood and one brushwood, no saplings or stump', () => {
+it('fells an adult after two yields, shortens it after four, and retains moss until depletion', () => {
+    const f = fixture()
+    const swing = () => {
+        f.actor.energy = 100
+        const events = f.gather()
+        f.clock.now += 2_000
+        return events.find((event) => event.kind === 'tree_chop')
+    }
+    for (let index = 0; index < 5; index++) {
+        swing()
+    }
+    expect(f.resources.snapshot()[0]?.treeLog).toBeUndefined()
+    expect(f.navigation.isSolidTile({ x: 10, y: 10 })).toBe(true)
+    const fellAt = f.clock.now
+    swing()
+    expect(f.resources.snapshot()[0]).toMatchObject({
+        phase: 'ready',
+        remaining: 6,
+        treeLog: { length: 'long', mossy: false },
+    })
+    expect(f.navigation.isSolidTile({ x: 10, y: 10 })).toBe(false)
+    expect(f.navigation.isSolidTile({ x: 11, y: 11 })).toBe(true)
+
+    const lastStrike = fellAt + 5 * 60_000 - 1
+    f.clock.now = lastStrike
+    expect(swing()).toMatchObject({
+        amount: 0,
+        treeChop: { logLength: 'long' },
+    })
+    f.clock.now = lastStrike + 5 * 60_000 - 1
+    f.update()
+    expect(f.resources.snapshot()[0]?.treeLog?.mossy).toBe(false)
+    f.clock.now += 1
+    expect(swing()).toMatchObject({
+        amount: 0,
+        treeChop: { logLength: 'long' },
+    })
+    expect(f.resources.snapshot()[0]?.treeLog).toEqual({
+        length: 'long',
+        mossy: true,
+    })
+
+    for (let index = 0; index < 4; index++) {
+        swing()
+    }
+    expect(f.resources.snapshot()[0]).toMatchObject({
+        phase: 'ready',
+        remaining: 4,
+        treeLog: { length: 'short', mossy: true },
+    })
+    for (let index = 0; index < 12; index++) {
+        swing()
+    }
+    const stump = f.resources.snapshot()[0]
+    expect(stump).toMatchObject({ id: f.node.id, phase: 'stump', remaining: 0 })
+    expect(stump?.treeLog).toBeUndefined()
+    expect(countInventoryItem(f.actor.inventory, 'wood')).toBe(8)
+    expect(countInventoryItem(f.actor.inventory, 'brushwood')).toBe(1)
+    expect(countInventoryItem(f.actor.inventory, 'sapling')).toBe(2)
+    expect(f.gather()).toEqual([])
+})
+
+it('small trees give two wood and one brushwood, then leave a stump', () => {
     const f = fixture('tree', 2)
     const small = { ...f.node, treeSize: 'small' as const }
     const resources = new AdventureResources([small])
@@ -94,7 +156,13 @@ it('small trees give two wood and one brushwood, no saplings or stump', () => {
             f.navigation
         )
     }
-    expect(resources.snapshot()[0]?.phase).toBe('removed')
+    const stump = resources.snapshot()[0]
+    expect(stump).toMatchObject({
+        phase: 'stump',
+        treeSize: 'small',
+        remaining: 0,
+    })
+    expect(stump?.treeLog).toBeUndefined()
     expect(countInventoryItem(f.actor.inventory, 'wood')).toBe(2)
     expect(countInventoryItem(f.actor.inventory, 'brushwood')).toBe(1)
     expect(countInventoryItem(f.actor.inventory, 'sapling')).toBe(0)

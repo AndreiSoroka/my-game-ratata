@@ -159,10 +159,11 @@ release held movement. Arrows or W/S select a row, F/Enter/Space activates and
 Esc closes the owning window. The key that opens a menu does not activate its
 first row; holding confirmation does not repeat it.
 
-Face a chest or barrel and press F to inspect it. The backpack is on the left and
+Face a storage container and press F to inspect it. The backpack is on the left and
 shared contents on the right. Left/right arrows switch sides; up/down or W/S
 selects a row; F confirms the transfer. Use **Забрать всё** for the available bulk
-transfer. The full bag does not prevent inspection. Escape closes the chest or
+transfer. Jugs, tubs, dressers, barrels and crates each show their capacity and
+which items fit. The full bag does not prevent inspection. Escape closes the chest or
 standalone inventory even after a background click. Lost reach, travel, death or
 disconnect closes an inspection. For a body choose **Обыскать**; its window also
 offers **Взять золото** and accepts no deposits.
@@ -175,7 +176,10 @@ below with the hotbar.
 Nearby signs show their name while faced, or while standing on their footprint.
 Press F to read the authored details. Turning or moving away hides the hint.
 Wells, troughs and eligible small pond shorelines offer a drinking action; the
-selection outlines the actual water interaction area.
+selection outlines the actual water interaction area. Drinking from a pond with
+plants carries a 95% poison risk, compared with 10% at a bare pond. Wells are safe
+to drink from. Pond poisoning lasts five minutes and appears in the effect strip.
+Some vegetated ponds have submerged rocks with animated ripples.
 
 ## Gathering, planting and farming controls
 
@@ -183,8 +187,10 @@ Equip a suitable tool in the inventory, then click a resource or select it and
 press F to start approaching and automatic work. Manual movement, Esc, another
 command, equipment changes, damage, stun, death, disconnect or travel stop that
 work. It also stops when the tool, energy, space or access is insufficient.
-Cancellation never substitutes another source or resumes by itself. A stump has
-its own clearing action. Approach a farm bed and press F to sow or harvest.
+Cancellation never substitutes another source or resumes by itself. Adult trees
+fall after two units of wood and leave a shorter log after four. The same action
+continues to harvest the log. It grows moss after five minutes without a hit.
+A stump has its own clearing action. Approach a farm bed and press F to sow or harvest.
 
 Assign **Саженец** to any hotbar slot with Shift plus the slot key, then click or
 press that slot to select a plot. The binding remains when the bag is empty.
@@ -452,8 +458,10 @@ on restart. The standard build and startup commands select the regular world.
 
 The 50×50 surface has open edges and movement stops at the map boundary.
 Signs point to a fenced skeleton fight, Savva's refuge,
-Zlata's herb garden, the Bell, the merchants and three cave entrances. The
-debug-only Mega Merchant sells every inventory item for zero gold, including
+Zlata's herb garden, the Bell, the merchants and three cave entrances. The eastern
+side has four ponds and a small grove with both trunk widths, apple trees and pines.
+The southwest storage area has a chest and all five furniture containers for testing transfers.
+The debug-only Mega Merchant sells every inventory item for zero gold, including
 bones and the three slime hearts for Mira's Bell delivery. Whisper to Mira to
 accept and turn in «Сердца для колокола памяти». The regular shop opens after
 the Bell rings. The four kinds of plants regrow in ten seconds.

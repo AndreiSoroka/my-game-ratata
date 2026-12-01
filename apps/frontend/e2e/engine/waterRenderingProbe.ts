@@ -4,6 +4,7 @@ import { SceneMapView } from '../../src/game/runtime/sceneMapActor'
 import { loadRenderedTiledMap, type RenderedTiledMap } from '../../src/game/runtime/tiledMap'
 import { capture, mountEngine, pixel, startEngine, type TestEngine } from './engineSupport'
 import { type Basin, lake, type Point, pond } from './waterRenderingFixtures'
+import { verifyWaterRockFrames } from './waterRockProbe'
 
 const frameMs = 200
 const cycleMs = 6 * frameMs
@@ -21,6 +22,7 @@ export async function verifyWaterRendering() {
         const small = await checkBasin(run, view, pondMap, pond)
         const large = await checkBasin(run, view, lakeMap, lake)
         const narrow = await checkNarrowShore(run, view, narrowMap)
+        const rock = await checkRock(run, view, pondMap)
         const fractional = await compareFractionalFrame(run, view, lakeMap)
         const oldActor = mapActor(run)
         if (!oldActor) throw new Error('The animated lake actor is missing')
@@ -33,6 +35,7 @@ export async function verifyWaterRendering() {
             pond: small,
             lake: large,
             narrow,
+            rock,
             fractional,
             dry: {
                 oldActorRemoved: !run.engine.currentScene.actors.includes(oldActor),
@@ -43,6 +46,14 @@ export async function verifyWaterRendering() {
     } finally {
         await run.owner.cancel()
     }
+}
+
+function checkRock(run: TestEngine, view: SceneMapView, map: RenderedTiledMap, still = false) {
+    const setup = (center: Point) => {
+        aimCamera(run, center)
+        return setAnimatedMap(run, view, map)
+    }
+    return verifyWaterRockFrames(run, map, setup, frameMs, still)
 }
 
 async function checkNarrowShore(run: TestEngine, view: SceneMapView, map: RenderedTiledMap) {
@@ -223,6 +234,7 @@ export async function verifyReducedWaterMotion() {
         return {
             differentPixels: countChangedPixels(first, later),
             northBank: worldPixel(run, first, pond.northBank),
+            rock: await checkRock(run, view, map, true),
         }
     } finally {
         await run.owner.cancel()

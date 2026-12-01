@@ -5,8 +5,11 @@ import {
     recordProp,
 } from './generate-depth.mjs'
 import { debugDungeonEntrance } from './generate-debug-dungeons.mjs'
+import { createDebugPonds } from './generate-debug-ponds.mjs'
 import { towerTileset } from './generate-dungeons.mjs'
 import { pavingGid } from './generate-ground.mjs'
+import { pondDecorationTilesets } from './generate-pond-life.mjs'
+import { createHarvestMetadata } from './generate-resources.mjs'
 import {
     mapMessageText,
     mapObjectContent,
@@ -36,6 +39,7 @@ export function generateDebugSurface(definition, dungeons, regionName) {
         objects,
         solid,
         structures,
+        terrain,
         propPlacements: [],
     }
     const fence = (x, y, tile) => {
@@ -119,6 +123,12 @@ export function generateDebugSurface(definition, dungeons, regionName) {
             3 + index * 8,
             4,
         ]),
+        [
+            'storage',
+            mapObjectContent('debugStorage.name', 'debugStorage.text'),
+            10,
+            29,
+        ],
     ]
     const signObjects = signs.map(([id, content, x, y], index) => {
         objects[at(x, y)] = signGid
@@ -142,8 +152,25 @@ export function generateDebugSurface(definition, dungeons, regionName) {
     // The ash grave and its two clues use the ordinary landmark and corpse art.
     objects[at(4, 18)] = signGid + 6
     objects[at(7, 19)] = signGid + 18
+    const storage = stampDebugStorage(context)
+    stampDebugForest(context)
+    const ponds = createDebugPonds(context, definition.id)
     pruneOverwrittenProps(context)
     const depthProps = createDepthProps(context, definition.id)
+    const harvest = createHarvestMetadata(
+        {
+            ...context,
+            roads: terrain.map((tile) => tile === pavingGid),
+            reserved: terrain.map((_, index) => {
+                const x = index % width
+                const y = Math.floor(index / width)
+                return x < 24 || x > 46 || y < 37 || y > 45
+            }),
+        },
+        definition.id,
+        depthProps,
+        []
+    )
     return {
         compressionlevel: -1,
         height,
@@ -156,8 +183,11 @@ export function generateDebugSurface(definition, dungeons, regionName) {
             ]),
             { ...createSurfaceLayer({ width, height, grass, terrain }), id: 4 },
             objectLayer(5, 'Depth props', depthProps),
+            ...harvest,
             objectLayer(6, 'World interactions', [
                 ...signObjects,
+                ...storage.interactions,
+                ...ponds,
                 bounds(
                     2050,
                     mapMessageText(gateText.nameKey),
@@ -189,6 +219,7 @@ export function generateDebugSurface(definition, dungeons, regionName) {
             ]),
             objectLayer(7, 'City anchors', [
                 ...cityAnchors(),
+                storage.chestAnchor,
                 bounds(3050, 'Место пробуждения', 'city_area', 11, 11, 3, 4, [
                     property('anchorId', 'cemetery'),
                 ]),
@@ -213,7 +244,7 @@ export function generateDebugSurface(definition, dungeons, regionName) {
                 ),
             ]),
         ],
-        nextlayerid: 11,
+        nextlayerid: 17,
         nextobjectid: 70003,
         orientation: 'orthogonal',
         properties: [
@@ -237,7 +268,9 @@ export function generateDebugSurface(definition, dungeons, regionName) {
             { firstgid: 1, source: 'tilesets/MysticWoods/fences.json' },
             { firstgid: grassGid, source: 'tilesets/MysticWoods/grass.json' },
             { firstgid: 38, source: 'tilesets/MysticWoods/plains.json' },
+            { firstgid: 110, source: 'tilesets/MysticWoods/water.json' },
             { firstgid: signGid, source: 'tilesets/MysticWoods/objects.json' },
+            ...pondDecorationTilesets,
             { firstgid: 512, source: 'tilesets/KenneyTinyTown/town.json' },
             { firstgid: pavingGid, source: 'tilesets/Novogorod/paving.json' },
             towerTileset,
@@ -246,6 +279,84 @@ export function generateDebugSurface(definition, dungeons, regionName) {
         type: 'map',
         width,
     }
+}
+
+function stampDebugStorage(context) {
+    const { at, terrain, solid, objects } = context
+    for (let x = 2; x < 11; x++) terrain[at(x, 30)] = pavingGid
+    const chestX = 2
+    const chestY = 28
+    return {
+        chestAnchor: point(
+            3051,
+            'debug.storage.chest',
+            'city_anchor',
+            chestX,
+            chestY,
+            [property('anchorId', 'debug.storage.chest')]
+        ),
+        interactions: [
+            ['jar', 5, 28, 4, ['grain', 'wheat_seed', 'herbs']],
+            ['tub', 8, 28, 1, ['food', 'fiber', 'sapling']],
+            ['dresser', 2, 32, 2, ['boots', 'torch', 'lantern']],
+            ['barrel', 5, 32, 3, ['wood', 'brushwood']],
+            ['crate', 8, 32, 5, []],
+        ].map(([kind, x, y, tile, contents], index) => {
+            const id = `debug:storage:${kind}`
+            const gid = signGid + tile
+            const cell = at(x, y)
+            objects[cell] = gid
+            solid[cell] = 1
+            recordProp(context, x, y, 1, 1, [gid], kind)
+            context.propPlacements.at(-1).semanticId = id
+            const content = mapObjectContent(`${kind}.name`)
+            const name = mapMessageText(content.nameKey)
+            return bounds(2080 + index, name, kind, x, y, 1, 1, [
+                property('action', 'open'),
+                property('interactionId', id),
+                property('propId', id),
+                property('text', name),
+                property(
+                    'contents',
+                    JSON.stringify(
+                        contents.map((itemId) => ({ itemId, quantity: 1 }))
+                    )
+                ),
+                ...mapTextProperties(content),
+            ])
+        }),
+    }
+}
+
+function stampDebugForest(context) {
+    const { at, objects, solid } = context
+    function tree(x, y, columns, rows, tiles, profile) {
+        tiles.forEach((gid, index) => {
+            const row = Math.floor(index / columns)
+            const cell = at(x + (index % columns), y + row)
+            objects[cell] = gid
+            if (row >= rows - (columns === 1 ? 1 : 2)) solid[cell] = 1
+        })
+        recordProp(context, x, y, columns, rows, tiles, 'tree', profile)
+    }
+    for (const [x, y, column, row] of [
+        [27, 37, 0, 5],
+        [34, 37, 0, 9],
+        [41, 38, 3, 5],
+        [31, 42, 3, 9],
+    ]) {
+        const tiles = Array.from(
+            { length: 12 },
+            (_, index) =>
+                signGid +
+                (row + Math.floor(index / 3)) * 16 +
+                column +
+                (index % 3)
+        )
+        tree(x, y, 3, 4, tiles, column === 3 ? 'apple' : 'forest')
+    }
+    tree(38, 43, 1, 2, [516, 528], 'pine')
+    tree(44, 44, 1, 2, [516, 528], 'pine')
 }
 
 function fenceRectangle(fence, left, top, right, bottom, open = () => false) {

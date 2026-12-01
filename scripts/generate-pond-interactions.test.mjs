@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { createPondDrinkingAreas } from './generate-pond-interactions.mjs'
+import { getWorldLocationDefinition } from '../contracts/src/world.ts'
+import { debugDungeonDefinitions } from './generate-debug-dungeons.mjs'
+import { generateDebugSurface } from './generate-debug-map.mjs'
+import { generateWorldMap } from './generate-map.mjs'
+import {
+    createPondDrinkingAreas,
+    waterPonds,
+} from './generate-pond-interactions.mjs'
 import { SMALL_POND_MAX_CELLS } from './generate-world-settings.mjs'
 
 function pond(cells, settings) {
@@ -54,3 +61,117 @@ test('invalid thresholds cannot emit unsupported runtime geometry', () => {
         )
     }
 })
+
+test('the debug surface has two small and two large lakes, with plants in one of each', () => {
+    const definition = getWorldLocationDefinition('map-2-2')
+    const map = generateDebugSurface(
+        definition,
+        debugDungeonDefinitions(definition.id),
+        'Test'
+    )
+    const { ponds, livingPonds, interactions } = inspectPonds(map)
+    assert.deepEqual(
+        ponds.map((cells) => cells.length).sort((a, b) => a - b),
+        [11, 23, 79, 111]
+    )
+    assert.deepEqual(
+        livingPonds.map((cells) => cells.length),
+        [23, 111]
+    )
+    assert.deepEqual(
+        waterRocks(map).map(
+            (cell) => ponds.find((pond) => pond.includes(cell)).length
+        ),
+        [23, 111]
+    )
+    assert.equal(interactions.length, 2)
+    assert.deepEqual(
+        interactions.map((interaction) => hasPondLife(interaction)),
+        [true, false]
+    )
+    const solid = map.layers.find(({ name }) => name === 'Collision').data
+    assert.ok(ponds.every((pond) => pond.every((cell) => solid[cell] > 0)))
+})
+
+test('the standard generator deterministically decorates only some actual water bodies', () => {
+    const definition = getWorldLocationDefinition('map-0-1')
+    const map = generateWorldMap(definition)
+    const { ponds, livingPonds, interactions } = inspectPonds(map)
+    assert.ok(ponds.length > 1)
+    assert.ok(livingPonds.length > 0 && livingPonds.length < ponds.length)
+    assert.ok(Math.abs(livingPonds.length - ponds.length / 2) <= 0.5)
+    const rocks = waterRocks(map)
+    assert.ok(rocks.length > 0)
+    assert.ok(
+        rocks.every((cell) => livingPonds.some((pond) => pond.includes(cell)))
+    )
+    assert.deepEqual(inspectPonds(generateWorldMap(definition)), {
+        ponds,
+        livingPonds,
+        interactions,
+    })
+    for (const interaction of interactions) {
+        const areas = JSON.parse(
+            interaction.properties.find(
+                ({ name }) => name === 'interactionAreas'
+            ).value
+        )
+        const contains = (cell, area) => {
+            const x = (cell % map.width) * 16
+            const y = Math.floor(cell / map.width) * 16
+            return (
+                x >= area.x &&
+                x < area.x + area.width &&
+                y >= area.y &&
+                y < area.y + area.height
+            )
+        }
+        assert.equal(
+            hasPondLife(interaction),
+            livingPonds.some((cells) =>
+                cells.some((cell) => areas.some((area) => contains(cell, area)))
+            )
+        )
+    }
+})
+
+function inspectPonds(map) {
+    const terrain = map.layers.find(
+        ({ name }) => name === 'Paths and ponds'
+    ).data
+    const ponds = waterPonds({ ...map, terrain })
+    const vegetation = map.layers
+        .find(({ name }) => name === 'Depth props')
+        .objects.filter(({ name }) => name === 'pond plants')
+    const plants = vegetation.map(
+        ({ x, y }) => Math.floor(y / 16) * map.width + x / 16
+    )
+    const interactions = map.layers
+        .find(({ name }) => name === 'World interactions')
+        .objects.filter((object) =>
+            object.properties.some(({ name }) => name === 'interactionAreas')
+        )
+    assert.ok(
+        plants.every((cell) => ponds.some((cells) => cells.includes(cell)))
+    )
+    return {
+        ponds,
+        livingPonds: ponds.filter((cells) =>
+            plants.some((cell) => cells.includes(cell))
+        ),
+        interactions,
+    }
+}
+
+function waterRocks(map) {
+    return map.layers
+        .find(({ name }) => name === 'Depth props')
+        .objects.filter(({ name }) => name === 'water rock')
+        .map(({ x, y }) => Math.floor(y / 16) * map.width + x / 16)
+}
+
+function hasPondLife(interaction) {
+    return interaction.properties.some(
+        ({ name, value }) => name === 'pondLife' && value === true
+    )
+}

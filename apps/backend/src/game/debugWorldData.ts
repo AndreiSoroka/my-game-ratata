@@ -12,6 +12,7 @@ import {
 import { createItemInstance } from './inventory'
 import type { NavigationService, TileCoordinate } from './navigation'
 import type { WorldChest } from './worldChest'
+import { addAuthoredChests } from './worldChestPlacement'
 
 export const debugRegionName = worldMapLabels['debugOrientation.name'][0]
 export const debugSurfaceSkeletonTiles: readonly TileCoordinate[] = [
@@ -73,5 +74,19 @@ export function debugChests(
             opened: false,
         })
     }
+    const testChest = navigation.grid.cityAnchors?.['debug.storage.chest']
+    if (testChest !== undefined) {
+        const id = 'debug:storage:chest'
+        chests.set(id, {
+            id,
+            kind: 'chest',
+            position: { ...testChest },
+            contents: (['simple_sword', 'food', 'stone'] as const).map(
+                (itemId) => createItemInstance(itemId)
+            ),
+            opened: false,
+        })
+    }
+    addAuthoredChests(chests, navigation.grid.containers ?? [])
     return chests
 }

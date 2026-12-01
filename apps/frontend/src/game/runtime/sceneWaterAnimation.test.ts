@@ -2,6 +2,7 @@ import type { Actor, Engine, ExcaliburGraphicsContext } from 'excalibur'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import type { AnimatedWater } from './mapWaterAnimation'
+import type { AnimatedWaterRocks } from './mapWaterRocks'
 import { SceneWaterAnimation } from './sceneWaterAnimation'
 
 const { loadImage } = vi.hoisted(() => ({
@@ -36,6 +37,22 @@ const water: AnimatedWater = {
             y: 32,
             width: 2,
             height: 13,
+        },
+    ],
+}
+
+const rocks: AnimatedWaterRocks = {
+    atlas: atlas('rocks'),
+    regions: [
+        {
+            sourceX: 0,
+            sourceY: 0,
+            sourceWidth: 16,
+            sourceHeight: 16,
+            x: 0,
+            y: 0,
+            width: 16,
+            height: 16,
         },
     ],
 }
@@ -195,6 +212,58 @@ it('shares frames across maps and drops stale map callbacks', async () => {
     animation.dispose()
     expect(wet.graphics.onPostDraw).toBeNull()
     expect(wet.close).toHaveBeenCalledTimes(2)
+})
+
+it('draws rock and shoreline frames at the same clock boundaries', async () => {
+    const { animation, drawImage, context } = fixture()
+    const map = mapActor()
+    animation.setMap(map.actor, water, rocks)
+    await map.ready()
+    map.update(0)
+    map.update(199)
+    map.draw(context)
+    expect(drawImage).not.toHaveBeenCalled()
+
+    map.update(1)
+    map.draw(context)
+    expect(drawImage).toHaveBeenNthCalledWith(
+        1,
+        prepared.get('water2')?.canvas,
+        32,
+        8,
+        8,
+        8,
+        0,
+        0,
+        8,
+        8
+    )
+    expect(drawImage).toHaveBeenNthCalledWith(2, rocks.atlas, 16, 0, 16, 16, 0, 0, 16, 16)
+    map.update(800)
+    map.draw(context)
+    expect(drawImage).toHaveBeenLastCalledWith(rocks.atlas, 80, 0, 16, 16, 0, 0, 16, 16)
+    map.update(200)
+    map.draw(context)
+    expect(drawImage).toHaveBeenCalledTimes(4)
+})
+
+it('animates the rocks after a shoreline failure unless reduced motion is requested', async () => {
+    const media = { matches: true }
+    vi.stubGlobal('matchMedia', () => media)
+    const { animation, drawImage, context } = fixture()
+    loadImage.mockRejectedValueOnce(new Error('missing shoreline'))
+    const map = mapActor()
+    animation.setMap(map.actor, water, rocks)
+    await map.ready()
+    map.update(0)
+    map.update(200)
+    map.draw(context)
+    expect(drawImage).not.toHaveBeenCalled()
+
+    media.matches = false
+    map.update(200)
+    map.draw(context)
+    expect(drawImage).toHaveBeenCalledExactlyOnceWith(rocks.atlas, 16, 0, 16, 16, 0, 0, 16, 16)
 })
 
 it.each([

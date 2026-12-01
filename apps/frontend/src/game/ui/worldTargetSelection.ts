@@ -5,6 +5,7 @@ import {
     type ClientMessage,
     containerBounds,
     graveBounds,
+    isStorageKind,
     type Vector2,
     type WorldGraveSnapshot,
     type WorldObjectBounds,
@@ -101,8 +102,7 @@ export function worldTargetCandidates(
             bounds: graveBounds(grave.position),
         })),
         ...(snapshot.adventure?.worldObjects ?? [])
-            // Authored barrels have a container identity, not a second world-object target.
-            .filter((object) => object.kind !== 'barrel')
+            .filter((object) => !isStorageKind(object.kind))
             .map((object): WorldSelectionTarget => ({
                 key: `world:${object.id}`,
                 id: object.id,

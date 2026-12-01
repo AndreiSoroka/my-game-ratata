@@ -1,12 +1,45 @@
+import { readMapBuildings } from './mapBuildings'
+import { readDepthProps } from './mapDepthProps'
+import type { TiledLandmark } from './mapLandmarks'
+import { readWaterRocks } from './mapWaterRocks'
 import { drawConnectedTerrain } from './terrainAutotile'
-import { findTileset, type LoadedTileset } from './tiledMapAssets'
+import { findTileset, type LoadedTileset, type TiledTilesetRef } from './tiledMapAssets'
 
 interface MapTileLayer {
     data?: number[]
     name: string
     opacity?: number
+    objects?: TiledLandmark[]
     type: string
     visible: boolean
+}
+
+export function renderMapDecorations(
+    map: MapTiles & { tilesets: readonly TiledTilesetRef[] },
+    tilesets: LoadedTileset[],
+    bitmap: HTMLCanvasElement
+) {
+    const woodObjectsFirstGid = map.tilesets.find(
+        ({ source }) => source === 'tilesets/MysticWoods/objects.json'
+    )?.firstgid
+    const depthObjects = map.layers.find(({ name }) => name === 'Depth props')?.objects ?? []
+    const rocks = readWaterRocks(map, tilesets, depthObjects, bitmap)
+    const buildings = map.layers.some(({ name }) => name === 'Building covers')
+        ? readMapBuildings(
+              map.layers.find(({ name }) => name === 'Buildings')?.objects ?? [],
+              renderMap(map, tilesets, true)
+          )
+        : []
+    return {
+        woodObjectsFirstGid: woodObjectsFirstGid ?? 198,
+        animatedWaterRocks: rocks?.animation,
+        buildings,
+        depthProps: readDepthProps(
+            rocks ? depthObjects.filter((object) => !rocks.baked.has(object)) : depthObjects,
+            (canvas, tiles, columns) => renderDepthProp(canvas, tiles, columns, map, tilesets),
+            woodObjectsFirstGid
+        ),
+    }
 }
 
 interface MapTiles {

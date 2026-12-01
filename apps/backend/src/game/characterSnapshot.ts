@@ -18,6 +18,7 @@ import {
     snapshotItem,
 } from './inventory'
 import { snapshotMovement } from './movementActions'
+import { pondPoisonUntil } from './pondPoison'
 import { snapshotProgression } from './progressionObservation'
 import { snapshotSlimeFeeding } from './slimeFeeding'
 
@@ -29,6 +30,9 @@ export function createCharacterSnapshot(
     const lightSource = equippedLightSource(character)
     const herbPoison = includePrivate
         ? snapshotHerbPoison(character, now)
+        : undefined
+    const pondPoison = includePrivate
+        ? pondPoisonUntil(character, now)
         : undefined
     const feeding = snapshotSlimeFeeding(character, now)
     const equipment = snapshotEquipment(character.equipment)
@@ -58,6 +62,7 @@ export function createCharacterSnapshot(
         faction: character.faction,
         health: { kind: 'exact', current: character.hp, max: character.maxHp },
         ...(herbPoison === undefined ? {} : { herbPoison }),
+        ...(pondPoison === undefined ? {} : { pondPoisonUntil: pondPoison }),
         ...(feeding === undefined ? {} : { feeding }),
         heroClass: character.heroClass ?? null,
         level: character.level,

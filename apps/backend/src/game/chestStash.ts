@@ -1,4 +1,4 @@
-import { type GameEventPayload } from '@my-game-ratata/contracts'
+import { type GameEventPayload, isStorageKind } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import { chestNotice, transferToChest } from './chestInteraction'
@@ -16,13 +16,18 @@ export function stashChestItem(
         return chestNotice(actor.id, 'container.cannotStoreCorpse')
     }
     const item = transferToChest(actor, chest, instanceId, quantity)
+    if (item === 'wrong_item') {
+        return chestNotice(actor.id, 'container.storageItemNotAllowed')
+    }
     if (item === undefined || item === 'full') {
         return chestNotice(
             actor.id,
             item === 'full'
                 ? chest.kind === 'cart'
                     ? 'container.cartFull'
-                    : 'container.chestFull'
+                    : isStorageKind(chest.kind)
+                      ? 'container.storageFull'
+                      : 'container.chestFull'
                 : 'container.itemGone'
         )
     }

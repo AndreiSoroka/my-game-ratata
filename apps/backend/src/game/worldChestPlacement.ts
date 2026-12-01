@@ -86,7 +86,7 @@ export function createWorldChests(
     return chests
 }
 
-function addAuthoredChests(
+export function addAuthoredChests(
     chests: Map<string, WorldChest>,
     containers: readonly AuthoredContainerDefinition[]
 ): void {
