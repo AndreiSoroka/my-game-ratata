@@ -20,10 +20,15 @@ export async function verifyDungeonExit() {
         const observer = characterFixture('dungeon-exit-observer', { facing: 'up' })
         scene.updateLighting([observer], observer.id)
         const dark = await captureExit(run)
+        const lantern = { ...observer, lightSource: 'lantern' as const }
         position = { x: 352, y: 113 }
-        scene.updateLighting([{ ...observer, lightSource: 'lantern' }], observer.id)
+        scene.updateLighting([lantern], observer.id)
         const lit = await captureExit(run)
-        return { ...run.contextStatus(), dark, lit }
+        position = { x: 328, y: 96 }
+        const left = await captureExit(run)
+        position = { x: 376, y: 96 }
+        const right = await captureExit(run)
+        return { ...run.contextStatus(), dark, lit, left, right }
     } finally {
         await run.owner.cancel()
     }
@@ -33,9 +38,10 @@ async function captureExit(run: TestEngine) {
     const { imageUrl, colorAt } = await dungeonFrame(run)
     return {
         imageUrl,
-        arch: colorAt(352, 63)[0]!,
+        cap: [338, 342, 350, 354, 362, 365].map((x) => colorAt(x, 63)[0]!),
+        jambs: [342, 362].map((x) => colorAt(x, 70)[0]!),
         tread: colorAt(352, 79)[0]!,
-        wall: colorAt(384, 63)[0]!,
+        walls: [330, 373].map((x) => colorAt(x, 63)[0]!),
     }
 }
 
@@ -65,13 +71,19 @@ export async function verifyDungeonFixtures(spikes: DungeonRevealSnapshot) {
         }
         scene.syncDungeonFixtures(100_000, [depleted])
         const dark = await captureFixtures(run)
+        // The carried torch points left so its halo is centered on the removed wall source.
+        const beforePickup = position
+        position = { x: 280, y: 227 }
+        scene.updateLighting([{ ...observer, facing: 'left', lightSource: 'torch' }], observer.id)
+        const held = await captureFixtures(run)
+        position = beforePickup
         scene.updateLighting([{ ...observer, lightSource: 'lantern' }], observer.id)
         const holder = await captureFixtures(run)
         position = { x: 168, y: 312 }
         run.engine.currentScene.camera.pos = vec(168, 295)
         scene.revealDungeon([spikes])
         const strike = await captureStrikes(run, scene, spikes.id)
-        return { ...run.contextStatus(), torch, spring, springLast, dark, holder, strike }
+        return { ...run.contextStatus(), torch, spring, springLast, dark, held, holder, strike }
     } finally {
         await run.owner.cancel()
     }
@@ -86,6 +98,7 @@ async function captureFixtures(run: TestEngine) {
         flame: colorAt(264, 221),
         holder: colorAt(263, 222),
         halo: colorAt(264, 241),
+        haloProfile: [36, 54, 65, 68].map((distance) => colorAt(264, 227 + distance)[0]!),
     }
 }
 

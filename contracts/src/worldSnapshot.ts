@@ -1,5 +1,6 @@
 import type { AdventureSnapshot } from './adventure'
 import type { ChestContainerSnapshot } from './chests'
+import type { WorldObjectBounds } from './environment'
 import type { WorldGraveSnapshot } from './graves'
 import type {
     CharacterSnapshot,
@@ -40,6 +41,11 @@ export interface DungeonRevealSnapshot {
     cells: DungeonRevealCell[]
 }
 
+/** Local audio eligibility on the selected door's floor. */
+export interface DungeonDoorCrySnapshot {
+    trigger?: { doorId: string; approach: WorldObjectBounds }
+}
+
 export interface WorldSnapshot {
     /** Resolved simulation interval in milliseconds; zero disables motion continuation. */
     stepMs?: number
@@ -62,6 +68,7 @@ export interface WorldSnapshot {
     /** Relative volume in (0, 1], projected only to the local listener. */
     dungeonDraftLevel?: number
     dungeonRubble?: true
+    dungeonDoorCry?: DungeonDoorCrySnapshot
     chest?: ChestContainerSnapshot | null
     party?: PartySnapshot
     location?: WorldLocation

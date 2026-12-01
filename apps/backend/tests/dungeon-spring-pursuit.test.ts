@@ -34,12 +34,19 @@ it.each([
             expect(f.target.locationId).toBe(
                 floorId(homeFloor + distance * step)
             )
+            const landing = f.stair(
+                f.target,
+                direction === 'up' ? 'down' : 'up',
+                alternate
+            ).arrival
+            expect(f.target.position).toEqual(landing)
             expect(pursuits.get(f.slime)?.crossing).toMatchObject({
                 passageId: stair.id,
                 to: f.target.locationId,
             })
             f.runUntil(() => f.slime.locationId === f.target.locationId)
             expect(f.slime.locationId).toBe(f.target.locationId)
+            expect(f.slime.position).toEqual(landing)
             expect(pursuits.get(f.slime)?.crossing).toBeUndefined()
             expect(f.decide().target).toBe(f.target)
         }
@@ -117,6 +124,7 @@ function fixtureWorld() {
             passage(id, floor, 'up'),
             ...(floor === 4 ? [] : [passage(id, floor, 'down')]),
             ...(floor === 1 ? [passage(id, floor, 'down', true)] : []),
+            ...(floor === 2 ? [passage(id, floor, 'up', true)] : []),
         ])
         const location = createLocationState(
             { ...world.get().description, id, biome: 'dungeon' },
@@ -271,11 +279,12 @@ function passage(
     const up = direction === 'up'
     const neighbor = floorId(floor + (up ? -1 : 1))
     const position = alternate ? { x: 72, y: 104 } : { x: up ? 24 : 120, y: 56 }
+    const prefix = alternate ? 'alternate-' : ''
     return {
-        id: `${id}:${alternate ? 'alternate-down' : direction}`,
+        id: `${id}:${prefix}${direction}`,
         direction,
         destinationLocationId: neighbor,
-        destinationPassageId: `${neighbor}:${up ? 'down' : 'up'}`,
+        destinationPassageId: `${neighbor}:${prefix}${up ? 'down' : 'up'}`,
         position,
         arrival: alternate ? { x: 72, y: 88 } : { x: up ? 40 : 104, y: 56 },
         triggerBounds: {

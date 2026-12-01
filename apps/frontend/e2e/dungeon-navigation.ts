@@ -99,10 +99,10 @@ export async function currentPassage(page: Page, destination: string): Promise<P
     return point!
 }
 
-export async function cross(page: Page, { x, y }: Vector2): Promise<void> {
+export async function cross(page: Page, { x, y }: Vector2, timeoutMs = 30_000): Promise<void> {
     const result = await page.evaluate(
-        (point) => window.__ratataTest!.navigate(point, { timeoutMs: 30_000, tolerance: 1 }),
-        { x, y }
+        ({ point, timeoutMs }) => window.__ratataTest!.navigate(point, { timeoutMs, tolerance: 1 }),
+        { point: { x, y }, timeoutMs }
     )
     expect(result, result.reason).toMatchObject({ status: 'location_changed' })
 }
@@ -122,8 +122,12 @@ export function dungeonDoors(map: DungeonMap): DungeonDoor[] {
     )
 }
 
-export async function openDungeonDoorsTo(page: Page, target: Vector2): Promise<void> {
-    const map = await currentMap(page)
+export async function openDungeonDoorsTo(
+    page: Page,
+    target: Vector2,
+    map?: DungeonMap
+): Promise<void> {
+    map ??= await currentMap(page)
     const doors = dungeonDoors(map)
     if (doors.length === 0) return
 

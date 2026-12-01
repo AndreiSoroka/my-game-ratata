@@ -1,4 +1,5 @@
 import {
+    DEBUG_PROCEDURAL_CAVE_ID,
     type GraveSourceDefinition,
     HERBALIST_MERCHANT_ID,
 } from '@my-game-ratata/contracts'
@@ -88,7 +89,11 @@ function spawnLocationCharacters(
     const { navigation, description } = location
     const isCenter = description.id === centerLocationId
     const debugSurface = debug && isCenter
-    const enemies = createLocationEnemies(navigation, description, worldSeed)
+    const enemySeed =
+        debug && description.dungeonId !== DEBUG_PROCEDURAL_CAVE_ID
+            ? 'debug-world'
+            : worldSeed
+    const enemies = createLocationEnemies(navigation, description, enemySeed)
     const necromancer = spawnNecromancer(location, debugSurface)
     const graves = (navigation.grid.encounters?.graves ?? []).map((source) => ({
         source,

@@ -1,4 +1,7 @@
-import type { Vector2 } from '@my-game-ratata/contracts'
+import {
+    DEBUG_PROCEDURAL_CAVE_ID,
+    type Vector2,
+} from '@my-game-ratata/contracts'
 
 import {
     debugDungeonCollapses,
@@ -6,6 +9,7 @@ import {
 } from '../../../../scripts/generate-debug-dungeons.mjs'
 import {
     addAlternateDungeonStairs,
+    addDebugAlternateDungeonStairs,
     type DebugDungeonCollapseFixture,
     dungeonHoleGid,
     generateDungeonCollapses,
@@ -34,6 +38,11 @@ export type DungeonCollapseLookup = (
     locationId: string
 ) => readonly DungeonCollapseDefinition[]
 
+interface DungeonFloorMap {
+    id: string
+    map: TiledMap
+}
+
 export function buildDungeonFloorMaps(
     dungeons: readonly DungeonDefinition[],
     seed: string,
@@ -48,26 +57,58 @@ export function buildDungeonFloorMaps(
             definition,
             map: readTiledMap(generateFloor(definition, seed, regionName)),
         }))
-    const collapses = readDungeonCollapseDefinitions(
-        floors,
-        seed,
-        debug ? debugDungeonCollapses : undefined
-    )
-    const collapseList = [...collapses.values()].flat()
-    if (!debug) {
-        addAlternateDungeonStairs(floors, seed, collapseList)
-    }
-    const spikes = generateDungeonSpikes(floors, collapseList, seed, debug)
+    const fixed = debug
+        ? floors.filter(
+              ({ definition }) =>
+                  definition.dungeonId !== DEBUG_PROCEDURAL_CAVE_ID
+          )
+        : []
+    const generated = debug
+        ? floors.filter(
+              ({ definition }) =>
+                  definition.dungeonId === DEBUG_PROCEDURAL_CAVE_ID
+          )
+        : floors
+    const proceduralFeatures = generateDungeonFeatures(generated, seed, false)
+    const fixedFeatures = debug
+        ? generateDungeonFeatures(fixed, seed, true)
+        : undefined
     return {
         floors,
         collapseDefinitions: (locationId: string) =>
-            collapses.get(locationId) ?? [],
-        spikeDefinition: (locationId: string) => spikes.get(locationId),
+            fixedFeatures?.collapses.get(locationId) ??
+            proceduralFeatures.collapses.get(locationId) ??
+            [],
+        spikeDefinition: (locationId: string) =>
+            fixedFeatures?.spikes.get(locationId) ??
+            proceduralFeatures.spikes.get(locationId),
+    }
+}
+
+function generateDungeonFeatures(
+    floors: readonly DungeonFloorMap[],
+    seed: string,
+    fixed: boolean
+) {
+    const collapses = readDungeonCollapseDefinitions(
+        floors,
+        seed,
+        fixed ? debugDungeonCollapses : undefined
+    )
+    const collapseList = [...collapses.values()].flat()
+    if (fixed) {
+        addDebugAlternateDungeonStairs(floors, collapseList)
+    } else {
+        addAlternateDungeonStairs(floors, seed, collapseList)
+    }
+    return {
+        collapses,
+        spikes: generateDungeonSpikes(floors, collapseList, seed, fixed),
     }
 }
 
 function readDungeonCollapseDefinitions(
-    floors: ReadonlyArray<{ id: string; map: TiledMap }>,
+    floors: readonly DungeonFloorMap[],
     seed: string,
     fixtures?: Readonly<Record<string, DebugDungeonCollapseFixture>>
 ): ReadonlyMap<string, readonly DungeonCollapseDefinition[]> {

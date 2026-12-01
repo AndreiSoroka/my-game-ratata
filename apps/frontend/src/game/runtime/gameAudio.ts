@@ -261,6 +261,7 @@ export class GameAudio {
     }
 
     private receiveWorldCue(event: GameEventPayload, serverTime: number): void {
+        this.ambience?.receive(event)
         this.battleMusic.receive(event, serverTime)
         if (!this.characterAudio) return
         const { casts, deaths } = this.characterAudio

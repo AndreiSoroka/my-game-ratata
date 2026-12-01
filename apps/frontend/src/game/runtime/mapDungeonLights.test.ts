@@ -27,3 +27,36 @@ it('only enables darkness on dungeon maps and only draws usable lit point object
         })
     ).toEqual([{ x: 20, y: 36, radius: 48 }])
 })
+
+it('gives legacy mounted torches the same radius as a torch in hand', () => {
+    const torch = { name: 'Torch', point: true, x: 20, y: 36 }
+    expect(
+        readDungeonLights({
+            width: 6,
+            height: 3,
+            tilewidth: 16,
+            tileheight: 16,
+            properties: [{ name: 'dungeon', value: true }],
+            layers: [
+                {
+                    name: 'Dungeon lights',
+                    type: 'objectgroup',
+                    objects: [
+                        { ...torch, type: 'torch', properties: [{ name: 'radius', value: 94 }] },
+                        {
+                            ...torch,
+                            x: 36,
+                            properties: [
+                                { name: 'torchId', value: 'legacy:torch' },
+                                { name: 'radius', value: 110 },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        })
+    ).toEqual([
+        { x: 20, y: 36, radius: 64 },
+        { x: 36, y: 36, radius: 64, torchId: 'legacy:torch' },
+    ])
+})

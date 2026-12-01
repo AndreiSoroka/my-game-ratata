@@ -10,7 +10,7 @@ import type { GameCharacter } from './character'
 import { cancelCharacterControl } from './characterControl'
 import { sparkBlocksTravel } from './combatMovement'
 import { available } from './crimeRules'
-import { type DungeonPassage, regularDescentFor } from './dungeonMapData'
+import type { DungeonPassage } from './dungeonMapData'
 import { magicBlocksMovement } from './magicState'
 import type { MovementLeg } from './movement'
 import { cancelMovementMode } from './movementActions'
@@ -202,20 +202,13 @@ export function dungeonPassageTo(
 export function dungeonPassageDestination(
     passage: DungeonPassage,
     fromId: string,
-    destination: NavigationService,
-    source: NavigationService
+    destination: NavigationService
 ): DungeonPassage | undefined {
-    const reciprocalId = passage.alternate
-        ? regularDescentFor(passage, source.grid.dungeonPassages ?? [])?.id
-        : passage.id
-    if (reciprocalId === undefined) {
-        return undefined
-    }
     return destination.grid.dungeonPassages?.find(
         (target) =>
-            target.alternate !== true &&
+            target.alternate === passage.alternate &&
             target.id === passage.destinationPassageId &&
-            target.destinationPassageId === reciprocalId &&
+            target.destinationPassageId === passage.id &&
             target.destinationLocationId === fromId &&
             target.direction !== passage.direction
     )

@@ -1,6 +1,7 @@
 import type { Vector2, ViewportBounds, WorldObjectBounds } from '@my-game-ratata/contracts'
 
 import { blocksLight, columnFootprint, dungeonRayDistance, rayTolerance } from './dungeonLightRay'
+import type { DungeonWallFaces } from './mapDungeonWallTrim'
 import type { MapVisibility } from './mapVisibility'
 
 const lightRays = Array.from({ length: 256 }, (_, index) => {
@@ -89,15 +90,39 @@ function projectWallCell(
 
     const { tileWidth: width, tileHeight: height } = map
     const bounds = { x: column * width, y: row * height, width, height }
-    const masonry = map.dungeonWallTrim
-    const faces = masonry?.faces?.get(masonry.walls[cell]!)
+    const faces = wallFacesAt(map, cell)
     for (const [side, direction] of wallDirections.entries()) {
         if (blocksLight(map, column + direction.x, row + direction.y)) continue
-        const art = faces?.[direction.name]
+        const art = wallArt(map, faces, column, row, direction.name)
         if (faces && !art) continue
         const face = visibleWallFace(map, point, radius, bounds, direction, art)
         if (face) walls.set(firstFace + side, face)
     }
+}
+
+function wallFacesAt(map: MapVisibility, cell: number) {
+    const masonry = map.dungeonWallTrim
+    return masonry?.stairBacks?.get(cell) ?? masonry?.faces?.get(masonry.walls[cell]!)
+}
+
+function wallArt(
+    map: MapVisibility,
+    faces: DungeonWallFaces | undefined,
+    column: number,
+    row: number,
+    side: (typeof wallDirections)[number]['name']
+) {
+    const art = faces?.[side]
+    // Thin masonry is exposed on both faces. Keep the reverse face anchored to
+    // its own floor edge so neither light nor visibility crosses the wall.
+    if (
+        !art &&
+        side === 'north' &&
+        faces?.reversibleSouthFace &&
+        !blocksLight(map, column, row + 1)
+    )
+        return faces.south
+    return art
 }
 
 // Let tall sprites receive light from the visible face of their grounded footprint.
@@ -175,7 +200,9 @@ function visibleWallTrim(
     row: number
 ): WallFace | undefined {
     const trim = map.dungeonWallTrim
-    const shape = trim?.tiles.get(trim.walls[row * map.width + column] ?? 0)
+    if (!trim) return
+    const cell = row * map.width + column
+    const shape = trim.passageTrim?.get(cell) ?? trim.tiles.get(trim.walls[cell] ?? 0)
     if (!shape) return
 
     const { floorOffset, left, top, width, height } = shape

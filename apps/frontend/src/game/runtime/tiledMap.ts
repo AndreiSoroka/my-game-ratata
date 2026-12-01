@@ -200,7 +200,10 @@ function dungeonUpdater(
     const floor = map.layers.find(({ name }) => name === 'Stone floor')?.data
     const walls = map.layers.find(({ name }) => name === 'Dungeon walls')?.data
     if (!floor || !walls) return undefined
-    setDungeonWallArt(visibility, walls, map.tilesets)
+    const furnishings = map.layers.find(({ name }) => name === 'Exit arch and wall torches')?.data
+    const passages = map.layers.find(({ name }) => name === 'Dungeon passages')?.objects
+    const coping = map.layers.find(({ name }) => name === 'Dungeon stair coping')?.data
+    setDungeonWallArt(visibility, walls, map.tilesets, furnishings, passages, coping)
     const surfaces = map.layers.find(({ name }) => name === 'Footstep surfaces')?.properties
     return createDungeonRevealUpdater({
         floor,

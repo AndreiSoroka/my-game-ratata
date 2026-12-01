@@ -22,8 +22,10 @@ export async function verifyDungeonLanding() {
         const north = await captureLanding(run)
         position = { x: 104, y: 232 }
         scene.updateLighting([observer], observer.id)
+        const wallTorch = await captureLanding(run)
+        scene.updateLighting([{ ...observer, facing: 'up', lightSource: 'lantern' }], observer.id)
         const south = await captureLanding(run)
-        return { ...run.contextStatus(), north, south }
+        return { ...run.contextStatus(), north, south, wallTorch }
     } finally {
         await run.owner.cancel()
     }
@@ -56,6 +58,76 @@ export async function verifyDungeonStairMasonry() {
         }
     } finally {
         await run.owner.cancel()
+    }
+}
+
+export async function verifyDungeonAscents() {
+    const run = mountEngine()
+    let position = { x: 192, y: 232 }
+    const scene = new SceneMapView(run.engine, () => position)
+    run.owner.addCleanup(() => scene.dispose())
+    try {
+        const [map, descent] = await Promise.all([
+            loadRenderedTiledMap('/game/map', 'debug-ascents.json'),
+            loadRenderedTiledMap('/game/map', 'debug-descent-backing.json'),
+        ])
+        await startEngine(run)
+        scene.setMap(map)
+        const observer = characterFixture('dungeon-ascent-observer', {
+            facing: 'up',
+            lightSource: 'lantern',
+        })
+        scene.updateLighting([observer], observer.id)
+        run.engine.currentScene.camera.zoom = 2
+        run.engine.currentScene.camera.pos = vec(192, 204)
+        const wide = await captureWideAscent(run)
+        run.engine.currentScene.camera.pos = vec(88, 110)
+        position = { x: 76, y: 128 }
+        const left = await captureCompactAscent(run)
+        position = { x: 100, y: 128 }
+        const right = await captureCompactAscent(run)
+        scene.setMap(descent)
+        run.engine.currentScene.camera.zoom = 2
+        run.engine.currentScene.camera.pos = vec(80, 233)
+        position = { x: 80, y: 196 }
+        scene.updateLighting([{ ...observer, facing: 'down' }], observer.id)
+        const insideBacking = await captureStairBacking(run)
+        position = { x: 80, y: 266 }
+        scene.updateLighting([observer], observer.id)
+        const outsideBacking = await captureStairBacking(run)
+        return {
+            ...run.contextStatus(),
+            wide,
+            left,
+            right,
+            insideBacking,
+            outsideBacking,
+        }
+    } finally {
+        await run.owner.cancel()
+    }
+}
+
+async function captureWideAscent(run: TestEngine) {
+    const { imageUrl, colorAt } = await dungeonFrame(run)
+    return {
+        imageUrl,
+        rearCorners: [174, 210].map((x) => colorAt(x, 178)[0]!),
+        voidBesideCorners: [168, 216].map((x) => colorAt(x, 178)[0]!),
+    }
+}
+
+async function captureStairBacking(run: TestEngine) {
+    const { imageUrl, colorAt } = await dungeonFrame(run)
+    return { imageUrl, wall: [72, 86].map((x) => colorAt(x, 242)[0]!) }
+}
+
+async function captureCompactAscent(run: TestEngine) {
+    const { imageUrl, colorAt } = await dungeonFrame(run)
+    return {
+        imageUrl,
+        cap: [83, 88, 94].map((x) => colorAt(x, 94)[0]!),
+        sides: [82, 94].map((x) => colorAt(x, 100)[0]!),
     }
 }
 

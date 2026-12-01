@@ -7,7 +7,10 @@ import {
     WESTERN_RUINS_LOCATION_ID,
     WORLD_LOCATION_DEFINITIONS,
 } from '../contracts/src/world.ts'
-import { DEBUG_COMBAT_CAVE_ID } from '../contracts/src/worldMapLabels.ts'
+import {
+    DEBUG_COMBAT_CAVE_ID,
+    DEBUG_PROCEDURAL_CAVE_ID,
+} from '../contracts/src/worldMapLabels.ts'
 import {
     debugDungeonCollapses,
     debugDungeonDefinitions,
@@ -17,6 +20,8 @@ import {
 import { generateDebugSurface } from './generate-debug-map.mjs'
 import {
     addAlternateDungeonStairs,
+    addDebugAlternateDungeonStairs,
+    alternateAscentGid,
     alternateStairGid,
     dungeonHoleGid,
     generateDungeonCollapses,
@@ -189,6 +194,7 @@ function checkWallTorchMounts(map) {
     )
     assert.equal(torches.length, lights.length)
     for (const light of lights) {
+        assert.equal(property(light, 'radius'), 64)
         assert.ok(litMounts.has(cellAt(map, light.x, light.y - 16)))
         const torch = torches.find(
             (object) =>
@@ -613,6 +619,11 @@ function checkWideStair(map, passage, reachable, side) {
                 assert.equal(walls[cell(flank, 0)], corner)
         }
     }
+    if (side === 'south') {
+        for (const index of [cell(-1, 2), cell(2, 2)]) {
+            if (collision[index] === 1) assert.ok(walls[index])
+        }
+    }
     for (const secret of layer(map, 'Dungeon secrets')?.objects ?? [])
         assert.ok(
             JSON.parse(property(secret, 'tiles')).every(
@@ -696,6 +707,58 @@ test('the fixed wide descent has masonry on both sides and behind both steps', (
     )
 })
 
+test('east and west stair recesses join the cap and masonry without blocking an adjoining corridor', () => {
+    const definition = debugDungeonDefinitions(CENTER_LOCATION_ID).find(
+        ({ id }) => id === DEBUG_PROCEDURAL_CAVE_ID
+    )
+    const [, westFloor, eastFloor] = generateDungeonFloors(definition)
+    const layersForStair = (floor, side) => {
+        const map = generateDebugDungeonMap(floor, 'ratata-debug', REGION_NAME)
+        const passage = layer(map, 'Dungeon passages').objects.find(
+            (passage) => property(passage, 'entrySide') === side
+        )
+        const left = property(passage, 'triggerX')
+        const top = property(passage, 'triggerY')
+        const row = (name, offset) => {
+            const start = cellAt(map, left - 16, top + offset * 16)
+            return layer(map, name).data.slice(start, start + 4)
+        }
+        return { row, map }
+    }
+
+    const east = layersForStair(eastFloor, 'east')
+    assert.deepEqual(east.row('Dungeon walls', -2), [3161, 2050, 3167, 0])
+    assert.deepEqual(east.row('Dungeon walls', -1), [3163, 2082, 2083, 0])
+    assert.deepEqual(east.row('Dungeon walls', 1), [3167, 0, 0, 0])
+    assert.deepEqual(east.row('Dungeon stair coping', 1), [0, 2050, 2050, 0])
+    assert.deepEqual(east.row('Dungeon walls', 2), [2082, 2082, 2083, 0])
+    assert.deepEqual(east.row('Collision', 1), [1, 0, 0, 0])
+    assert.deepEqual(east.row('Collision', 2), [1, 1, 1, 0])
+    assert.deepEqual(east.row('Collision', 3), [0, 0, 0, 0])
+
+    const west = layersForStair(westFloor, 'west')
+    assert.deepEqual(west.row('Dungeon walls', -2), [0, 3168, 2050, 3162])
+    assert.deepEqual(west.row('Dungeon walls', -1), [0, 2081, 2082, 3164])
+    assert.deepEqual(west.row('Dungeon walls', 2), [0, 3172, 3142, 3166])
+    assert.deepEqual(west.row('Collision', 1), [0, 0, 0, 1])
+    assert.deepEqual(west.row('Collision', 2), [0, 1, 1, 1])
+    assert.ok(
+        !west.map.layers.some(({ name }) => name === 'Dungeon stair coping')
+    )
+})
+
+test('a wide ascent joins both rails to the rear masonry', () => {
+    const [, definition] = debugDungeonDefinitions(CENTER_LOCATION_ID)
+    const [, floor] = generateDungeonFloors(definition)
+    const map = generateDebugDungeonMap(floor, 'loot-0', REGION_NAME)
+    const [upstairs] = layer(map, 'Dungeon passages').objects
+    const walls = layer(map, 'Dungeon walls').data
+    const collision = layer(map, 'Collision').data
+    const rear = cellAt(map, upstairs.x - 8, upstairs.y) - 2 * map.width
+    assert.deepEqual(walls.slice(rear - 1, rear + 3), [3163, 2082, 2082, 3164])
+    assert.deepEqual(collision.slice(rear - 1, rear + 3), [1, 1, 1, 1])
+})
+
 test('cave side walls join the upper and lower masonry at solid corners', () => {
     const [, definition] = debugDungeonDefinitions(CENTER_LOCATION_ID)
     const [floor] = generateDungeonFloors(definition)
@@ -727,7 +790,8 @@ test('cave side walls join the upper and lower masonry at solid corners', () => 
 
 test('debug caves have fixed floors, marked final passages, and seed-dependent treasure only', () => {
     const definitions = debugDungeonDefinitions(CENTER_LOCATION_ID).filter(
-        ({ id }) => id !== DEBUG_COMBAT_CAVE_ID
+        ({ id }) =>
+            id !== DEBUG_COMBAT_CAVE_ID && id !== DEBUG_PROCEDURAL_CAVE_ID
     )
     assert.deepEqual(
         definitions.map(({ floorCount }) => floorCount),
@@ -757,9 +821,6 @@ test('debug caves have fixed floors, marked final passages, and seed-dependent t
         for (const [floorIndex, floor] of floors.entries()) {
             const map = maps[floorIndex]
             checkWallTorchMounts(map)
-            const alternate = layer(map, 'Dungeon passages').objects.find(
-                (passage) => property(passage, 'alternate')
-            )
             const spring = interactions(map).find(
                 (object) => property(object, 'waterSource') === 'spring'
             )
@@ -770,17 +831,6 @@ test('debug caves have fixed floors, marked final passages, and seed-dependent t
                     `${floor.id}:water:spring:19:13`
                 )
             } else assert.equal(spring, undefined)
-            if (floor.id === 'dungeon-debug-deep') {
-                assert.deepEqual([alternate.x, alternate.y], [280, 296])
-                assert.equal(
-                    layer(map, 'Stone floor').data[cellAt(map, 280, 296)],
-                    alternateStairGid
-                )
-                assert.equal(
-                    property(alternate, 'destinationPassageId'),
-                    'dungeon-debug-deep-floor-2:up'
-                )
-            } else assert.equal(alternate, undefined)
             const [upstairs] = layer(map, 'Dungeon passages').objects
             const walls = layer(map, 'Dungeon walls').data
             const left = cellAt(map, upstairs.x - 8, upstairs.y)
@@ -876,7 +926,7 @@ test('the debug combat cave has four independently gated encounters and a surfac
     assert.ok(surface)
     const hub = generateDebugSurface(surface, definitions, REGION_NAME)
     const entrances = layer(hub, 'Dungeon passages').objects
-    assert.equal(entrances.length, 4)
+    assert.equal(entrances.length, 5)
     assert.equal(new Set(entrances.map(({ id }) => id)).size, entrances.length)
     for (const entrance of entrances) {
         checkTowerGround(hub, entrance)
@@ -971,6 +1021,44 @@ test('the debug combat cave has four independently gated encounters and a surfac
     checkWallTorchMounts(map)
 })
 
+test('the fifth debug cave uses the ordinary generator at maximum depth and room count', () => {
+    const definitions = debugDungeonDefinitions(CENTER_LOCATION_ID)
+    const definition = definitions.at(-1)
+    assert.equal(definition.id, DEBUG_PROCEDURAL_CAVE_ID)
+    assert.equal(definition.floorCount, 5)
+    const surface = WORLD_LOCATION_DEFINITIONS.find(
+        ({ id }) => id === CENTER_LOCATION_ID
+    )
+    const hub = generateDebugSurface(surface, definitions, REGION_NAME)
+    const entrance = layer(hub, 'Dungeon passages').objects.at(-1)
+    const sign = interactions(hub).find(
+        (object) =>
+            property(object, 'interactionId') === `debug:sign:${definition.id}`
+    )
+    assert.deepEqual([entrance.x, entrance.y], [584, 56])
+    assert.equal(property(entrance, 'destinationLocationId'), definition.id)
+    assert.equal(sign.name, 'Сгенерированная пещера')
+    assert.equal(
+        property(sign, 'textMessageKey'),
+        'authored.map.debugProceduralCave.text'
+    )
+
+    const floors = generateDungeonFloors(definition)
+    const plans = ['ratata-debug', 'ratata-debug-other'].map((seed) => {
+        const maps = floors.map((floor) => {
+            const map = generateDebugDungeonMap(floor, seed, REGION_NAME)
+            assert.deepEqual(map, generateDungeonMap(floor, seed, REGION_NAME))
+            assert.equal(checkOrdinaryFloor(map, floor), 9)
+            checkArchitecture(map)
+            checkWallTorchMounts(map)
+            return map
+        })
+        checkLinks(definition, maps)
+        return maps.map((map) => layer(map, 'Dungeon rooms').objects)
+    })
+    assert.notDeepEqual(...plans)
+})
+
 test('a widened debug landing joins its side walls to the corridor shoulders', () => {
     const [, definition] = debugDungeonDefinitions(CENTER_LOCATION_ID)
     const [, floor] = generateDungeonFloors(definition)
@@ -998,6 +1086,60 @@ test('a widened debug landing joins its side walls to the corridor shoulders', (
     assert.equal(collision[formerTorch], 0)
     assert.equal(furnishings[formerTorch], 0)
     assert.equal(furnishings[formerTorch + 1], 3073)
+})
+
+test('ordinary corridor corners join the masonry in both directions', () => {
+    const definition = debugDungeonDefinitions(CENTER_LOCATION_ID).find(
+        ({ id }) => id === DEBUG_PROCEDURAL_CAVE_ID
+    )
+    const [floor] = generateDungeonFloors(definition)
+    const generated = generateDebugDungeonMap(
+        floor,
+        'ratata-debug',
+        REGION_NAME
+    )
+    const alcove = generateDungeonMap(
+        { ...floor, floorCount: 1 },
+        'ratata-debug',
+        REGION_NAME,
+        {
+            width: 24,
+            height: 22,
+            rooms: [
+                { x: 4, y: 7, width: 14, height: 6, centerX: 11, centerY: 10 },
+            ],
+            corridors: [{ x: 7, y: 13, width: 1, height: 1 }],
+        }
+    )
+    for (const [map, x, y, outside, corner, below] of [
+        [generated, 78, 43, -1, 3171, 2371],
+        [generated, 75, 43, 1, 3172, 2370],
+        [alcove, 6, 13, -1, 3174, 3165],
+        [alcove, 8, 13, 1, 3173, 3166],
+    ]) {
+        const walls = layer(map, 'Dungeon walls').data
+        const collision = layer(map, 'Collision').data
+        const cornerCell = y * map.width + x
+        const adjoiningCells = [
+            cornerCell + outside,
+            cornerCell,
+            cornerCell - outside,
+            cornerCell + map.width,
+        ]
+        assert.deepEqual(
+            adjoiningCells.map((cell) => walls[cell]),
+            [3142, corner, 0, below]
+        )
+        assert.deepEqual(
+            adjoiningCells.map((cell) => collision[cell]),
+            [1, 1, 0, 1]
+        )
+        assert.equal(collision[cornerCell - map.width], 0)
+        assert.equal(
+            layer(map, 'Exit arch and wall torches').data[cornerCell],
+            0
+        )
+    }
 })
 
 test('collapsing floors keep exact stair offsets, use ordinary rooms and preserve routes', () => {
@@ -1150,11 +1292,11 @@ test('collapsing floors keep exact stair offsets, use ordinary rooms and preserv
     assert.ok(checksArchitecture)
 })
 
-test('alternate stairs share the usual lower landing and leave paths around each stair intact', () => {
+test('compact stairs connect independent reciprocal pairs and preserve routes around both', () => {
     let alternatives = 0
     let togetherWithCollapse = 0
     for (const seed of [
-        'dungeon-descent-380',
+        'wall-stairs-100',
         ...Array.from({ length: 10 }, (_, index) => `collapse-sweep-${index}`),
     ]) {
         const floors = generateDungeonRegion(seed, WORLD_LOCATION_DEFINITIONS)
@@ -1173,81 +1315,53 @@ test('alternate stairs share the usual lower landing and leave paths around each
         assert.deepEqual(floors, repeat)
         for (const [index, { id, map }] of floors.entries()) {
             const passages = layer(map, 'Dungeon passages').objects
-            const [up, down, alternate] = passages
-            const before = original[index].map
-            assert.deepEqual(
-                passages.filter((passage) => !property(passage, 'alternate')),
-                layer(before, 'Dungeon passages').objects
+            const regular = passages.filter(
+                (passage) => !property(passage, 'alternate')
             )
+            const compact = passages.filter((passage) =>
+                property(passage, 'alternate')
+            )
+            const before = original[index].map
+            assert.deepEqual(regular, layer(before, 'Dungeon passages').objects)
             const collision = layer(map, 'Collision').data
             const stone = layer(map, 'Stone floor').data
             const surfaces = layer(map, 'Footstep surfaces').data
-            assert.deepEqual(collision, layer(before, 'Collision').data)
-            assert.deepEqual(surfaces, layer(before, 'Footstep surfaces').data)
-            if (!alternate) {
+            if (compact.length === 0) {
                 assert.deepEqual(map, before)
                 continue
             }
-            alternatives++
-            assert.equal(passages.length, 3)
-            assert.equal(alternate.type, 'dungeon_passage')
-            assert.equal(alternate.id, before.nextobjectid)
-            assert.equal(map.nextobjectid, alternate.id + 1)
-            assert.equal(property(alternate, 'id'), `${id}:alternate-down`)
-            assert.equal(property(alternate, 'alternate'), true)
-            assert.equal(property(alternate, 'direction'), 'down')
+            const compactCells = compact.map(({ x, y }) => cellAt(map, x, y))
+            const ascent = compact.find(
+                (stair) => property(stair, 'direction') === 'up'
+            )
+            const ascentCell = ascent && cellAt(map, ascent.x, ascent.y)
             for (const name of [
-                'destinationLocationId',
-                'destinationPassageId',
-            ])
-                assert.equal(property(alternate, name), property(down, name))
-            const { x, y } = alternate
-            assert.deepEqual([x % 16, y % 16], [8, 8])
-            assert.deepEqual(
-                ['triggerX', 'triggerY', 'triggerWidth', 'triggerHeight'].map(
-                    (name) => property(alternate, name)
-                ),
-                [x - 8, y - 8, 16, 16]
+                'Collision',
+                'Footstep surfaces',
+                'Dungeon walls',
+                'Exit arch and wall torches',
+            ]) {
+                const after = layer(map, name).data
+                assert.ok(
+                    layer(before, name).data.every(
+                        (gid, index) =>
+                            index === ascentCell || after[index] === gid
+                    )
+                )
+            }
+            assert.equal(map.nextobjectid, before.nextobjectid + compact.length)
+            assert.equal(
+                new Set(
+                    compact.map((passage) => property(passage, 'direction'))
+                ).size,
+                compact.length
             )
-            assert.deepEqual(
-                ['arrivalX', 'arrivalY'].map((name) =>
-                    property(alternate, name)
-                ),
-                [x, y + 16]
-            )
-            const cell = cellAt(map, x, y)
-            assert.equal(collision[cell], 0)
-            assert.equal(collision[cell + map.width], 0)
-            assert.ok(surfaces[cell])
-            assert.equal(stone[cell], alternateStairGid)
             assert.ok(
                 layer(before, 'Stone floor').data.every(
-                    (gid, index) => index === cell || stone[index] === gid
+                    (gid, index) =>
+                        compactCells.includes(index) || stone[index] === gid
                 )
             )
-            for (const regular of [up, down]) {
-                assert.ok(Math.hypot(x - regular.x, y - regular.y) >= 48)
-                assert.ok(
-                    Math.hypot(
-                        x - property(regular, 'arrivalX'),
-                        y - property(regular, 'arrivalY')
-                    ) >= 48
-                )
-            }
-            for (const collapse of collapses) {
-                if (collapse.locationId === id)
-                    assert.notEqual(cell, collapse.cell)
-                if (collapse.destinationLocationId === id)
-                    assert.notEqual(
-                        cell,
-                        cellAt(
-                            map,
-                            collapse.destination.x,
-                            collapse.destination.y
-                        )
-                    )
-            }
-
             const closed = new Set(
                 doorObjects(map).flatMap((door) => {
                     const first = cellAt(map, door.x, door.y)
@@ -1257,20 +1371,142 @@ test('alternate stairs share the usual lower landing and leave paths around each
             const collapse = collapses.find(
                 ({ locationId }) => locationId === id
             )
-            if (collapse) togetherWithCollapse++
-            for (const doorCells of [new Set(), closed]) {
-                const component = connectedFloor(map, cell, doorCells)
-                const avoided = new Set([...doorCells, cell])
-                if (collapse) avoided.add(collapse.cell)
-                assert.equal(
-                    connectedFloor(map, cell + map.width, avoided).size,
-                    [...component].filter((tile) => !avoided.has(tile)).length
+            for (const [stairIndex, stair] of compact.entries()) {
+                alternatives++
+                if (collapse) togetherWithCollapse++
+                const cell = compactCells[stairIndex]
+                const direction = property(stair, 'direction')
+                const primary = regular.find(
+                    (passage) => property(passage, 'direction') === direction
                 )
+                const targetId = property(stair, 'destinationLocationId')
+                const target = floors.find(({ id }) => id === targetId).map
+                const counterpart = layer(
+                    target,
+                    'Dungeon passages'
+                ).objects.find(
+                    (passage) =>
+                        property(passage, 'id') ===
+                        property(stair, 'destinationPassageId')
+                )
+                assert.equal(stair.type, 'dungeon_passage')
+                assert.equal(stair.id, before.nextobjectid + stairIndex)
+                assert.equal(
+                    property(stair, 'id'),
+                    `${id}:alternate-${direction}`
+                )
+                assert.equal(
+                    targetId,
+                    property(primary, 'destinationLocationId')
+                )
+                assert.equal(property(counterpart, 'alternate'), true)
+                assert.notEqual(property(counterpart, 'direction'), direction)
+                assert.equal(property(counterpart, 'destinationLocationId'), id)
+                assert.equal(
+                    property(counterpart, 'destinationPassageId'),
+                    property(stair, 'id')
+                )
+                assert.notEqual(
+                    property(stair, 'destinationPassageId'),
+                    property(primary, 'destinationPassageId')
+                )
+                const { x, y } = stair
+                assert.deepEqual([x % 16, y % 16], [8, 8])
+                assert.deepEqual(
+                    [
+                        'triggerX',
+                        'triggerY',
+                        'triggerWidth',
+                        'triggerHeight',
+                    ].map((name) => property(stair, name)),
+                    [x - 8, y - 8, 16, 16]
+                )
+                assert.deepEqual(
+                    ['arrivalX', 'arrivalY'].map((name) =>
+                        property(stair, name)
+                    ),
+                    [x, y + 16]
+                )
+                assert.equal(collision[cell], 0)
+                assert.equal(collision[cell + map.width], 0)
+                assert.ok(surfaces[cell])
+                if (direction === 'up') {
+                    assert.equal(layer(before, 'Collision').data[cell], 1)
+                    assert.equal(layer(map, 'Dungeon walls').data[cell], 0)
+                    assert.equal(
+                        layer(map, 'Dungeon walls').data[cell - map.width],
+                        2050
+                    )
+                    assert.equal(
+                        layer(map, 'Exit arch and wall torches').data[cell],
+                        alternateAscentGid
+                    )
+                    assert.equal(stone[cell], 0)
+                    for (const wall of [cell - 1, cell + 1, cell - map.width]) {
+                        assert.equal(collision[wall], 1)
+                    }
+                } else assert.equal(stone[cell], alternateStairGid)
+                for (const other of passages.filter(
+                    (passage) => passage !== stair
+                )) {
+                    assert.ok(Math.hypot(x - other.x, y - other.y) >= 48)
+                    assert.ok(
+                        Math.hypot(
+                            x - property(other, 'arrivalX'),
+                            y - property(other, 'arrivalY')
+                        ) >= 32
+                    )
+                }
+                for (const fall of collapses) {
+                    if (fall.locationId === id) assert.notEqual(cell, fall.cell)
+                    if (fall.destinationLocationId === id)
+                        assert.notEqual(
+                            cell,
+                            cellAt(map, fall.destination.x, fall.destination.y)
+                        )
+                }
+                for (const doorCells of [new Set(), closed]) {
+                    const component = connectedFloor(map, cell, doorCells)
+                    const avoided = new Set([...doorCells, ...compactCells])
+                    if (collapse) avoided.add(collapse.cell)
+                    assert.equal(
+                        connectedFloor(map, cell + map.width, avoided).size,
+                        [...component].filter((tile) => !avoided.has(tile))
+                            .length
+                    )
+                }
             }
         }
     }
     assert.ok(alternatives > 1)
     assert.ok(togetherWithCollapse > 1)
+})
+
+test('omits both compact stairs when the lower floor has no masonry recess', () => {
+    const seed = 'wall-stairs-100'
+    const [definition] = generateDungeonRegion(seed, WORLD_LOCATION_DEFINITIONS)
+    const floors = generateDungeonFloors(definition).map((floor) => ({
+        id: floor.id,
+        map: generateDungeonMap(floor, seed, REGION_NAME),
+    }))
+    const intact = structuredClone(floors)
+    addAlternateDungeonStairs(intact, seed, [])
+    assert.ok(
+        layer(intact[0].map, 'Dungeon passages').objects.some(
+            (passage) =>
+                property(passage, 'id') === `${floors[0].id}:alternate-down`
+        )
+    )
+    const [upper, lower] = floors
+    layer(lower.map, 'Dungeon walls').data.fill(0)
+    const originalUpper = structuredClone(upper)
+    addAlternateDungeonStairs(floors, seed, [])
+    assert.deepEqual(upper, originalUpper)
+    assert.ok(
+        layer(lower.map, 'Dungeon passages').objects.every(
+            (passage) => property(passage, 'id') !== `${lower.id}:alternate-up`
+        )
+    )
 })
 
 test('debug cave signs mark fixed traps with the correct weights and signed landings', () => {
@@ -1300,6 +1536,46 @@ test('debug cave signs mark fixed traps with the correct weights and signed land
             ['dungeon-debug-deepest-floor-2', 136, 264, 248, 264, 60],
         ]
     )
+    addDebugAlternateDungeonStairs(floors, traps)
+    const upper = floors.find(({ id }) => id === 'dungeon-debug-deep')
+    const lower = floors.find(({ id }) => id === 'dungeon-debug-deep-floor-2')
+    for (const [source, target, direction, opposite, x, y, imageLayer, gid] of [
+        [
+            upper,
+            lower,
+            'down',
+            'up',
+            280,
+            296,
+            'Stone floor',
+            alternateStairGid,
+        ],
+        [
+            lower,
+            upper,
+            'up',
+            'down',
+            88,
+            104,
+            'Exit arch and wall torches',
+            alternateAscentGid,
+        ],
+    ]) {
+        const compact = layer(source.map, 'Dungeon passages').objects.find(
+            (passage) =>
+                property(passage, 'id') ===
+                `${source.id}:alternate-${direction}`
+        )
+        assert.deepEqual([compact.x, compact.y], [x, y])
+        assert.equal(
+            property(compact, 'destinationPassageId'),
+            `${target.id}:alternate-${opposite}`
+        )
+        assert.equal(
+            layer(source.map, imageLayer).data[cellAt(source.map, x, y)],
+            gid
+        )
+    }
     for (const trap of traps) {
         const { map } = floors.find(({ id }) => id === trap.locationId)
         const sign = interactions(map).find(
@@ -1388,7 +1664,7 @@ test('only the secret opening interrupts the top course of the wall', () => {
         [join - 1, join, join + 1].map(
             (cell) => patch.get(cell)?.wallGid ?? walls[cell]
         ),
-        [3169, 0, 3170]
+        [3171, 0, 3172]
     )
 })
 

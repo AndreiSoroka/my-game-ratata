@@ -6,6 +6,7 @@ import {
     CHEST_CAPACITY,
     DEBUG_COMBAT_CAVE_ID,
     DEBUG_MERCHANT_ID,
+    DEBUG_PROCEDURAL_CAVE_ID,
     formatAuthoredText,
     HERB_KINDS,
     HERBALIST_MERCHANT_ID,
@@ -33,9 +34,9 @@ function fixture(seed = 'surface-setup') {
     }
 }
 
-it('serves a single 50 by 50 surface with four reachable cave entrances', () => {
+it('serves a single 50 by 50 surface with five reachable cave entrances', () => {
     const { maps, navigation, world } = fixture()
-    expect(world.locations.size).toBe(8)
+    expect(world.locations.size).toBe(13)
     expect(world.get().description).toMatchObject({
         column: 0,
         row: 0,
@@ -46,10 +47,13 @@ it('serves a single 50 by 50 surface with four reachable cave entrances', () => 
     })
     const start = playerSpawn(navigation, 1)
     const entrances = navigation.grid.dungeonPassages ?? []
-    expect(entrances).toHaveLength(4)
+    expect(entrances).toHaveLength(5)
     expect(
         entrances.map(({ destinationLocationId }) => destinationLocationId)
     ).toContain(DEBUG_COMBAT_CAVE_ID)
+    expect(entrances.at(-1)?.destinationLocationId).toBe(
+        DEBUG_PROCEDURAL_CAVE_ID
+    )
     for (const entrance of entrances) {
         expect(navigation.findPathWorld(start, entrance.position)).not.toEqual(
             []
@@ -247,15 +251,36 @@ it('spawns the training dummy and test NPCs without free-roaming hostiles', () =
     }
 })
 
-it('keeps surface contents and all placements fixed while the world seed changes cave loot', () => {
+it('keeps authored placements fixed while the seed changes their loot and the generated cave', () => {
     const first = fixture()
     const replay = fixture()
     const different = fixture('second')
-    expect(different.maps.adventureData()).toEqual(first.maps.adventureData())
+    const generatedFloors = new Set(
+        first.maps.dungeons
+            .filter(({ dungeonId }) => dungeonId === DEBUG_PROCEDURAL_CAVE_ID)
+            .map(({ id }) => id)
+    )
+    const fixedAdventure = (maps: WorldMaps) => {
+        const { resourceNodes, worldObjects } = maps.adventureData()
+        return {
+            resourceNodes: resourceNodes?.filter(
+                ({ locationId }) => !generatedFloors.has(locationId)
+            ),
+            worldObjects: worldObjects?.filter(
+                ({ locationId }) => !generatedFloors.has(locationId)
+            ),
+        }
+    }
+    expect(fixedAdventure(different.maps)).toEqual(fixedAdventure(first.maps))
     for (const id of first.world.locations.keys()) {
-        expect(first.maps.asset(first.maps.epoch, id)).toEqual(
-            different.maps.asset(different.maps.epoch, id)
-        )
+        const original = first.maps.asset(first.maps.epoch, id)
+        const changedSeed = different.maps.asset(different.maps.epoch, id)
+        expect(original).toEqual(replay.maps.asset(replay.maps.epoch, id))
+        if (generatedFloors.has(id)) {
+            expect(original).not.toEqual(changedSeed)
+        } else {
+            expect(original).toEqual(changedSeed)
+        }
     }
     const chest = (world: WorldLocations) =>
         world.get().inventory.containers.ritualChest('debug:ash-chest')
@@ -267,17 +292,21 @@ it('keeps surface contents and all placements fixed while the world seed changes
     expect(contents(first.world)).toEqual(contents(replay.world))
     expect(contents(first.world)).toEqual(contents(different.world))
     const caveLoot = (maps: WorldMaps) =>
-        maps.dungeons.flatMap(({ id }) =>
-            (maps.secretDefinitions(id) ?? []).map(
-                ({ reward }) => reward?.chest.items
+        maps.dungeons
+            .filter(({ id }) => !generatedFloors.has(id))
+            .flatMap(({ id }) =>
+                (maps.secretDefinitions(id) ?? []).map(
+                    ({ reward }) => reward?.chest.items
+                )
             )
-        )
     expect(caveLoot(first.maps)).toEqual(caveLoot(replay.maps))
     expect(caveLoot(first.maps)).not.toEqual(caveLoot(different.maps))
     expect(first.world.get().inventory.snapshotChests()).toEqual(
         different.world.get().inventory.snapshotChests()
     )
-    for (const { id } of first.maps.dungeons) {
+    for (const { id } of first.maps.dungeons.filter(
+        ({ id }) => !generatedFloors.has(id)
+    )) {
         expect(first.world.get(id).inventory.snapshotChests()).toEqual([])
     }
 })

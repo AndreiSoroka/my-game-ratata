@@ -33,18 +33,21 @@ test('lights the debug dungeon landing caps from both sides and shows the torch 
         route.fulfill({ json: map })
     )
     const result = await page.evaluate(() => window.engineHarness.dungeonLanding())
-    for (const [side, view] of Object.entries({ north: result.north, south: result.south })) {
+    const { north, south, wallTorch } = result
+    for (const [side, view] of Object.entries({ north, south, wallTorch })) {
         const frame = info.outputPath(`landing-from-${side}.png`)
         await writeFile(frame, Buffer.from(view.imageUrl.split(',')[1]!, 'base64'))
         await info.attach(`landing-from-${side}`, { path: frame, contentType: 'image/png' })
     }
     expect(result).toMatchObject(webgl2)
-    for (const view of [result.north, result.south]) {
+    for (const view of [north, south]) {
         for (const cap of view.caps) expect(cap[0]).toBeGreaterThan(80)
     }
-    expect(result.south.mount[0]).toBeGreaterThan(60)
-    expect(result.south.flame[0]).toBeGreaterThan(210)
-    expect(result.south.corridor[0]).toBeLessThan(110)
+    expect(wallTorch.caps[0]?.[0]).toBeLessThan(15)
+    expect(wallTorch.caps[1]?.[0]).toBeGreaterThan(80)
+    expect(wallTorch.mount[0]).toBeGreaterThan(60)
+    expect(wallTorch.flame[0]).toBeGreaterThan(210)
+    expect(wallTorch.corridor[0]).toBeLessThan(110)
 })
 
 test('renders moving, depth-sorted particles and uploads changed raster pixels', async ({
@@ -345,6 +348,24 @@ test('plays attenuated portal and dungeon loops and spaces real forest cues with
     expect(result.draft.audibleGain).toBeLessThan(0.085)
     expect(result.draft.audibleRms).toBeGreaterThan(0.003)
     expect(result.draft.fadedGain).toBeLessThan(0.12)
+})
+
+test('plays one real cave cry per approach and raises its level on opening', async ({ page }) => {
+    await page.goto('/e2e/engine/')
+    await page.getByRole('button', { name: 'Enable engine audio' }).click()
+    const result = await page.evaluate(() => window.engineHarness.dungeonDoorCry())
+    expect(result).toMatchObject({
+        outsideStarts: 0,
+        beforeReentry: 0,
+        otherDoorVolume: 0.8,
+        stillPlaying: true,
+        approachStarts: 2,
+        stoppedWhenJoined: true,
+        startsWithoutReentry: 2,
+    })
+    expect(result.approachVolume).toBeCloseTo(0.8)
+    expect(result.secondVolume).toBeCloseTo(0.8)
+    expect(result.openingVolume).toBeGreaterThan(0.96)
 })
 
 test('keeps forced silent sessions from loading or playing eligible world ambience', async ({

@@ -75,6 +75,8 @@ Moving between inventory cells and selecting an item use `rollover2.ogg`. Succes
 
 `cave-draft.mp3` uses 0.80–3.50 seconds of the stereo MP3 preview with 17 dB of added gain and a 0.35-second overlap for looping. [SFX_Ghost_Wind_D-2 by Dawix67.mxf](https://freesound.org/people/Dawix67.mxf/sounds/845144/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
+`cave-door-scream.mp3` and `cave-door-banshee.mp3` use matched-loudness copies of the full stereo Freesound previews. [Woman Scream](https://freesound.org/people/NachtmahrTV/sounds/618112/) · [Banshee Scream Monster 2](https://freesound.org/people/NachtmahrTV/sounds/618111/) · [NachtmahrTV, CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+
 ## Casting voices and shore ambience
 
 The casting and shore clips in `apps/frontend/public/game/assets/audio/ambience/` use public Freesound previews released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The two voices are filtered mono MP3s with short fades. The shore clip is a mono PCM WAV loop.

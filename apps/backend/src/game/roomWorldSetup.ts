@@ -70,7 +70,7 @@ export function initializeRoomCharacters(environment: SpawnEnvironment): void {
         speechSeed,
         identitySeed,
         adventure.cities,
-        debug ? 'debug-world' : (options.worldMaps?.seed ?? options.worldSeed),
+        options.worldMaps?.seed ?? options.worldSeed,
         debug
     )
     registerDungeonSpringSlimes(world, options.worldMaps, {

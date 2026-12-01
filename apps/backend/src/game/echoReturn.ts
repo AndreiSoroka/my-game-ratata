@@ -82,7 +82,7 @@ function advanceEchoLeg(
     state.retryAt = now + 500
 
     const up = navigation.grid.dungeonPassages?.find(
-        ({ direction }) => direction === 'up'
+        ({ direction, alternate }) => direction === 'up' && alternate !== true
     )
     if (up !== undefined) {
         actor.setPath(

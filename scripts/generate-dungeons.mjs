@@ -1,4 +1,5 @@
 import { GENERATED_NPC_NAMES } from '../contracts/src/npcNames.ts'
+import { PORTABLE_LIGHT_RADIUS } from '../contracts/src/portableLights.ts'
 import { worldDungeonNames } from '../contracts/src/worldMapLabels.ts'
 import { recordProp } from './generate-depth.mjs'
 import {
@@ -35,6 +36,8 @@ const towerGid = 3074
 const connectedWallsGid = 3101
 const surfaceExitGid = 3157
 const wallCornerGid = 3161
+const doubleSideWall = wallCornerGid + 14
+const doubleSideWallWithCap = wallCornerGid + 15
 const originalTileset = {
     firstgid: originalGid,
     source: 'tilesets/0x72Dungeon/dungeon.json',
@@ -99,6 +102,7 @@ const profiles = {
 }
 const dungeonTypes = ['small', 'large', 'medium-1', 'medium-2']
 const floorCountThresholds = [30, 55, 80, 92, 100]
+export const maximumDungeonFloorCount = floorCountThresholds.length
 const spawnNames = {
     skeleton: GENERATED_NPC_NAMES.skeleton[0],
     fat_zombie: GENERATED_NPC_NAMES.fatZombie[0],
@@ -450,6 +454,7 @@ function wallTile(open, x, y) {
             ? connectedWall(left ? 4 : 7, 1)
             : connectedWall(5, 3)
     // The straight side pieces run the full height at the edge facing the floor.
+    if (left && right) return doubleSideWall
     if (left) return originalTile(2, 10)
     if (right) return originalTile(3, 10)
     return open(x, y + 2) ? originalTile(2, 0) : 0
@@ -460,17 +465,23 @@ function isSouthWallFace(gid) {
 }
 
 export function wallTorchMounts(width, solid, walls, furnishings, secrets) {
+    const straightFace = originalTile(2, 1)
     const changedMounts = new Set()
     for (const secret of secrets) {
         const tiles = secret.properties.find(({ name }) => name === 'tiles')
         for (const { index, solid, wallGid } of JSON.parse(tiles.value)) {
             if (!solid || !isSouthWallFace(wallGid)) changedMounts.add(index)
+            // This furnishing is painted onto the south face. A revealed floor
+            // behind straight masonry would make the same sprite visible from the north.
+            if (!solid && walls[index + width] === straightFace)
+                changedMounts.add(index + width)
         }
     }
     return (x, y) => {
         const mount = (y - 1) * width + x
         return (
             solid[mount] === 1 &&
+            (walls[mount] !== straightFace || solid[mount - width] === 1) &&
             solid[mount + width] === 0 &&
             isSouthWallFace(walls[mount]) &&
             furnishings[mount] === 0 &&
@@ -725,21 +736,28 @@ function wallGids(
                 walls[cap] = wallCornerGid + 6
             else if (walls[cap] === originalTile(2, 10))
                 walls[cap] = wallCornerGid + 7
+            else if (walls[cap] === doubleSideWall)
+                walls[cap] = doubleSideWallWithCap
         }
     }
     for (let y = 1; y < height - 2; y++) {
         for (let x = 1; x < width - 1; x++) {
             const cell = at(x, y)
-            if (
-                walls[cell] === connectedWall(7, 1) &&
-                walls[cell + width] === originalTile(3, 10)
-            )
-                walls[cell] = wallCornerGid + 8
-            if (
-                walls[cell] === connectedWall(4, 1) &&
-                walls[cell + width] === originalTile(2, 10)
-            )
-                walls[cell] = wallCornerGid + 9
+            const below = walls[cell + width]
+            // Continue the brick courses through the turn, including where the
+            // side rail ends here or meets a facade rather than another rail.
+            if (walls[cell] === connectedWall(7, 1))
+                walls[cell] =
+                    wallCornerGid +
+                    (below === originalTile(3, 10) || below === doubleSideWall
+                        ? 10
+                        : 13)
+            if (walls[cell] === connectedWall(4, 1))
+                walls[cell] =
+                    wallCornerGid +
+                    (below === originalTile(2, 10) || below === doubleSideWall
+                        ? 11
+                        : 12)
         }
     }
     for (const { x, y } of secretMouths) {
@@ -747,16 +765,21 @@ function wallGids(
         // A newly exposed side face must retain the room's cap along its base.
         for (const [index, side] of [-1, 1].entries()) {
             const column = x + side
+            if (!open(column, y + 1)) continue
             const cell = at(column, y - 1)
             const sideWall = originalTile(side === -1 ? 3 : 2, 10)
-            if (walls[cell] === sideWall && open(column, y + 1))
+            if (walls[cell] === sideWall)
                 walls[cell] = wallCornerGid + 6 + index
+            else if (walls[cell] === doubleSideWall)
+                walls[cell] = doubleSideWallWithCap
         }
     }
     return walls
 }
 
-function stairWalls(walls, entrances) {
+const stairCopingLayerName = 'Dungeon stair coping'
+
+function stairWalls(walls, entrances, { solid, width }) {
     const southFace = originalTile(2, 1)
     const northFace = connectedWall(5, 3)
     const westRail = originalTile(3, 10)
@@ -767,9 +790,11 @@ function stairWalls(walls, entrances) {
             continue
         }
         const horizontal = entrySide === 'west' || entrySide === 'east'
-        const flankTiles = horizontal
-            ? [southFace, northFace]
-            : [westRail, eastRail]
+        if (horizontal) {
+            sideStairWalls(walls, flanks, backing, solid, width, entrySide)
+            continue
+        }
+        const flankTiles = [westRail, eastRail]
         for (const [index, side] of flanks.entries()) {
             for (const cell of side) {
                 const gid = walls[cell]
@@ -778,10 +803,10 @@ function stairWalls(walls, entrances) {
                 if (cell === side[0]) {
                     if (
                         entrySide === 'north' &&
-                        (gid === wallCornerGid + 8 || gid === wallCornerGid + 9)
+                        (gid === wallCornerGid + 10 ||
+                            gid === wallCornerGid + 11)
                     ) {
-                        // The room wall joins a north-facing stair rail at full height.
-                        walls[cell] = gid + 2
+                        // Keep the side rail joined to the room wall.
                         continue
                     }
                     if (isSouthWallFace(gid) || gid === northFace) continue
@@ -789,16 +814,67 @@ function stairWalls(walls, entrances) {
                 walls[cell] = flankTiles[index]
             }
         }
-        const backTile = horizontal
-            ? entrySide === 'west'
-                ? eastRail
-                : westRail
-            : entrySide === 'north'
-              ? northFace
-              : southFace
+        const backTile = entrySide === 'north' ? northFace : southFace
         for (const cell of backing) walls[cell] = backTile
+        if (entrySide === 'south') {
+            // Return both side rails around the rear facade where it meets solid masonry.
+            for (const [index, cell] of [
+                backing[0] - 1,
+                backing[1] + 1,
+            ].entries()) {
+                if (solid[cell] && !walls[cell])
+                    walls[cell] = wallCornerGid + 2 + index
+            }
+        }
     }
     return walls
+}
+
+function sideStairWalls(walls, [upper, lower], backing, solid, width, side) {
+    const southFace = originalTile(2, 1)
+    const northFace = connectedWall(5, 3)
+    const east = side === 'east'
+    const rail = originalTile(east ? 3 : 2, 10)
+    const cap = originalTile(2, 0)
+    const railAndCap = wallCornerGid + (east ? 6 : 7)
+    for (const cell of upper) {
+        if (!isSouthWallFace(walls[cell])) walls[cell] = southFace
+        const above = cell - width
+        if (walls[above] === rail) walls[above] = railAndCap
+        else if (!walls[above]) walls[above] = cap
+    }
+    const rearUpper = backing[0] - width
+    if (solid[rearUpper] && !walls[rearUpper])
+        walls[rearUpper] = wallCornerGid + (east ? 2 : 3)
+    const rearCap = rearUpper - width
+    if (solid[rearCap] && !walls[rearCap])
+        walls[rearCap] = wallCornerGid + (east ? 0 : 1)
+
+    for (const cell of lower) {
+        const mouthJoin =
+            cell === lower[0] &&
+            walls[cell] === wallCornerGid + (east ? 10 : 11)
+        if (!solid[cell + width] || mouthJoin) continue
+        walls[cell] = northFace
+    }
+    const rearLower = backing[1] + width
+    if (solid[rearLower] && !walls[rearLower])
+        walls[rearLower] = wallCornerGid + (east ? 4 : 5)
+    for (const cell of backing) {
+        if (walls[cell] !== railAndCap) walls[cell] = rail
+    }
+}
+
+function sideStairCoping(entrances, { solid, width }) {
+    const caps = entrances.flatMap(({ entrySide, flanks }) =>
+        entrySide === 'east' || entrySide === 'west'
+            ? flanks[1].filter((cell) => !solid[cell + width])
+            : []
+    )
+    if (!caps.length) return undefined
+    const coping = Array(solid.length).fill(0)
+    for (const cell of caps) coping[cell - width] = originalTile(2, 0)
+    return coping
 }
 
 export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
@@ -813,7 +889,9 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
     const roll = seededRoll(`${stream}:layout`)
     const profile = profiles[size]
     const links = floorLinks(definition)
-    const roomCount = 1 + seededRoll(`${stream}:rooms`)(profile.maximumRooms)
+    const roomCount = definition.useMaximumRooms
+        ? profile.maximumRooms
+        : 1 + seededRoll(`${stream}:rooms`)(profile.maximumRooms)
     const rooms =
         fixedLayout?.rooms ??
         createRooms(profile, roll, size, roomCount, links.length > 1)
@@ -860,9 +938,11 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
     const buildWalls = (layout, secretMouths = []) =>
         stairWalls(
             wallGids(layout, upperSteps, passageCells, secretMouths),
-            entrances
+            entrances,
+            layout
         )
     const walls = buildWalls(grid)
+    const stairCoping = sideStairCoping(entrances, grid)
     const floorVariants = [
         [1, 4],
         [2, 4],
@@ -982,7 +1062,7 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
         furnishings,
         secrets
     )
-    const wallTorchRadius = 94
+    const litTorchLandingClearance = 94
     const lights = []
     const fixtures = []
     for (const [index, room] of distantRooms.entries()) {
@@ -1002,14 +1082,14 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
                     Math.hypot(
                         lightX - tileCenter(entrance.arrivalX),
                         lightY - tileCenter(entrance.arrivalY)
-                    ) > wallTorchRadius
+                    ) > litTorchLandingClearance
             )
         furnishings[at(x, y - 1)] = propGid + (lit ? 1 : 0)
         if (lit) {
             fixtures.push({ x, y: y - 1, kind: 'torch' })
             lights.push(
                 point(20 + index, 'Настенный факел', 'torch', lightX, lightY, [
-                    prop('radius', 'int', wallTorchRadius),
+                    prop('radius', 'int', PORTABLE_LIGHT_RADIUS.torch),
                     prop('lit', 'bool', true),
                     prop('torchId', 'string', wallTorchId(id, x, y - 1)),
                 ])
@@ -1115,6 +1195,9 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
             tileLayer(1, 'Stone floor', floor),
             tileLayer(2, 'Dungeon walls', walls),
             tileLayer(3, 'Exit arch and wall torches', furnishings),
+            ...(stairCoping
+                ? [tileLayer(14, stairCopingLayerName, stairCoping)]
+                : []),
             tileLayer(4, 'Collision', solid, false, [
                 prop('solid', 'bool', true),
             ]),
@@ -1168,7 +1251,13 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
                 ? []
                 : [objectLayer(13, 'Depth props', columns)]),
         ],
-        nextlayerid: columns.length ? 14 : interactions.length ? 13 : 11,
+        nextlayerid: stairCoping
+            ? 15
+            : columns.length
+              ? 14
+              : interactions.length
+                ? 13
+                : 11,
         nextobjectid: fixtures.length
             ? 150 + fixtures.length
             : columns.length

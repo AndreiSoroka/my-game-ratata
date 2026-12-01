@@ -1,7 +1,7 @@
 import type { ItemDefinition } from './inventory'
 
-/** World-space radius of each equipped light in pixels. */
-export const PORTABLE_LIGHT_RADIUS = { torch: 64, lantern: 96 } as const
+/** World-space radii in pixels. Mounts use the same radius as equipped torches. */
+export const PORTABLE_LIGHT_RADIUS = { torch: 64, lantern: 94 } as const
 export type LightSourceKind = keyof typeof PORTABLE_LIGHT_RADIUS
 
 export const PORTABLE_LIGHT_ITEMS = {

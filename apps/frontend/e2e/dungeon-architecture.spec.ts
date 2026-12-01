@@ -3,7 +3,10 @@ import { writeFile } from 'node:fs/promises'
 import { CENTER_LOCATION_ID, type Vector2 } from '@my-game-ratata/contracts'
 import { expect, type Page, test, type TestInfo } from '@playwright/test'
 
-import { alternateStairGid } from '../../../scripts/generate-dungeon-collapses.mjs'
+import {
+    alternateAscentGid,
+    alternateStairGid,
+} from '../../../scripts/generate-dungeon-collapses.mjs'
 import {
     cross,
     crossDungeon,
@@ -118,10 +121,8 @@ if (process.env['GAME_WORLD_SEED'] === 'dungeon-halls-193')
         await expectViewportFor(page, depth)
     })
 
-if (process.env['GAME_WORLD_SEED'] === 'dungeon-descent-380')
-    test('reaches the regular stair landing through the safe alternate descent', async ({
-        page,
-    }) => {
+if (process.env['GAME_WORLD_SEED'] === 'wall-stairs-100')
+    test('walks both stair pairs and returns to their separate landings', async ({ page }) => {
         test.setTimeout(120_000)
         const upper = 'dungeon-small'
         const depth = `${upper}-floor-2`
@@ -152,18 +153,56 @@ if (process.env['GAME_WORLD_SEED'] === 'dungeon-descent-380')
             const { id, health, position } = window.__ratataTest!.getState().player!
             return { id, health, position }
         })
-        const upstairs = await currentPassage(page, upper)
+        const lower = await currentMap(page)
+        const ascents = mapObjects(lower, 'Dungeon passages').filter(
+            (passage) => property(passage, 'destinationLocationId') === upper
+        )
+        const compactAscent = ascents.find((passage) => property(passage, 'alternate') === true)
+        const upstairs = ascents.find((passage) => property(passage, 'alternate') !== true)
+        expect(compactAscent).toBeDefined()
+        expect(upstairs).toBeDefined()
+        expect(property(compactAscent!, 'id')).toBe(property(alternate!, 'destinationPassageId'))
+        expect(property(compactAscent!, 'destinationPassageId')).toBe(property(alternate!, 'id'))
+        const ascentCell =
+            Math.floor(compactAscent!.y / lower.tileheight) * lower.width +
+            Math.floor(compactAscent!.x / lower.tilewidth)
+        const appearance = lower.layers.find(({ name }) => name === 'Exit arch and wall torches')
+        expect(appearance?.data?.[ascentCell]).toBe(alternateAscentGid)
+        const collision = lower.layers.find(({ name }) => name === 'Collision')!.data!
+        expect([
+            collision[ascentCell - 1],
+            collision[ascentCell - lower.width],
+            collision[ascentCell + 1],
+            collision[ascentCell + lower.width],
+        ]).toEqual([1, 1, 1, 0])
         expect(arrived).toEqual({
             id,
             health,
-            position: { x: property(upstairs, 'arrivalX'), y: property(upstairs, 'arrivalY') },
+            position: {
+                x: property(compactAscent!, 'arrivalX'),
+                y: property(compactAscent!, 'arrivalY'),
+            },
         })
 
-        await crossDungeon(page, upstairs)
+        await crossDungeon(page, compactAscent!)
         await expectViewportFor(page, upper)
+        expect(await playerPosition(page)).toEqual({
+            x: property(alternate!, 'arrivalX'),
+            y: property(alternate!, 'arrivalY'),
+        })
         await crossDungeon(page, downstairs!)
         await expectViewportFor(page, depth)
-        expect(await playerPosition(page)).toEqual(arrived.position)
+        expect(await playerPosition(page)).not.toEqual(arrived.position)
+        expect(await playerPosition(page)).toEqual({
+            x: property(upstairs!, 'arrivalX'),
+            y: property(upstairs!, 'arrivalY'),
+        })
+        await crossDungeon(page, upstairs!)
+        await expectViewportFor(page, upper)
+        expect(await playerPosition(page)).toEqual({
+            x: property(downstairs!, 'arrivalX'),
+            y: property(downstairs!, 'arrivalY'),
+        })
     })
 
 function isChamberDoor(door: DungeonDoor, chamber: DungeonDoor): boolean {

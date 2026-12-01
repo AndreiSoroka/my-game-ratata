@@ -1,4 +1,4 @@
-import type { Vector2 } from '@my-game-ratata/contracts'
+import { PORTABLE_LIGHT_RADIUS, type Vector2 } from '@my-game-ratata/contracts'
 
 import type { TiledLandmark } from './mapLandmarks'
 
@@ -27,16 +27,19 @@ export function readDungeonLights(map: DungeonMapSource): DungeonLight[] | undef
     const worldWidth = map.width * map.tilewidth
     const worldHeight = map.height * map.tileheight
     const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < worldWidth && y < worldHeight
-    return (lights ?? []).flatMap(({ point, x, y, properties }) => {
+    return (lights ?? []).flatMap(({ point, type, x, y, properties }) => {
         if (
             !point ||
             !inside(x, y) ||
             properties?.some(({ name, value }) => name === 'lit' && value === false)
         )
             return []
-        const radius = lightRadius(properties)
-        if (radius === undefined) return []
         const torchId = properties?.find((property) => property.name === 'torchId')?.value
+        const radius =
+            type === 'torch' || typeof torchId === 'string'
+                ? PORTABLE_LIGHT_RADIUS.torch
+                : lightRadius(properties)
+        if (radius === undefined) return []
         return [{ x, y, radius, ...(typeof torchId === 'string' ? { torchId } : {}) }]
     })
 }

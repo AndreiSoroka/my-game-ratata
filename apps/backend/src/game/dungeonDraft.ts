@@ -53,7 +53,7 @@ export function dungeonPassageDraftLevel(
 function passageMouth(
     { tileWidth, tileHeight }: MapGrid,
     listener: Vector2,
-    { alternate, arrival, position, triggerBounds }: DungeonPassage
+    { alternate, arrival, direction, position, triggerBounds }: DungeonPassage
 ): Vector2 {
     if (triggerBounds === undefined) {
         return nearestInteractionPoint(listener, [
@@ -69,7 +69,7 @@ function passageMouth(
     const nearest = nearestInteractionPoint(listener, [
         { x: x + 0.5, y: y + 0.5, width: width - 1, height: height - 1 },
     ])
-    if (alternate === true) {
+    if (alternate === true && direction === 'down') {
         return nearest
     }
 

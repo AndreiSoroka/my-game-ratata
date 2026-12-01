@@ -28,7 +28,7 @@ import {
 import { mountEngine, startEngine, stepUntil, waitForEngine } from './engineSupport'
 
 const listenerId = 'listener'
-const locationId = worldLocationId(1, 1)
+export const locationId = worldLocationId(1, 1)
 const tileSize = 16
 const portalFile = 'portal-hum.wav'
 
@@ -109,7 +109,7 @@ export async function verifyGestureAmbience(context: AudioContext, unlock: Eleme
     }
 }
 
-function createProbe(context: AudioContext) {
+export function createProbe(context: AudioContext) {
     const run = mountEngine()
     const portalDecoded = new Future<void>()
     const releasePortal = new Future<void>()
@@ -150,6 +150,7 @@ function createProbe(context: AudioContext) {
 
     return {
         run,
+        audio,
         sounds,
         gains,
         portalDecoded,
@@ -235,6 +236,8 @@ interface SnapshotOptions {
     expiresIn?: number
     dungeonDraft?: boolean
     dungeonDraftLevel?: number
+    locationFields?: Pick<WorldLocation, 'floor'>
+    doorAudio?: Pick<WorldSnapshot, 'dungeonDoorCry'>
 }
 
 function snapshot(
@@ -247,12 +250,15 @@ function snapshot(
         expiresIn = 60_000,
         dungeonDraft = false,
         dungeonDraftLevel,
+        locationFields,
+        doorAudio,
     }: SnapshotOptions = {}
 ): WorldSnapshot {
     const definition = getWorldLocationDefinition(locationId)
     if (!definition) throw new Error('Woodland fixture location is missing')
     const location: WorldLocation = {
         ...definition,
+        ...locationFields,
         columns: GRID_SIZE,
         rows: GRID_SIZE,
         regionName: REGION_NAME,
@@ -289,6 +295,7 @@ function snapshot(
         adventure,
         dungeonDraft,
         dungeonDraftLevel,
+        ...doorAudio,
         portals: portal
             ? (secondPortal ? [32, 160] : [32]).map((portalX) => ({
                   id: `portal-${portalX}`,

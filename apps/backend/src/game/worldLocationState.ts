@@ -1,14 +1,17 @@
 import {
     CENTER_LOCATION_ID,
+    DEBUG_PROCEDURAL_CAVE_ID,
     GRID_SIZE,
     REGION_NAME,
     type WorldLocation,
     type WorldLocationDefinition,
 } from '@my-game-ratata/contracts'
 
+import { seededRoll } from '../../../../scripts/generate-dungeons.mjs'
 import type { CorpseWallet } from './corpseWallet'
 import { debugChests } from './debugWorldData'
 import { DungeonCollapse } from './dungeonCollapse'
+import { selectDungeonCryDoor } from './dungeonDoorCry'
 import { DungeonSecrets } from './dungeonSecrets'
 import { DungeonSpikes } from './dungeonSpikes'
 import { loadNavigationService, NavigationService } from './navigation'
@@ -22,26 +25,28 @@ export interface LocationState {
     secrets?: DungeonSecrets
     collapse?: DungeonCollapse
     spikes?: DungeonSpikes
+    cryDoorId?: string
 }
 
+type LocationDefinition = WorldLocationDefinition &
+    Pick<WorldLocation, 'dungeonId' | 'floor'>
+
 export function createLocationState(
-    definition: WorldLocationDefinition,
+    definition: LocationDefinition,
     center: NavigationService,
     wallet: CorpseWallet | undefined,
     maps: WorldMaps | undefined
 ): LocationState {
-    const { id, biome } = definition
+    const { id } = definition
     const navigation = navigationForLocation(definition, center, maps)
     const definitions = maps?.secretDefinitions(id)
     const hazards = createDungeonHazards(maps, id, navigation)
-    const inventory = new WorldInventory(
+    const cryDoorId = selectDungeonCryDoor(
         navigation,
-        id,
-        wallet,
-        undefined,
-        biome === 'dungeon',
-        maps?.profile === 'debug' ? debugChests(navigation) : undefined
+        maps?.seed ?? id,
+        definition.floor
     )
+    const inventory = locationInventory(definition, navigation, wallet, maps)
     return {
         description: {
             ...definition,
@@ -61,8 +66,32 @@ export function createLocationState(
                   ),
               }),
         ...hazards,
+        ...(cryDoorId === undefined ? {} : { cryDoorId }),
         navigation,
     }
+}
+
+function locationInventory(
+    { id, biome, dungeonId }: LocationDefinition,
+    navigation: NavigationService,
+    wallet: CorpseWallet | undefined,
+    maps: WorldMaps | undefined
+): WorldInventory {
+    const procedural = dungeonId === DEBUG_PROCEDURAL_CAVE_ID
+    const loot =
+        procedural && maps !== undefined
+            ? seededRoll(`${maps.seed}:${id}:chests`)
+            : undefined
+    return new WorldInventory(
+        navigation,
+        id,
+        wallet,
+        loot === undefined ? undefined : () => loot(2 ** 32) / 2 ** 32,
+        biome === 'dungeon',
+        maps?.profile === 'debug' && !procedural
+            ? debugChests(navigation)
+            : undefined
+    )
 }
 
 function createDungeonHazards(

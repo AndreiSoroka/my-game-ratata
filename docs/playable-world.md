@@ -95,13 +95,19 @@ with up to two medium dungeons. Rooms range from 3×3 to 30×30 tiles and connec
 via corridors.
 
 Some rooms have a second staircase set into the floor, away from the regular
-stairs. You can enter it from any side. It leads to the same landing by the
-upstairs staircase one floor below.
+stairs. You can enter it from any side. It leads to a separate one-tile ascent
+set into the wall of the lower floor. Each route returns to its own landing.
 
 Spacious halls can contain a separate walled chamber with a row of stone
 columns. Wooden doors guard those chambers and some corridors, including routes
 to stairs. Open them from either side. Skeletons can open unlocked doors while
 following a route.
+
+On the third floor, stepping in front of one seeded closed door can play a
+scream if you are alone in the cave. A second living player character or a
+companion on any floor silences it. The scream plays once per approach, with
+no distance falloff. Opening the door during playback raises the volume from
+80% to 100%. The door stays silent after its first opening.
 
 Some floors hide extra rooms behind ordinary-looking masonry. Listen for a
 draft within two tiles as you walk along the wall or stop nearby. Melee strikes,
@@ -111,9 +117,10 @@ remaining loot and permanent defeats persist for the world session, including
 when you leave a floor or refresh the browser.
 
 Some rooms have a concealed weak tile. Within three tiles, the stone crackle
-is louder as you walk past and quieter while you stand. A heavy enough creature
-breaks the tile by stepping onto it. An untargeted melee strike can also break
-the tile directly ahead. The pit stays open for the world session and drops
+is louder as you walk past and quieter while you stand. Walls block the crackle.
+While you can hear it, the cave wind plays at one third of its usual volume.
+A heavy enough creature breaks the tile by stepping onto it. An untargeted
+melee strike can also break the tile directly ahead. The pit stays open for the world session and drops
 creatures onto the corresponding spot one floor down. An unexpected or forced
 fall deals 30 base physical damage. Stepping into an open pit deals 20. Physical
 protection applies to both. The debug dungeons with two or three floors have
@@ -472,7 +479,7 @@ on restart. The standard build and startup commands select the regular world.
 
 The 50×50 surface has open edges and movement stops at the map boundary.
 Signs point to an open training yard with a practice dummy, Savva's refuge,
-Zlata's herb garden, the Bell, the merchants and four cave entrances. The eastern
+Zlata's herb garden, the Bell, the merchants and five cave entrances. The eastern
 side has four ponds and a small grove with both trunk widths, apple trees and pines.
 The southwest storage area has a chest and all five furniture containers for testing transfers.
 The debug-only Mega Merchant sells every inventory item for zero gold, including
@@ -481,11 +488,12 @@ accept and turn in «Сердца для колокола памяти». The re
 the Bell rings. The four kinds of plants regrow in ten seconds.
 The Combat Cave has one floor with four labeled doors. From left to right, the doors lead
 to a sword-wielding skeleton, a fat zombie, a slime and an unarmed skeleton.
-The three other caves have signs by their final floors' hidden walls. Attack a
-wall to open the secret and find its guarded chest.
+The three fixed exploration caves have signs by their final floors' hidden walls. Attack a
+wall to open the secret and find its guarded chest. The Generated Cave to the right of the
+Combat Cave has five floors with nine rooms each, using the ordinary dungeon generator.
 
-Set `GAME_DEBUG_LOOT_SEED` on `bun run debug:start` to reproduce the additional
-chest items. The default is `ratata-debug`. The seed only affects those items.
+Set `GAME_DEBUG_LOOT_SEED` on `bun run debug:start` to reproduce the Generated Cave
+and the additional chest items in the fixed caves. The default is `ratata-debug`.
 After building, run `bun run debug:test` for headless Chromium playthroughs.
 Set `RATATA_DEBUG_TEST_HOST` to the host's LAN IP to exercise that address.
 

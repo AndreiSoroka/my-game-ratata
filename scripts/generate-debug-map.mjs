@@ -1,5 +1,8 @@
 import { GENERATED_NPC_NAMES } from '../contracts/src/npcNames.ts'
-import { DEBUG_COMBAT_CAVE_ID } from '../contracts/src/worldMapLabels.ts'
+import {
+    DEBUG_COMBAT_CAVE_ID,
+    DEBUG_PROCEDURAL_CAVE_ID,
+} from '../contracts/src/worldMapLabels.ts'
 import {
     createDepthProps,
     pruneOverwrittenProps,
@@ -23,6 +26,10 @@ const height = 50
 const tileSize = 16
 const grassGid = 37
 const signGid = 198
+const caveDescriptions = {
+    [DEBUG_COMBAT_CAVE_ID]: 'debugCombatCave.text',
+    [DEBUG_PROCEDURAL_CAVE_ID]: 'debugProceduralCave.text',
+}
 const at = (x, y) => y * width + x
 const blankLayer = () => Array(width * height).fill(0)
 const property = (name, value, type = 'string') => ({ name, type, value })
@@ -121,9 +128,7 @@ export function generateDebugSurface(definition, dungeons, regionName) {
             id,
             mapObjectContent(
                 `${id}.name`,
-                id === DEBUG_COMBAT_CAVE_ID
-                    ? 'debugCombatCave.text'
-                    : `debugDungeon${floorCount}.text`
+                caveDescriptions[id] ?? `debugDungeon${floorCount}.text`
             ),
             3 + index * 8,
             4,

@@ -29,12 +29,8 @@ export function validateDungeonLinks(
                     target.description,
                     passage.direction
                 ) ||
-                dungeonPassageDestination(
-                    passage,
-                    id,
-                    target.navigation,
-                    navigation
-                ) === undefined ||
+                dungeonPassageDestination(passage, id, target.navigation) ===
+                    undefined ||
                 !validPlacement(navigation, passage, passages)
             ) {
                 throw new Error(
@@ -50,9 +46,9 @@ function validateFloor(
     passages: readonly DungeonPassage[]
 ): void {
     const regular = passages.filter(({ alternate }) => alternate !== true)
-    const extra = passages.length - regular.length
+    const extra = passages.filter(({ alternate }) => alternate === true)
     if (location.biome !== 'dungeon') {
-        if (extra > 0) {
+        if (extra.length > 0) {
             throw new Error(`Invalid dungeon floor ${location.id}`)
         }
         return
@@ -62,7 +58,9 @@ function validateFloor(
         !validFloorNumber(floor, floorCount) ||
         !regular.some(({ direction }) => direction === 'up') ||
         regular.length !== (floor === floorCount ? 1 : 2) ||
-        extra > (floor === floorCount ? 0 : 1)
+        extra.some(({ direction }) =>
+            direction === 'up' ? floor === 1 : floor === floorCount
+        )
     ) {
         throw new Error(`Invalid dungeon floor ${location.id}`)
     }

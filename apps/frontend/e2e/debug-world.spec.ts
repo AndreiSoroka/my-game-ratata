@@ -26,6 +26,7 @@ import {
     stageMarkedSecret,
 } from './debug-world-dungeon-fixtures'
 import { exerciseDebugGrove } from './debug-world-forest'
+import { exerciseGeneratedCave } from './debug-world-generated-cave'
 import { exerciseDebugBellAndMerchant } from './debug-world-merchant'
 import { exerciseDebugPonds } from './debug-world-ponds'
 import { exerciseDebugStorage } from './debug-world-storage'
@@ -425,6 +426,13 @@ test('opens the four combat cave rooms separately and leaves the monsters underg
         window.__ratataTest!.getState().snapshot!.characters.map(({ id }) => id)
     )
     for (const id of encountered) expect(surfaceActors).not.toContain(id)
+})
+
+test('explores all five floors of the generated proving-ground cave and returns', async ({
+    page,
+}) => {
+    test.setTimeout(360_000)
+    expect(await exerciseGeneratedCave(page, debugMap)).toBe(5)
 })
 
 async function attackFromHotbar(page: Page, keyboard: boolean): Promise<void> {

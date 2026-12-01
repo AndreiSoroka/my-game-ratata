@@ -1,15 +1,26 @@
 import { writeFile } from 'node:fs/promises'
 
-import { CENTER_LOCATION_ID, DEBUG_COMBAT_CAVE_ID, REGION_NAME } from '@my-game-ratata/contracts'
+import {
+    CENTER_LOCATION_ID,
+    DEBUG_COMBAT_CAVE_ID,
+    DEBUG_PROCEDURAL_CAVE_ID,
+    REGION_NAME,
+} from '@my-game-ratata/contracts'
 import { expect, test } from '@playwright/test'
 
 import {
     debugDungeonDefinitions,
     generateDebugDungeonMap,
 } from '../../../../scripts/generate-debug-dungeons.mjs'
-import { generateDungeonFloors } from '../../../../scripts/generate-dungeons.mjs'
+import {
+    generateDungeonFloors,
+    generateDungeonMap,
+} from '../../../../scripts/generate-dungeons.mjs'
+import { buildDungeonFloorMaps } from '../../../backend/src/game/dungeonCollapseData'
 import { readDungeonSecrets } from '../../../backend/src/game/dungeonSecretData'
 import type { TiledMap } from '../../../backend/src/game/navigationGrid'
+import type { SideStairView } from './dungeonSideStairsProbe'
+import type { WallJunctionView } from './dungeonWallJunctionProbe'
 import type {} from './harness'
 
 const webgl2 = { webgl2: true, lost: false, lostEvents: 0, preserve: false }
@@ -27,15 +38,19 @@ test('shades the surface exit like the surrounding masonry', async ({ page }, in
     const map = generateDebugDungeonMap(floor!, 'ratata-debug', REGION_NAME)
     await page.route('**/game/map/debug-combat-exit.json', (route) => route.fulfill({ json: map }))
     const result = await page.evaluate(() => window.engineHarness.dungeonExit())
-    const { dark, lit } = result
-    for (const [name, view] of Object.entries({ dark, lit })) {
+    const { dark, lit, left, right } = result
+    for (const [name, view] of Object.entries({ dark, lit, left, right })) {
         const frame = info.outputPath(`surface-exit-${name}.png`)
         await writeFile(frame, Buffer.from(view.imageUrl.split(',')[1]!, 'base64'))
         await info.attach(name, { path: frame, contentType: 'image/png' })
     }
     expect(result).toMatchObject(webgl2)
-    expect(Math.max(dark.arch, dark.tread, dark.wall)).toBeLessThan(15)
-    expect(Math.min(lit.arch, lit.tread, lit.wall)).toBeGreaterThan(75)
+    expect(Math.max(...dark.cap, ...dark.jambs, dark.tread, ...dark.walls)).toBeLessThan(15)
+    expect(Math.min(...lit.cap, ...lit.jambs, lit.tread, ...lit.walls)).toBeGreaterThan(75)
+    for (const side of [left, right]) {
+        expect(Math.min(...side.cap, ...side.jambs)).toBeGreaterThan(55)
+        expect(Math.min(...side.walls)).toBeGreaterThan(75)
+    }
 })
 
 test('joins the masonry to both side walls at the wide descent', async ({ page }, info) => {
@@ -54,6 +69,160 @@ test('joins the masonry to both side walls at the wide descent', async ({ page }
     expect(Math.min(...result.brickwork)).toBeGreaterThan(45)
     expect(Math.min(...result.rails)).toBeGreaterThan(70)
     expect(Math.max(...result.voidBesideRails)).toBeLessThan(15)
+})
+
+test('joins lateral wide stairs to the masonry and lights their shared wall from either side', async ({
+    page,
+}, info) => {
+    const cave = debugDungeonDefinitions(CENTER_LOCATION_ID).find(
+        ({ id }) => id === DEBUG_PROCEDURAL_CAVE_ID
+    )!
+    const floors = generateDungeonFloors(cave)
+    const views: SideStairView[] = [
+        { asset: 'debug-east-stair.json', x: 816, y: 1824, entry: 'east' },
+        { asset: 'debug-east-stair.json', x: 816, y: 1824, entry: 'east', below: true },
+        { asset: 'debug-west-stair.json', x: 1712, y: 768, entry: 'west' },
+    ]
+    for (const [asset, floor] of [
+        ['debug-west-stair.json', floors[1]!],
+        ['debug-east-stair.json', floors[2]!],
+    ] as const) {
+        const map = generateDebugDungeonMap(floor, 'ratata-debug', REGION_NAME)
+        await page.route(`**/game/map/${asset}`, (route) =>
+            route.fulfill({
+                json: {
+                    ...map,
+                    layers: map.layers.filter(({ name }) => name !== 'Dungeon lights'),
+                },
+            })
+        )
+    }
+    const result = await page.evaluate(
+        (views) => window.engineHarness.dungeonSideStairs(views),
+        views
+    )
+    expect(result).toMatchObject(webgl2)
+    for (const [index, name] of ['east-stair', 'east-stair-from-below', 'west-stair'].entries()) {
+        const capture = result.captures[index]!
+        const path = info.outputPath(`${name}.png`)
+        await writeFile(path, Buffer.from(capture.imageUrl.split(',')[1]!, 'base64'))
+        await info.attach(name, { path, contentType: 'image/png' })
+    }
+    for (const { lowerCap, lowerMasonry, outside } of result.captures) {
+        expect(Math.min(...lowerMasonry), `lower masonry: ${lowerMasonry}`).toBeGreaterThan(55)
+        expect(Math.min(...lowerCap), `lower cap: ${lowerCap}`).toBeGreaterThan(65)
+        expect(Math.max(...outside), `rear shadow: ${outside}`).toBeLessThan(15)
+    }
+    const [east, below, west] = result.captures
+    for (const { upperCap, upperMasonry } of [east!, west!]) {
+        expect(Math.min(...upperCap), `upper cap: ${upperCap}`).toBeGreaterThan(55)
+        expect(Math.min(...upperMasonry), `upper masonry: ${upperMasonry}`).toBeGreaterThan(55)
+    }
+    expect(Math.max(...below!.upperMasonry)).toBeLessThan(15)
+})
+
+test('lights the full brick courses at mirrored room and corridor junctions', async ({
+    page,
+}, info) => {
+    const cave = debugDungeonDefinitions(CENTER_LOCATION_ID).find(
+        ({ id }) => id === DEBUG_PROCEDURAL_CAVE_ID
+    )!
+    const [floor] = generateDungeonFloors(cave)
+    const procedural = generateDebugDungeonMap(floor!, 'ratata-debug', REGION_NAME)
+    const deadEnd = generateDungeonMap({ ...floor!, floorCount: 1 }, 'ratata-debug', REGION_NAME, {
+        width: 24,
+        height: 22,
+        rooms: [{ x: 4, y: 7, width: 14, height: 6, centerX: 11, centerY: 10 }],
+        corridors: [{ x: 7, y: 13, width: 1, height: 1 }],
+    })
+    for (const [asset, map] of [
+        ['debug-junction-rails.json', procedural],
+        ['debug-junction-ends.json', deadEnd],
+    ] as const) {
+        await page.route(`**/game/map/${asset}`, (route) =>
+            route.fulfill({
+                json: {
+                    ...map,
+                    layers: map.layers.filter(({ name }) => name !== 'Dungeon lights'),
+                },
+            })
+        )
+    }
+    const views: WallJunctionView[] = [
+        { asset: 'debug-junction-rails.json', column: 81, row: 119, side: 'east', continues: true },
+        { asset: 'debug-junction-rails.json', column: 75, row: 43, side: 'west', continues: true },
+        {
+            asset: 'debug-junction-rails.json',
+            column: 65,
+            row: 119,
+            side: 'west',
+            continues: true,
+            approachX: 16,
+        },
+        { asset: 'debug-junction-ends.json', column: 6, row: 13, side: 'east', continues: false },
+        { asset: 'debug-junction-ends.json', column: 8, row: 13, side: 'west', continues: false },
+    ]
+    const result = await page.evaluate(
+        (views) => window.engineHarness.dungeonWallJunctions(views),
+        views
+    )
+    expect(result).toMatchObject(webgl2)
+    for (const capture of result.captures) {
+        const { name } = capture
+        const path = info.outputPath(`${name}.png`)
+        await writeFile(path, Buffer.from(capture.imageUrl.split(',')[1]!, 'base64'))
+        await info.attach(name, { path, contentType: 'image/png' })
+        expect(capture.cap, name).toBeGreaterThan(75)
+        expect(capture.masonry, name).toBeGreaterThan(55)
+        expect(Math.min(...capture.rails, ...capture.rearCorners), name).toBeGreaterThan(75)
+        expect(Math.max(...capture.void), name).toBeLessThan(15)
+    }
+})
+
+test('lights the compact wall ascent and masonry around the wide stairs', async ({
+    page,
+}, info) => {
+    const { floors } = buildDungeonFloorMaps(
+        debugDungeonDefinitions(CENTER_LOCATION_ID),
+        'ratata-debug',
+        REGION_NAME,
+        true
+    )
+    for (const [asset, locationId] of [
+        ['debug-ascents', 'dungeon-debug-deep-floor-2'],
+        ['debug-descent-backing', 'dungeon-debug-deepest-floor-2'],
+    ]) {
+        const map = floors.find(({ id }) => id === locationId)!.map
+        await page.route(`**/game/map/${asset}.json`, (route) =>
+            route.fulfill({
+                json: {
+                    ...map,
+                    layers: map.layers.filter(({ name }) => name !== 'Dungeon lights'),
+                },
+            })
+        )
+    }
+    const result = await page.evaluate(() => window.engineHarness.dungeonAscents())
+    const { wide, left, right, insideBacking, outsideBacking } = result
+    for (const [name, view] of Object.entries({
+        wide,
+        left,
+        right,
+        insideBacking,
+        outsideBacking,
+    })) {
+        const frame = info.outputPath(`ascent-${name}.png`)
+        await writeFile(frame, Buffer.from(view.imageUrl.split(',')[1]!, 'base64'))
+        await info.attach(name, { path: frame, contentType: 'image/png' })
+    }
+    expect(result).toMatchObject(webgl2)
+    expect(Math.min(...wide.rearCorners)).toBeGreaterThan(80)
+    expect(Math.max(...wide.voidBesideCorners)).toBeLessThan(15)
+    expect(Math.min(...insideBacking.wall, ...outsideBacking.wall)).toBeGreaterThan(80)
+    for (const side of [left, right]) {
+        expect(Math.min(...side.cap)).toBeGreaterThan(70)
+        expect(Math.min(...side.sides)).toBeGreaterThan(50)
+    }
 })
 
 test('lights a revealed secret corridor from the correct sides of the walls', async ({
@@ -116,8 +285,15 @@ test('animates dungeon springs and spikes, and extinguishes a removed wall torch
         (spikes) => window.engineHarness.dungeonFixtures(spikes),
         spikes
     )
-    const { torch, spring, springLast, dark, holder, strike } = result
-    for (const [name, view] of Object.entries({ torch, spring, springLast, holder, strike })) {
+    const { torch, spring, springLast, dark, held, holder, strike } = result
+    for (const [name, view] of Object.entries({
+        torch,
+        spring,
+        springLast,
+        held,
+        holder,
+        strike,
+    })) {
         const frame = info.outputPath(`dungeon-${name}.png`)
         await writeFile(frame, Buffer.from(view.imageUrl.split(',')[1]!, 'base64'))
         await info.attach(name, { path: frame, contentType: 'image/png' })
@@ -125,6 +301,10 @@ test('animates dungeon springs and spikes, and extinguishes a removed wall torch
     expect(result).toMatchObject(webgl2)
     expect(torch.flame[0]).toBeGreaterThan(210)
     expect(torch.halo[0]).toBeGreaterThan(45)
+    expect(held.haloProfile).toEqual(torch.haloProfile)
+    expect(held.haloProfile[0]).toBeGreaterThan(dark.haloProfile[0]! + 20)
+    expect(held.haloProfile[1]).toBeGreaterThan(dark.haloProfile[1]! + 8)
+    expect(Math.max(...held.haloProfile.slice(2))).toBeLessThan(15)
     expect(Math.max(...dark.halo, ...dark.flame)).toBeLessThan(15)
     expect(holder.holder[0]).toBeGreaterThan(70)
     expect(holder.flame[0]).toBeLessThan(torch.flame[0]! - 100)

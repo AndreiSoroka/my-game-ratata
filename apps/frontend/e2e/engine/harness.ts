@@ -4,13 +4,18 @@ import { verifyAmbience, verifyForcedSilentAmbience, verifyGestureAmbience } fro
 import { verifyAudio } from './audioProbe'
 import { verifyBattleMusic } from './battleMusicProbe'
 import { verifyCastAndWaterAudio } from './castAndWaterProbe'
+import { verifyDungeonDoorCry } from './doorCryProbe'
 import { verifyDungeonExit, verifyDungeonFixtures } from './dungeonFixturesProbe'
 import {
+    verifyDungeonAscents,
     verifyDungeonLanding,
     verifyDungeonStairMasonry,
     verifySecretMouth,
 } from './dungeonLandingProbe'
 import { verifyDungeonLighting } from './dungeonLightingProbe'
+import { verifyDungeonPartition } from './dungeonPartitionProbe'
+import { verifyDungeonSideStairs } from './dungeonSideStairsProbe'
+import { verifyDungeonWallJunctions } from './dungeonWallJunctionProbe'
 import { verifyCancellation, verifyReentry, verifyStartupFailures } from './lifecycleProbe'
 import {
     verifyAshExhaustionRendering,
@@ -29,7 +34,11 @@ interface EngineHarness {
     holyImpact: () => ReturnType<typeof verifyHolyImpactRendering>
     dungeon: () => ReturnType<typeof verifyDungeonLighting>
     dungeonLanding: () => ReturnType<typeof verifyDungeonLanding>
+    dungeonAscents: typeof verifyDungeonAscents
     dungeonStairMasonry: typeof verifyDungeonStairMasonry
+    dungeonSideStairs: typeof verifyDungeonSideStairs
+    dungeonPartition: typeof verifyDungeonPartition
+    dungeonWallJunctions: typeof verifyDungeonWallJunctions
     dungeonExit: typeof verifyDungeonExit
     secretMouth: typeof verifySecretMouth
     dungeonFixtures: typeof verifyDungeonFixtures
@@ -38,6 +47,7 @@ interface EngineHarness {
     waterReducedMotion: () => ReturnType<typeof verifyReducedWaterMotion>
     audio: () => ReturnType<typeof verifyAudio>
     ambience: () => ReturnType<typeof verifyAmbience>
+    dungeonDoorCry: () => ReturnType<typeof verifyDungeonDoorCry>
     silentAmbience: () => ReturnType<typeof verifyForcedSilentAmbience>
     gestureAmbience: () => ReturnType<typeof verifyGestureAmbience>
     castAndWaterAudio: () => ReturnType<typeof verifyCastAndWaterAudio>
@@ -79,7 +89,12 @@ window.engineHarness = {
     holyImpact: () => audioReady.promise.then(verifyHolyImpactRendering),
     dungeon: () => audioReady.promise.then(verifyDungeonLighting),
     dungeonLanding: () => audioReady.promise.then(verifyDungeonLanding),
+    dungeonAscents: () => audioReady.promise.then(verifyDungeonAscents),
     dungeonStairMasonry: () => audioReady.promise.then(verifyDungeonStairMasonry),
+    dungeonSideStairs: (views) => audioReady.promise.then(() => verifyDungeonSideStairs(views)),
+    dungeonPartition: () => audioReady.promise.then(verifyDungeonPartition),
+    dungeonWallJunctions: (views) =>
+        audioReady.promise.then(() => verifyDungeonWallJunctions(views)),
     dungeonExit: () => audioReady.promise.then(verifyDungeonExit),
     secretMouth: (reveals) => audioReady.promise.then(() => verifySecretMouth(reveals)),
     dungeonFixtures: (spikes) => audioReady.promise.then(() => verifyDungeonFixtures(spikes)),
@@ -88,6 +103,7 @@ window.engineHarness = {
     waterReducedMotion: () => audioReady.promise.then(verifyReducedWaterMotion),
     audio: () => audioReady.promise.then(verifyAudio),
     ambience: () => audioReady.promise.then(verifyAmbience),
+    dungeonDoorCry: () => audioReady.promise.then(verifyDungeonDoorCry),
     silentAmbience: () => audioReady.promise.then(verifyForcedSilentAmbience),
     gestureAmbience: () =>
         audioReady.promise.then((context) => verifyGestureAmbience(context, unlock)),

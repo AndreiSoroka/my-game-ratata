@@ -7,6 +7,7 @@ import type {
 import type { AdventureService } from './adventure'
 import type { GameCharacter } from './character'
 import { observeGraveCombat } from './combatObservation'
+import { dungeonDoorCryForObserver } from './dungeonDoorCry'
 import { dungeonPassageDraftLevel } from './dungeonDraft'
 import { heardFootsteps } from './hearing'
 import { knowsHerbalism } from './herbalism'
@@ -108,6 +109,12 @@ export function roomSnapshot(
         location: location.description,
         ...(portals.length === 0 ? {} : { portals }),
         ...dungeonView(location, observer, now),
+        ...dungeonDoorCryForObserver(
+            context.world,
+            context.characters.values(),
+            location,
+            observer
+        ),
         ...(playerId === undefined
             ? {}
             : {

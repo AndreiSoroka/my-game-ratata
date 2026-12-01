@@ -1,5 +1,8 @@
-import { DEBUG_COMBAT_CAVE_ID } from '../contracts/src/worldMapLabels.ts'
-import { addDebugAlternateDungeonStair } from './generate-dungeon-collapses.mjs'
+import { PORTABLE_LIGHT_RADIUS } from '../contracts/src/portableLights.ts'
+import {
+    DEBUG_COMBAT_CAVE_ID,
+    DEBUG_PROCEDURAL_CAVE_ID,
+} from '../contracts/src/worldMapLabels.ts'
 import {
     dungeonInteractionLayer,
     stampSpring,
@@ -9,6 +12,7 @@ import {
 import {
     createDungeonTowerPassage,
     generateDungeonMap,
+    maximumDungeonFloorCount,
     wallTorchMounts,
 } from './generate-dungeons.mjs'
 import {
@@ -127,6 +131,7 @@ export function debugDungeonDefinitions(surfaceLocationId) {
         ['dungeon-debug-deep', 'medium', 2],
         ['dungeon-debug-deepest', 'large', 3],
         [DEBUG_COMBAT_CAVE_ID, 'small', 1],
+        [DEBUG_PROCEDURAL_CAVE_ID, 'large', maximumDungeonFloorCount],
     ].map(([id, size, floorCount], index) => ({
         id,
         name: mapMessageText(mapObjectContent(`${id}.name`).nameKey),
@@ -135,6 +140,7 @@ export function debugDungeonDefinitions(surfaceLocationId) {
         dangerLevel: 0,
         towerVariant: index % 3,
         floorCount,
+        ...(id === DEBUG_PROCEDURAL_CAVE_ID ? { useMaximumRooms: true } : {}),
     }))
 }
 
@@ -146,6 +152,9 @@ export function debugDungeonEntrance(definition, x, y, index) {
 }
 
 export function generateDebugDungeonMap(definition, lootSeed, regionName) {
+    if (definition.dungeonId === DEBUG_PROCEDURAL_CAVE_ID)
+        return generateDungeonMap(definition, lootSeed, regionName)
+
     const combatCave = definition.id === DEBUG_COMBAT_CAVE_ID
     const finalFloor = definition.floor === definition.floorCount
     const layout = combatCave
@@ -201,7 +210,11 @@ export function generateDebugDungeonMap(definition, lootSeed, regionName) {
             rotation: 0,
             visible: true,
             properties: [
-                { name: 'radius', type: 'int', value: 110 },
+                {
+                    name: 'radius',
+                    type: 'int',
+                    value: PORTABLE_LIGHT_RADIUS.torch,
+                },
                 {
                     name: 'torchId',
                     type: 'string',
@@ -261,8 +274,6 @@ export function generateDebugDungeonMap(definition, lootSeed, regionName) {
             )
         )
     }
-    if (definition.id === 'dungeon-debug-deep')
-        addDebugAlternateDungeonStair(definition.id, map, { x: 280, y: 296 })
     return map
 }
 

@@ -47,28 +47,21 @@ function validPassageSet(
         return passages.every(({ direction }) => direction === 'down')
     }
     const regular = passages.filter(({ alternate }) => alternate !== true)
-    const extra = passages.find(({ alternate }) => alternate === true)
+    const extra = passages.filter(({ alternate }) => alternate === true)
     return (
         new Set(regular.map(({ direction }) => direction)).size ===
             regular.length &&
-        passages.length - regular.length <= 1 &&
-        (extra === undefined || regularDescentFor(extra, regular) !== undefined)
-    )
-}
-
-export function regularDescentFor(
-    alternate: DungeonPassage,
-    passages: readonly DungeonPassage[]
-): DungeonPassage | undefined {
-    if (alternate.direction !== 'down') {
-        return undefined
-    }
-    return passages.find(
-        (passage) =>
-            passage.alternate !== true &&
-            passage.direction === 'down' &&
-            passage.destinationLocationId === alternate.destinationLocationId &&
-            passage.destinationPassageId === alternate.destinationPassageId
+        new Set(extra.map(({ direction }) => direction)).size ===
+            extra.length &&
+        extra.every((stair) =>
+            regular.some(
+                (passage) =>
+                    passage.direction === stair.direction &&
+                    passage.destinationLocationId ===
+                        stair.destinationLocationId &&
+                    passage.destinationPassageId !== stair.destinationPassageId
+            )
+        )
     )
 }
 
@@ -104,7 +97,7 @@ function readDungeonPassage(
         throw new Error(`Invalid dungeon passage on ${mapId}`)
     }
     const zone = readTravelZone(object, map, mapId, position)
-    const alternate = readAlternate(object, map, mapId, direction, zone)
+    const alternate = readAlternate(object, map, mapId, zone)
     return {
         id,
         destinationLocationId,
@@ -120,7 +113,6 @@ function readAlternate(
     object: EncounterMapObject,
     map: TiledMap,
     mapId: string,
-    direction: DungeonPassage['direction'],
     { triggerBounds, position }: TravelZone
 ): boolean {
     const value = property(object, 'alternate')
@@ -129,7 +121,6 @@ function readAlternate(
     }
     if (
         value !== true ||
-        direction !== 'down' ||
         !isDungeonMap(map) ||
         triggerBounds === undefined ||
         !matchesTileOpening(map, position, triggerBounds)

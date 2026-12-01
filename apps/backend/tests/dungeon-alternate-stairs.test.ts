@@ -40,17 +40,31 @@ function alternateStairs() {
     const lower = regular.destinationLocationId
     const { navigation: destination } = world.get(lower)
     const up = destination.grid.dungeonPassages?.find(
-        ({ direction }) => direction === 'up'
+        ({ direction, alternate }) => direction === 'up' && alternate !== true
     )
-    assert(up !== undefined)
-    return { maps, world, source, destination, lower, alternate, regular, up }
+    const alternateUp = destination.grid.dungeonPassages?.find(
+        ({ direction, alternate }) => direction === 'up' && alternate === true
+    )
+    assert(up !== undefined && alternateUp !== undefined)
+    return {
+        maps,
+        world,
+        source,
+        destination,
+        lower,
+        alternate,
+        regular,
+        up,
+        alternateUp,
+    }
 }
 
-it('walks down either staircase to the same lower landing and returns through the regular stairs', () => {
+it('walks both reciprocal stairs with separate landings and no fall or loop', () => {
     vi.useFakeTimers()
     vi.setSystemTime(1_000)
     vi.stubGlobal('Bun', { env: {} })
-    const { maps, source, lower, alternate, regular, up } = alternateStairs()
+    const { maps, source, lower, alternate, regular, up, alternateUp } =
+        alternateStairs()
     const room = new GameRoom(maps.navigation(CENTER_LOCATION_ID), {
         worldMaps: maps,
     })
@@ -62,11 +76,12 @@ it('walks down either staircase to the same lower landing and returns through th
             ),
         ]
         expect(dungeonPassageTo(source, lower)).toBe(regular)
+        expect(alternateUp.arrival).not.toEqual(up.arrival)
 
         room.start()
-        for (const [down, nickname] of [
-            [alternate, 'Alternate walker'],
-            [regular, 'Regular walker'],
+        for (const [down, ascent, nickname] of [
+            [alternate, alternateUp, 'Alternate walker'],
+            [regular, up, 'Regular walker'],
         ] as const) {
             const player = joinChestRoom(room, nickname)
             const { actor, sent } = player
@@ -83,18 +98,20 @@ it('walks down either staircase to the same lower landing and returns through th
                 id,
                 hp,
                 locationId: lower,
-                position: up.arrival,
+                position: ascent.arrival,
                 inventory,
             })
             expect(
                 room.snapshot(room.gameplayNow(), lower, id).dungeonDraftLevel
             ).toBeGreaterThan(0.5)
-            walkToStair(room, player, up)
+            vi.advanceTimersByTime(100)
+            expect(actor.locationId).toBe(lower)
+            walkToStair(room, player, ascent)
             expect(actor).toMatchObject({
                 id,
                 hp,
                 locationId: upper,
-                position: regular.arrival,
+                position: down.arrival,
                 inventory,
             })
             expect(
@@ -146,27 +163,29 @@ it('lets the draft spread along an open staircase edge and blocks it from the si
     ).toBeGreaterThan(0.3)
 })
 
-it('requires the lower staircase to point back to the exact regular descent', () => {
-    const { world, source, destination, alternate, up } = alternateStairs()
-    expect(
-        dungeonPassageDestination(alternate, upper, destination, source)
-    ).toBe(up)
+it('requires the compact ascent to point back to its exact compact descent', () => {
+    const { world, destination, alternate, alternateUp, regular, up } =
+        alternateStairs()
+    expect(dungeonPassageDestination(alternate, upper, destination)).toBe(
+        alternateUp
+    )
+    expect(dungeonPassageDestination(regular, upper, destination)).toBe(up)
     destination.grid.dungeonPassages =
         destination.grid.dungeonPassages?.map((entry) =>
-            entry === up
-                ? { ...entry, destinationPassageId: alternate.id }
+            entry === alternateUp
+                ? { ...entry, destinationPassageId: regular.id }
                 : entry
         ) ?? []
     expect(
-        dungeonPassageDestination(alternate, upper, destination, source)
+        dungeonPassageDestination(alternate, upper, destination)
     ).toBeUndefined()
     expect(() => validateDungeonLinks(world.locations)).toThrow(
         'Invalid dungeon link'
     )
 })
 
-it('rejects alternate ups, mismatched landings, multiple alternates and alternate surface exits', () => {
-    const { maps } = alternateStairs()
+it('rejects wrong floors, shared landings, multiple alternates per direction and alternate surface exits', () => {
+    const { maps, regular: main } = alternateStairs()
     const asset = maps.asset(maps.epoch, upper)
     assert(asset !== undefined)
     const map = readTiledMap(JSON.parse(asset.body))
@@ -192,7 +211,7 @@ it('rejects alternate ups, mismatched landings, multiple alternates and alternat
     const regular = raw.filter((entry) => entry !== extra)
     for (const malformed of [
         edit('direction', 'up'),
-        edit('destinationPassageId', 'wrong-landing'),
+        edit('destinationPassageId', main.destinationPassageId),
         edit('alternate', false),
     ]) {
         expect(() =>

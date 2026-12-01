@@ -8,6 +8,7 @@ export interface DungeonDefinition {
     dangerLevel: number
     towerVariant: number
     floorCount: number
+    useMaximumRooms?: true
 }
 
 export interface DungeonFloorDefinition extends DungeonDefinition {
@@ -53,6 +54,7 @@ interface FixedDungeonLayout {
 }
 
 export const towerTileset: { firstgid: number; source: string }
+export const maximumDungeonFloorCount: number
 
 export function dungeonTowerGroundCell(column: number, row: number): boolean
 

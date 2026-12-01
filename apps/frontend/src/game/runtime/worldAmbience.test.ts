@@ -421,11 +421,11 @@ it('keeps one wind and one rubble loop by a hole and quiets rubble when the play
     await test.step()
     const rubble = test.sounds.get('cave-floor-rubble.mp3')!.voices
     const wind = test.sounds.get('cave-draft.mp3')!.voices
-    expect([rubble, wind]).toMatchObject([[{ volume: 0.9 }], [{ volume: 0.65 }]])
+    expect([rubble, wind]).toMatchObject([[{ volume: 0.9 }], [{ volume: 0.65 / 3 }]])
     near.characters[0]!.velocity = { x: 0, y: 0 }
     test.observe(near)
     await test.step()
-    expect([rubble, wind]).toMatchObject([[{ volume: 0.25 }], [{ volume: 0.65 }]])
+    expect([rubble, wind]).toMatchObject([[{ volume: 0.25 }], [{ volume: 0.65 / 3 }]])
 })
 
 it('does not replay a late draft decode and drops a current gust on disconnect or travel', async () => {

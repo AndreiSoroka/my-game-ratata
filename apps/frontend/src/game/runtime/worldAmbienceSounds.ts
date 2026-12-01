@@ -10,6 +10,8 @@ const assets = {
     wind: { src: `${root}/forest-wind.mp3`, volume: 0.13 },
     caveWind: { src: `${root}/cave-draft.mp3`, volume: 0.13 },
     rubble: { src: `${root}/cave-floor-rubble.mp3`, volume: 0.22 },
+    caveDoorScream: { src: `${root}/cave-door-scream.mp3`, volume: 1 },
+    caveDoorBanshee: { src: `${root}/cave-door-banshee.mp3`, volume: 1 },
     water: { src: `${root}/water-shore.wav`, volume: 0.14 },
     magicCast: { src: `${root}/magic-cast.mp3`, volume: 0.144 },
     sparkFlight: { src: `${root}/spark-flight.mp3`, volume: 0.24 },

@@ -1,6 +1,7 @@
 export type MapTextPair = readonly [russian: string, english: string]
 
 export const DEBUG_COMBAT_CAVE_ID = 'dungeon-debug-combat'
+export const DEBUG_PROCEDURAL_CAVE_ID = 'dungeon-debug-procedural'
 
 export const worldDungeonNames = {
     'dungeon-small': ['Старый склеп', 'Old Crypt'],
@@ -11,6 +12,7 @@ export const worldDungeonNames = {
     'dungeon-debug-deep': ['Глубокая пещера', 'Deep Cave'],
     'dungeon-debug-deepest': ['Очень глубокая пещера', 'Very Deep Cave'],
     [DEBUG_COMBAT_CAVE_ID]: ['Боевая пещера', 'Combat Cave'],
+    [DEBUG_PROCEDURAL_CAVE_ID]: ['Сгенерированная пещера', 'Generated Cave'],
 } as const satisfies Record<string, MapTextPair>
 
 export const worldMapLabels = {
@@ -92,6 +94,12 @@ export const worldMapLabels = {
     'dungeon-debug-deep.name': worldDungeonNames['dungeon-debug-deep'],
     'dungeon-debug-deepest.name': worldDungeonNames['dungeon-debug-deepest'],
     [`${DEBUG_COMBAT_CAVE_ID}.name`]: worldDungeonNames[DEBUG_COMBAT_CAVE_ID],
+    [`${DEBUG_PROCEDURAL_CAVE_ID}.name`]:
+        worldDungeonNames[DEBUG_PROCEDURAL_CAVE_ID],
+    'debugProceduralCave.text': [
+        'Пять этажей по девять комнат. Планировка, тайники и опасности определяются сидом мира.',
+        'Five floors with nine rooms each. The world seed determines the layout, secrets and hazards.',
+    ],
     'debugCombatCave.text': [
         'За четырьмя дверями слева направо — скелет, жирный зомби, слизень и скелет без оружия.',
         'Behind the four doors from left to right are a skeleton, a fat zombie, a slime, and an unarmed skeleton.',

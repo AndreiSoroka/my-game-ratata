@@ -6,6 +6,7 @@ import type { AuthoredDoor } from './worldObjectData'
 
 export interface NavigationDoor extends AuthoredDoor {
     state: DoorState
+    hasOpened: boolean
     cells: readonly number[]
 }
 
@@ -39,6 +40,9 @@ export class NavigationDoors {
             return false
         }
         door.state = state
+        if (state === 'open') {
+            door.hasOpened = true
+        }
         for (const cell of door.cells) {
             if (state === 'closed') {
                 this.closed.add(cell)
@@ -86,7 +90,12 @@ export class NavigationDoors {
         ) {
             throw new Error(`Invalid authored door ${door.id}`)
         }
-        const entry = { ...door, state: door.initialState, cells }
+        const entry = {
+            ...door,
+            state: door.initialState,
+            hasOpened: door.initialState === 'open',
+            cells,
+        }
         this.byId.set(door.id, entry)
         for (const cell of cells) {
             this.byCell.set(cell, entry)

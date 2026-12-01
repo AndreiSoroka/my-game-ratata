@@ -24,8 +24,7 @@ export function dungeonStairLanding(
     const counterpart = dungeonPassageDestination(
         passage,
         actor.locationId,
-        destination.navigation,
-        source.navigation
+        destination.navigation
     )
     if (
         counterpart === undefined ||
