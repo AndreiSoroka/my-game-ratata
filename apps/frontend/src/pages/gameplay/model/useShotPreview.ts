@@ -1,11 +1,15 @@
-import { forwardAbilityAttack, forwardShot, type ProjectilePath } from '@my-game-ratata/contracts'
+import {
+    forwardAbilityAttack,
+    forwardShot,
+    isArrowAbility,
+    type ProjectilePath,
+} from '@my-game-ratata/contracts'
 import { computed, onBeforeUnmount, type Ref, watch } from 'vue'
 
-import { abilityUsage } from '@/entities/progression'
-
-import { attackableTarget } from '../../../game/ui/combatTargeting'
+import { attackAbilityRange } from '../../../game/ui/combatTargeting'
 import type { HotbarProps } from './hotbarActions'
 import type { HotbarBinding } from './hotbarBindings'
+import { combatAddress } from './hotbarCombatTarget'
 
 export function useShotPreview(
     props: HotbarProps,
@@ -13,32 +17,19 @@ export function useShotPreview(
     emit: (event: 'shotPreviewChange', path: ProjectilePath | undefined) => void
 ): void {
     const preview = computed(() => {
+        if (props.blocked || !props.player.alive) return undefined
         // The first directional slot owns the single world-space guide.
         const assigned = bindings.value.find(
-            (binding) => binding?.kind === 'ability' && ['shot', 'spark'].includes(binding.id)
+            (binding) =>
+                binding?.kind === 'ability' &&
+                (isArrowAbility(binding.id) || binding.id === 'spark') &&
+                !combatAddress(props, binding.id)
         )
-        const targeted =
-            props.grave || (props.target && attackableTarget(props.target, props.player))
-        if (
-            assigned?.kind !== 'ability' ||
-            props.blocked ||
-            !props.player.alive ||
-            targeted ||
-            props.objectTarget
-        )
-            return undefined
+        if (assigned?.kind !== 'ability') return undefined
+        const range = attackAbilityRange(props.player, assigned.id, props.tileSize)
         return assigned.id === 'spark'
-            ? forwardAbilityAttack(
-                  props.player.position,
-                  props.player.facing,
-                  'spark',
-                  abilityUsage(props.player, 'spark').range
-              )
-            : forwardShot(
-                  props.player.position,
-                  props.player.facing,
-                  abilityUsage(props.player, 'shot').range
-              )
+            ? forwardAbilityAttack(props.player.position, props.player.facing, 'spark', range)
+            : forwardShot(props.player.position, props.player.facing, range)
     })
     watch(preview, (path) => emit('shotPreviewChange', path), { immediate: true })
     onBeforeUnmount(() => emit('shotPreviewChange', undefined))

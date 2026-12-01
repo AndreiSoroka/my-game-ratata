@@ -2,7 +2,6 @@ import {
     ASH_RULES,
     chooseMotherPrayerPriority,
     isMotherPrayer,
-    type MotherPrayerActionId,
     type PrayerActionId,
     type PrayerIntent,
     prayerManaCost,
@@ -20,32 +19,59 @@ import type { GameCharacter } from './character'
 import { canUseCombat } from './combatPermission'
 import { constellationModifiers } from './constellationModifiers'
 import { canPurifyGrave } from './gravePrayer'
-import { distance } from './math'
 import {
     hasMotherPrayerAura,
     motherPrayerCandidates,
     planMotherPrayer,
 } from './motherPrayerPlan'
+import { resolveOtherPrayer } from './otherPrayerSelection'
 import {
     prayerHarmTargets,
-    prayerResourceMissing,
     previewHarmTargets,
     validPrayerIntent,
 } from './prayerContext'
 import { prayerAvailableAt, prayerParameters } from './prayerParameters'
+import { roadSongCanHelp } from './roadPrayerRecovery'
 import { canPerformSkillAction } from './skillProgression'
 
-export function resolveMotherPrayerPriority(
+export function resolvePriorityPrayer(
     actor: GameCharacter,
     context: AbilityContext,
-    abilityId: MotherPrayerActionId,
+    abilityId: PrayerActionId,
     targeting: PrayerTargeting,
     options: { automatic?: boolean } = {}
 ): PrayerIntent {
-    return chooseMotherPrayerPriority(
-        motherPrayerCandidates(actor, context, abilityId, true),
-        targeting,
-        { canHarm: canUseCombat(actor), automatic: options.automatic === true }
+    const canHarm = canUseCombat(actor)
+    const automatic = options.automatic === true
+    if (isMotherPrayer(abilityId)) {
+        return chooseMotherPrayerPriority(
+            motherPrayerCandidates(actor, context, abilityId, true),
+            targeting,
+            { canHarm, automatic }
+        )
+    }
+    if (automatic && abilityId === 'pray_road') {
+        const parameters = prayerParameters(
+            actor,
+            context.navigation.grid.tileWidth,
+            abilityId
+        )
+        if (
+            !roadSongCanHelp(
+                actor,
+                context,
+                parameters.energyRecoveryRadius ?? parameters.radius
+            )
+        ) {
+            return { mode: 'devotion' }
+        }
+    }
+    return resolveOtherPrayer(
+        actor,
+        context,
+        abilityId,
+        targeting.preferredTargetId,
+        canHarm
     )
 }
 
@@ -77,50 +103,7 @@ export function resolvePrayerIntent(
               ? graveIntent(target.id)
               : { mode: target.kind, targetId: target.id }
     }
-    const ordered = [...context.characters].sort((a, b) => {
-        const delta =
-            distance(actor.position, a.position) -
-            distance(actor.position, b.position)
-        return delta === 0 ? a.id.localeCompare(b.id) : delta
-    })
-    for (const mode of ['revive', 'restore'] as const) {
-        const target = ordered.find(
-            (candidate) =>
-                candidate.id !== actor.id &&
-                (abilityId !== 'pray_road' ||
-                    prayerResourceMissing(actor, candidate, abilityId) >= 1) &&
-                validPrayerIntent(
-                    actor,
-                    { mode, targetId: candidate.id },
-                    context,
-                    abilityId
-                )
-        )
-        if (target !== undefined) {
-            return { mode, targetId: target.id }
-        }
-    }
-    const self: PrayerIntent = { mode: 'restore', targetId: actor.id }
-    if (validPrayerIntent(actor, self, context, abilityId)) {
-        return self
-    }
-    return automaticHarmIntent(actor, context, ordered, abilityId)
-}
-
-function automaticHarmIntent(
-    actor: GameCharacter,
-    context: AbilityContext,
-    ordered: readonly GameCharacter[],
-    abilityId: PrayerActionId
-): PrayerIntent {
-    const threats = prayerHarmTargets(actor, context, abilityId)
-    if (abilityId === 'pray_grave') {
-        const nearest = ordered.find((candidate) => threats.includes(candidate))
-        return nearest === undefined
-            ? { mode: 'devotion' }
-            : { mode: 'harm', targetId: nearest.id }
-    }
-    return threats.length > 0 ? { mode: 'harm' } : { mode: 'devotion' }
+    return resolveOtherPrayer(actor, context, abilityId, undefined, true)
 }
 
 export function previewPrayer(

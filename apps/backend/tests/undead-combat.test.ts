@@ -1,7 +1,9 @@
 import type { GameEventPayload } from '@my-game-ratata/contracts'
 import { expect, it } from 'vitest'
 
+import { handleAbilityCommand } from '../src/game/abilityCommands'
 import { resolveCharacterDamage } from '../src/game/abilityDamage'
+import { autoActionStatus } from '../src/game/autoActionRules'
 import { toggleDefensiveStance } from '../src/game/bladeStance'
 import { GameCharacter } from '../src/game/character'
 import type { PendingAttackHit } from '../src/game/characterState'
@@ -13,7 +15,7 @@ import { resolveContactBatch } from '../src/game/combatContacts'
 import { defendContact } from '../src/game/combatDefense'
 import { effectiveAbility } from '../src/game/effectiveParameters'
 import { createItemInstance } from '../src/game/inventory'
-import { abilityHero } from './abilityTestHelpers'
+import { abilityContext, abilityHero } from './abilityTestHelpers'
 
 function fight(...stars: string[]) {
     const target = abilityHero('cleric')
@@ -168,6 +170,35 @@ it('uses the learned Bone Strike windup and punishes a real recovery window', ()
     expect(damage(resolvePendingAttackHit(context(bone, target, 1780)))).toBe(
         12
     )
+})
+
+it('starts Bone Strike in the facing direction and can repeat without a target', () => {
+    const { bone, target } = fight()
+    target.position = { x: 100, y: 88 }
+    const abilityId = 'skeleton_strike'
+    const pending = (now: number) => ({
+        ...context(bone, target, now),
+        targetId: undefined,
+    })
+    const abilities = {
+        ...abilityContext([bone, target]),
+        requestAbilityAttack: () =>
+            attemptAbilityAttack(pending(1000), abilityId),
+    }
+    expect(
+        autoActionStatus(bone, { kind: 'ability', abilityId }, abilities)
+    ).toBe('ready')
+    expect(
+        handleAbilityCommand(
+            bone,
+            { type: 'use_ability', abilityId },
+            abilities
+        )
+    ).toMatchObject([{ kind: 'attack', abilityId }])
+    const hitAt = bone.pendingAttack?.hitAt ?? 0
+    expect(resolvePendingAttackHit(pending(hitAt))).toMatchObject([
+        { kind: 'miss', abilityId },
+    ])
 })
 
 it('interrupts a heavy windup on hostile HP loss and retains its paid costs', () => {

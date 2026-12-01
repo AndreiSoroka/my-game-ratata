@@ -60,6 +60,23 @@ function songReaches(
     )
 }
 
+export function roadSongCanHelp(
+    source: GameCharacter,
+    context: AbilityContext,
+    radius: number,
+    { includeCaster = true }: { includeCaster?: boolean } = {}
+): boolean {
+    const needsSong = (target: GameCharacter) =>
+        target.energy < effectiveMaxEnergy(target) &&
+        songReaches(source, target, radius, context.navigation, context.now)
+    return (
+        (includeCaster && needsSong(source)) ||
+        context.characters.some(
+            (target) => target.id !== source.id && needsSong(target)
+        )
+    )
+}
+
 export function hasRoadPrayerRecovery(
     target: GameCharacter,
     navigation: NavigationService | undefined,

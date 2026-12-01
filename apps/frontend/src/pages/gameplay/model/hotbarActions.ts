@@ -5,11 +5,9 @@ import {
     type ClientMessage,
     isArrowAbility,
     isAshRiteId,
-    isBladeAbility,
     isPrayerAction,
     type PartyMemberSnapshot,
     type PrayerActionId,
-    type PrayerPreview,
     type WorldCombatTarget,
     type WorldGraveSnapshot,
 } from '@my-game-ratata/contracts'
@@ -19,8 +17,7 @@ import { ashHotbarCommand, ashHotbarReason } from '@/game/ui/ashActions'
 import { tGame } from '@/shared/lib/i18n'
 
 import type { PrayerPreviewHighlight } from '../../../game/runtime/prayerPreviewPresentation'
-import { attackableTarget } from '../../../game/ui/combatTargeting'
-import { activateBasicAttack, basicAttackUnavailable, type CombatAddress } from './basicHotbar'
+import { activateBasicAttack, basicAttackUnavailable } from './basicHotbar'
 import {
     activateGuard,
     bladeAbilityUnavailable,
@@ -28,9 +25,10 @@ import {
     guardBlocksBinding,
 } from './bladeHotbar'
 import type { HotbarBinding } from './hotbarBindings'
+import { combatAddress } from './hotbarCombatTarget'
 import type { createGestures } from './hotbarGestures'
-import { hotbarPrayerAction, hotbarPrayerCommand, usesPrayerTriage } from './hotbarPrayer'
-import { activateMagic, isManualMagic, magicUnavailable } from './magicHotbar'
+import { canRequestHotbarPrayer, hotbarPrayerCommand, hotbarPrayerTargeting } from './hotbarPrayer'
+import { activateMagic, magicUnavailable } from './magicHotbar'
 
 export interface HotbarProps {
     player: CharacterSnapshot
@@ -41,9 +39,9 @@ export interface HotbarProps {
     grave?: WorldGraveSnapshot
     approachGrave?: boolean
     graves?: WorldGraveSnapshot[]
-    objectTarget?: boolean
+    focusKey?: string
+    tileSize?: number
     acquireAttackTarget?: () => string | undefined
-    hasHostileAttackTarget?: () => boolean
     canReachGrave?: (grave: WorldGraveSnapshot) => boolean
     characters: CharacterSnapshot[]
     canReach?: (target: CharacterSnapshot) => boolean
@@ -65,28 +63,11 @@ export function bindingUnavailable(
 ): string | undefined {
     if (!binding) return undefined
     if (guardBlocksBinding(binding, props)) return tGame('game.world.firstLeaveDefensiveStance')
-    const objectReason = objectTargetUnavailable(binding, props)
-    if (objectReason) return objectReason
     if (binding.kind === 'item')
         return binding.id === 'food' && count === 0 ? tGame('game.world.noApples') : undefined
     if (binding.kind === 'attack') return basicAttackUnavailable(props, cooldown)
     if (isPrayerAction(binding.id)) return prayerReason
     return abilityUnavailable(binding.id, props, cooldown)
-}
-export function objectTargetUnavailable(
-    binding: HotbarBinding | null,
-    props: HotbarProps
-): string | undefined {
-    return props.objectTarget &&
-        binding &&
-        binding.kind !== 'item' &&
-        (binding.kind === 'attack'
-            ? !props.hasHostileAttackTarget?.()
-            : !usesPrayerTriage(binding.id) &&
-              !isManualMagic(binding.id) &&
-              binding.id !== 'defensive_stance')
-        ? tGame('game.world.useForTarget')
-        : undefined
 }
 function abilityUnavailable(
     id: Exclude<AbilityId, PrayerActionId>,
@@ -99,19 +80,10 @@ function abilityUnavailable(
     if (isArrowAbility(id) && props.player.movement?.dashing)
         return tGame('game.world.finishDashing')
     if (cooldown > 0) return tGame('game.world.abilityOnCooldown')
-    return abilityResourceReason(id, props) ?? abilityTargetReason(id, props)
-}
-
-function abilityTargetReason(id: AbilityId, props: HotbarProps): string | undefined {
-    if (isAshRiteId(id)) return ashHotbarReason(id, props.player, props.target)
-    if (id === 'sniper_shot' && (props.grave || !livingAttackTarget(props)))
-        return tGame('game.world.selectLiving')
-    return !isBladeAbility(id) &&
-        !isManualMagic(id) &&
-        !['shot', 'spark'].includes(id) &&
-        !hostileTarget(props)
-        ? tGame('game.world.selectEnemy')
-        : undefined
+    return (
+        abilityResourceReason(id, props) ??
+        (isAshRiteId(id) ? ashHotbarReason(id, props.player, props.target) : undefined)
+    )
 }
 function abilityResourceReason(
     id: Exclude<AbilityId, PrayerActionId>,
@@ -124,32 +96,22 @@ function abilityResourceReason(
 }
 function actionFor(
     binding: Extract<HotbarBinding, { kind: 'ability' }>,
-    props: HotbarProps,
-    intent: PrayerPreview['intent']
+    props: HotbarProps
 ): Extract<CharacterAutoAction, { kind: 'ability' | 'prayer' }> | undefined {
-    if (isPrayerAction(binding.id)) return hotbarPrayerAction(binding.id, props, intent)
+    if (isPrayerAction(binding.id))
+        return {
+            kind: 'prayer',
+            abilityId: binding.id,
+            targeting: hotbarPrayerTargeting(binding.id, props),
+        }
     if (isAshRiteId(binding.id)) return undefined
-    if (binding.id === 'sniper_shot') {
-        const target = props.grave ? undefined : livingAttackTarget(props)
-        return target ? { kind: 'ability', abilityId: binding.id, targetId: target.id } : undefined
-    }
     return {
         kind: 'ability',
         abilityId: binding.id,
-        ...(binding.id === 'defensive_stance' ? {} : combatAddress(props)),
+        ...combatAddress(props, binding.id),
     }
 }
 
-function combatAddress(props: HotbarProps): CombatAddress | undefined {
-    if (props.grave) return { target: { kind: 'grave', id: props.grave.id } }
-    const target = livingAttackTarget(props)
-    return target ? { targetId: target.id } : undefined
-}
-function livingAttackTarget(props: HotbarProps): CharacterSnapshot | undefined {
-    return props.target?.alive && attackableTarget(props.target, props.player)
-        ? props.target
-        : undefined
-}
 function singleCommand(
     action: Extract<CharacterAutoAction, { kind: 'ability' | 'prayer' }>
 ): ClientMessage {
@@ -164,17 +126,10 @@ function singleCommand(
               : {}),
     }
 }
-export function hostileTarget(props: HotbarProps): boolean {
-    return (
-        props.grave !== undefined ||
-        (props.target !== undefined && attackableTarget(props.target, props.player))
-    )
-}
 interface ActionState {
     bindings: Ref<(HotbarBinding | null)[]>
     food: ComputedRef<CharacterSnapshot['inventory']>
     known: ComputedRef<NonNullable<CharacterSnapshot['abilities']>['known']>
-    preview: (abilityId: PrayerActionId) => PrayerPreview
 }
 export function createActivator(
     props: HotbarProps,
@@ -183,7 +138,7 @@ export function createActivator(
     gestures: ReturnType<typeof createGestures>,
     unavailable: (binding: HotbarBinding | null) => string | undefined
 ) {
-    const { bindings, food, known, preview } = state
+    const { bindings, food, known } = state
     function activateKnownAbility(
         binding: Extract<HotbarBinding, { kind: 'ability' }>,
         index: number
@@ -194,10 +149,13 @@ export function createActivator(
             if (command && !unavailable(binding)) emit('command', command)
             return
         }
-        const intent = isPrayerAction(binding.id) ? preview(binding.id).intent : null
-        const action = actionFor(binding, props, intent)
+        const action = actionFor(binding, props)
         if (!action) return
-        if (!unavailable(binding)) emit('command', singleCommand(action))
+        // The server can choose a cheaper recipient than the projected prayer preview.
+        const ready = isPrayerAction(binding.id)
+            ? canRequestHotbarPrayer(props.player, binding.id)
+            : !unavailable(binding)
+        if (ready) emit('command', singleCommand(action))
         gestures.remember(index, action)
     }
     return function activate(index: number): void {
@@ -240,7 +198,6 @@ function canAct(props: HotbarProps, binding: HotbarBinding): boolean {
         !props.blocked &&
         props.player.alive &&
         props.player.cooldowns.stunMsLeft <= 0 &&
-        !objectTargetUnavailable(binding, props) &&
         !guardBlocksBinding(binding, props)
     )
 }

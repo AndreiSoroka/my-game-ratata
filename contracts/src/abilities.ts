@@ -112,6 +112,7 @@ export interface PrayerCostSnapshot {
 export interface AbilityUsageSnapshot {
     cycleMs?: number
     movementMs?: number
+    /** Hit shape in world pixels relative to the caster facing down. */
     geometry?: import('./combat').AttackGeometry
     mana: number
     energy: number
@@ -163,7 +164,7 @@ export type AbilityClientMessage =
     | { type: 'use_ability'; abilityId: PrayerActionId; intent: PrayerIntent }
     | {
           type: 'use_ability'
-          abilityId: MotherPrayerActionId
+          abilityId: PrayerActionId
           targeting: PrayerTargeting
       }
     | AshRiteMessage

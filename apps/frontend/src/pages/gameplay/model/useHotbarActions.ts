@@ -1,7 +1,6 @@
 import {
     type CharacterControlSnapshot,
     isArrowAbility,
-    isMotherPrayer,
     isPrayerAction,
     type PrayerActionId,
     previewPrayerFromSnapshots,
@@ -12,18 +11,16 @@ import { tGame } from '@/shared/lib/i18n'
 
 import { createPrayerPreviewHighlight } from '../../../game/runtime/prayerPreviewPresentation'
 import { relation } from '../../../game/ui/combatTargeting'
-import { gravePrayerPreview } from '../../../game/ui/graveInteractions'
 import { preferredPrayer } from '../../../game/ui/prayerSelection'
 import {
     bindingUnavailable,
     createActivator,
     type HotbarEmit,
     type HotbarProps,
-    objectTargetUnavailable,
 } from './hotbarActions'
 import { type HotbarBinding, prayerDescription, prayerPreviewUnavailable } from './hotbarBindings'
 import { createGestures } from './hotbarGestures'
-import { isTriagePrayer, usesPrayerTriage } from './hotbarPrayer'
+import { hotbarPrayerTargeting, isTriagePrayer } from './hotbarPrayer'
 import { actionTooltip, bindingLabel } from './hotbarPresentation'
 import { useSavedHotbarBindings } from './hotbarSession'
 
@@ -66,13 +63,7 @@ export function useHotbarActions(props: HotbarProps, emit: HotbarEmit) {
                 : undefined,
             cooldown(binding)
         )
-    const activate = createActivator(
-        props,
-        emit,
-        { bindings, food, known, preview: previewFor },
-        gestures,
-        unavailable
-    )
+    const activate = createActivator(props, emit, { bindings, food, known }, gestures, unavailable)
     const active = activeBindingCheck(props, gestures)
     const waiting = computed(() => controlWaitingLabel(props.player.control))
     return {
@@ -97,25 +88,15 @@ export function useHotbarActions(props: HotbarProps, emit: HotbarEmit) {
         activate,
         active,
         waiting,
-        ...selectionGestures(gestures, () => bindings.value),
+        ...selectionGestures(gestures),
     }
 }
 
-function selectionGestures(
-    gestures: ReturnType<typeof createGestures>,
-    bindings: () => (HotbarBinding | null)[]
-) {
+function selectionGestures(gestures: ReturnType<typeof createGestures>) {
     return {
         resetGesture: gestures.reset,
         resetSelectionGesture: gestures.resetSelection,
         hasTriageRepeat: () => gestures.triageAbility() !== undefined,
-        renewsTarget: (index: number) => {
-            const binding = bindings()[index]
-            return (
-                binding?.kind === 'attack' ||
-                (binding?.kind === 'ability' && usesPrayerTriage(binding.id))
-            )
-        },
         hasPendingAttack: gestures.hasPendingAttack,
         keepAttackSelection: gestures.keepAttackSelection,
         retargetAttack: gestures.retargetAttack,
@@ -154,44 +135,19 @@ function controlWaitingLabel(control: CharacterControlSnapshot | undefined): str
     }[waiting]
 }
 function prayerPreview(props: HotbarProps, abilityId: PrayerActionId, automatic = false) {
-    const objectReason = objectTargetUnavailable({ kind: 'ability', id: abilityId }, props)
-    if (objectReason !== undefined)
-        return {
-            abilityId,
-            intent: null,
-            manaCost: 0,
-            harmfulTargets: 0,
-            includesAllies: false,
-            includesSelf: false,
-            unavailableReason: objectReason,
-        }
-    const triage = isMotherPrayer(abilityId)
     const graves = props.graves ?? (props.grave ? [props.grave] : undefined)
-    return props.grave && !triage
-        ? gravePrayerPreview(
-              props.player,
-              props.grave,
-              props.canReachGrave?.(props.grave) ?? true,
-              props.characters,
-              props.canReach,
-              abilityId
-          )
-        : previewPrayerFromSnapshots(
-              props.player,
-              props.characters,
-              triage ? props.prayerFocusId : props.target?.id,
-              {
-                  abilityId,
-                  triage,
-                  automatic,
-                  ...(props.prayerFocusGrave && { preferredGrave: props.prayerFocusGrave }),
-                  partyMembers: props.partyMembers,
-                  canReach: props.canReach,
-                  graves,
-                  canReachGrave: props.canReachGrave,
-                  canAid: (target) => relation(target, props.player) !== 'hostile',
-              }
-          )
+    const { preferredTargetId, preferredGrave } = hotbarPrayerTargeting(abilityId, props)
+    return previewPrayerFromSnapshots(props.player, props.characters, preferredTargetId, {
+        abilityId,
+        triage: true,
+        automatic,
+        preferredGrave,
+        partyMembers: props.partyMembers,
+        canReach: props.canReach,
+        graves,
+        canReachGrave: props.canReachGrave,
+        canAid: (target) => relation(target, props.player) !== 'hostile',
+    })
 }
 function watchPrayerHighlight(
     props: HotbarProps,
@@ -220,16 +176,15 @@ function watchGestureChanges(
             () => props.target?.id,
             () => props.grave?.id,
             () => props.grave?.phase,
-            () => props.objectTarget,
+            () => props.focusKey,
         ],
-        ([targetId, graveId]) =>
+        ([targetId, graveId, , focusKey]) =>
             gestures.syncTarget(
-                graveId ? `grave:${graveId}` : targetId ? `character:${targetId}` : undefined
+                focusKey ??
+                    (graveId ? `grave:${graveId}` : targetId ? `character:${targetId}` : undefined)
             )
     )
-    watch([() => props.prayerFocusId, () => props.prayerFocusGrave?.id], ([targetId, graveId]) =>
-        gestures.syncPrayerFocus(targetId, graveId)
-    )
+    watch([() => props.prayerFocusId, () => props.prayerFocusGrave?.id], gestures.syncPrayerFocus)
     watch(() => props.blocked, gestures.reset)
     watch([() => props.player.control, () => props.player.combat?.action?.id], () =>
         gestures.acknowledge()

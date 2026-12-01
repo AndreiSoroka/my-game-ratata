@@ -232,7 +232,6 @@ export const worldMessages = {
     spellOutOfRange: ['Цель слишком далеко', 'Target out of range'],
     selectAndUseF: ['Выберите цель и используйте F', 'Select a target and use F'],
     selectedGrave: ['В выбранную могилу', 'Into the selected grave'],
-    selectLiving: ['Выберите живую цель: E', 'Select a living target: E'],
     sowCost: [
         'Посеять · {required} семя · {energy} EN · в рюкзаке: {seeds}{unavailable}',
         'Sow · {required} seed · {energy} EN · in backpack: {seeds}{unavailable}',
@@ -269,7 +268,6 @@ export const worldMessages = {
     treeGrowing: ['Дерево растёт · {seconds} сек.', 'Tree growing · {seconds} sec.'],
     treePlanting: ['Посадка дерева', 'Tree planting'],
     unavailableNow: ['Сейчас недоступно', 'Currently unavailable'],
-    useForTarget: ['Для этой цели используйте F', 'Use F for this target'],
     waitingAction: ['Ждём завершения действия', 'Waiting for the action to finish'],
     waitingForPlotCheck: ['Дождитесь проверки участка', 'Wait for the plot check'],
     waitingForRescue: ['Ожидает спасения', 'Waiting for rescue'],

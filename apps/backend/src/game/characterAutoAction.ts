@@ -1,10 +1,11 @@
-import type {
-    AbilityClientMessage,
-    AutoActionWaiting,
-    CharacterAutoAction,
-    CharacterControlCommand,
-    CharacterControlSnapshot,
-    ClientMessage,
+import {
+    type AbilityClientMessage,
+    type AutoActionWaiting,
+    type CharacterAutoAction,
+    type CharacterControlCommand,
+    type CharacterControlSnapshot,
+    type ClientMessage,
+    isMotherPrayer,
 } from '@my-game-ratata/contracts'
 
 import { handleAbilityCommand } from './abilityCommands'
@@ -82,7 +83,9 @@ export function setAutoPrayerFocus(
     }
     action.targeting =
         command.target !== undefined
-            ? { mode: 'triage', preferredGrave: command.target }
+            ? isMotherPrayer(action.abilityId)
+                ? { mode: 'triage', preferredGrave: command.target }
+                : { mode: 'triage' }
             : command.targetId === null
               ? { mode: 'triage' }
               : { mode: 'triage', preferredTargetId: command.targetId }

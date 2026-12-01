@@ -14,7 +14,6 @@ import type { CityPortals } from './cityPortals'
 import {
     arrowAttackGeometry,
     arrowPhaseEvent,
-    arrowReleaseOrigin,
     canAimSniperAt,
 } from './combatArchery'
 import { resolveContactBatch } from './combatContacts'
@@ -24,7 +23,12 @@ import {
     isInZones,
 } from './combatGeometry'
 import { sparkPhaseEvent } from './combatInterruption'
-import { releaseAttackProjectiles } from './combatProjectileRelease'
+import {
+    attackContactOrigin,
+    compareAttackContacts,
+    directionalSniperReaches,
+    releaseAttackProjectiles,
+} from './combatProjectileRelease'
 import { pendingWallContact } from './combatSecretWalls'
 import { canAttackCharacter } from './combatTargets'
 import type { DungeonSecrets } from './dungeonSecrets'
@@ -134,11 +138,7 @@ function characterContacts(
     if (attack.target !== undefined && !area) {
         return []
     }
-    const { actor } = context
-    const origin =
-        attack.arrow?.abilityId === 'shot' && attack.targetId !== undefined
-            ? arrowReleaseOrigin(actor, attack.arrow)
-            : (attack.sparkPath?.origin ?? actor.position)
+    const origin = attackContactOrigin(context.actor, attack)
     const candidates = [
         ...new Map(
             context.targets.map((target) => [target.id, target])
@@ -148,16 +148,15 @@ function characterContacts(
             (area ||
                 attack.targetId === undefined ||
                 target.id === attack.targetId) &&
-            legalContactTarget(context, attack, target, area, origin) &&
             (isInAttackGeometry(target.position, geometry) ||
                 (attack.closeContactRadius !== undefined &&
                     target.id === attack.targetId &&
                     distance(origin, target.position) <=
-                        attack.closeContactRadius))
+                        attack.closeContactRadius)) &&
+            legalContactTarget(context, attack, target, area, origin) &&
+            directionalSniperReaches(context, attack, target.position)
     )
-    candidates.sort(
-        (a, b) => distance(origin, a.position) - distance(origin, b.position)
-    )
+    candidates.sort((a, b) => compareAttackContacts(attack, origin, a, b))
     return area ? candidates : candidates.slice(0, 1)
 }
 function legalContactTarget(
@@ -174,8 +173,9 @@ function legalContactTarget(
     if (area) {
         return isAttackContactAvailable(context.actor, target, targetedContext)
     }
-    return attack.arrow?.abilityId === 'sniper_shot'
-        ? canAimSniperAt(targetedContext, target, attack.arrow.origin)
+    return attack.arrow?.abilityId === 'sniper_shot' &&
+        attack.targetId !== undefined
+        ? canAimSniperAt(targetedContext, target, origin)
         : isLegalAttackTarget(context.actor, target, targetedContext, origin)
 }
 function graveContacts(context: AttackContext, geometry: AttackGeometry) {
@@ -191,11 +191,10 @@ function singleGrave(
     target?: GameCharacter
 ) {
     const grave = findGraveHit(context, attack)
-    const origin = attack.sparkPath?.origin ?? context.actor.position
+    const origin = attackContactOrigin(context.actor, attack)
     return grave !== undefined &&
         (target === undefined ||
-            distance(origin, grave.position) <
-                distance(origin, target.position))
+            compareAttackContacts(attack, origin, grave, target) < 0)
         ? [grave]
         : []
 }

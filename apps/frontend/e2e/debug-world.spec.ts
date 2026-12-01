@@ -159,7 +159,10 @@ for (const [depth, floors] of [
         await expect
             .poll(() => page.evaluate(() => window.__ratataTest!.getState().snapshot?.dungeonDraft))
             .toBe(true)
-        await page.evaluate(() => window.__ratataTest!.send({ type: 'attack' }))
+        const hotbar = page.locator('.hotbar')
+        const signKey = `world:${floorId}:secret-sign`
+        await expect(hotbar).toHaveAttribute('data-focused-target-key', signKey)
+        await attackFromHotbar(page, depth === 'shallow')
         await expect
             .poll(() =>
                 page.evaluate(
@@ -171,6 +174,7 @@ for (const [depth, floors] of [
                 )
             )
             .toBe(true)
+        await expect(hotbar).toHaveAttribute('data-focused-target-key', signKey)
         await walkTo(page, { x: 280, y: 168 }, 1)
         const chest = await openDungeonContainer(page, chestId)
         expect(chest.items.map(({ itemId }) => itemId)).toEqual([
@@ -235,6 +239,15 @@ test('opens the combat pen and fights an ordinary hostile skeleton', async ({ pa
         .toBe(true)
 })
 
+async function attackFromHotbar(page: Page, keyboard: boolean): Promise<void> {
+    if (keyboard) {
+        await page.locator('canvas[data-game-canvas=true]').focus()
+        await page.keyboard.press('Digit1')
+        return
+    }
+    await page.getByRole('button', { name: /^1: Удар ножом/ }).click()
+}
+
 async function crossDebugPassage(page: Page, destination: string): Promise<void> {
     const door = mapObjects(await debugMap(page), 'Dungeon passages').find(
         (object) => property(object, 'destinationLocationId') === destination
@@ -247,7 +260,8 @@ async function crossDebugPassage(page: Page, destination: string): Promise<void>
 async function debugMap(page: Page): Promise<DungeonMap> {
     const asset = await page.evaluate(() => window.__ratataTest!.getState().location!.map.asset.url)
     const host = new URL(page.url()).hostname
-    const response = await page.request.get(`http://${host}:3000${asset}`)
+    const port = process.env['E2E_BACKEND_PORT'] ?? '3000'
+    const response = await page.request.get(`http://${host}:${port}${asset}`)
     expect(response.ok()).toBe(true)
     return (await response.json()) as DungeonMap
 }

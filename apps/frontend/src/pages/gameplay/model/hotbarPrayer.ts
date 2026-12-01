@@ -1,46 +1,37 @@
 import {
-    type AbilityId,
     type CharacterAutoAction,
+    type CharacterSnapshot,
     type ClientMessage,
     isMotherPrayer,
-    isPrayerAction,
     type PrayerActionId,
-    type PrayerPreview,
     type PrayerTargeting,
-    type WorldCombatTarget,
 } from '@my-game-ratata/contracts'
 
+import { relation } from '../../../game/ui/combatTargeting'
 import type { HotbarProps } from './hotbarActions'
 
 type AutoPrayer = Extract<CharacterAutoAction, { kind: 'prayer' }>
 
-export function usesPrayerTriage(abilityId: AbilityId): boolean {
-    return isPrayerAction(abilityId) && isMotherPrayer(abilityId)
+export function canRequestHotbarPrayer(
+    player: CharacterSnapshot,
+    abilityId: PrayerActionId
+): boolean {
+    const abilities = player.abilities
+    return abilities?.casting === null && (abilities.cooldowns[abilityId] ?? 0) <= 0
 }
 
-export function prayerTriageTargeting(
-    preferredTargetId?: string,
-    preferredGrave?: WorldCombatTarget
-): PrayerTargeting {
-    return preferredGrave
-        ? { mode: 'triage', preferredGrave: { ...preferredGrave } }
-        : preferredTargetId === undefined
-          ? { mode: 'triage' }
-          : { mode: 'triage', preferredTargetId }
-}
-
-export function hotbarPrayerAction(
+export function hotbarPrayerTargeting(
     abilityId: PrayerActionId,
-    { prayerFocusId, prayerFocusGrave }: HotbarProps,
-    intent: PrayerPreview['intent']
-): AutoPrayer | undefined {
-    if (isMotherPrayer(abilityId))
-        return {
-            kind: 'prayer',
-            abilityId,
-            targeting: prayerTriageTargeting(prayerFocusId, prayerFocusGrave),
-        }
-    return intent ? { kind: 'prayer', abilityId, intent } : undefined
+    { player, characters, prayerFocusId, prayerFocusGrave }: HotbarProps
+): PrayerTargeting {
+    if (prayerFocusGrave !== undefined && isMotherPrayer(abilityId)) {
+        return { mode: 'triage', preferredGrave: { ...prayerFocusGrave } }
+    }
+    const target = characters.find(({ id }) => id === prayerFocusId)
+    return prayerFocusId === undefined ||
+        (abilityId !== 'pray_grave' && target && relation(target, player) === 'hostile')
+        ? { mode: 'triage' }
+        : { mode: 'triage', preferredTargetId: prayerFocusId }
 }
 
 export function hotbarPrayerCommand(action: AutoPrayer): ClientMessage {

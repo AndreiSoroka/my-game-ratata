@@ -88,6 +88,7 @@ it.each<AttackTest>([
     ['широкий взмах', 'vanguard', 'wide_swing', { x: 104, y: 108 }],
     ['круговой взмах', 'vanguard', 'circular_swing', { x: 104, y: 106 }],
     ['стрела', 'ranger', 'shot', { x: 104, y: 72 }],
+    ['снайперский выстрел', 'ranger', 'sniper_shot', { x: 104, y: 72 }],
     ['искра', 'arcanist', 'spark', { x: 104, y: 72 }],
 ])('открывает кладку при попадании: %s', (_name, hero, abilityId, position) => {
     const f = wallFixture(hero)
@@ -137,10 +138,11 @@ it('игнорирует нулевой урон и стены за первой
     ])
     expect(f.secrets.snapshot).toEqual([])
 
-    for (const abilityId of ['shot', 'spark'] as const) {
+    for (const abilityId of ['shot', 'sniper_shot', 'spark'] as const) {
         const projectile = wallFixture(
-            abilityId === 'shot' ? 'ranger' : 'arcanist'
+            abilityId === 'spark' ? 'arcanist' : 'ranger'
         )
+        projectile.actor.abilities.known.add(abilityId)
         projectile.actor.position = { x: 104, y: 72 }
         projectile.navigation.grid.solid[5 * 32 + 6] = true
         expect(

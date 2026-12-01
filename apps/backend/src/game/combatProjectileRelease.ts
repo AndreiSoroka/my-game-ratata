@@ -10,8 +10,52 @@ import type { ArrowAttack, PendingAttackHit } from './characterState'
 import type { AttackContext } from './combat'
 import { arrowPhaseEvent, arrowReleaseOrigin } from './combatArchery'
 import { sparkPhaseEvent } from './combatInterruption'
-import { facingDirection } from './math'
+import { distance, facingDirection } from './math'
+import { firstSolidImpact } from './tileRay'
 import { withWorldSound } from './worldSound'
+
+export function attackContactOrigin(
+    actor: GameCharacter,
+    { arrow, sparkPath }: PendingAttackHit
+): Vector2 {
+    return arrow === undefined
+        ? (sparkPath?.origin ?? actor.position)
+        : arrowReleaseOrigin(actor, arrow)
+}
+
+export function compareAttackContacts(
+    { arrow, targetId }: PendingAttackHit,
+    origin: Vector2,
+    first: { id: string; position: Vector2 },
+    second: { id: string; position: Vector2 }
+): number {
+    if (arrow?.abilityId !== 'sniper_shot' || targetId !== undefined) {
+        return (
+            distance(origin, first.position) - distance(origin, second.position)
+        )
+    }
+    const facing = facingDirection(arrow.facing)
+    const alongAxis =
+        (first.position.x - second.position.x) * facing.x +
+        (first.position.y - second.position.y) * facing.y
+    return alongAxis === 0 ? first.id.localeCompare(second.id) : alongAxis
+}
+
+export function directionalSniperReaches(
+    { navigation }: AttackContext,
+    { arrow, targetId }: PendingAttackHit,
+    target: Vector2
+): boolean {
+    if (
+        navigation === undefined ||
+        arrow?.abilityId !== 'sniper_shot' ||
+        targetId !== undefined
+    ) {
+        return true
+    }
+    const aim = directionalArrowAim(arrow, arrow.origin, target, false)
+    return firstSolidImpact(navigation.grid, arrow.origin, aim) === undefined
+}
 
 export function releaseAttackProjectiles(
     context: AttackContext,
@@ -72,8 +116,8 @@ export function arrowReleasePath(
     }
     const origin = { ...arrowReleaseOrigin(actor, arrow) }
     const aim =
-        arrow.abilityId === 'shot'
-            ? quickShotAim(
+        arrow.abilityId === 'shot' || targetId === undefined
+            ? directionalArrowAim(
                   arrow,
                   origin,
                   target?.position,
@@ -83,7 +127,7 @@ export function arrowReleasePath(
     return { origin, aim }
 }
 
-function quickShotAim(
+function directionalArrowAim(
     arrow: ArrowAttack,
     origin: Vector2,
     target: Vector2 | undefined,

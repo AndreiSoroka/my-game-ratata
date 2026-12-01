@@ -133,11 +133,10 @@ function prepareAbilityGeometry(
     selected: GameCharacter | undefined
 ): AttackGeometry | undefined {
     const { actor, tileSize } = context
-    if (id === 'sniper_shot') {
+    if (id === 'sniper_shot' && selected !== undefined) {
         const geometry = sniperAttackGeometry(actor.position, range)
         actor.attackZones = []
-        return selected !== undefined &&
-            isInAttackGeometry(selected.position, geometry)
+        return isInAttackGeometry(selected.position, geometry)
             ? geometry
             : undefined
     }
@@ -254,8 +253,8 @@ function canStartArrow(
     }
     return (
         context.target === undefined &&
-        selected !== undefined &&
-        canAimSniperAt(context, selected)
+        (context.targetId === undefined ||
+            (selected !== undefined && canAimSniperAt(context, selected)))
     )
 }
 

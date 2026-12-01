@@ -117,15 +117,16 @@ it('can arm a meaningful prayer while waiting for mana and displays authoritativ
     })
     const wrapper = mount(ActionHotbar, { props: { player, characters: [player], blocked: false } })
     try {
+        const request = { type: 'use_ability', abilityId: 'pray', targeting: { mode: 'triage' } }
         wrapper.vm.activate(1)
-        expect(wrapper.emitted('command')).toBeUndefined()
+        expect(wrapper.emitted('command')).toEqual([[request]])
         wrapper.vm.activate(1)
         const action = {
             kind: 'prayer',
             abilityId: 'pray',
             targeting: { mode: 'triage' },
         } as const
-        expect(wrapper.emitted('command')).toEqual([[{ type: 'auto_action', action }]])
+        expect(wrapper.emitted('command')).toEqual([[request], [{ type: 'auto_action', action }]])
         await wrapper.setProps({
             player: {
                 ...player,
@@ -153,7 +154,7 @@ it('can arm a meaningful prayer while waiting for mana and displays authoritativ
             expect(wrapper.get('[aria-label="Автоповтор"]').text()).toBe('↻')
         }
         wrapper.vm.activate(1)
-        expect(wrapper.emitted('command')).toEqual([[{ type: 'auto_action', action }]])
+        expect(wrapper.emitted('command')).toHaveLength(2)
     } finally {
         wrapper.unmount()
     }
@@ -310,7 +311,8 @@ it('fires Shot forward without selecting a target and previews the shared facing
             [{ type: 'use_ability', abilityId: 'shot' }],
             [{ type: 'auto_action', action: { kind: 'ability', abilityId: 'shot' } }],
         ])
-        await wrapper.setProps({ target: enemy, characters: [player, enemy] })
+        const nearbyEnemy = { ...enemy, position: { x: 68, y: 100 } }
+        await wrapper.setProps({ target: nearbyEnemy, characters: [player, nearbyEnemy] })
         expect(wrapper.emitted('shotPreviewChange')?.at(-1)).toEqual([undefined])
         wrapper.vm.resetGesture()
         wrapper.vm.activate(1)

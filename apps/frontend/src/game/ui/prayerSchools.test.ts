@@ -151,17 +151,8 @@ it('binds four separate slots and pins the school in single and repeated prayer 
             await view.vm.edit(index)
             await view.findAll('.hotbar-picker [data-dialog-action]')[index]!.trigger('click')
             view.vm.activate(index)
-            const prayer =
-                abilityId === 'pray'
-                    ? { targeting: { mode: 'triage' } }
-                    : {
-                          intent:
-                              abilityId === 'pray_road'
-                                  ? { mode: 'restore', targetId: player.id }
-                                  : { mode: 'devotion' },
-                      }
             expect(view.emitted('command')?.at(-1)).toEqual([
-                { type: 'use_ability', abilityId, ...prayer },
+                { type: 'use_ability', abilityId, targeting: { mode: 'triage' } },
             ])
         }
         const abilityId: PrayerAbilityId = 'pray_grave'
@@ -169,7 +160,7 @@ it('binds four separate slots and pins the school in single and repeated prayer 
         expect(view.emitted('command')?.at(-1)).toEqual([
             {
                 type: 'auto_action',
-                action: { kind: 'prayer', abilityId, intent: { mode: 'devotion' } },
+                action: { kind: 'prayer', abilityId, targeting: { mode: 'triage' } },
             },
         ])
     } finally {
@@ -208,7 +199,7 @@ it('casts only the selected hostile at the fixed Ash Brand range through the ord
         )
     }
     const view = mount(ActionHotbar, {
-        props: { player, target: enemy, characters, blocked: false },
+        props: { player, target: enemy, prayerFocusId: enemy.id, characters, blocked: false },
     })
     try {
         await view.vm.edit(0)
@@ -218,13 +209,36 @@ it('casts only the selected hostile at the fixed Ash Brand range through the ord
             {
                 type: 'use_ability',
                 abilityId: 'pray_grave',
-                intent: { mode: 'harm', targetId: enemy.id },
+                targeting: { mode: 'triage', preferredTargetId: enemy.id },
             },
         ])
     } finally {
         view.unmount()
     }
 })
+
+it.each(['pray_road', 'pray_lantern', 'pray_grave'] as const)(
+    'shows the nearest useful ally for %s with an unsuitable preference',
+    (abilityId) => {
+        const player = allPrayers()
+        const enemy = characterFixture('enemy', { faction: 'monsters' })
+        const far = characterFixture('far', {
+            creatureType: 'undead',
+            position: { x: player.position.x + 30, y: player.position.y },
+            health: { kind: 'exact', current: 10, max: 20 },
+            resources: player.resources,
+        })
+        const near = { ...far, id: 'near', position: player.position }
+        const preview = previewPrayerFromSnapshots(player, [enemy, far, near], enemy.id, {
+            abilityId,
+            triage: true,
+        })
+        expect(preview).toMatchObject({
+            intent: { mode: 'restore', targetId: near.id },
+            unavailableReason: null,
+        })
+    }
+)
 
 it('previews Ash revival with its own reach and shows the second heal only when affordable', () => {
     const player = allPrayers()

@@ -2,7 +2,7 @@ import type { PrayerTargeting } from '@my-game-ratata/contracts'
 import { expect, it } from 'vitest'
 
 import { advancePrayerCast, pray } from '../src/game/prayer'
-import { resolveMotherPrayerPriority } from '../src/game/prayerSelection'
+import { resolvePriorityPrayer } from '../src/game/prayerSelection'
 import { abilityContext, abilityHero } from './abilityTestHelpers'
 import { gravePrayerFixture, prayerSource } from './gravePrayerTestHelpers'
 
@@ -46,13 +46,13 @@ it('uses eligible focus, then fallen party and the lowest remaining HP percentag
             party.has(left) && party.has(right),
     }
     expect(
-        resolveMotherPrayerPriority(actor, context, 'pray', prefer(healthy.id))
+        resolvePriorityPrayer(actor, context, 'pray', prefer(healthy.id))
     ).toEqual({
         mode: 'revive',
         targetId: fallen.id,
     })
     expect(
-        resolveMotherPrayerPriority(
+        resolvePriorityPrayer(
             actor,
             context,
             'pray',
@@ -62,14 +62,14 @@ it('uses eligible focus, then fallen party and the lowest remaining HP percentag
     ).toEqual({ mode: 'restore', targetId: lightlyWounded.id })
     fallen.reviveUntil = context.now
     expect(
-        resolveMotherPrayerPriority(actor, context, 'pray', prefer(enemy.id))
+        resolvePriorityPrayer(actor, context, 'pray', prefer(enemy.id))
     ).toEqual({
         mode: 'restore',
         targetId: wounded.id,
     })
     wounded.position.x += 100
     expect(
-        resolveMotherPrayerPriority(actor, context, 'pray', prefer(enemy.id))
+        resolvePriorityPrayer(actor, context, 'pray', prefer(enemy.id))
     ).toEqual({
         mode: 'restore',
         targetId: actor.id,
@@ -86,7 +86,7 @@ it('prepays the closest affordable undead after the primary even at base rank, a
     const extra = skeleton(24)
     Object.assign(nearest, { faction: 'monsters' })
     const context = abilityContext([actor, extra, next, nearest])
-    const intent = resolveMotherPrayerPriority(
+    const intent = resolvePriorityPrayer(
         actor,
         context,
         'pray',
@@ -124,7 +124,7 @@ it('finishes an untargeted Kara cast when another prepaid undead remains in rang
     const first = skeleton(8)
     const next = skeleton(12)
     const context = abilityContext([actor, next, first])
-    const intent = resolveMotherPrayerPriority(
+    const intent = resolvePriorityPrayer(
         actor,
         context,
         'pray',
@@ -193,7 +193,7 @@ it('honors a reachable grave preference, then considers help and Kara before the
     f.actor.hp -= 1
     const context = f.context(10_000)
     const choose = (targeting: PrayerTargeting, automatic = false) =>
-        resolveMotherPrayerPriority(f.actor, context, 'pray', targeting, {
+        resolvePriorityPrayer(f.actor, context, 'pray', targeting, {
             automatic,
         })
     const grave = (id: string) => ({ kind: 'grave', id }) as const

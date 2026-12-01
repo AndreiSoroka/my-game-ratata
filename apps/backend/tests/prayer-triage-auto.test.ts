@@ -6,6 +6,7 @@ import {
     setCharacterControl,
     snapshotControl,
 } from '../src/game/characterControl'
+import { resolvePriorityPrayer } from '../src/game/prayerSelection'
 import { abilityHero } from './abilityTestHelpers'
 import { autoActionFixture } from './autoActionTestFixture'
 import { gravePrayerFixture } from './gravePrayerTestHelpers'
@@ -19,7 +20,7 @@ const triage = {
 function finishCast(fixture: ReturnType<typeof autoActionFixture>): number {
     const cast = fixture.actor.abilities.casting
     if (cast?.mode !== 'prayer' && cast?.mode !== 'purify_grave') {
-        throw new Error('Expected a Mother prayer channel')
+        throw new Error('Expected a prayer channel')
     }
     fixture.completePrayer(cast.completesAt)
     return cast.completesAt + 1
@@ -135,6 +136,53 @@ describe('adaptive Mother prayer control', () => {
     })
 })
 
+it.each([
+    ['pray_road', 'energy', 'humanoid'],
+    ['pray_lantern', 'mana', 'humanoid'],
+    ['pray_grave', 'hp', 'undead'],
+] as const)(
+    'waits and reselects for %s without changing an active channel',
+    (abilityId, resource, creature) => {
+        const f = autoActionFixture()
+        const near = abilityHero('cleric', creature)
+        const next = abilityHero('cleric', creature)
+        near.position.x += 8
+        next.position.x += 16
+        f.characters.push(next, near)
+        f.actor.abilities.known.add(abilityId)
+        f.hostile()
+        expect(
+            f.enable({
+                kind: 'prayer',
+                abilityId,
+                targeting: { mode: 'triage', preferredTargetId: f.target.id },
+            })
+        ).toBe(true)
+        f.tick(1000)
+        expect(snapshotControl(f.actor).waiting).toBe('target')
+        expect(f.actor.abilities.casting).toBeNull()
+        near[resource] -= 2
+        next[resource] -= 2
+        f.tick(1001)
+        expect(f.actor.abilities.casting).toMatchObject({
+            intent: { mode: 'restore', targetId: near.id },
+        })
+        setCharacterControl(
+            f.actor,
+            { type: 'set_prayer_focus', targetId: next.id },
+            f.world,
+            1002
+        )
+        expect(f.actor.abilities.casting).toMatchObject({
+            intent: { mode: 'restore', targetId: near.id },
+        })
+        f.tick(finishCast(f))
+        expect(f.actor.abilities.casting).toMatchObject({
+            intent: { mode: 'restore', targetId: next.id },
+        })
+    }
+)
+
 it('applies a grave focus to the next cast and resumes helping when the grave is purified', () => {
     const f = autoActionFixture()
     const grave = {
@@ -188,6 +236,53 @@ it('applies a grave focus to the next cast and resumes helping when the grave is
     })
 })
 
+it('resumes the Road Song for a Bard-range ally who is outside the closing gift range', () => {
+    const f = autoActionFixture()
+    f.actor.abilities.known.add('pray_road')
+    f.target.position.x = f.actor.position.x + 60
+    f.target.energy -= 0.5
+    expect(f.enable({ ...triage, abilityId: 'pray_road' })).toBe(true)
+    f.tick(1000)
+    expect(snapshotControl(f.actor).waiting).toBe('target')
+    f.actor.progression.constellations.opened.add('prayer_road.bard')
+    f.tick(1001)
+    expect(f.actor.abilities.casting).toMatchObject({
+        intent: { mode: 'restore', targetId: f.actor.id },
+        road: { recoveryRadius: 48 * Math.sqrt(2) },
+    })
+})
+
+it('gives Ash a focused Brand target, otherwise prioritizing revival over nearby healing', () => {
+    const f = autoActionFixture()
+    f.actor.abilities.known.add('pray_grave')
+    f.actor.progression.masteries.prayer_grave.level = 5
+    f.actor.progression.constellations.opened.add('prayer_grave.brand')
+    const wounded = abilityHero('vanguard', 'undead')
+    const fallen = abilityHero('vanguard', 'undead')
+    wounded.hp -= 1
+    fallen.position.x += 32
+    fallen.applyDamage(fallen.hp, 100)
+    f.characters.push(wounded, fallen)
+    f.hostile()
+    expect(
+        resolvePriorityPrayer(f.actor, f.context, 'pray_grave', {
+            mode: 'triage',
+            preferredTargetId: f.target.id,
+        })
+    ).toEqual({ mode: 'harm', targetId: f.target.id })
+    expect(
+        resolvePriorityPrayer(
+            f.actor,
+            f.context,
+            'pray_grave',
+            triage.targeting
+        )
+    ).toEqual({
+        mode: 'revive',
+        targetId: fallen.id,
+    })
+})
+
 describe('adaptive prayer request validation', () => {
     it('keeps waiting when a repeat for the default prayer is sent with an explicit ability id', () => {
         const f = autoActionFixture()
@@ -225,7 +320,7 @@ describe('adaptive prayer request validation', () => {
         })
     })
 
-    it('parses triage only for Mother prayers and rejects mixed or malformed requests', () => {
+    it('parses triage for all prayers, with grave preferences only for Mother prayers', () => {
         const command = {
             type: 'use_ability',
             abilityId: 'pray',
@@ -238,9 +333,15 @@ describe('adaptive prayer request validation', () => {
             type: 'auto_action',
             action: triage,
         })
-        expect(
-            parseAbilityCommand({ ...command, abilityId: 'pray_road' })
-        ).toBeUndefined()
+        for (const abilityId of ['pray_road', 'pray_lantern', 'pray_grave']) {
+            const cast = { ...command, abilityId }
+            const repeat = {
+                type: 'auto_action',
+                action: { ...triage, abilityId },
+            }
+            expect(parseAbilityCommand(cast)).toEqual(cast)
+            expect(parseControlCommand(repeat)).toEqual(repeat)
+        }
         expect(
             parseAbilityCommand({ ...command, intent: { mode: 'devotion' } })
         ).toBeUndefined()
@@ -262,6 +363,13 @@ describe('adaptive prayer request validation', () => {
             targeting: preferredGrave,
         })
         expect(parseControlCommand(focusCommand)).toEqual(focusCommand)
+        expect(
+            parseAbilityCommand({
+                ...command,
+                abilityId: 'pray_road',
+                targeting: preferredGrave,
+            })
+        ).toBeUndefined()
         expect(
             parseAbilityCommand({
                 ...command,

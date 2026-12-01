@@ -22,7 +22,7 @@ import ActionHotbar from './ActionHotbar.vue'
 type Props = InstanceType<typeof ActionHotbar>['$props']
 type StoryArgs = Pick<
     Props,
-    'player' | 'target' | 'grave' | 'graves' | 'objectTarget' | 'characters' | 'blocked'
+    'player' | 'target' | 'grave' | 'graves' | 'characters' | 'blocked'
 > & { guide: StorySlot }
 const previewPlayer = characterFixture('adventurer', { heroClass: 'vanguard' })
 const meta = {
@@ -34,7 +34,6 @@ const meta = {
         grave: { control: 'object' },
         graves: { control: 'object' },
         characters: { control: 'object' },
-        objectTarget: { control: 'boolean' },
         blocked: { control: 'boolean' },
         guide: storySlotControl('Подсказка управления'),
     },

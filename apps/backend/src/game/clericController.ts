@@ -8,27 +8,23 @@ export class ClericController implements CharacterController {
     public update(character: GameCharacter, room: GameRoom, now: number): void {
         const world: CompanionWorld = room
         if (
-            world.charactersFor === undefined ||
-            world.requestAbility === undefined
-        ) {
-            return
-        }
-        if (
+            world.requestAbility === undefined ||
             character.controllerKind === 'network_player' ||
-            character.soul.controlSource === 'human'
+            character.soul.controlSource !== 'script'
         ) {
             return
         }
-        const request = world.requestAbility.bind(world)
-        const events = supportPrayerDecision(
-            character,
-            {
-                characters: world.charactersFor(character),
-                navigation: world.navigationFor(character),
-                now,
-            },
-            request
+        const context = world.abilityContextFor?.(character, now) ?? {
+            characters: world.charactersFor?.(character) ?? [],
+            navigation: world.navigationFor(character),
+            now,
+        }
+        room.publishEvents(
+            supportPrayerDecision(
+                character,
+                context,
+                world.requestAbility.bind(world)
+            )
         )
-        room.publishEvents(events)
     }
 }

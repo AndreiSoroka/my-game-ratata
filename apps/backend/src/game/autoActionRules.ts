@@ -3,6 +3,7 @@ import {
     type CharacterAutoAction,
     isItemBroken,
     isMotherPrayer,
+    prayerManaCost,
     type PrayerTargeting,
 } from '@my-game-ratata/contracts'
 
@@ -33,7 +34,7 @@ import { planMotherPrayer } from './motherPrayerPlan'
 import { canStartPrayer } from './prayerCastStart'
 import { prayerHarmTargets } from './prayerContext'
 import { prayerAvailableAt } from './prayerParameters'
-import { resolveMotherPrayerPriority } from './prayerSelection'
+import { resolvePriorityPrayer } from './prayerSelection'
 
 export type AutoActionStatus = 'stop' | 'ready' | NonNullable<AutoActionWaiting>
 export function isRepeatedAttack(
@@ -129,7 +130,7 @@ function priorityPrayerStatus(
     if (!canStartPrayer(actor, context.now, action.abilityId)) {
         return 'action'
     }
-    const intent = resolveMotherPrayerPriority(
+    const intent = resolvePriorityPrayer(
         actor,
         context,
         action.abilityId,
@@ -138,6 +139,11 @@ function priorityPrayerStatus(
     )
     if (intent.mode === 'devotion') {
         return 'target'
+    }
+    if (!isMotherPrayer(action.abilityId)) {
+        return actor.mana >= prayerManaCost(intent.mode, action.abilityId)
+            ? 'ready'
+            : 'resources'
     }
     const plan = planMotherPrayer(actor, intent, context, action.abilityId, {
         priority: true,

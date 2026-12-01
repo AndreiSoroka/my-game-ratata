@@ -75,6 +75,43 @@ function priorityIntent({ kind, id }: MotherPrayerCandidate): PrayerIntent {
     return kind === 'harm' ? { mode: kind } : { mode: kind, targetId: id }
 }
 
+type OtherPrayerMode = 'revive' | 'restore' | 'harm'
+
+/** Use the same priority for the server and the preview's visible candidates. */
+export function chooseOtherPrayerPriority<T extends { id: string }>(
+    nearby: readonly T[],
+    self: T,
+    preferredTargetId: string | undefined,
+    eligible: (target: T, mode: OtherPrayerMode, preferred: boolean) => boolean
+): PrayerIntent {
+    const preferred =
+        preferredTargetId === self.id
+            ? self
+            : nearby.find(({ id }) => id === preferredTargetId)
+    if (preferred !== undefined) {
+        for (const mode of ['revive', 'restore', 'harm'] as const) {
+            if (eligible(preferred, mode, true)) {
+                return { mode, targetId: preferred.id }
+            }
+        }
+    }
+    for (const mode of ['revive', 'restore'] as const) {
+        const target = nearby.find((candidate) =>
+            eligible(candidate, mode, false)
+        )
+        if (target !== undefined) {
+            return { mode, targetId: target.id }
+        }
+    }
+    if (eligible(self, 'restore', false)) {
+        return { mode: 'restore', targetId: self.id }
+    }
+    const enemy = nearby.find((candidate) => eligible(candidate, 'harm', false))
+    return enemy === undefined
+        ? { mode: 'devotion' }
+        : { mode: 'harm', targetId: enemy.id }
+}
+
 export function prayerManaCost(
     mode: PrayerMode,
     abilityId: PrayerActionId = 'pray'

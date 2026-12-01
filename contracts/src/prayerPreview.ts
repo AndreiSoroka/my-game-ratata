@@ -17,7 +17,6 @@ import {
 import { previewModeGeometry } from './prayerPreviewParameters'
 import {
     choosePrayerPreviewTargets,
-    isTriagePreview,
     type PrayerPreviewOptions,
     type PreviewContext,
 } from './prayerPreviewTargets'
@@ -57,7 +56,7 @@ export function previewPrayerFromSnapshots(
     }
     if (
         selectedTargetId !== undefined &&
-        !isTriagePreview(context) &&
+        options.triage !== true &&
         options.graves?.some((grave) => grave.id === selectedTargetId) ===
             true &&
         !PRAYER_SCHOOL_DEFINITIONS[prayerSchoolId(abilityId)].canPurify
@@ -108,7 +107,10 @@ function previewManaCost(
     targetCount: number
 ): number {
     if (mode === 'devotion') {
-        if (context.options.automatic === true && isTriagePreview(context)) {
+        if (
+            context.options.automatic === true &&
+            context.options.triage === true
+        ) {
             return 0
         }
         return context.parameters.hasAuras === true ||
@@ -132,7 +134,7 @@ function previewUnavailableReason(
     mode: PrayerMode,
     selectedId?: string
 ): PrayerUnavailableKey | null {
-    return !isTriagePreview(context) &&
+    return context.options.triage !== true &&
         selectedId !== undefined &&
         selectedId !== context.player.id &&
         mode === 'devotion'

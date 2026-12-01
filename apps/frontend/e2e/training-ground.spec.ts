@@ -181,6 +181,9 @@ for (const mobile of [false, true]) {
         await page.screenshot({ path: info.outputPath('training-inside.png') })
         await page.screenshot({ path: `/tmp/ratata-training-${mobile ? 'mobile' : 'desktop'}.png` })
 
+        await expectForwardSniperHit(page, playerId, arrowPhases, hits, yard)
+        expect(await dummyState(page)).toEqual(before)
+
         await navigate(page, yard.outside)
         await expect(canvas).not.toHaveAttribute('data-training-guides')
         // Keep the target inside the observer's camera interest area on narrow screens.
@@ -249,6 +252,27 @@ for (const mobile of [false, true]) {
     })
 }
 
+async function expectForwardSniperHit(
+    page: Page,
+    playerId: string | undefined,
+    phases: GameEventPayload[],
+    hits: GameEventPayload[],
+    yard: { outside: Vector2; inside: Vector2 }
+): Promise<void> {
+    await page.keyboard.press('Escape')
+    await navigate(page, yard.outside)
+    await navigate(page, yard.inside)
+    await expect(selectedWorldTarget(page)).toHaveCount(0)
+    await expect
+        .poll(() => page.evaluate(() => window.__ratataTest!.getState().player!.facing))
+        .toBe('right')
+    const previousPhases = phases.length
+    await page.locator('canvas[data-game-canvas=true]').focus()
+    await page.keyboard.press('Digit3')
+    await expectArrowHit(playerId, 'sniper_shot', phases, hits, { after: previousPhases })
+    await waitForAttackIdle(page)
+}
+
 async function expectCloseQuickShot(
     page: Page,
     playerId: string | undefined,
@@ -275,19 +299,23 @@ async function expectArrowHit(
     playerId: string | undefined,
     abilityId: ArrowAbilityId,
     phases: GameEventPayload[],
-    hits: GameEventPayload[]
+    hits: GameEventPayload[],
+    forward?: { after: number }
 ): Promise<GameEventPayload | undefined> {
     const localPhases = () =>
-        phases.filter((event) => event.actorId === playerId && event.abilityId === abilityId)
+        phases
+            .slice(forward?.after ?? 0)
+            .filter((event) => event.actorId === playerId && event.abilityId === abilityId)
     await expect
         .poll(() => localPhases().map((event) => event.phase))
         .toEqual(['started', 'completed'])
     const [started, completed] = localPhases()
     expect(started).toMatchObject({
-        targetId: dummyId,
         actionId: expect.any(String),
         durationMs: ABILITY_DEFINITIONS[abilityId].windupMs,
     })
+    if (forward) expect(started).not.toHaveProperty('targetId')
+    else expect(started?.targetId).toBe(dummyId)
     expect(completed).toMatchObject({ actionId: started!.actionId })
     expect(completed?.projectile).toBeDefined()
     const hit = () => hits.find((event) => event.actionId === started?.actionId)

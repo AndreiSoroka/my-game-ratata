@@ -11,6 +11,19 @@ import { NavigationService } from '../src/game/navigation'
 import { abilityContext, abilityHero } from './abilityTestHelpers'
 
 describe('public effective ability usage', () => {
+    it('projects Pommel Strike in local, down-facing pixels for the current map', () => {
+        const actor = abilityHero('vanguard')
+        actor.position = { x: 108, y: 72 }
+        actor.facing = 'left'
+        const usage = snapshotAbilityUsage(actor, ['pommel_strike'], 24)
+        expect(usage.pommel_strike?.geometry).toEqual({
+            kind: 'rectangles',
+            zones: [
+                { ownerId: actor.id, minX: -24, maxX: 24, minY: 0, maxY: 21.6 },
+            ],
+        })
+    })
+
     it('mirrors actual discounted costs, focused duration and authored tile range without damage knowledge', () => {
         const actor = trainedActor()
         const usage = snapshotAbilityUsage(

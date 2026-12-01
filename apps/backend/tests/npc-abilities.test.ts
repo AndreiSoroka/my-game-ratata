@@ -41,6 +41,40 @@ function npcWorld(characters: GameCharacter[]) {
     }
     return { world, published, context }
 }
+
+function autonomousPriest(...patients: GameCharacter[]) {
+    const actor = abilityHero('cleric', 'humanoid', 'scripted')
+    actor.abilities.known.add('pray_road')
+    const { world, published, context } = npcWorld([actor, ...patients])
+    const controller = new ClericController()
+    return {
+        actor,
+        published,
+        update: (now: number) =>
+            controller.update(actor, world as GameRoom, now),
+        finishCast: () => {
+            const cast = actor.abilities.casting
+            if (cast === null) {
+                throw new Error('Expected the priest to be praying')
+            }
+            const now = cast.completesAt
+            published.push(
+                ...advanceRevive(
+                    actor,
+                    (id) => world.getCharacter(id),
+                    now,
+                    () => 0,
+                    {
+                        ...context,
+                        now,
+                    }
+                )
+            )
+            return now + 1
+        },
+    }
+}
+
 it('scripted support priest submits the same paid contextual prayer and respects cooldown', () => {
     const actor = abilityHero('cleric', 'humanoid', 'scripted')
     const wounded = abilityHero()
@@ -66,7 +100,88 @@ it('scripted support priest submits the same paid contextual prayer and respects
     controller.update(actor, world as GameRoom, 3999)
     expect(actor.mana).toBe(35)
 })
-it('chooses a safe basic prayer over mixed harm and never takes over a human', () => {
+
+it('heals before restoring energy, finishes the active prayer and waits once everyone recovers', () => {
+    const patient = abilityHero()
+    const other = abilityHero()
+    const priest = autonomousPriest(patient, other)
+    const fullEnergy = patient.energy
+
+    priest.update(1000)
+    expect(priest.published).toEqual([])
+    patient.hp -= 1
+    patient.energy -= 1
+    priest.update(1001)
+    expect(priest.actor.abilities.casting).toMatchObject({
+        abilityId: 'pray',
+        targetId: patient.id,
+    })
+    priest.update(1002)
+    expect(
+        priest.published.filter((event) => event.phase === 'started')
+    ).toHaveLength(1)
+
+    let now = priest.finishCast()
+    expect(patient.hp).toBe(patient.maxHp)
+    priest.update(now)
+    expect(priest.actor.abilities.casting).toMatchObject({
+        abilityId: 'pray_road',
+        targetId: patient.id,
+    })
+    other.hp -= 1
+    priest.update(now + 1)
+    expect(priest.actor.abilities.casting).toMatchObject({
+        abilityId: 'pray_road',
+        targetId: patient.id,
+    })
+
+    now = priest.finishCast()
+    expect(patient.energy).toBe(fullEnergy)
+    priest.update(now)
+    expect(priest.actor.abilities.casting).toMatchObject({
+        abilityId: 'pray',
+        targetId: other.id,
+    })
+    now = priest.finishCast()
+    const mana = priest.actor.mana
+    priest.update(now)
+    priest.update(now + 3000)
+    expect(priest.actor.abilities.casting).toBeNull()
+    expect(priest.actor.mana).toBe(mana)
+    expect(
+        priest.published
+            .filter((event) => event.phase === 'started')
+            .map((event) => event.abilityId)
+    ).toEqual(['pray', 'pray_road', 'pray'])
+})
+
+it('waits for available health support and ignores out-of-range or self-only energy need', () => {
+    const patient = abilityHero()
+    const priest = autonomousPriest(patient)
+    priest.actor.energy -= 10
+    priest.update(1000)
+    expect(priest.published).toEqual([])
+    patient.energy -= 10
+    patient.position.x += 64
+    priest.update(1001)
+    expect(priest.published).toEqual([])
+
+    patient.position.x -= 48
+    patient.hp -= 1
+    priest.actor.abilities.availableAt.pray = 2000
+    priest.update(1999)
+    expect(priest.published).toEqual([])
+    priest.actor.mana = 4
+    priest.update(2000)
+    expect(priest.published).toEqual([])
+    priest.actor.mana = 40
+    priest.update(2001)
+    expect(priest.actor.abilities.casting).toMatchObject({
+        abilityId: 'pray',
+        targetId: patient.id,
+    })
+})
+it('chooses a safe basic prayer over mixed harm and respects human and model control', () => {
     const actor = abilityHero('cleric', 'humanoid', 'scripted')
     actor.hp -= 10
     actor.progression.constellations.opened.add('prayer.harm')
@@ -98,8 +213,11 @@ it('chooses a safe basic prayer over mixed harm and never takes over a human', (
     )
     expect(undead.hp).toBe(hp)
     expect(actor.hp).toBeGreaterThan(actor.maxHp - 10)
-    actor.soul.controlSource = 'human'
-    controller.update(actor, world as GameRoom, 5000)
+    actor.hp -= 1
+    for (const source of ['human', 'model'] as const) {
+        actor.soul.controlSource = source
+        controller.update(actor, world as GameRoom, 5000)
+    }
     expect(request).toHaveBeenCalledTimes(1)
 })
 it('skeleton policy only chooses a heavy-strike intention and leaves combat mutation to the common port', () => {

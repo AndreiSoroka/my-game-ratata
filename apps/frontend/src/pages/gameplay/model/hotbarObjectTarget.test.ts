@@ -1,37 +1,38 @@
+import { forwardShot } from '@my-game-ratata/contracts'
 import { mount } from '@vue/test-utils'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 
 import { characterFixture } from '../../../game/testing/characterFixture'
+import { graveFixture } from '../../../game/testing/graveFixture'
 import ActionHotbar from '../ui/ActionHotbar.vue'
 
-it.each(['ranger', 'cleric'] as const)(
-    'keeps %s attacks and abilities from falling back to another target while an object is selected',
-    (heroClass) => {
-        const player = characterFixture('self', {
-            heroClass,
-            health: { kind: 'exact', current: 5, max: 24 },
-            abilities: { known: ['shot', 'pray'], cooldowns: {}, casting: null, barrier: null },
-        })
-        const enemy = characterFixture('nearby-enemy', { faction: 'monsters' })
-        const wrapper = mount(ActionHotbar, {
-            props: { player, characters: [player, enemy], blocked: false, objectTarget: true },
-        })
-        try {
-            for (const slot of [0, 1]) {
-                const button = wrapper.findAll('.hotbar-slot')[slot]!
-                expect(button.attributes('aria-disabled')).toBe('true')
-                expect(button.attributes('aria-description')).toContain('F')
-                wrapper.vm.activate(slot)
-                wrapper.vm.activate(slot)
-            }
-            expect(wrapper.emitted('command')).toBeUndefined()
-            expect(wrapper.emitted('shotPreviewChange')?.at(-1)).toEqual([undefined])
-            expect(wrapper.emitted('previewChange')?.at(-1)).toEqual([undefined])
-        } finally {
-            wrapper.unmount()
+it('allows forward basic attacks and quick shots with an object in focus', () => {
+    const player = characterFixture('self', {
+        heroClass: 'ranger',
+        abilities: { known: ['shot'], cooldowns: {}, casting: null, barrier: null },
+    })
+    const enemy = characterFixture('nearby-enemy', { faction: 'monsters' })
+    const wrapper = mount(ActionHotbar, {
+        props: { player, characters: [player, enemy], blocked: false, focusKey: 'world:sign' },
+    })
+    try {
+        for (const slot of [0, 1]) {
+            const button = wrapper.findAll('.hotbar-slot')[slot]!
+            expect(button.attributes('aria-disabled')).toBe('false')
+            expect(button.attributes('data-unavailable')).toBeUndefined()
+            wrapper.vm.activate(slot)
         }
+        expect(wrapper.emitted('command')).toEqual([
+            [{ type: 'attack' }],
+            [{ type: 'use_ability', abilityId: 'shot' }],
+        ])
+        expect(wrapper.emitted('shotPreviewChange')?.at(-1)).toEqual([
+            forwardShot(player.position, player.facing),
+        ])
+    } finally {
+        wrapper.unmount()
     }
-)
+})
 
 it('lets Mother prayer triage while an object owns the combat focus', () => {
     const player = characterFixture('cleric', {
@@ -40,7 +41,7 @@ it('lets Mother prayer triage while an object owns the combat focus', () => {
         abilities: { known: ['pray'], cooldowns: {}, casting: null, barrier: null },
     })
     const wrapper = mount(ActionHotbar, {
-        props: { player, characters: [player], objectTarget: true, blocked: false },
+        props: { player, characters: [player], focusKey: 'world:sign', blocked: false },
     })
     try {
         expect(wrapper.findAll('.hotbar-slot')[1]!.attributes('aria-disabled')).toBe('false')
@@ -54,6 +55,7 @@ it('lets Mother prayer triage while an object owns the combat focus', () => {
 })
 
 it('discards a pending repetition gesture when an object replaces a combat target', async () => {
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(1000)
     const player = characterFixture('self', {
         heroClass: 'ranger',
         abilities: { known: ['shot'], cooldowns: {}, casting: null, barrier: null },
@@ -64,36 +66,38 @@ it('discards a pending repetition gesture when an object replaces a combat targe
     })
     try {
         wrapper.vm.activate(1)
-        await wrapper.setProps({ objectTarget: true })
+        await wrapper.setProps({ target: undefined, focusKey: 'world:sign' })
         wrapper.vm.activate(1)
         wrapper.vm.activate(1)
         expect(wrapper.emitted('command')).toEqual([
             [{ type: 'use_ability', abilityId: 'shot', targetId: enemy.id }],
+            [{ type: 'use_ability', abilityId: 'shot' }],
+            [{ type: 'auto_action', action: { kind: 'ability', abilityId: 'shot' } }],
         ])
     } finally {
         wrapper.unmount()
+        clock.mockRestore()
     }
 })
 
-it('requires a living target for Sniper and displays the shared attack cooldown on both arrows', async () => {
+it('fires Sniper forward or at a hostile and displays the shared attack cooldown', async () => {
     const player = characterFixture('ranger', {
         heroClass: 'ranger',
         abilities: { known: ['shot', 'sniper_shot'], cooldowns: {}, casting: null, barrier: null },
     })
     const target = characterFixture('enemy', { faction: 'monsters' })
+    const friend = characterFixture('friend')
     const wrapper = mount(ActionHotbar, {
-        props: { player, characters: [player, target], blocked: false },
+        props: { player, target: friend, characters: [player, friend, target], blocked: false },
     })
     try {
-        await wrapper.vm.edit(2)
-        await wrapper.findAll('.hotbar-picker button')[1]!.trigger('click')
-        wrapper.vm.activate(2)
-        expect(wrapper.emitted('command')).toBeUndefined()
         const slots = wrapper.findAll('.hotbar-slot')
-        expect(slots[2]!.attributes('aria-description')).toContain('Выберите живую цель')
+        expect(slots[2]!.attributes('aria-description')).toContain('вперёд ↓')
+        wrapper.vm.activate(2)
         await wrapper.setProps({ target })
         wrapper.vm.activate(2)
         expect(wrapper.emitted('command')).toEqual([
+            [{ type: 'use_ability', abilityId: 'sniper_shot' }],
             [{ type: 'use_ability', abilityId: 'sniper_shot', targetId: target.id }],
         ])
         await wrapper.setProps({
@@ -106,6 +110,49 @@ it('requires a living target for Sniper and displays the shared attack cooldown 
     }
 })
 
+it.each([
+    ['shot', { x: 40, y: 17 }],
+    ['sniper_shot', { x: 161, y: 0 }],
+    ['spark', { x: 40, y: 17 }],
+    ['skeleton_strike', { x: 40, y: 17 }],
+    ['pommel_strike', { x: 18, y: 0 }],
+] as const)(
+    'uses %s forward while the hostile focus is outside its reach',
+    (abilityId, position) => {
+        const player = characterFixture('self', {
+            abilities: {
+                known: [abilityId],
+                cooldowns: {},
+                casting: null,
+                barrier: null,
+                parameters: {
+                    pommel_strike: {
+                        range: 24,
+                        mana: 0,
+                        energy: 23,
+                        cooldownMs: 6000,
+                        windupMs: 200,
+                        geometry: {
+                            kind: 'rectangles',
+                            zones: [{ ownerId: 'self', minX: -16, maxX: 16, minY: 0, maxY: 14.4 }],
+                        },
+                    },
+                },
+            },
+        })
+        const target = characterFixture('enemy', { faction: 'monsters', position })
+        const wrapper = mount(ActionHotbar, {
+            props: { player, target, characters: [player, target], blocked: false },
+        })
+        try {
+            wrapper.vm.activate(1)
+            expect(wrapper.emitted('command')).toEqual([[{ type: 'use_ability', abilityId }]])
+        } finally {
+            wrapper.unmount()
+        }
+    }
+)
+
 it('still permits self barrier, real food consumption and planting while an object is selected', async () => {
     const player = characterFixture('self', {
         abilities: { known: ['barrier'], cooldowns: {}, casting: null, barrier: null },
@@ -115,7 +162,7 @@ it('still permits self barrier, real food consumption and planting while an obje
         ],
     })
     const wrapper = mount(ActionHotbar, {
-        props: { player, characters: [player], blocked: false, objectTarget: true },
+        props: { player, characters: [player], blocked: false, focusKey: 'world:sign' },
     })
     try {
         await wrapper.vm.edit(1)
@@ -150,7 +197,10 @@ it('casts fire at a friendly selection or forward and never turns two casts into
         await wrapper.get('.hotbar-picker button').trigger('click')
         wrapper.vm.activate(1)
         wrapper.vm.activate(1)
-        await wrapper.setProps({ target: undefined })
+        await wrapper.setProps({ target: undefined, grave: graveFixture({ phase: 'ruined' }) })
+        expect(wrapper.findAll('.hotbar-slot')[1]!.attributes('aria-description')).toContain(
+            'Вперёд'
+        )
         wrapper.vm.activate(1)
         expect(wrapper.emitted('command')).toEqual([
             [{ type: 'use_ability', abilityId: 'fireball', targetId: friend.id }],

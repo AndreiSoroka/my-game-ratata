@@ -22,11 +22,7 @@ export function worldSelectionDetails(
     const selectedGraveId = computed(() =>
         selected.value?.kind === 'grave' ? selected.value.id : undefined
     )
-    const prayerFocusId = computed(() =>
-        source.value === 'manual' && selected.value?.relationship !== 'hostile'
-            ? selectedId.value
-            : undefined
-    )
+    const prayerFocusId = computed(() => (source.value === 'manual' ? selectedId.value : undefined))
     const prayerFocusGrave = computed<WorldCombatTarget | undefined>(() => {
         const id = selectedGraveId.value
         return id !== undefined && source.value === 'manual' ? { kind: 'grave', id } : undefined

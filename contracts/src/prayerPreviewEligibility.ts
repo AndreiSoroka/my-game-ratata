@@ -64,6 +64,23 @@ function canAid(context: PreviewContext, target: CharacterSnapshot): boolean {
             target.faction === context.player.faction)
     )
 }
+
+export function roadSongCanHelpPreview(context: PreviewContext): boolean {
+    const radius =
+        context.parameters.energyRecoveryRadius ?? context.parameters.radius
+    return context.all.some(
+        (target) =>
+            target.alive &&
+            target.trainingTarget === undefined &&
+            target.life?.retired !== true &&
+            !target.tags.includes('offline') &&
+            canAid(context, target) &&
+            resourceNeedsRestoration(target.resources.energy) &&
+            previewDistance(context, target) <= radius &&
+            (target.id === context.player.id ||
+                (context.options.canReach?.(target) ?? true))
+    )
+}
 export function harmTargets(context: PreviewContext): CharacterSnapshot[] {
     if (!context.parameters.harm && (context.parameters.wardRank ?? 0) <= 0) {
         return []

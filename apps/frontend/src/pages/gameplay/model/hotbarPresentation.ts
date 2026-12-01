@@ -4,8 +4,9 @@ import { abilityUsage } from '@/entities/progression'
 import { abilityName, tGame } from '@/shared/lib/i18n'
 
 import { basicAttackLabel, bladeActionTooltip } from './bladeHotbar'
-import { hostileTarget, type HotbarProps } from './hotbarActions'
+import type { HotbarProps } from './hotbarActions'
 import type { HotbarBinding } from './hotbarBindings'
+import { combatAddress } from './hotbarCombatTarget'
 import { magicActionTooltip } from './magicHotbar'
 
 export function abilityCostLabel(player: HotbarProps['player'], id: AbilityId): string {
@@ -47,15 +48,14 @@ function rangedActionTooltip(
             energy: shot.energy,
             seconds: shot.windupMs / 1000,
         }
-        return binding.id === 'shot' && !hostileTarget(props)
+        return !combatAddress(props, binding.id)
             ? tGame('game.world.forwardShot', {
                   ...parameters,
                   direction: { up: '↑', down: '↓', left: '←', right: '→' }[props.player.facing],
               })
             : tGame('game.world.aimingShot', parameters)
     }
-    if (hostileTarget(props)) return undefined
-    if (binding.id === 'spark')
+    if (binding.id === 'spark' && !combatAddress(props, binding.id))
         return tGame('game.world.forwardSpark', {
             direction: { up: '↑', down: '↓', left: '←', right: '→' }[props.player.facing],
             mana: abilityUsage(props.player, 'spark').mana,

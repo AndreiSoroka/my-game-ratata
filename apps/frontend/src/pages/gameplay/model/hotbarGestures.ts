@@ -1,9 +1,13 @@
-import type { CharacterAutoAction, CharacterSnapshot } from '@my-game-ratata/contracts'
+import type {
+    CharacterAutoAction,
+    CharacterSnapshot,
+    PrayerTargeting,
+} from '@my-game-ratata/contracts'
 import { reactive } from 'vue'
 
 import type { HotbarEmit, HotbarProps } from './hotbarActions'
 import { bindingMatchesAction, type HotbarBinding } from './hotbarBindings'
-import { isTriagePrayer, prayerTriageTargeting } from './hotbarPrayer'
+import { hotbarPrayerTargeting, isTriagePrayer } from './hotbarPrayer'
 
 const repeatWindowMs = 300
 type AttackAction = Extract<CharacterAutoAction, { kind: 'attack'; once?: never }>
@@ -74,8 +78,9 @@ export function createGestures(
             confirmRetarget(repeat)
             acknowledge(state, props.player, repeat)
         },
-        syncPrayerFocus(targetId: string | undefined, graveId: string | undefined): void {
-            if (triageAbility()) emitPrayerFocus(emit, targetId, graveId)
+        syncPrayerFocus(): void {
+            const abilityId = triageAbility()
+            if (abilityId) emitPrayerFocus(emit, hotbarPrayerTargeting(abilityId, props))
         },
         keepAttackSelection(key: string | undefined): void {
             state.expectedSelection = { key }
@@ -107,12 +112,12 @@ export function createGestures(
     }
 }
 
-function emitPrayerFocus(emit: HotbarEmit, targetId?: string, graveId?: string): void {
+function emitPrayerFocus(emit: HotbarEmit, targeting: PrayerTargeting): void {
     emit(
         'command',
-        graveId === undefined
-            ? { type: 'set_prayer_focus', targetId: targetId ?? null }
-            : { type: 'set_prayer_focus', target: { kind: 'grave', id: graveId } }
+        targeting.preferredGrave === undefined
+            ? { type: 'set_prayer_focus', targetId: targeting.preferredTargetId ?? null }
+            : { type: 'set_prayer_focus', target: targeting.preferredGrave }
     )
 }
 
@@ -293,17 +298,10 @@ function sameRepeat(
         : JSON.stringify(repeat) === JSON.stringify(optimistic)
 }
 /** Vue wraps local gesture state; commands stay plain serializable messages. */
-function plainAction(
-    action: CharacterAutoAction,
-    { prayerFocusId, prayerFocusGrave }: HotbarProps
-): CharacterAutoAction {
+function plainAction(action: CharacterAutoAction, props: HotbarProps): CharacterAutoAction {
     if (isTriagePrayer(action))
-        return { ...action, targeting: prayerTriageTargeting(prayerFocusId, prayerFocusGrave) }
+        return { ...action, targeting: hotbarPrayerTargeting(action.abilityId, props) }
     if (action.kind === 'prayer')
-        return {
-            kind: 'prayer',
-            abilityId: action.abilityId ?? 'pray',
-            intent: { ...action.intent },
-        }
+        return { ...action, abilityId: action.abilityId ?? 'pray', intent: { ...action.intent } }
     return { ...action }
 }

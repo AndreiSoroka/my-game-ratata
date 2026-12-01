@@ -52,7 +52,7 @@ export const constellationEnglishArrow: Readonly<Record<string, StarText>> = {
     ],
     'arrow.sniper_shot': [
         'Sniper shot',
-        'You stop to hit the selected target from afar.',
+        'You stop to take a long-range shot at an eligible target or in the direction you are facing.',
     ],
     'arrow.sniper_range1': [
         'Distant marker',

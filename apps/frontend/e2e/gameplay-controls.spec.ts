@@ -1,5 +1,6 @@
 import {
     type CharacterSnapshot,
+    type GameEventPayload,
     healthNeedsRestoration,
     healthPercent,
     type ServerMessage,
@@ -67,6 +68,7 @@ test('forms a party, cancels follow on manual input and allows a deliberate hit 
     const secondContext = await browser.newContext()
     const first = await firstContext.newPage()
     const second = await secondContext.newPage()
+    const misses = observeMisses(first)
     try {
         await join(first, `party-a-${info.workerIndex}`, 'cleric')
         await join(second, `party-b-${info.workerIndex}`, 'vanguard')
@@ -117,7 +119,7 @@ test('forms a party, cancels follow on manual input and allows a deliberate hit 
         await expect
             .poll(() => first.evaluate(() => window.__ratataTest!.getState().player?.control?.mode))
             .toBe('none')
-        await hitPartyMember(first, second, secondId, party)
+        await hitPartyMember(first, second, firstId, secondId, party, misses)
         await leaveParty(first)
     } finally {
         await firstContext.close()
@@ -125,11 +127,13 @@ test('forms a party, cancels follow on manual input and allows a deliberate hit 
     }
 })
 
-test('basic attack replaces self-selection with the nearest declared enemy', async ({
+test('basic attack swings with self selected and hits after selecting a declared enemy', async ({
     page,
 }, info) => {
+    test.setTimeout(60_000)
     const resident = 'npc_merchant_1'
     const initiallyObserved = initialCharacter(page, resident)
+    const misses = observeMisses(page)
     await join(page, `city-combat-${info.workerIndex}`, 'vanguard')
     const snapshot = () =>
         page.evaluate(
@@ -154,26 +158,40 @@ test('basic attack replaces self-selection with the nearest declared enemy', asy
     await page.keyboard.press('KeyF')
     await page.getByRole('menuitem', { name: 'Объявить врагом', exact: true }).click()
     await expect.poll(snapshot).toMatchObject({ personalHostile: true })
+    await page.evaluate((position) => {
+        const api = window.__ratataTest!
+        const player = api.getState().player!.position
+        const dx = player.x - position.x
+        const dy = player.y - position.y
+        const away =
+            Math.abs(dx) >= Math.abs(dy) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) }
+        return api.moveFor(away, 100)
+    }, before.position)
     await page.locator('canvas[data-game-canvas=true]').focus()
     await page.keyboard.press('KeyQ')
-    const playerId = await page.evaluate(() => window.__ratataTest!.getState().localPlayerId)
+    const playerId = await page.evaluate(() => window.__ratataTest!.getState().localPlayerId!)
     await expect(selectedWorldTarget(page)).toHaveAttribute(
         'data-selected-target-key',
         `character:${playerId}`
     )
     await page.keyboard.press('Digit1')
-    await page.keyboard.press('Digit1')
+    await expectForwardMiss(page, playerId, playerId, misses)
+    expect(healthPercent((await snapshot())!.health)).toBe(healthPercent(before.health))
+    await page.keyboard.press('Escape')
+    await expect(selectedWorldTarget(page)).toHaveCount(0)
+    await page.keyboard.press('KeyE')
     await expect(selectedWorldTarget(page)).toHaveAttribute(
         'data-selected-target-key',
         `character:${resident}`
     )
     const targetPanel = page.getByRole('region', { name: 'Выбранная цель' })
     await expect(targetPanel).toHaveAttribute('data-target-key', `character:${resident}`)
-    await expect(targetPanel).toHaveAttribute('data-selection-source', 'attack')
+    await expect(targetPanel).toHaveAttribute('data-selection-source', 'manual')
     await expect(targetPanel.getByRole('progressbar')).not.toHaveAttribute(
         'aria-valuetext',
         /\d+\/\d+/
     )
+    await page.keyboard.press('Digit1')
     await expect
         .poll(async () => healthPercent((await snapshot())!.health), { timeout: 10_000 })
         .toBeLessThan(healthPercent(before.health))
@@ -195,7 +213,14 @@ function initialCharacter(page: Page, id: string): () => CharacterSnapshot | und
     return () => observed
 }
 
-async function hitPartyMember(first: Page, second: Page, targetId: string, party: Locator) {
+async function hitPartyMember(
+    first: Page,
+    second: Page,
+    playerId: string,
+    targetId: string,
+    party: Locator,
+    misses: GameEventPayload[]
+) {
     await first.bringToFront()
     expect(
         await first.evaluate(
@@ -222,6 +247,10 @@ async function hitPartyMember(first: Page, second: Page, targetId: string, party
             targetId
         )
     await first.locator('canvas[data-game-canvas=true]').focus()
+    expect(await target()).toMatchObject({ relationship: 'friendly' })
+    await first.keyboard.press('Digit1')
+    await expectForwardMiss(first, playerId, targetId, misses)
+    expect(healthNeedsRestoration((await target())!.health)).toBe(false)
     await first.keyboard.press('KeyF')
     const declare = first.getByRole('menuitem', { name: 'Объявить врагом', exact: true })
     await expect(declare).toBeVisible()
@@ -246,6 +275,38 @@ async function hitPartyMember(first: Page, second: Page, targetId: string, party
     await expect.poll(wounded, { timeout: 10_000 }).toBe(true)
     await first.keyboard.press('Escape')
     await expect(party.getByRole('button', { name: /party-b-/u })).toBeVisible()
+}
+
+function observeMisses(page: Page): GameEventPayload[] {
+    const misses: GameEventPayload[] = []
+    page.on('websocket', (socket) => {
+        if (new URL(socket.url()).pathname !== '/ws') return
+        socket.on('framereceived', ({ payload }) => {
+            const message = JSON.parse(String(payload)) as ServerMessage
+            if (message.type === 'event' && message.event.kind === 'miss')
+                misses.push(message.event)
+        })
+    })
+    return misses
+}
+
+async function expectForwardMiss(
+    page: Page,
+    actorId: string,
+    selectedId: string,
+    misses: GameEventPayload[]
+): Promise<void> {
+    await expect
+        .poll(() => misses.find((event) => event.actorId === actorId))
+        .toMatchObject({ kind: 'miss', hitQuality: 'miss' })
+    expect(misses.find((event) => event.actorId === actorId)).not.toHaveProperty('targetId')
+    await expect(selectedWorldTarget(page)).toHaveAttribute(
+        'data-selected-target-key',
+        `character:${selectedId}`
+    )
+    await page.waitForFunction(
+        () => window.__ratataTest!.getState().player?.cooldowns.attackMsLeft === 0
+    )
 }
 
 async function leaveParty(page: Page): Promise<void> {

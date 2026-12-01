@@ -17,7 +17,6 @@ import { itemAssetCatalog } from '../../../game/assets/itemCatalog'
 import type { PrayerPreviewHighlight } from '../../../game/runtime/prayerPreviewPresentation'
 import { focusWorldInput } from '../../../game/ui/keyboardOwnership'
 import { dialogActionKeys } from '../model/dialogActionKeys'
-import { objectTargetUnavailable } from '../model/hotbarActions'
 import type { HotbarBinding as Binding } from '../model/hotbarBindings'
 import { abilityCostLabel } from '../model/hotbarPresentation'
 import { worldHudButtonAttrs } from '../model/uiKeyboard'
@@ -35,9 +34,10 @@ const props = defineProps<{
     grave?: WorldGraveSnapshot
     approachGrave?: boolean
     graves?: WorldGraveSnapshot[]
-    objectTarget?: boolean
+    focusKey?: string
+    tileSize?: number
     acquireAttackTarget?: () => string | undefined
-    hasHostileAttackTarget?: () => boolean
+    validateSelection?: () => boolean
     canReachGrave?: (grave: WorldGraveSnapshot) => boolean
     characters: CharacterSnapshot[]
     canReach?: (target: CharacterSnapshot) => boolean
@@ -62,13 +62,12 @@ const {
     cooldown,
     unavailable,
     tooltip,
-    activate,
+    activate: activateBinding,
     active,
     waiting,
     resetGesture,
     resetSelectionGesture,
     hasTriageRepeat,
-    renewsTarget,
     hasPendingAttack,
     keepAttackSelection,
     retargetAttack,
@@ -76,6 +75,11 @@ const {
     rejectAttackRetarget,
 } = useHotbarActions(props, emit)
 const actions = computed(() => bindings.value.map(describeAction))
+
+function activate(index: number): void {
+    if (props.validateSelection?.() === false) void nextTick(() => activateBinding(index))
+    else activateBinding(index)
+}
 
 function describeAction(binding: Binding | null, index: number): QuickAction | null {
     if (!binding) return null
@@ -100,7 +104,6 @@ function describeAction(binding: Binding | null, index: number): QuickAction | n
             isActive && !props.player.combat?.defensiveStance
                 ? (waiting.value ?? tGame('game.world.autoRepeatEnabled'))
                 : undefined,
-        disabled: Boolean(objectTargetUnavailable(binding, props)),
         unavailable: reason !== undefined,
     }
 }
@@ -174,7 +177,6 @@ defineExpose({
     resetGesture,
     resetSelectionGesture,
     hasTriageRepeat,
-    renewsTarget,
     hasPendingAttack,
     keepAttackSelection,
     retargetAttack,

@@ -1,11 +1,13 @@
 import { isMotherPrayer, type PrayerIntent } from './abilities'
 import type { CharacterSnapshot } from './index'
+import { chooseOtherPrayerPriority } from './prayer'
 import { affordableMotherPreview } from './prayerPreviewBudget'
 import {
     distanceOrder,
     eligibleGift,
     harmTargets,
     nearbyGraves,
+    roadSongCanHelpPreview,
 } from './prayerPreviewEligibility'
 import { previewTargetLimit } from './prayerPreviewParameters'
 import {
@@ -25,9 +27,12 @@ export function choosePrayerPreviewTargets(
     const undead = harmTargets(context)
     const triage = isTriagePreview(context) ? triageGifts(context) : undefined
     const selected =
-        (triage === undefined
-            ? chooseIntent(context, undead, selectedId)
-            : triageIntent(context, undead, triage, selectedId)) ?? devotion
+        (triage !== undefined
+            ? triageIntent(context, undead, triage, selectedId)
+            : !isMotherPrayer(context.abilityId) &&
+                (context.options.triage === true || selectedId === undefined)
+              ? otherPriorityIntent(context, undead, selectedId)
+              : chooseIntent(context, undead, selectedId)) ?? devotion
     const intent = forcedSelfIntent(context, selected, selectedId)
     const targets = previewTargets(context, intent, undead, selected, triage)
     const harmed = context.parameters.harm
@@ -40,8 +45,45 @@ export function choosePrayerPreviewTargets(
     return { intent, targets, harmed }
 }
 
-export function isTriagePreview(context: PreviewContext): boolean {
+function isTriagePreview(context: PreviewContext): boolean {
     return context.options.triage === true && isMotherPrayer(context.abilityId)
+}
+
+function otherPriorityIntent(
+    context: PreviewContext,
+    harmed: readonly CharacterSnapshot[],
+    selectedId: string | undefined
+): PrayerIntent {
+    const { all, player, abilityId, options } = context
+    const road = abilityId === 'pray_road'
+    if (
+        road &&
+        options.triage === true &&
+        options.automatic === true &&
+        !roadSongCanHelpPreview(context)
+    ) {
+        return devotion
+    }
+    const ordered = all
+        .filter(
+            (target) =>
+                target.id !== player.id && target.trainingTarget === undefined
+        )
+        .sort((a, b) => distanceOrder(context, a, b))
+    return chooseOtherPrayerPriority(
+        ordered,
+        player,
+        selectedId,
+        (target, mode, preferred) =>
+            mode === 'harm'
+                ? harmed.includes(target)
+                : eligibleGift(
+                      context,
+                      target,
+                      mode,
+                      road && (preferred || target.id === player.id)
+                  )
+    )
 }
 
 function forcedSelfIntent(
@@ -70,7 +112,7 @@ function chooseIntent(
     if (selectedId !== undefined) {
         return selectedIntent(context, harmed, selectedId)
     }
-    const { all, player, abilityId } = context
+    const { all, player } = context
     const ordered = all
         .filter((target) => target.id !== player.id)
         .sort((a, b) => distanceOrder(context, a, b))
@@ -82,7 +124,7 @@ function chooseIntent(
             return { mode, targetId: target.id }
         }
     }
-    if (eligibleGift(context, player, 'restore', abilityId === 'pray_road')) {
+    if (eligibleGift(context, player, 'restore')) {
         return { mode: 'restore', targetId: player.id }
     }
     const undead = harmed[0]

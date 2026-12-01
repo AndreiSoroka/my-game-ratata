@@ -7,8 +7,8 @@ import {
     isMotherPrayer,
     isPrayerAction,
     type LearnAbilityId,
-    type MotherPrayerActionId,
     type PrayerActionId,
+    type PrayerTargeting,
 } from '@my-game-ratata/contracts'
 
 import { parseAshRite } from './ashRiteCommands'
@@ -43,9 +43,7 @@ function parseUseAbility(
     id: AbilityId
 ): AbilityClientMessage | undefined {
     if (record['targeting'] !== undefined) {
-        return isPrayerAction(id) && isMotherPrayer(id)
-            ? parseTargetedPrayer(record, id)
-            : undefined
+        return isPrayerAction(id) ? parseTargetedPrayer(record, id) : undefined
     }
     if (isPrayerAction(id)) {
         const intent = parsePrayerIntent(record['intent'])
@@ -61,7 +59,7 @@ function parseUseAbility(
 
 function parseTargetedPrayer(
     record: Record<string, unknown>,
-    abilityId: MotherPrayerActionId
+    abilityId: PrayerActionId
 ): AbilityClientMessage | undefined {
     const value = record['targeting']
     if (
@@ -78,6 +76,19 @@ function parseTargetedPrayer(
     if (targeting['mode'] !== 'triage') {
         return undefined
     }
+    const preference = parsePrayerPreference(targeting)
+    if (
+        preference === undefined ||
+        (preference.preferredGrave !== undefined && !isMotherPrayer(abilityId))
+    ) {
+        return undefined
+    }
+    return { type: 'use_ability', abilityId, targeting: preference }
+}
+
+function parsePrayerPreference(
+    targeting: Record<string, unknown>
+): PrayerTargeting | undefined {
     const preference = parseCombatReference({
         targetId: targeting['preferredTargetId'],
         target: targeting['preferredGrave'],
@@ -85,16 +96,12 @@ function parseTargetedPrayer(
     if (preference === undefined) {
         return undefined
     }
-    return {
-        type: 'use_ability',
-        abilityId,
-        targeting:
-            preference.target !== undefined
-                ? { mode: 'triage', preferredGrave: preference.target }
-                : preference.targetId !== undefined
-                  ? { mode: 'triage', preferredTargetId: preference.targetId }
-                  : { mode: 'triage' },
+    if (preference.target !== undefined) {
+        return { mode: 'triage', preferredGrave: preference.target }
     }
+    return preference.targetId !== undefined
+        ? { mode: 'triage', preferredTargetId: preference.targetId }
+        : { mode: 'triage' }
 }
 
 function parseLearnAbility(
@@ -123,7 +130,7 @@ function parseSpellReference(
     if (
         reference === undefined ||
         (isUtilitySpell(id) && Object.keys(reference).length > 0) ||
-        (id === 'sniper_shot' && reference.targetId === undefined)
+        (id === 'sniper_shot' && reference.target !== undefined)
     ) {
         return undefined
     }

@@ -5,6 +5,7 @@ import { abilityName, tGame } from '@/shared/lib/i18n'
 
 import type { HotbarEmit, HotbarProps } from './hotbarActions'
 import type { HotbarBinding } from './hotbarBindings'
+import { combatAddress } from './hotbarCombatTarget'
 import type { createGestures } from './hotbarGestures'
 
 type ManualMagicId = Extract<
@@ -18,7 +19,7 @@ type ManualMagicId = Extract<
     | 'city_portal'
 >
 
-export function isManualMagic(id: AbilityId): id is ManualMagicId {
+function isManualMagic(id: AbilityId): id is ManualMagicId {
     return (
         isFireSpell(id) ||
         id === 'barrier' ||
@@ -29,17 +30,7 @@ export function isManualMagic(id: AbilityId): id is ManualMagicId {
     )
 }
 
-function graveAbilityReason(id: AbilityId, props: HotbarProps): string | undefined {
-    return props.grave?.phase === 'ruined' &&
-        id !== 'defensive_stance' &&
-        (!isManualMagic(id) || isFireSpell(id))
-        ? tGame('game.world.graveDestroyed')
-        : undefined
-}
-
 export function magicUnavailable(id: AbilityId, props: HotbarProps): string | undefined {
-    const graveReason = graveAbilityReason(id, props)
-    if (graveReason) return graveReason
     const { player } = props
     const channel = player.abilities?.magicChannel
     if (channel && (id !== 'dispel_magic' || channel.abilityId !== 'chains'))
@@ -62,15 +53,9 @@ export function activateMagic(
     emit('command', {
         type: 'use_ability',
         abilityId: binding.id,
-        ...fireSpellTarget(binding.id, props),
+        ...(isFireSpell(binding.id) ? combatAddress(props, binding.id) : undefined),
     })
     return true
-}
-
-function fireSpellTarget(id: ManualMagicId, { grave, target }: HotbarProps) {
-    if (!isFireSpell(id)) return undefined
-    if (grave) return { target: { kind: 'grave' as const, id: grave.id } }
-    return target ? { targetId: target.id } : undefined
 }
 
 export function magicActionTooltip(
@@ -95,16 +80,11 @@ export function magicActionTooltip(
         .join(' · ')
 }
 
-function magicNotes(id: ManualMagicId, { grave, target }: HotbarProps): string[] {
+function magicNotes(id: ManualMagicId, props: HotbarProps): string[] {
     switch (id) {
         case 'fireball':
         case 'greater_fireball':
-            return [
-                grave
-                    ? tGame('game.world.selectedGrave')
-                    : (target?.nickname ?? tGame('game.world.forward')),
-                tGame('game.world.blastHitsAll'),
-            ]
+            return [fireSpellAimLabel(id, props), tGame('game.world.blastHitsAll')]
         case 'chains':
             return [tGame('game.world.bindsMovement')]
         case 'blink':
@@ -116,4 +96,11 @@ function magicNotes(id: ManualMagicId, { grave, target }: HotbarProps): string[]
         case 'barrier':
             return []
     }
+}
+
+function fireSpellAimLabel(id: 'fireball' | 'greater_fireball', props: HotbarProps): string {
+    const address = combatAddress(props, id)
+    if (address?.target) return tGame('game.world.selectedGrave')
+    if (address?.targetId && props.target) return props.target.nickname
+    return tGame('game.world.forward')
 }

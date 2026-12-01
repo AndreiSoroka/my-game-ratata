@@ -1,16 +1,22 @@
 import { describe, expect, it } from 'vitest'
 
-import { parseAbilityCommand } from '../src/game/abilityCommands'
+import {
+    handleAbilityCommand,
+    parseAbilityCommand,
+} from '../src/game/abilityCommands'
+import { autoActionStatus } from '../src/game/autoActionRules'
 import { GameCharacter } from '../src/game/character'
 import {
     attemptAbilityAttack,
     resolvePendingAttackHit,
 } from '../src/game/combat'
 import { cancelSniperAimForMovement } from '../src/game/combatArchery'
+import { parseControlCommand } from '../src/game/controlCommands'
 import { effectiveMoveSpeed } from '../src/game/effectiveParameters'
 import { advanceCharacter } from '../src/game/movement'
 import { handleMovementCommand } from '../src/game/movementActions'
 import { NavigationService } from '../src/game/navigation'
+import { abilityContext, abilityHero } from './abilityTestHelpers'
 import { bladeDuel } from './bladeCombatFixture'
 
 function archerDuel() {
@@ -38,9 +44,9 @@ function damage(actorEvents: ReturnType<typeof resolvePendingAttackHit>) {
     return actorEvents.find((event) => event.kind === 'damage')?.amount
 }
 
-it('requires an explicit character target in the shared command parser', () => {
+it('parses directional and character Sniper commands but rejects a grave reference', () => {
     const command = { type: 'use_ability', abilityId: 'sniper_shot' }
-    expect(parseAbilityCommand(command)).toBeUndefined()
+    expect(parseAbilityCommand(command)).toEqual(command)
     expect(
         parseAbilityCommand({
             ...command,
@@ -50,6 +56,116 @@ it('requires an explicit character target in the shared command parser', () => {
     expect(parseAbilityCommand({ ...command, targetId: 'foe' })).toEqual({
         ...command,
         targetId: 'foe',
+    })
+    const repeat = {
+        type: 'auto_action',
+        action: { kind: 'ability', abilityId: 'sniper_shot' },
+    }
+    expect(parseControlCommand(repeat)).toEqual(repeat)
+})
+
+describe('directional Sniper', () => {
+    it.each([false, true])(
+        'fires a paid directional Sniper shot and resolves the first contact along its lane (%s)',
+        (enemyInLane) => {
+            const { actor, target, at } = archerDuel()
+            const ally = abilityHero()
+            ally.position = { x: 100, y: 120 }
+            actor.facing = 'down'
+            target.position = { x: enemyInLane ? 110 : 112, y: 147 }
+            // The centered enemy is radially closer, but farther along the shot axis.
+            const centered = abilityHero()
+            Object.assign(centered, {
+                faction: 'monsters',
+                position: { x: 100, y: 148 },
+            })
+            centered.reputation.peaceful = -100
+            const actors = [
+                actor,
+                ally,
+                target,
+                ...(enemyInLane ? [centered] : []),
+            ]
+            const pending = (now: number) => ({
+                ...at(now),
+                targets: actors,
+                targetId: undefined,
+            })
+            const context = {
+                ...abilityContext(actors),
+                requestAbilityAttack: (
+                    _actor: GameCharacter,
+                    targetId: string | undefined,
+                    id: Parameters<typeof attemptAbilityAttack>[1],
+                    now: number
+                ) => attemptAbilityAttack({ ...pending(now), targetId }, id),
+            }
+            const action = {
+                kind: 'ability',
+                abilityId: 'sniper_shot',
+            } as const
+            expect(autoActionStatus(actor, action, context)).toBe('ready')
+            const energy = actor.energy
+            const allyHp = ally.hp
+            const centeredHp = centered.hp
+            const [start] = handleAbilityCommand(
+                actor,
+                { type: 'use_ability', abilityId: action.abilityId },
+                context
+            )
+            expect(start).toMatchObject({
+                phase: 'started',
+                durationMs: 700,
+                attackGeometry: { kind: 'rectangles' },
+            })
+            expect(start?.targetId).toBeUndefined()
+            expect(actor.energy).toBe(energy - 20)
+            expect(actor.combat.readyAt).toBe(2800)
+            expect(resolvePendingAttackHit(pending(1699))).toEqual([])
+            actor.facing = 'left'
+            const events = resolvePendingAttackHit(pending(1700))
+            expect(events[0]).toMatchObject({
+                actionId: start?.actionId,
+                phase: 'completed',
+                projectile: {
+                    origin: { x: 100, y: 100 },
+                    endpoint: { x: 100, y: enemyInLane ? 147 : 260 },
+                },
+            })
+            expect(ally.hp).toBe(allyHp)
+            expect(centered.hp).toBe(centeredHp)
+            if (enemyInLane) {
+                expect(events[1]).toMatchObject({
+                    kind: 'damage',
+                    targetId: target.id,
+                })
+            } else {
+                expect(events[1]).toMatchObject({ kind: 'miss' })
+                expect(events[1]?.targetId).toBeUndefined()
+                expect(actor.progression.masteries.arrow.experience).toBe(0n)
+            }
+            expect(resolvePendingAttackHit(pending(1700))).toEqual([])
+        }
+    )
+
+    it('stops directional Sniper at the first solid tile even when the target is marginally visible', () => {
+        const { actor, target, navigation, at } = archerDuel()
+        actor.position = { x: 95, y: 100 }
+        actor.facing = 'down'
+        target.position = { x: 105, y: 168 }
+        navigation.grid.solid[9 * 32 + 5] = true
+        expect(navigation.hasLineOfSight(actor.position, target.position)).toBe(
+            true
+        )
+        const attack = { ...at(1000), targetId: undefined }
+        expect(attemptAbilityAttack(attack, 'sniper_shot')).toHaveLength(1)
+        const [release, miss] = resolvePendingAttackHit({
+            ...attack,
+            now: 1700,
+        })
+        expect(release?.projectile?.endpoint.x).toBe(95)
+        expect(release?.projectile?.endpoint.y).toBeLessThan(144)
+        expect(miss).toMatchObject({ kind: 'miss' })
     })
 })
 

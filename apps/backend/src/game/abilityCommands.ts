@@ -25,7 +25,7 @@ import { learnAbility } from './magicLearning'
 import { activeMagicChannel, cancelMagicChannel } from './magicState'
 import { pray } from './prayer'
 import { cancelPrayerCast } from './prayerCancellation'
-import { resolveMotherPrayerPriority } from './prayerSelection'
+import { resolvePriorityPrayer } from './prayerSelection'
 import { recordResourceSpend } from './resourcePractice'
 import { canPerformSkillAction } from './skillProgression'
 import { castSpell } from './spellCasting'
@@ -169,13 +169,9 @@ function castPriorityPrayer(
     automatic: boolean
 ): GameEventPayload[] {
     const { abilityId, targeting } = message
-    const intent = resolveMotherPrayerPriority(
-        actor,
-        context,
-        abilityId,
-        targeting,
-        { automatic }
-    )
+    const intent = resolvePriorityPrayer(actor, context, abilityId, targeting, {
+        automatic,
+    })
     return automatic && intent.mode === 'devotion'
         ? []
         : pray(actor, context.now, context.random, context, intent, abilityId, {
@@ -281,5 +277,10 @@ function castBarrier(actor: GameCharacter, now: number): GameEventPayload[] {
 }
 
 function freeAimAttack(id: AbilityId): boolean {
-    return id === 'shot' || id === 'spark' || isBladeAttackAbility(id)
+    return (
+        isArrowAbility(id) ||
+        id === 'spark' ||
+        id === 'skeleton_strike' ||
+        isBladeAttackAbility(id)
+    )
 }

@@ -56,7 +56,6 @@ const {
     selectSelf,
     clearSelection,
     acquireAttackTarget,
-    hasHostileAttackTarget,
     restoreAttackSelection,
     cycle,
     validateSelection,
@@ -125,7 +124,6 @@ useEscapeOwner({
     },
 })
 function activateSlot(slot: number, edit: boolean): void {
-    if (!validateSelection() && (edit || !hotbar.value?.renewsTarget(slot))) return
     if (edit) void hotbar.value?.edit(slot)
     else hotbar.value?.activate(slot)
 }
@@ -251,7 +249,7 @@ defineExpose({
         :approach-grave="grave !== undefined && selectedKey === undefined"
         :graves="snapshot.graves"
         :acquire-attack-target="acquireAttackTarget"
-        :has-hostile-attack-target="hasHostileAttackTarget"
+        :validate-selection="validateSelection"
         :can-reach-grave="
             (selected) =>
                 game?.isInteractionVisible(
@@ -260,13 +258,8 @@ defineExpose({
                     Infinity
                 ) ?? false
         "
-        :object-target="
-            Boolean(
-                focusedTarget &&
-                focusedTarget.kind !== 'character' &&
-                focusedTarget.kind !== 'grave'
-            )
-        "
+        :focus-key="focusedTarget?.key"
+        :tile-size="game?.selectionTileSize ?? snapshot.location?.map.tileWidth"
         :characters="characters"
         :can-reach="
             (target) => game?.isInteractionVisible(target.position, undefined, Infinity) ?? false

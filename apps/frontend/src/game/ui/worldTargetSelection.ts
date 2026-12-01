@@ -1,15 +1,10 @@
 import {
-    type AbilityId,
     type CharacterControlSnapshot,
     type CharacterRelationship,
     type CharacterSnapshot,
     type ClientMessage,
     containerBounds,
     graveBounds,
-    isArrowAbility,
-    isFireSpell,
-    MAGIC_ABILITY_RULES,
-    MOVEMENT_RULES,
     type Vector2,
     type WorldGraveSnapshot,
     type WorldObjectBounds,
@@ -19,7 +14,6 @@ import {
 
 import { graveName } from '@/entities/graves'
 import { containerLabel, itemStackLabel } from '@/entities/items'
-import { abilityUsage } from '@/entities/progression'
 import {
     characterName,
     farmPlotName,
@@ -30,7 +24,7 @@ import {
 } from '@/shared/lib/i18n'
 
 import { herbItemForNode } from '../assets/herbAppearance'
-import { relation } from './combatTargeting'
+import { attackAbilityRange, relation } from './combatTargeting'
 import { targetInteractionDistance } from './interactionTargets'
 
 export type WorldSelectionTargetKind =
@@ -79,17 +73,9 @@ export function worldSelectionRange(player: CharacterSnapshot, tileSize: number)
     return Math.max(
         tileSize * 12,
         ...(player.abilities?.known ?? []).map(
-            (ability) => abilitySelectionRange(player, ability, tileSize) + tileSize * 3
+            (ability) => attackAbilityRange(player, ability, tileSize) + tileSize * 3
         )
     )
-}
-
-function abilitySelectionRange(player: CharacterSnapshot, ability: AbilityId, tileSize: number) {
-    if (isFireSpell(ability)) return MAGIC_ABILITY_RULES[ability].rangeTiles * tileSize
-    const range = abilityUsage(player, ability).range
-    if (isArrowAbility(ability) && player.abilities?.parameters?.[ability] === undefined)
-        return (range / MOVEMENT_RULES.stepDistance) * tileSize
-    return range
 }
 
 /** Functional targets from the observer's snapshot; no range-dependent action lists are needed. */

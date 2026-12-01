@@ -1,6 +1,8 @@
 import {
     type CharacterAutoAction as AnyAutoAction,
     type CharacterControlSnapshot,
+    isArrowAbility,
+    isBladeAttackAbility,
     type PrayerActionId,
     profileForPrayer,
 } from '@my-game-ratata/contracts'
@@ -78,37 +80,38 @@ export function untargetedAction(
     action: CharacterAutoAction,
     context: AbilityContext
 ): boolean | undefined {
-    if (action.kind === 'prayer') {
-        if (action.intent.mode === 'devotion') {
-            return action.intent.targetId === undefined
-        }
-        if (
-            spatialPrayerMode(action.intent.mode) &&
-            action.intent.targetId === undefined
-        ) {
-            return validPrayerIntent(
-                actor,
-                action.intent,
-                context,
-                action.abilityId ?? 'pray'
-            )
-        }
-    }
     if (action.kind === 'ability') {
-        if (action.target !== undefined) {
-            return undefined
-        }
-        if (action.abilityId === 'barrier') {
-            return action.targetId === undefined
-        }
-        if (
-            (action.abilityId === 'shot' || action.abilityId === 'spark') &&
-            action.targetId === undefined
-        ) {
-            return true
-        }
+        return untargetedAbility(action)
     }
-    return undefined
+    if (action.kind !== 'prayer') {
+        return undefined
+    }
+    const { intent, abilityId } = action
+    if (intent.mode === 'devotion') {
+        return intent.targetId === undefined
+    }
+    return spatialPrayerMode(intent.mode) && intent.targetId === undefined
+        ? validPrayerIntent(actor, intent, context, abilityId ?? 'pray')
+        : undefined
+}
+function untargetedAbility({
+    abilityId,
+    target,
+    targetId,
+}: Extract<CharacterAutoAction, { kind: 'ability' }>): boolean | undefined {
+    if (target !== undefined) {
+        return undefined
+    }
+    if (abilityId === 'barrier') {
+        return targetId === undefined
+    }
+    return targetId === undefined &&
+        (isArrowAbility(abilityId) ||
+            abilityId === 'spark' ||
+            abilityId === 'skeleton_strike' ||
+            isBladeAttackAbility(abilityId))
+        ? true
+        : undefined
 }
 export function visibleTarget(
     actor: GameCharacter,

@@ -8,7 +8,7 @@ import { mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 
 import GameplayOverlay from '../../pages/gameplay/ui/GameplayOverlay.vue'
-import { characterFixture, worldFixture } from '../testing/characterFixture'
+import { adventureFixture, characterFixture, worldFixture } from '../testing/characterFixture'
 import { clickWithPointer } from '../testing/clickWithPointer'
 import { graveFixture } from '../testing/graveFixture'
 
@@ -131,7 +131,7 @@ it('preserves a manually selected farther enemy and queues the single attack dur
 })
 
 it.each(['self', 'friend', 'grave', 'object'] as const)(
-    'replaces a selected %s with a real hostile when clicking a ranged basic attack',
+    'fires forward without replacing a selected %s when clicking a ranged basic attack',
     async (selected) => {
         const player = characterFixture('self', { basicAttackKind: 'arrow' })
         const friend = characterFixture('friend', { position: { x: 24, y: 0 } })
@@ -156,14 +156,46 @@ it.each(['self', 'friend', 'grave', 'object'] as const)(
             const button = wrapper.get('.hotbar-slot')
             expect(button.attributes('aria-disabled')).toBe('false')
             await clickWithPointer(button.element)
-            expect(wrapper.vm.selectedId).toBe(enemy.id)
-            expect(wrapper.vm.targetStatus?.source).toBe('attack')
-            expect(send.mock.calls).toEqual([[{ type: 'attack', targetId: enemy.id }]])
+            expect(wrapper.vm.selectedKey).toBe(key)
+            expect(wrapper.vm.targetStatus?.source).toBe('manual')
+            expect(send.mock.calls).toEqual([[{ type: 'attack' }]])
         } finally {
             wrapper.unmount()
         }
     }
 )
+
+it('swings past an automatically focused sign without changing focus', async () => {
+    const player = characterFixture('self')
+    const enemy = hostileAt('enemy', 56)
+    const sign = {
+        id: 'secret-sign',
+        kind: 'sign',
+        name: 'Sign',
+        position: { x: 16, y: 0 },
+        bounds: { x: 8, y: -8, width: 16, height: 16 },
+        depleted: false,
+    } as const
+    const { attacks, wrapper } = mountCombatOverlay(player, [enemy])
+    try {
+        await wrapper.setProps({
+            snapshot: {
+                ...worldFixture([player, enemy]),
+                adventure: { ...adventureFixture(), worldObjects: [sign] },
+            },
+            nearbyTargetKey: `world:${sign.id}`,
+        })
+        pressCombatKey('Digit1')
+        await wrapper.vm.$nextTick()
+        expect(wrapper.get('.hotbar').attributes('data-focused-target-key')).toBe(
+            `world:${sign.id}`
+        )
+        expect(wrapper.vm.selectedKey).toBeUndefined()
+        expect(attacks()).toEqual([{ type: 'attack' }])
+    } finally {
+        wrapper.unmount()
+    }
+})
 
 it('keeps a manually selected target when firing an explicitly targeted ability', async () => {
     const player = characterFixture('self', {
@@ -171,7 +203,7 @@ it('keeps a manually selected target when firing an explicitly targeted ability'
         abilities: { known: ['shot'], cooldowns: {}, casting: null, barrier: null },
     })
     const near = hostileAt('near', 32)
-    const far = hostileAt('far', 80)
+    const far = hostileAt('far', 56)
     const { send, wrapper } = mountCombatOverlay(player, [near, far])
     try {
         expect(wrapper.vm.select(far.id)).toBe(true)
@@ -182,6 +214,21 @@ it('keeps a manually selected target when firing an explicitly targeted ability'
         expect(send.mock.calls).toEqual([
             [{ type: 'use_ability', abilityId: 'shot', targetId: far.id }],
         ])
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it('keeps an out-of-range hostile in focus while firing a ranged basic attack forward', async () => {
+    const player = characterFixture('self', { basicAttackKind: 'arrow' })
+    const enemy = hostileAt('enemy', 80)
+    const { attacks, wrapper } = mountCombatOverlay(player, [enemy])
+    try {
+        expect(wrapper.vm.select(enemy.id)).toBe(true)
+        await wrapper.vm.$nextTick()
+        pressCombatKey('Digit1')
+        expect(attacks()).toEqual([{ type: 'attack' }])
+        expect(wrapper.vm.selectedId).toBe(enemy.id)
     } finally {
         wrapper.unmount()
     }

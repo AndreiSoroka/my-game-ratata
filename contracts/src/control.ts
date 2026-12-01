@@ -1,7 +1,6 @@
 import type {
     AbilityId,
     AshRiteId,
-    MotherPrayerActionId,
     PrayerActionId,
     PrayerIntent,
     PrayerTargeting,
@@ -35,7 +34,7 @@ export type CharacterAutoAction =
     | { kind: 'prayer'; abilityId?: PrayerActionId; intent: PrayerIntent }
     | {
           kind: 'prayer'
-          abilityId: MotherPrayerActionId
+          abilityId: PrayerActionId
           targeting: PrayerTargeting
       }
     | {

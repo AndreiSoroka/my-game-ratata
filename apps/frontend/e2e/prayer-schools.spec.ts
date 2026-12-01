@@ -1,4 +1,11 @@
-import { ABILITY_DEFINITIONS, type PrayerAbilityId } from '@my-game-ratata/contracts'
+import {
+    ABILITY_DEFINITIONS,
+    type GameEventPayload,
+    healthPercent,
+    type PrayerAbilityId,
+    resourceFillPercent,
+    type ServerMessage,
+} from '@my-game-ratata/contracts'
 import { expect, type Page, test } from '@playwright/test'
 
 import { selectedWorldTarget } from './world-target-ui'
@@ -7,11 +14,13 @@ const schools: PrayerAbilityId[] = ['pray_road', 'pray']
 const unavailableSchools: PrayerAbilityId[] = ['pray_lantern', 'pray_grave']
 
 for (const width of [390, 1280]) {
+    const checkSupport = width === 1280 ? expectVeraSupport : undefined
+
     test(`learns Vera's two independent prayers and refuses unknown schools (${width}px)`, async ({
         page,
     }, info) => {
         test.setTimeout(120_000)
-        const rejectedLessons = observeRejectedLessons(page)
+        const events = observePrayerEvents(page)
         await page.setViewportSize({ width, height: 844 })
         await page.goto('/?test=1')
         await page.waitForFunction(() => Boolean(window.__ratataTest))
@@ -51,7 +60,7 @@ for (const width of [390, 1280]) {
         )
         expect(navigation.status).toBe('arrived')
         await selectAlly(page, teacher.nickname)
-        await assertUnavailableLessons(page, teacher.id, rejectedLessons)
+        await assertUnavailableLessons(page, teacher.id, events.rejectedLessons)
         const slots = page.getByLabel('Быстрые действия').getByRole('button', { name: /^[1-4]:/ })
         const roadPrayerInFourthSlot = new RegExp(`^4: ${ABILITY_DEFINITIONS.pray_road.name}`)
         await expect(slots.nth(3)).toHaveAccessibleName(/4: Пусто/)
@@ -67,20 +76,34 @@ for (const width of [390, 1280]) {
         expect(Object.keys(player.abilities!.prayers!)).toEqual(expect.arrayContaining(schools))
         for (const abilityId of unavailableSchools)
             expect(player.abilities!.known).not.toContain(abilityId)
-        await page.keyboard.press('KeyQ')
+        await checkSupport?.(page, teacher.id, events.combat)
+        await page.keyboard.press('KeyF')
+        await page.getByRole('menuitem', { name: 'Объявить врагом', exact: true }).click()
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    (id) =>
+                        window
+                            .__ratataTest!.getState()
+                            .snapshot?.characters.find((candidate) => candidate.id === id)
+                            ?.relationship,
+                    teacher.id
+                )
+            )
+            .toBe('hostile')
         for (const [index, abilityId] of schools.entries()) {
             await page.keyboard.press(`Shift+Digit${index + 1}`)
             const picker = page.getByRole('dialog', { name: `Назначить слот ${index + 1}` })
-            await picker
-                .getByRole('button', {
-                    name: new RegExp(`${ABILITY_DEFINITIONS[abilityId].name} \\d+ MP`),
-                })
-                .click()
+            const choice = picker.getByRole('button', {
+                name: new RegExp(`${ABILITY_DEFINITIONS[abilityId].name} \\d+ MP`),
+            })
+            await expect(choice).toBeVisible()
+            await choice.press('Enter')
             const slot = page.getByLabel('Быстрые действия').getByRole('button', {
                 name: new RegExp(`^${index + 1}: ${ABILITY_DEFINITIONS[abilityId].name}`),
             })
             await expect(slot).toBeVisible()
-            await castLearnedPrayer(page, abilityId, index + 1)
+            await castLearnedPrayer(page, abilityId, index + 1, teacher.id)
             await expect
                 .poll(() =>
                     page.evaluate(
@@ -132,45 +155,91 @@ async function learnPrayer(page: Page, abilityId: PrayerAbilityId): Promise<void
 async function castLearnedPrayer(
     page: Page,
     abilityId: PrayerAbilityId,
-    slot: number
+    slot: number,
+    hostileId: string
 ): Promise<void> {
-    if (abilityId === 'pray_road') await spendEnergyOnDash(page)
+    if (abilityId === 'pray_road') {
+        const selected = selectedWorldTarget(page)
+        const key = `character:${hostileId}`
+        if ((await selected.count()) === 0) await page.keyboard.press('KeyE')
+        await expect(selected).toHaveAttribute('data-selected-target-key', key)
+    }
     await page.keyboard.press(`Digit${slot}`)
-    if (abilityId === 'pray_road') await expectRoadSong(page)
-}
-
-async function spendEnergyOnDash(page: Page): Promise<void> {
-    await page.locator('canvas[data-game-canvas=true]').focus()
-    await page.keyboard.press('Space')
-    await page.waitForFunction(() => {
-        const player = window.__ratataTest?.getState().player
-        const energy = document.querySelector('[role="progressbar"][aria-label="Энергия"]')
-        return (
-            player?.movement?.dashing === false &&
-            player.movement.dashCooldownMsLeft > 0 &&
-            Number(energy?.getAttribute('aria-valuenow') ?? 100) < 90
+    if (abilityId === 'pray_road') {
+        await expectRoadSong(page)
+        await expect(selectedWorldTarget(page)).toHaveAttribute(
+            'data-selected-target-key',
+            `character:${hostileId}`
         )
-    })
+    }
 }
 
 async function expectRoadSong(page: Page): Promise<void> {
     const song = page.getByRole('button', { name: 'Походная песня · восстановление EN ×5' })
     await expect(song).toBeVisible()
-    await page.waitForFunction(() => {
-        const player = window.__ratataTest?.getState().player
-        const cast = player?.abilities?.casting
-        const zone = window.__ratataGameDebug
-            ?.prayerAreas?.()
-            .find((area) => area.actorId === player?.id)
-        const energy = document.querySelector('[role="progressbar"][aria-label="Энергия"]')
-        return (
-            cast?.abilityId === 'pray_road' &&
-            zone?.abilityId === cast.abilityId &&
-            zone.radius === cast.radius &&
-            energy?.getAttribute('aria-valuenow') === '100'
+    await page.waitForFunction(
+        () => {
+            const player = window.__ratataTest?.getState().player
+            const cast = player?.abilities?.casting
+            const zone = window.__ratataGameDebug
+                ?.prayerAreas?.()
+                .find((area) => area.actorId === player?.id)
+            return (
+                cast?.abilityId === 'pray_road' &&
+                cast.targetId === player?.id &&
+                zone?.abilityId === cast.abilityId &&
+                zone.radius === cast.radius
+            )
+        },
+        undefined,
+        { timeout: 5000 }
+    )
+}
+
+async function expectVeraSupport(
+    page: Page,
+    veraId: string,
+    combat: GameEventPayload[]
+): Promise<void> {
+    const player = () => page.evaluate(() => window.__ratataTest!.getState().player!)
+    const recipient = await player()
+    expect(healthPercent(recipient.health)).toBe(100)
+    expect(resourceFillPercent(recipient.resources.energy)).toBe(100)
+    const veraCasts = () =>
+        combat.filter(({ actorId, kind }) => actorId === veraId && kind === 'cast')
+    const previousCasts = veraCasts()
+    await observeIdleVera(page, veraId)
+    expect(veraCasts()).toEqual(previousCasts)
+
+    await page.evaluate(() => window.__ratataTest!.send({ type: 'use_ability', abilityId: 'shot' }))
+    await expect
+        .poll(() => combat)
+        .toContainEqual(
+            expect.objectContaining({ actorId: recipient.id, abilityId: 'shot', phase: 'started' })
         )
-    })
-    await expect(song).toHaveCount(0)
+    const roadCasts = () => veraCasts().slice(previousCasts.length)
+    await expect.poll(roadCasts).toMatchObject([
+        { abilityId: 'pray_road', targetId: recipient.id, phase: 'started' },
+        { abilityId: 'pray_road', targetId: recipient.id, phase: 'completed' },
+    ])
+    await expect.poll(async () => resourceFillPercent((await player()).resources.energy)).toBe(100)
+    await observeIdleVera(page, veraId)
+    expect(roadCasts()).toHaveLength(2)
+}
+
+async function observeIdleVera(page: Page, veraId: string): Promise<void> {
+    const serverTime = await page.evaluate(
+        () => window.__ratataTest!.getState().snapshot!.serverTime
+    )
+    await page.waitForFunction(
+        ({ veraId, until }) => {
+            const snapshot = window.__ratataTest!.getState().snapshot
+            const vera = snapshot?.characters.find(({ id }) => id === veraId)
+            return (snapshot?.serverTime ?? 0) >= until && vera?.abilities?.casting === null
+        },
+        { veraId, until: serverTime + ABILITY_DEFINITIONS.pray_road.windupMs },
+        { timeout: 8000 }
+    )
 }
 
 async function selectAlly(page: Page, name: string): Promise<void> {
@@ -207,21 +276,26 @@ async function enterChapel(page: Page): Promise<void> {
         .toBe(true)
 }
 
-function observeRejectedLessons(page: Page): string[] {
-    const notices: string[] = []
+function observePrayerEvents(page: Page) {
+    let count = 0
+    const combat: GameEventPayload[] = []
     page.on('websocket', (socket) => {
+        if (new URL(socket.url()).pathname !== '/ws') return
         socket.on('framereceived', ({ payload }) => {
-            const text = typeof payload === 'string' ? payload : payload.toString('utf8')
-            if (text.includes('Этот персонаж не обучает выбранной способности.')) notices.push(text)
+            const message = JSON.parse(String(payload)) as ServerMessage
+            if (message.type !== 'event') return
+            if (message.event.textMessage?.key === 'authored.learning.teacherUnavailable') count++
+            if (['cast', 'attack', 'notice'].includes(message.event.kind))
+                combat.push(message.event)
         })
     })
-    return notices
+    return { rejectedLessons: () => count, combat }
 }
 
 async function assertUnavailableLessons(
     page: Page,
     teacherId: string,
-    rejectedLessons: string[]
+    rejectedLessons: () => number
 ): Promise<void> {
     await page.keyboard.press('KeyF')
     for (const abilityId of unavailableSchools) {
@@ -243,7 +317,10 @@ async function assertUnavailableLessons(
                 }),
             { id: abilityId, targetId: teacherId }
         )
-        await expect.poll(() => rejectedLessons.length).toBe(index + 1)
+        await expect.poll(rejectedLessons).toBe(index + 1)
+        await expect(page.locator('.game-notice')).toHaveText(
+            'Этот персонаж не обучает выбранной способности.'
+        )
         expect(
             await page.evaluate(
                 (id) => window.__ratataTest!.getState().player!.abilities!.known.includes(id),

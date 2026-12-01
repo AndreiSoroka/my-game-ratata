@@ -94,7 +94,11 @@ export function buildAbilityAttackZones(
     const range = effectiveAbility(actor, id, tileWidth).range
     return id === 'shot'
         ? quickShotZones(actor, range, hasCharacterTarget ? tileWidth : 0)
-        : forwardAttackZones(actor, range, SPARK_HALF_WIDTH)
+        : forwardAttackZones(
+              actor,
+              range,
+              id === 'sniper_shot' ? SHOT_HALF_WIDTH : SPARK_HALF_WIDTH
+          )
 }
 
 export function quickShotZones(

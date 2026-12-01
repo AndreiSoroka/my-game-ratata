@@ -55,7 +55,11 @@ it('uses the assigned directional ability, hides its guide for explicit targets 
         endpoint: { x: 100, y: 20 },
         halfWidth: 16,
     })
-    props.target = characterFixture('enemy', { faction: 'monsters', relationship: 'hostile' })
+    props.target = characterFixture('enemy', {
+        faction: 'monsters',
+        relationship: 'hostile',
+        position: { x: 100, y: 70 },
+    })
     await nextTick()
     expect(emit).toHaveBeenLastCalledWith('shotPreviewChange', undefined)
     props.target = undefined
@@ -64,6 +68,13 @@ it('uses the assigned directional ability, hides its guide for explicit targets 
     expect(emit).toHaveBeenLastCalledWith(
         'shotPreviewChange',
         forwardShot(props.player.position, 'up')
+    )
+    props.focusKey = 'world:sign'
+    bindings.value[1] = { kind: 'ability', id: 'sniper_shot' }
+    await nextTick()
+    expect(emit).toHaveBeenLastCalledWith(
+        'shotPreviewChange',
+        forwardShot(props.player.position, 'up', 160)
     )
     props.blocked = true
     await nextTick()

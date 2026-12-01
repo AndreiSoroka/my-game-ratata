@@ -2,6 +2,7 @@ import {
     type CombatHitQuality,
     type GameEventPayload,
     graveBounds,
+    isArrowAbility,
     ITEM_DEFINITIONS,
     materialDamage,
     type MaterialImpact,
@@ -14,6 +15,11 @@ import type { PendingAttackHit } from './characterState'
 import type { AttackContext } from './combat'
 import { resolveAttackDamage } from './combatDamage'
 import { isInZones } from './combatGeometry'
+import {
+    attackContactOrigin,
+    compareAttackContacts,
+    directionalSniperReaches,
+} from './combatProjectileRelease'
 import type { GraveCombatContext, GraveCombatTarget } from './graveRules'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
@@ -45,7 +51,7 @@ export function findGraveHit(
         attack.target === undefined
             ? context.graves.list(context.actor.locationId)
             : [context.graves.get(attack.target.id)]
-    const origin = attack.sparkPath?.origin ?? context.actor.position
+    const origin = attackContactOrigin(context.actor, attack)
     return candidates
         .filter(
             (grave): grave is GraveCombatTarget =>
@@ -57,12 +63,10 @@ export function findGraveHit(
                 ) &&
                 isInZones(grave, context.actor.attackZones) &&
                 (attack.maxRange === undefined ||
-                    distance(origin, grave.position) <= attack.maxRange)
+                    distance(origin, grave.position) <= attack.maxRange) &&
+                directionalSniperReaches(context, attack, grave.position)
         )
-        .sort(
-            (a, b) =>
-                distance(origin, a.position) - distance(origin, b.position)
-        )[0]
+        .sort((a, b) => compareAttackContacts(attack, origin, a, b))[0]
 }
 
 export function damageGrave(
@@ -114,7 +118,7 @@ function graveImpact(
     actor: GameCharacter,
     attack: PendingAttackHit
 ): MaterialImpact {
-    if (attack.abilityId === 'shot') {
+    if (isArrowAbility(attack.abilityId)) {
         return 'projectile'
     }
     if (
@@ -145,8 +149,12 @@ export function resolveGraveHit(
         grave === undefined ||
         context.graves === undefined ||
         (target !== undefined &&
-            distance(context.actor.position, grave.position) >=
-                distance(context.actor.position, target.position))
+            compareAttackContacts(
+                attack,
+                context.actor.position,
+                grave,
+                target
+            ) >= 0)
     ) {
         return undefined
     }

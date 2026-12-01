@@ -10,6 +10,7 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
+import { buildAttackZones } from './combatGeometry'
 import { constellationModifiers } from './constellationModifiers'
 import { effectiveAbility } from './effectiveParameters'
 import { prayerParameters } from './prayerParameters'
@@ -46,6 +47,19 @@ function abilityUsage(
         windupMs,
         cycleMs,
         movementMs,
+        ...(id === 'pommel_strike' && tileWidth > 0
+            ? {
+                  geometry: {
+                      kind: 'rectangles' as const,
+                      zones: buildAttackZones(
+                          actor,
+                          tileWidth,
+                          { x: 0, y: 0 },
+                          'down'
+                      ),
+                  },
+              }
+            : {}),
         ...spellUsage(actor, id, tileWidth),
     }
 }
