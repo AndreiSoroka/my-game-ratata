@@ -1,6 +1,11 @@
-import { DEBUG_MERCHANT_ID, type GameEventPayload } from '@my-game-ratata/contracts'
+import {
+    DEBUG_MERCHANT_ID,
+    type GameEventPayload,
+    type ServerMessage,
+} from '@my-game-ratata/contracts'
 import { expect, type Page } from '@playwright/test'
 
+import { debugDungeonSpike } from '../../../scripts/generate-debug-dungeons.mjs'
 import { type DungeonMap, mapObjects, property } from './dungeon-navigation'
 import { walkTo } from './world-navigation'
 
@@ -36,6 +41,51 @@ export async function exerciseDungeonWallFixtures(page: Page, map: DungeonMap): 
         (id) => window.__ratataTest!.send({ type: 'world_interact', objectId: id }),
         String(property(spring, 'interactionId'))
     )
+}
+
+export async function exerciseDungeonSpikeWarning(
+    page: Page,
+    { tilewidth, tileheight }: DungeonMap,
+    events: readonly GameEventPayload[]
+) {
+    const { tileX, tileY } = debugDungeonSpike
+    const sign = { x: (tileX - 0.5) * tilewidth, y: (tileY + 0.5) * tileheight }
+    const strike = () => events.find(({ kind }) => kind === 'dungeon_spikes')
+    await walkTo(page, { x: sign.x, y: sign.y - 2 * tileheight }, 1)
+    await walkTo(page, sign, 1)
+    await page.locator('canvas[data-game-canvas=true]').focus()
+    await page.keyboard.press('f')
+    const dialog = page.getByRole('dialog', { name: 'Табличка: Осторожно, шипы' })
+    await expect(dialog).toContainText('Наступи на клетку сразу к востоку от таблички')
+    expect(strike()).toBeUndefined()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await page.evaluate(() => window.__ratataTest!.moveFor({ x: 1, y: 0 }, 400))
+    await expect.poll(strike).toMatchObject({
+        position: { x: sign.x + tilewidth, y: sign.y },
+    })
+    return strike()
+}
+
+export function recordEvents(page: Page): GameEventPayload[] {
+    const events: GameEventPayload[] = []
+    page.on('websocket', (socket) => {
+        if (new URL(socket.url()).pathname !== '/ws') return
+        socket.on('framereceived', ({ payload }) => {
+            const message = JSON.parse(String(payload)) as ServerMessage
+            if (message.type === 'event') events.push(message.event)
+        })
+    })
+    return events
+}
+
+export async function attackFromHotbar(page: Page, keyboard: boolean): Promise<void> {
+    if (keyboard) {
+        await page.locator('canvas[data-game-canvas=true]').focus()
+        await page.keyboard.press('Digit1')
+        return
+    }
+    await page.getByRole('button', { name: /^1: Удар ножом/ }).click()
 }
 
 export async function captureDungeonAudio(page: Page): Promise<void> {

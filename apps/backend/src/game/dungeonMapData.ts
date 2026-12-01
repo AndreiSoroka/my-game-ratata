@@ -12,6 +12,7 @@ export type DungeonPassage = TravelZone & {
     direction: 'up' | 'down'
     arrival: Vector2
     alternate?: true
+    skipsFloor?: true
 }
 
 export function readDungeonMapData(
@@ -49,19 +50,34 @@ function validPassageSet(
     const regular = passages.filter(({ alternate }) => alternate !== true)
     const extra = passages.filter(({ alternate }) => alternate === true)
     return (
-        new Set(regular.map(({ direction }) => direction)).size ===
-            regular.length &&
-        new Set(extra.map(({ direction }) => direction)).size ===
-            extra.length &&
+        uniqueDirections(regular) &&
+        uniqueDirections(
+            extra.filter(({ skipsFloor }) => skipsFloor !== true)
+        ) &&
+        uniqueDirections(
+            extra.filter(({ skipsFloor }) => skipsFloor === true)
+        ) &&
         extra.every((stair) =>
-            regular.some(
-                (passage) =>
-                    passage.direction === stair.direction &&
+            regular.some((passage) => {
+                const sameDestination =
                     passage.destinationLocationId ===
-                        stair.destinationLocationId &&
+                    stair.destinationLocationId
+                return (
+                    passage.direction === stair.direction &&
+                    (stair.skipsFloor === true
+                        ? !sameDestination
+                        : sameDestination) &&
                     passage.destinationPassageId !== stair.destinationPassageId
-            )
+                )
+            })
         )
+    )
+}
+
+function uniqueDirections(passages: readonly DungeonPassage[]): boolean {
+    return (
+        new Set(passages.map(({ direction }) => direction)).size ===
+        passages.length
     )
 }
 
@@ -97,7 +113,6 @@ function readDungeonPassage(
         throw new Error(`Invalid dungeon passage on ${mapId}`)
     }
     const zone = readTravelZone(object, map, mapId, position)
-    const alternate = readAlternate(object, map, mapId, zone)
     return {
         id,
         destinationLocationId,
@@ -105,7 +120,7 @@ function readDungeonPassage(
         direction,
         arrival,
         ...zone,
-        ...(alternate ? { alternate: true } : {}),
+        ...readAlternate(object, map, mapId, zone),
     }
 }
 
@@ -114,20 +129,22 @@ function readAlternate(
     map: TiledMap,
     mapId: string,
     { triggerBounds, position }: TravelZone
-): boolean {
+): Pick<DungeonPassage, 'alternate' | 'skipsFloor'> {
     const value = property(object, 'alternate')
-    if (value === undefined) {
-        return false
+    const skipsFloor = property(object, 'skipsFloor')
+    if (value === undefined && skipsFloor === undefined) {
+        return {}
     }
     if (
         value !== true ||
+        (skipsFloor !== undefined && skipsFloor !== true) ||
         !isDungeonMap(map) ||
         triggerBounds === undefined ||
         !matchesTileOpening(map, position, triggerBounds)
     ) {
         throw new Error(`Invalid alternate staircase on ${mapId}`)
     }
-    return true
+    return { alternate: true, ...(skipsFloor === true ? { skipsFloor } : {}) }
 }
 
 function isId(value: unknown): value is string {

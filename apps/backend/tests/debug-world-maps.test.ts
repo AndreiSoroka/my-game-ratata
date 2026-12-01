@@ -14,6 +14,7 @@ import {
 } from '@my-game-ratata/contracts'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { debugDungeonSpike } from '../../../scripts/generate-debug-dungeons.mjs'
 import { ashBoundSkeletons } from '../src/game/ashSkeletonState'
 import { GameCharacter } from '../src/game/character'
 import { GameRoom } from '../src/game/room'
@@ -374,4 +375,36 @@ it('publishes the debug hint sign but keeps the collapse definition server-only'
     expect(map.body).toContain(`"${id}:collapse-sign"`)
     expect(map.body).not.toContain(`"${collapse.id}"`)
     expect(map.body).not.toContain('"minimumWeightKg"')
+})
+
+it('marks a reachable tile next to the fixed spikes with a localized warning', () => {
+    const { maps } = fixture()
+    const { locationId, tileX, tileY } = debugDungeonSpike
+    const navigation = maps.navigation(locationId)
+    const sign = maps
+        .adventureData()
+        .worldObjects?.find(({ id }) => id === `${locationId}:spike-warning`)
+    assert(sign !== undefined)
+    const { tileWidth, tileHeight } = navigation.grid
+    expect(sign).toMatchObject({
+        kind: 'sign',
+        locationId,
+        bounds: {
+            x: (tileX - 1) * tileWidth,
+            y: tileY * tileHeight,
+            width: tileWidth,
+            height: tileHeight,
+        },
+        nameMessage: { key: 'authored.map.debugSpikes.name' },
+        textMessage: { key: 'authored.map.debugSpikes.text' },
+    })
+    const approach = navigation.grid.dungeonPassages?.[0]?.arrival
+    assert(approach !== undefined)
+    const signPosition = navigation.tileToWorld({ x: tileX - 1, y: tileY })
+    expect(navigation.findPathWorld(approach, signPosition).at(-1)).toEqual(
+        signPosition
+    )
+    expect(maps.asset(maps.epoch, locationId)?.body).not.toContain(
+        `"${locationId}:spikes"`
+    )
 })

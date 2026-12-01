@@ -27,6 +27,12 @@ export function addAlternateDungeonStairs(
     collapses: readonly DungeonCollapsePlacement[]
 ): void
 
+export function addDungeonShortcutStairs(
+    floors: readonly { id: string; map: unknown }[],
+    seed: string | number,
+    collapses: readonly DungeonCollapsePlacement[]
+): void
+
 export function addDebugAlternateDungeonStairs(
     floors: readonly { id: string; map: unknown }[],
     collapses: readonly DungeonCollapsePlacement[]

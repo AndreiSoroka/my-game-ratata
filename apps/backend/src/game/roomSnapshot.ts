@@ -189,7 +189,7 @@ function dungeonView(
     const dungeonReveals = [
         ...(secrets?.snapshot ?? []),
         collapse?.reveal,
-        spikes?.reveal,
+        ...(spikes?.map(({ reveal }) => reveal) ?? []),
     ].filter((reveal) => reveal !== undefined)
     return {
         ...(dungeonReveals.length === 0 ? {} : { dungeonReveals }),

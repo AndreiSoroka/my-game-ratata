@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 
-import { CENTER_LOCATION_ID } from '@my-game-ratata/contracts'
+import {
+    CENTER_LOCATION_ID,
+    DEBUG_PROCEDURAL_CAVE_ID,
+} from '@my-game-ratata/contracts'
 import { expect, it, vi } from 'vitest'
 
 import { dungeonPassageDraftLevel } from '../src/game/dungeonDraft'
@@ -182,6 +185,88 @@ it('requires the compact ascent to point back to its exact compact descent', () 
     expect(() => validateDungeonLinks(world.locations)).toThrow(
         'Invalid dungeon link'
     )
+})
+
+it('walks a generated shortcut two floors down and returns to its own landing', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(1_000)
+    vi.stubGlobal('Bun', { env: {} })
+    const maps = new WorldMaps({ profile: 'debug', seed: 'ratata-debug' })
+    const room = new GameRoom(maps.navigation(CENTER_LOCATION_ID), {
+        worldMaps: maps,
+    })
+    try {
+        const from = `${DEBUG_PROCEDURAL_CAVE_ID}-floor-2`
+        const middle = `${DEBUG_PROCEDURAL_CAVE_ID}-floor-3`
+        const to = `${DEBUG_PROCEDURAL_CAVE_ID}-floor-4`
+        const world = new WorldLocations(
+            maps.navigation(CENTER_LOCATION_ID),
+            undefined,
+            maps
+        )
+        const { navigation: source } = world.get(from)
+        const { navigation: destination } = world.get(to)
+        const descents = source.grid.dungeonPassages?.filter(
+            ({ direction }) => direction === 'down'
+        )
+        expect(descents).toHaveLength(3)
+        const down = descents?.find(({ skipsFloor }) => skipsFloor)
+        const up = destination.grid.dungeonPassages?.find(
+            ({ skipsFloor }) => skipsFloor
+        )
+        assert(down !== undefined && up !== undefined)
+        expect(dungeonPassageDestination(down, from, destination)).toBe(up)
+        expect(dungeonPassageDestination(up, to, source)).toBe(down)
+        expect(world.nextLocationToward(from, to)).toBe(middle)
+        expect(dungeonPassageTo(source, middle)?.alternate).toBeUndefined()
+        expect(dungeonPassageTo(source, to)).toBeUndefined()
+
+        room.start()
+        const player = joinChestRoom(room, 'Shortcut explorer')
+        const { actor, sent } = player
+        actor.locationId = from
+        actor.position = { ...down.arrival }
+        const hp = actor.hp
+        walkToStair(room, player, down)
+        expect(actor).toMatchObject({
+            locationId: to,
+            position: up.arrival,
+            hp,
+        })
+        vi.advanceTimersByTime(100)
+        expect(actor.locationId).toBe(to)
+        walkToStair(room, player, up)
+        expect(actor).toMatchObject({
+            locationId: from,
+            position: down.arrival,
+            hp,
+        })
+        expect(
+            sent.some(
+                (message) =>
+                    message.type === 'event' &&
+                    message.event.kind === 'dungeon_fall'
+            )
+        ).toBe(false)
+
+        const counterparts = destination.grid.dungeonPassages
+        assert(counterparts !== undefined)
+        const untagged = { ...up }
+        delete untagged.skipsFloor
+        destination.grid.dungeonPassages = counterparts.map((entry) =>
+            entry === up ? untagged : entry
+        )
+        expect(
+            dungeonPassageDestination(down, from, destination)
+        ).toBeUndefined()
+        expect(() => validateDungeonLinks(world.locations)).toThrow(
+            'Invalid dungeon link'
+        )
+    } finally {
+        room.stop()
+        vi.useRealTimers()
+        vi.unstubAllGlobals()
+    }
 })
 
 it('rejects wrong floors, shared landings, multiple alternates per direction and alternate surface exits', () => {

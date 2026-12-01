@@ -24,7 +24,7 @@ export interface LocationState {
     navigation: NavigationService
     secrets?: DungeonSecrets
     collapse?: DungeonCollapse
-    spikes?: DungeonSpikes
+    spikes?: readonly DungeonSpikes[]
     cryDoorId?: string
 }
 
@@ -100,17 +100,23 @@ function createDungeonHazards(
     navigation: NavigationService
 ): Pick<LocationState, 'collapse' | 'spikes'> {
     const collapse = maps?.collapseDefinitions(id)[0]
-    const spikes = maps?.spikeDefinition(id)
-    if (spikes !== undefined) {
-        navigation.grid.dungeonSpikesCell = spikes.index
+    const spikes = maps?.spikeDefinitions(id) ?? []
+    if (spikes.length > 0) {
+        navigation.grid.dungeonSpikesCells = new Set(
+            spikes.map(({ index }) => index)
+        )
     }
     return {
         ...(collapse === undefined
             ? {}
             : { collapse: new DungeonCollapse(collapse, navigation) }),
-        ...(spikes === undefined
+        ...(spikes.length === 0
             ? {}
-            : { spikes: new DungeonSpikes(spikes, navigation) }),
+            : {
+                  spikes: spikes.map(
+                      (plate) => new DungeonSpikes(plate, navigation)
+                  ),
+              }),
     }
 }
 

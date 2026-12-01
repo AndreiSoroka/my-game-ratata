@@ -94,10 +94,7 @@ function reservedSpawnCells(
     characters: ReadonlyMap<string, GameCharacter>
 ): Set<number> {
     const { grid } = navigation
-    const result = new Set<number>()
-    if (grid.dungeonSpikesCell !== undefined) {
-        result.add(grid.dungeonSpikesCell)
-    }
+    const result = new Set(grid.dungeonSpikesCells)
     const reservePoint = (point: Vector2) =>
         result.add(cellAt(navigation, point))
     const bounds = inventory

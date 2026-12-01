@@ -171,7 +171,7 @@ function walkableFootprint(
             .every(
                 (cell) =>
                     navigation.grid.solid[cell] !== true &&
-                    navigation.grid.dungeonSpikesCell !== cell
+                    navigation.grid.dungeonSpikesCells?.has(cell) !== true
             )
     )
 }

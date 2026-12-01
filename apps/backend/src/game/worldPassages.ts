@@ -207,6 +207,7 @@ export function dungeonPassageDestination(
     return destination.grid.dungeonPassages?.find(
         (target) =>
             target.alternate === passage.alternate &&
+            target.skipsFloor === passage.skipsFloor &&
             target.id === passage.destinationPassageId &&
             target.destinationPassageId === passage.id &&
             target.destinationLocationId === fromId &&
@@ -243,9 +244,10 @@ function neighboringLocations(
     id: string,
     passages: readonly DungeonPassage[] | undefined
 ): string[] {
-    const neighbors = (passages ?? []).map(
-        ({ destinationLocationId }) => destinationLocationId
-    )
+    // Automatic routes use the primary stairs so companions can traverse every floor.
+    const neighbors = (passages ?? [])
+        .filter(({ alternate }) => alternate !== true)
+        .map(({ destinationLocationId }) => destinationLocationId)
     for (const direction of Object.keys(WORLD_DIRECTIONS) as WorldDirection[]) {
         const neighbor = worldLocationNeighbor(id, direction)
         if (neighbor !== undefined) {

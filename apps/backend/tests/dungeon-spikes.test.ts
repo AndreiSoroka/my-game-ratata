@@ -10,7 +10,7 @@ import { findBoneSkeletonSpawnTiles } from '../src/game/boneSkeletonSpawns'
 import { GameCharacter } from '../src/game/character'
 import { creditsDefeat } from '../src/game/damageEvents'
 import { resolveDungeonFloorMovement } from '../src/game/dungeonFloorMovement'
-import { dungeonSpikesGid } from '../src/game/dungeonSpikes'
+import { DungeonSpikes, dungeonSpikesGid } from '../src/game/dungeonSpikes'
 import { createItemInstance } from '../src/game/inventory'
 import { GameRoom } from '../src/game/room'
 import { createWorldChests } from '../src/game/worldChestPlacement'
@@ -34,8 +34,9 @@ function fixture() {
         maps
     )
     const location = world.get(shallow)
-    const definition = maps.spikeDefinition(shallow)
-    const { spikes, navigation } = location
+    const [definition] = maps.spikeDefinitions(shallow)
+    const { navigation } = location
+    const [spikes] = location.spikes ?? []
     assert(spikes !== undefined && definition !== undefined)
     const characters = new Map<string, GameCharacter>()
     const actor = (id: string, position = definition.position) => {
@@ -186,6 +187,56 @@ it('respects chronological movement, shared physical defenses and death without 
     expect(tryPassage).not.toHaveBeenCalled()
     expect(actor.alive).toBe(false)
     expect(actor.locationId).toBe(shallow)
+})
+
+it('resolves two independent plates along a single movement in crossing order', () => {
+    const f = fixture()
+    const { position, bounds, index } = f.definition
+    const actor = f.actor('walker', { x: position.x - 24, y: position.y })
+    const first = new DungeonSpikes(f.definition, f.navigation)
+    const other = {
+        ...f.definition,
+        id: 'second-plate',
+        index: index + 3,
+        position: { ...position, x: position.x + 48 },
+        bounds: { ...bounds, x: bounds.x + 48 },
+    }
+    const second = new DungeonSpikes(other, f.navigation)
+    const from = actor.position
+    const to = { x: other.position.x + 16, y: position.y }
+    const location = { ...f.location, spikes: [second, first] }
+    const events: GameEventPayload[] = []
+    const onEvents = (resolved: GameEventPayload[]) => events.push(...resolved)
+    actor.position = to
+    resolveDungeonFloorMovement(location, actor, [{ from, to }], false, {
+        ...f,
+        now,
+        onEvents,
+    })
+    expect(
+        events
+            .filter(({ kind }) => kind === 'dungeon_spikes')
+            .map(({ objectId }) => objectId)
+    ).toEqual([f.definition.id, other.id])
+    expect(actor.hp).toBe(50)
+    expect([first.reveal?.id, second.reveal?.id]).toEqual([
+        f.definition.id,
+        other.id,
+    ])
+
+    events.length = 0
+    actor.position = other.position
+    resolveDungeonFloorMovement(location, actor, [], false, {
+        ...f,
+        now: now + 30_000,
+        onEvents,
+    })
+    expect(
+        events.filter(({ kind }) => kind === 'dungeon_spikes')
+    ).toMatchObject([{ objectId: other.id }])
+    expect(actor.hp).toBe(10)
+    actor.position = position
+    expect(first.movementContact(actor, [], now + 30_000)).toBeDefined()
 })
 
 it.each(['walking', 'dash'] as const)(

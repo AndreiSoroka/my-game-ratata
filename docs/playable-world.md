@@ -97,6 +97,9 @@ via corridors.
 Some rooms have a second staircase set into the floor, away from the regular
 stairs. You can enter it from any side. It leads to a separate one-tile ascent
 set into the wall of the lower floor. Each route returns to its own landing.
+When a cave has room for a shortcut, one additional staircase skips a floor.
+It can give one floor three descents. The matching ascent skips the same floor
+on the way back. Automatic travel between floors follows the ordinary stairs.
 
 Spacious halls can contain a separate walled chamber with a row of stone
 columns. Wooden doors guard those chambers and some corridors, including routes
@@ -129,6 +132,8 @@ signs next to the weak tiles.
 Hidden floor spikes leave holes visible once triggered. The first strike
 deals 50 base physical damage and later strikes deal 40. The tile re-arms
 after 30 seconds and strikes again if a character is still standing on it.
+Generated caves place more spike plates on deeper floors, where there is
+room to walk around them. Each plate has its own cooldown.
 
 In procedurally generated dungeons, fat zombies can appear in spacious rooms from the second floor onward.
 They have ten times a dungeon skeleton's health. Their slow melee hit pushes
@@ -491,6 +496,7 @@ to a sword-wielding skeleton, a fat zombie, a slime and an unarmed skeleton.
 The three fixed exploration caves have signs by their final floors' hidden walls. Attack a
 wall to open the secret and find its guarded chest. The Generated Cave to the right of the
 Combat Cave has five floors with nine rooms each, using the ordinary dungeon generator.
+The one-room cave also has a sign beside a concealed spike plate for testing.
 
 Set `GAME_DEBUG_LOOT_SEED` on `bun run debug:start` to reproduce the Generated Cave
 and the additional chest items in the fixed caves. The default is `ratata-debug`.

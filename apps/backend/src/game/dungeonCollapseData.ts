@@ -10,6 +10,7 @@ import {
 import {
     addAlternateDungeonStairs,
     addDebugAlternateDungeonStairs,
+    addDungeonShortcutStairs,
     type DebugDungeonCollapseFixture,
     dungeonHoleGid,
     generateDungeonCollapses,
@@ -79,14 +80,15 @@ export function buildDungeonFloorMaps(
             fixedFeatures?.collapses.get(locationId) ??
             proceduralFeatures.collapses.get(locationId) ??
             [],
-        spikeDefinition: (locationId: string) =>
+        spikeDefinitions: (locationId: string) =>
             fixedFeatures?.spikes.get(locationId) ??
-            proceduralFeatures.spikes.get(locationId),
+            proceduralFeatures.spikes.get(locationId) ??
+            [],
     }
 }
 
 function generateDungeonFeatures(
-    floors: readonly DungeonFloorMap[],
+    floors: ReadonlyArray<DungeonFloorMap & { definition: { floor: number } }>,
     seed: string,
     fixed: boolean
 ) {
@@ -100,6 +102,7 @@ function generateDungeonFeatures(
         addDebugAlternateDungeonStairs(floors, collapseList)
     } else {
         addAlternateDungeonStairs(floors, seed, collapseList)
+        addDungeonShortcutStairs(floors, seed, collapseList)
     }
     return {
         collapses,

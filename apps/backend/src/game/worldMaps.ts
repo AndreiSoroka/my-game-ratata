@@ -96,9 +96,9 @@ export class WorldMaps {
     public readonly regionName: string
     public readonly dungeons: readonly DungeonLocationDefinition[]
     public readonly collapseDefinitions: DungeonCollapseLookup
-    public readonly spikeDefinition: (
+    public readonly spikeDefinitions: (
         locationId: string
-    ) => DungeonSpikesDefinition | undefined
+    ) => readonly DungeonSpikesDefinition[]
     private readonly entries = new Map<string, Entry>()
     private readonly secrets = new Map<
         string,
@@ -124,10 +124,10 @@ export class WorldMaps {
             debugSurface === undefined
                 ? this.addStandardSurface(options)
                 : this.addDebugSurface(debugSurface)
-        const { floors, collapseDefinitions, spikeDefinition } =
+        const { floors, collapseDefinitions, spikeDefinitions } =
             buildDungeonFloorMaps(dungeons, this.seed, this.regionName, debug)
         this.collapseDefinitions = collapseDefinitions
-        this.spikeDefinition = spikeDefinition
+        this.spikeDefinitions = spikeDefinitions
         this.dungeons = floors.map(({ definition, map }) =>
             this.addFloor(definition, map)
         )

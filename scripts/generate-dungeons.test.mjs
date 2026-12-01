@@ -21,6 +21,7 @@ import { generateDebugSurface } from './generate-debug-map.mjs'
 import {
     addAlternateDungeonStairs,
     addDebugAlternateDungeonStairs,
+    addDungeonShortcutStairs,
     alternateAscentGid,
     alternateStairGid,
     dungeonHoleGid,
@@ -1480,6 +1481,119 @@ test('compact stairs connect independent reciprocal pairs and preserve routes ar
     }
     assert.ok(alternatives > 1)
     assert.ok(togetherWithCollapse > 1)
+})
+
+test('one seeded shortcut per cave pairs distinct landings two floors apart', () => {
+    const definition = debugDungeonDefinitions(CENTER_LOCATION_ID).find(
+        ({ id }) => id === DEBUG_PROCEDURAL_CAVE_ID
+    )
+    for (const seed of [
+        'ratata-debug',
+        'shortcut-1',
+        'shortcut-2',
+        'shortcut-3',
+    ]) {
+        const floors = generateDungeonFloors(definition).map((floor) => ({
+            id: floor.id,
+            map: generateDungeonMap(floor, seed, REGION_NAME),
+        }))
+        const collapses = generateDungeonCollapses(floors, seed)
+        const passages = ({ map }) => layer(map, 'Dungeon passages').objects
+        addAlternateDungeonStairs(floors, seed, collapses)
+        const original = structuredClone(floors)
+        const repeat = structuredClone(floors)
+        addDungeonShortcutStairs(floors, seed, collapses)
+        addDungeonShortcutStairs(repeat, seed, collapses)
+        addDungeonShortcutStairs(repeat, seed, collapses)
+        assert.deepEqual(floors, repeat)
+        const shortcuts = floors.flatMap((floor, index) =>
+            passages(floor)
+                .filter((passage) => property(passage, 'skipsFloor') === true)
+                .map((passage) => ({ floor, index, passage }))
+        )
+        assert.equal(shortcuts.length, 2)
+        const [upper, lower] = shortcuts
+        assert.equal(lower.index, upper.index + 2)
+        for (const [source, target, direction] of [
+            [upper, lower, 'down'],
+            [lower, upper, 'up'],
+        ]) {
+            const { floor, index, passage } = source
+            const { id, map } = floor
+            assert.equal(property(passage, 'direction'), direction)
+            assert.equal(property(passage, 'alternate'), true)
+            assert.equal(property(passage, 'id'), `${id}:shortcut-${direction}`)
+            assert.equal(
+                property(passage, 'destinationLocationId'),
+                target.floor.id
+            )
+            assert.equal(
+                property(passage, 'destinationPassageId'),
+                property(target.passage, 'id')
+            )
+            const existing = passages(original[index])
+            assert.deepEqual(
+                passages(floor).filter((entry) => entry !== passage),
+                existing
+            )
+            const { x, y } = passage
+            const cell = cellAt(map, x, y)
+            const arrival = cellAt(
+                map,
+                property(passage, 'arrivalX'),
+                property(passage, 'arrivalY')
+            )
+            for (const other of existing) {
+                assert.ok(Math.hypot(x - other.x, y - other.y) >= 48)
+                assert.ok(
+                    Math.hypot(
+                        x - property(other, 'arrivalX'),
+                        y - property(other, 'arrivalY')
+                    ) >= 48
+                )
+            }
+            const blocked = new Set(
+                passages(floor)
+                    .filter((entry) => property(entry, 'alternate'))
+                    .map((entry) => cellAt(map, entry.x, entry.y))
+            )
+            for (const trap of collapses) {
+                if (trap.locationId === id) blocked.add(trap.cell)
+                if (trap.destinationLocationId === id) {
+                    const landing = cellAt(
+                        map,
+                        trap.destination.x,
+                        trap.destination.y
+                    )
+                    assert.notEqual(cell, landing)
+                    assert.notEqual(arrival, landing)
+                }
+            }
+            assert.equal(arrival, cell + map.width)
+            assert.ok(!blocked.has(arrival))
+            const safe = connectedFloor(map, arrival, blocked)
+            const collision = layer(map, 'Collision').data
+            assert.equal(
+                safe.size,
+                collision.filter(
+                    (value, tile) => value === 0 && !blocked.has(tile)
+                ).length
+            )
+            assert.equal(
+                map.tilesets.filter(
+                    ({ firstgid }) => firstgid === alternateAscentGid
+                ).length,
+                1
+            )
+        }
+        if (seed === 'ratata-debug')
+            assert.equal(
+                passages(upper.floor).filter(
+                    (passage) => property(passage, 'direction') === 'down'
+                ).length,
+                3
+            )
+    }
 })
 
 test('omits both compact stairs when the lower floor has no masonry recess', () => {

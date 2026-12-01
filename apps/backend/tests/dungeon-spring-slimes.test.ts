@@ -62,7 +62,7 @@ it('allocates at most three stable spring identities across a cave and leaves th
         const { dungeonSpringHome: home, locationId, position } = actor
         assert(home !== undefined)
         const { navigation, inventory, collapse } = world.get(locationId)
-        const { dungeonSprings, dungeonPassages, dungeonSpikesCell, width } =
+        const { dungeonSprings, dungeonPassages, dungeonSpikesCells, width } =
             navigation.grid
         const spring = dungeonSprings?.find(({ id }) => id === home.sourceId)
         assert(spring !== undefined)
@@ -74,7 +74,7 @@ it('allocates at most three stable spring identities across a cave and leaves th
             alive: true,
         })
         expect(navigation.isSolidTile(tile)).toBe(false)
-        expect(tile.y * width + tile.x).not.toBe(dungeonSpikesCell)
+        expect(dungeonSpikesCells?.has(tile.y * width + tile.x)).not.toBe(true)
         expect(
             distance(position, wallFixtureApproach(spring.bounds))
         ).toBeGreaterThanOrEqual(48)

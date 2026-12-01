@@ -315,6 +315,51 @@ export function addAlternateDungeonStairs(floors, seed, collapses) {
     }
 }
 
+/** Add at most one shortcut around an intermediate floor in each generated cave. */
+export function addDungeonShortcutStairs(floors, seed, collapses) {
+    const layouts = stairLayouts(floors, collapses)
+    const byCave = new Map()
+    const placed = new Set()
+    for (const upper of layouts.values()) {
+        const cave = property(upper.map, 'dungeonId')
+        if (upper.passages.some((passage) => property(passage, 'skipsFloor')))
+            placed.add(cave)
+        const middle = floorBelow(layouts, upper)
+        if (!middle) continue
+        const lower = floorBelow(layouts, middle)
+        if (!lower) continue
+        const candidates = byCave.get(cave) ?? []
+        candidates.push({ upper, lower })
+        byCave.set(cave, candidates)
+    }
+    for (const [cave, pairs] of byCave) {
+        if (placed.has(cave)) continue
+        const roll = seededRoll(`${seed}:${cave}:shortcut`)
+        const ranked = pairs
+            .map(({ upper, lower }) => ({
+                upper,
+                lower,
+                // Where possible, put the shortcut beside both one-level routes.
+                rank: Number(hasAlternate(upper, 'down')) * 1000 + roll(1000),
+            }))
+            .sort((a, b) => b.rank - a.rank)
+        for (const { upper, lower } of ranked) {
+            const down = chooseDescentSite(
+                upper,
+                `${seed}:${upper.id}:shortcut-down`
+            )
+            if (!down) continue
+            const up = chooseAscentSite(
+                lower,
+                `${seed}:${lower.id}:shortcut-up`
+            )
+            if (!up) continue
+            stampAlternatePair(upper, lower, down, up, 'shortcut')
+            break
+        }
+    }
+}
+
 export function addDebugAlternateDungeonStairs(floors, collapses) {
     const layouts = stairLayouts(floors, collapses)
     const upper = layouts.get('dungeon-debug-deep')
@@ -348,13 +393,20 @@ function hasAlternate(floor, direction) {
     return floor.passages.some(
         (passage) =>
             property(passage, 'alternate') === true &&
+            property(passage, 'skipsFloor') !== true &&
             property(passage, 'direction') === direction
     )
 }
 
-function alternateLowerFloor(layouts, upper) {
+function floorBelow(layouts, upper) {
+    if (!upper.down) return undefined
     const lower = layouts.get(property(upper.down, 'destinationLocationId'))
-    if (!lower || !reciprocal(upper, lower) || hasAlternate(lower, 'up')) {
+    return lower && reciprocal(upper, lower) ? lower : undefined
+}
+
+function alternateLowerFloor(layouts, upper) {
+    const lower = floorBelow(layouts, upper)
+    if (!lower || hasAlternate(lower, 'up')) {
         throw new Error(`Invalid alternate stair pair for ${upper.id}`)
     }
     return lower
@@ -506,12 +558,12 @@ function collapsed(floor, cell) {
     return { ...floor, solid, walkable: floor.walkable - 1 }
 }
 
-function stampAlternatePair(upper, lower, down, up) {
-    stampAlternateStair(upper, down, lower, 'down')
-    stampAlternateStair(lower, up, upper, 'up')
+function stampAlternatePair(upper, lower, down, up, kind = 'alternate') {
+    stampAlternateStair(upper, down, lower, 'down', kind)
+    stampAlternateStair(lower, up, upper, 'up', kind)
 }
 
-function stampAlternateStair(floor, { x, y }, target, direction) {
+function stampAlternateStair(floor, { x, y }, target, direction, kind) {
     const { id, map, passages, tilewidth, tileheight } = floor
     const prop = (name, type, value) => ({ name, type, value })
     const descending = direction === 'down'
@@ -522,15 +574,16 @@ function stampAlternateStair(floor, { x, y }, target, direction) {
         x,
         y,
         properties: [
-            prop('id', 'string', `${id}:alternate-${direction}`),
+            prop('id', 'string', `${id}:${kind}-${direction}`),
             prop('destinationLocationId', 'string', target.id),
             prop(
                 'destinationPassageId',
                 'string',
-                `${target.id}:alternate-${opposite}`
+                `${target.id}:${kind}-${opposite}`
             ),
             prop('direction', 'string', direction),
             prop('alternate', 'bool', true),
+            ...(kind === 'shortcut' ? [prop('skipsFloor', 'bool', true)] : []),
             prop('arrivalX', 'int', x),
             prop('arrivalY', 'int', y + tileheight),
             prop('triggerX', 'int', x - tilewidth / 2),
@@ -549,7 +602,8 @@ function stampAlternateStair(floor, { x, y }, target, direction) {
     floor.surfaces[index] = floor.surfaces[index + floor.width]
     floor.furnishing[index] = alternateAscentGid
     floor.walkable++
-    map.tilesets.push(alternateAscentTileset)
+    if (!map.tilesets.some(({ firstgid }) => firstgid === alternateAscentGid))
+        map.tilesets.push(alternateAscentTileset)
 }
 
 function validPlacement(upper, lower, position, destination) {

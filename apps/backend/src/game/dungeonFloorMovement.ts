@@ -36,11 +36,14 @@ export function resolveDungeonFloorMovement(
                 onEvents(collapse.resolveContact(actor, fall, forced, context)),
         })
     }
-    const strike = spikes?.movementContact(actor, movement, now)
-    if (spikes !== undefined && strike !== undefined) {
+    for (const plate of spikes ?? []) {
+        const strike = plate.movementContact(actor, movement, now)
+        if (strike === undefined) {
+            continue
+        }
         actions.push({
             order: strike.order,
-            resolve: () => onEvents(spikes.strike(actor, characters, now)),
+            resolve: () => onEvents(plate.strike(actor, characters, now)),
         })
     }
     if (passage !== undefined) {

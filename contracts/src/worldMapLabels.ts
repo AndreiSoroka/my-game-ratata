@@ -139,6 +139,11 @@ export const worldMapLabels = {
         'Восточная клетка проваливается под весом от 70 кг. Пол можно проломить ударом без оружия или ударом по воздуху.',
         'The tile immediately east collapses under 70 kg or more. Break it with an unarmed hit or a strike into empty space.',
     ],
+    'debugSpikes.name': ['Осторожно, шипы', 'Warning: Floor Spikes'],
+    'debugSpikes.text': [
+        'Наступи на клетку сразу к востоку от таблички, чтобы испытать ловушку. Из пола выскочат шипы. Перед испытанием надень броню.',
+        'Step on the tile immediately east of the sign to test the trap. Spikes will shoot up from the floor. Put on armour before testing.',
+    ],
 } as const satisfies Record<string, MapTextPair>
 
 export type WorldMapLabel = keyof typeof worldMapLabels

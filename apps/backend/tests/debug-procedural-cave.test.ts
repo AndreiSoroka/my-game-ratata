@@ -10,6 +10,7 @@ import { expect, it } from 'vitest'
 import { debugDungeonDefinitions } from '../../../scripts/generate-debug-dungeons.mjs'
 import { buildDungeonFloorMaps } from '../src/game/dungeonCollapseData'
 import { readTiledMap } from '../src/game/navigationGrid'
+import { findPath } from '../src/game/pathfinding'
 import { WorldLocations } from '../src/game/worldLocations'
 import { WorldMaps } from '../src/game/worldMaps'
 
@@ -36,11 +37,13 @@ it('runs the regular cave features and seed-based loot on the fifth debug cave',
         expect(debug.collapseDefinitions(id)).toEqual(
             ordinary.collapseDefinitions(id)
         )
-        expect(debug.spikeDefinition(id)).toEqual(ordinary.spikeDefinition(id))
+        expect(debug.spikeDefinitions(id)).toEqual(
+            ordinary.spikeDefinitions(id)
+        )
     }
     expect(debug.collapseDefinitions('dungeon-debug-deep')).toHaveLength(1)
-    expect(debug.spikeDefinition('dungeon-debug-shallow')).toBeDefined()
-    expect(debug.spikeDefinition('dungeon-debug-deep')).toBeUndefined()
+    expect(debug.spikeDefinitions('dungeon-debug-shallow')).toHaveLength(1)
+    expect(debug.spikeDefinitions('dungeon-debug-deep')).toHaveLength(0)
 
     const maps = new WorldMaps({ profile: 'debug', seed })
     const center = maps.navigation(CENTER_LOCATION_ID)
@@ -69,6 +72,71 @@ it('runs the regular cave features and seed-based loot on the fifth debug cave',
         )
     }
 })
+
+it.each(['ratata-debug', 'deep-spikes-a', 'deep-spikes-b'])(
+    'adds another safe spike plate per floor for seed %s',
+    (seed) => {
+        const maps = new WorldMaps({ profile: 'debug', seed })
+        const world = new WorldLocations(
+            maps.navigation(CENTER_LOCATION_ID),
+            undefined,
+            maps
+        )
+        const floors = maps.dungeons.filter(
+            ({ dungeonId }) => dungeonId === DEBUG_PROCEDURAL_CAVE_ID
+        )
+        const counts = floors.map(({ id }) => maps.spikeDefinitions(id).length)
+        expect(counts).toEqual([1, 2, 3, 4, 5])
+        for (const { id } of floors) {
+            const plates = maps.spikeDefinitions(id)
+            const { navigation, inventory } = world.get(id)
+            const { width, dungeonSpikesCells, dungeonPassages, doors } =
+                navigation.grid
+            assert(
+                dungeonSpikesCells !== undefined &&
+                    dungeonPassages !== undefined
+            )
+            expect(dungeonSpikesCells.size).toBe(plates.length)
+            expect(new Set(plates.map(({ id }) => id)).size).toBe(plates.length)
+            const asset = maps.asset(maps.epoch, id)
+            assert(asset !== undefined)
+            for (const { id: plateId, index, position } of plates) {
+                expect(asset.body).not.toContain(plateId)
+                expect(
+                    navigation.isSolidTile(navigation.worldToTile(position))
+                ).toBe(false)
+                expect(dungeonSpikesCells.has(index)).toBe(true)
+            }
+            for (const { bounds, position } of inventory.snapshotChests(0)) {
+                const cells = navigation.cellsInBounds(
+                    bounds ?? { ...position, width: 1, height: 1 }
+                )
+                expect(
+                    cells.every((cell) => !dungeonSpikesCells.has(cell))
+                ).toBe(true)
+            }
+            for (const { id: doorId } of doors ?? []) {
+                navigation.setDoorState(doorId, 'open')
+            }
+            const blocked = new Set(dungeonSpikesCells)
+            for (const { cell } of maps.collapseDefinitions(id)) {
+                blocked.add(cell)
+            }
+            const [entrance] = dungeonPassages
+            assert(entrance !== undefined)
+            const start = navigation.worldToTile(entrance.arrival)
+            for (const passage of dungeonPassages) {
+                const path = findPath(
+                    navigation.grid,
+                    start,
+                    navigation.worldToTile(passage.arrival),
+                    ({ x, y }) => !blocked.has(y * width + x)
+                )
+                expect(path.length, `${id}:${passage.id}`).toBeGreaterThan(0)
+            }
+        }
+    }
+)
 
 it('draws both sides of the chamber walls and joins them to the south cap', () => {
     const maps = new WorldMaps({ profile: 'debug', seed: 'ratata-debug' })

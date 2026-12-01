@@ -147,6 +147,8 @@ if (process.env['GAME_WORLD_SEED'] === 'wall-stairs-100')
             alternateStairGid
         )
 
+        // This seed has a spike plate on the straight approach to the compact descent.
+        await walkTo(page, { x: 552, y: 808 }, 1)
         await crossDungeon(page, alternate!)
         await expectViewportFor(page, depth)
         const arrived = await page.evaluate(() => {

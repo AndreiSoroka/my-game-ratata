@@ -8,6 +8,11 @@ import type { DebugDungeonCollapseFixture } from './generate-dungeon-collapses.m
 export const debugDungeonCollapses: Readonly<
     Record<string, DebugDungeonCollapseFixture>
 >
+export const debugDungeonSpike: Readonly<{
+    locationId: string
+    tileX: number
+    tileY: number
+}>
 
 export function debugDungeonDefinitions(
     surfaceLocationId: string

@@ -1,5 +1,6 @@
 import type { Vector2, WorldObjectBounds } from '@my-game-ratata/contracts'
 
+import { debugDungeonSpike } from '../../../../scripts/generate-debug-dungeons.mjs'
 import { seededRoll } from '../../../../scripts/generate-dungeons.mjs'
 import type { DungeonCollapseDefinition } from './dungeonCollapseData'
 import { readDungeonMapData } from './dungeonMapData'
@@ -20,48 +21,107 @@ export interface DungeonSpikesDefinition {
 type LayersByName = ReadonlyMap<string, TiledMap['layers'][number]>
 
 export function generateDungeonSpikes(
-    floors: ReadonlyArray<{ id: string; map: TiledMap }>,
+    floors: ReadonlyArray<{
+        id: string
+        map: TiledMap
+        definition: { floor: number }
+    }>,
     collapses: readonly DungeonCollapseDefinition[],
     seed: string,
     debug: boolean
-): ReadonlyMap<string, DungeonSpikesDefinition> {
-    const result = new Map<string, DungeonSpikesDefinition>()
-    for (const { id, map } of floors) {
-        if (debug && id !== 'dungeon-debug-shallow') {
+): ReadonlyMap<string, readonly DungeonSpikesDefinition[]> {
+    const result = new Map<string, readonly DungeonSpikesDefinition[]>()
+    for (const { id, map, definition } of floors) {
+        if (debug && id !== debugDungeonSpike.locationId) {
             continue
         }
-        const choices = spikeCells(id, map, collapses)
-        const choice = debug
-            ? choices.find(({ index }) => index === 18 * map.width + 10)
-            : choices[seededRoll(`${seed}:${id}:spikes`)(choices.length)]
-        if (choice !== undefined) {
-            result.set(id, choice)
-        } else if (debug) {
+        const choices = spikeCells(id, map, collapses, !debug)
+        if (!debug) {
+            const plates = selectSpikePlates(
+                map,
+                choices,
+                definition.floor,
+                seededRoll(`${seed}:${id}:spikes`)
+            )
+            result.set(id, plates)
+            continue
+        }
+        const fixed =
+            debugDungeonSpike.tileY * map.width + debugDungeonSpike.tileX
+        const choice = choices.find(({ index }) => index === fixed)
+        if (choice === undefined) {
             throw new Error('Invalid debug dungeon spikes placement')
         }
+        result.set(id, [{ ...choice, id: `${id}:spikes` }])
     }
     return result
+}
+
+function selectSpikePlates(
+    { tilewidth, tileheight }: TiledMap,
+    choices: DungeonSpikesDefinition[],
+    count: number,
+    roll: (limit: number) => number
+): DungeonSpikesDefinition[] {
+    const plates: DungeonSpikesDefinition[] = []
+    let remaining = choices
+    while (plates.length < count && remaining.length > 0) {
+        const plate = remaining[roll(remaining.length)]
+        if (plate === undefined) {
+            break
+        }
+        plates.push(plate)
+        // Keep the walkable ring around each plate free of other plates.
+        remaining = remaining.filter(
+            ({ position }) =>
+                Math.abs(position.x - plate.position.x) >= 3 * tilewidth ||
+                Math.abs(position.y - plate.position.y) >= 3 * tileheight
+        )
+    }
+    return plates
 }
 
 function spikeCells(
     id: string,
     map: TiledMap,
-    collapses: readonly DungeonCollapseDefinition[]
+    collapses: readonly DungeonCollapseDefinition[],
+    requireClearRing: boolean
 ): DungeonSpikesDefinition[] {
     const { width, tilewidth, tileheight } = map
     const layers = new Map(map.layers.map((layer) => [layer.name, layer]))
     const rooms = layers.get('Dungeon rooms')?.objects ?? []
-    const stone = layers.get('Stone floor')?.data ?? []
-    const footsteps = layers.get('Footstep surfaces')?.data ?? []
+    const tiles = (layer: string) => layers.get(layer)?.data ?? []
+    const stone = tiles('Stone floor')
+    const footsteps = tiles('Footstep surfaces')
+    const solid = tiles('Collision')
+    const walls = tiles('Dungeon walls')
+    const furnishings = tiles('Exit arch and wall torches')
     const reserved = reservedSpikeCells(id, map, layers, collapses)
+    const ordinaryFloor = (index: number) =>
+        solid[index] === 0 &&
+        walls[index] === 0 &&
+        furnishings[index] === 0 &&
+        !reserved.has(index)
+    const ring = [
+        -width - 1,
+        -width,
+        -width + 1,
+        -1,
+        1,
+        width - 1,
+        width,
+        width + 1,
+    ]
+    const clearRing = (index: number) =>
+        ring.every((offset) => ordinaryFloor(index + offset))
     return stone.flatMap((floorGid, index) => {
         const surfaceGid = footsteps[index]
         if (
             floorGid <= 0 ||
             surfaceGid === undefined ||
             surfaceGid <= 0 ||
-            reserved.has(index) ||
-            !ordinaryFloor(layers, index)
+            !ordinaryFloor(index) ||
+            (requireClearRing && !clearRing(index))
         ) {
             return []
         }
@@ -80,7 +140,7 @@ function spikeCells(
         }
         return [
             {
-                id: `${id}:spikes`,
+                id: `${id}:spikes:${String(index)}`,
                 locationId: id,
                 index,
                 position,
@@ -89,14 +149,6 @@ function spikeCells(
             },
         ]
     })
-}
-
-function ordinaryFloor(layers: LayersByName, index: number): boolean {
-    return (
-        layers.get('Collision')?.data?.[index] === 0 &&
-        layers.get('Dungeon walls')?.data?.[index] === 0 &&
-        layers.get('Exit arch and wall torches')?.data?.[index] === 0
-    )
 }
 
 function reservedSpikeCells(

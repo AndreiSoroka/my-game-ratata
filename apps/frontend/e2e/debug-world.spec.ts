@@ -10,23 +10,26 @@ import {
     HERB_KINDS,
     HERBALIST_MERCHANT_ID,
     readTrainingMapData,
-    type ServerMessage,
     type Vector2,
 } from '@my-game-ratata/contracts'
 import { expect, type Page, test } from '@playwright/test'
 
+import { debugDungeonSpike } from '../../../scripts/generate-debug-dungeons.mjs'
 import { dungeonHoleGid } from '../../../scripts/generate-dungeon-collapses.mjs'
 import { WorldMaps } from '../../backend/src/game/worldMaps'
 import { exerciseCombatCave } from './debug-world-combat'
 import {
+    attackFromHotbar,
     captureDungeonAudio,
+    exerciseDungeonSpikeWarning,
     exerciseDungeonWallFixtures,
     playingDungeonAudio,
     prepareSpringSlimeFight,
+    recordEvents,
     stageMarkedSecret,
 } from './debug-world-dungeon-fixtures'
 import { exerciseDebugGrove } from './debug-world-forest'
-import { exerciseGeneratedCave } from './debug-world-generated-cave'
+import { exerciseGeneratedCave, exerciseGeneratedShortcut } from './debug-world-generated-cave'
 import { exerciseDebugBellAndMerchant } from './debug-world-merchant'
 import { exerciseDebugPonds } from './debug-world-ponds'
 import { exerciseDebugStorage } from './debug-world-storage'
@@ -103,6 +106,17 @@ test('takes a wall torch with F and drinks from the cave spring', async ({ page 
     await crossDebugPassage(page, cave)
     await exerciseDungeonWallFixtures(page, await debugMap(page))
     await expect.poll(() => events.some((event) => event.kind === 'water_drink')).toBe(true)
+})
+
+test('reads the spike warning with F and triggers the marked floor tile', async ({ page }) => {
+    const { locationId } = debugDungeonSpike
+    const events = recordEvents(page)
+    await joinSocial(page, 'debug-spike-tester')
+    await crossDebugPassage(page, locationId)
+    expect(await exerciseDungeonSpikeWarning(page, await debugMap(page), events)).toMatchObject({
+        kind: 'dungeon_spikes',
+        locationId,
+    })
 })
 
 test('fells and shortens the same tree in the debug grove, then clears its stump', async ({
@@ -435,14 +449,12 @@ test('explores all five floors of the generated proving-ground cave and returns'
     expect(await exerciseGeneratedCave(page, debugMap)).toBe(5)
 })
 
-async function attackFromHotbar(page: Page, keyboard: boolean): Promise<void> {
-    if (keyboard) {
-        await page.locator('canvas[data-game-canvas=true]').focus()
-        await page.keyboard.press('Digit1')
-        return
-    }
-    await page.getByRole('button', { name: /^1: Удар ножом/ }).click()
-}
+test('descends two floors using a generated shortcut and returns to its own landing', async ({
+    page,
+}) => {
+    test.setTimeout(300_000)
+    expect(await exerciseGeneratedShortcut(page, debugMap)).toBe(2)
+})
 
 async function crossDebugPassage(page: Page, destination: string): Promise<void> {
     await cross(page, await debugPassage(page, destination))
@@ -518,16 +530,4 @@ async function debugMap(page: Page): Promise<DungeonMap> {
     const response = await page.request.get(`http://${host}:${port}${asset}`)
     expect(response.ok()).toBe(true)
     return (await response.json()) as DungeonMap
-}
-
-function recordEvents(page: Page): GameEventPayload[] {
-    const events: GameEventPayload[] = []
-    page.on('websocket', (socket) => {
-        if (new URL(socket.url()).pathname !== '/ws') return
-        socket.on('framereceived', ({ payload }) => {
-            const message = JSON.parse(String(payload)) as ServerMessage
-            if (message.type === 'event') events.push(message.event)
-        })
-    })
-    return events
 }

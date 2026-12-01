@@ -24,11 +24,7 @@ export function validateDungeonLinks(
             const target = locations.get(passage.destinationLocationId)
             if (
                 target === undefined ||
-                !validDirection(
-                    description,
-                    target.description,
-                    passage.direction
-                ) ||
+                !validDirection(description, target.description, passage) ||
                 dungeonPassageDestination(passage, id, target.navigation) ===
                     undefined ||
                 !validPlacement(navigation, passage, passages)
@@ -84,7 +80,7 @@ function validFloorNumber(
 function validDirection(
     from: WorldLocation,
     to: WorldLocation,
-    direction: DungeonPassage['direction']
+    { direction, skipsFloor }: DungeonPassage
 ): boolean {
     if (from.biome !== 'dungeon') {
         return (
@@ -94,11 +90,18 @@ function validDirection(
         )
     }
     if (direction === 'up' && from.floor === 1) {
-        return to.id === from.surfaceLocationId
+        return skipsFloor === undefined && to.id === from.surfaceLocationId
     }
+    const step = skipsFloor === true ? 2 : 1
     return (
         from.floor !== undefined &&
-        to.floor === from.floor + (direction === 'up' ? -1 : 1) &&
+        to.floor === from.floor + (direction === 'up' ? -step : step) &&
+        sameDungeon(from, to)
+    )
+}
+
+function sameDungeon(from: WorldLocation, to: WorldLocation): boolean {
+    return (
         from.dungeonId === to.dungeonId &&
         from.floorCount === to.floorCount &&
         from.surfaceLocationId === to.surfaceLocationId

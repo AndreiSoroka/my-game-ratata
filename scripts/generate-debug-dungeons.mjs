@@ -104,6 +104,11 @@ export const debugDungeonCollapses = {
         minimumWeightKg: 60,
     },
 }
+export const debugDungeonSpike = {
+    locationId: 'dungeon-debug-shallow',
+    tileX: 10,
+    tileY: 18,
+}
 const secret = {
     entry: { x: 17, y: 13 },
     rooms: [{ x: 14, y: 3, width: 7, height: 7 }],
@@ -259,7 +264,13 @@ export function generateDebugDungeonMap(definition, lootSeed, regionName) {
                 `debugCollapse${collapse.minimumWeightKg}.text`
             ),
         })
-    if (definition.id === 'dungeon-debug-shallow') {
+    if (definition.id === debugDungeonSpike.locationId) {
+        addSign(map, furnishings, {
+            x: debugDungeonSpike.tileX - 1,
+            y: debugDungeonSpike.tileY,
+            id: `${definition.id}:spike-warning`,
+            content: mapObjectContent('debugSpikes.name', 'debugSpikes.text'),
+        })
         const x = 19
         if (!canMountTorch(x, y) || furnishings[y * map.width + x])
             throw new Error('Invalid fixed dungeon spring')
