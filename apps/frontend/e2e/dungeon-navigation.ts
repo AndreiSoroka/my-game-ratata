@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict'
 
-import type { ChestContainerSnapshot, Vector2, WorldObjectBounds } from '@my-game-ratata/contracts'
+import type {
+    ChestContainerSnapshot,
+    DoorState,
+    DungeonRevealSnapshot,
+    Vector2,
+    WorldObjectBounds,
+} from '@my-game-ratata/contracts'
 import { expect, type Page } from '@playwright/test'
+
+import { findPath } from '../../backend/src/game/pathfinding'
+import { walkTo } from './world-navigation'
 
 export interface Passage extends Vector2 {
     properties: { name: string; value: unknown }[]
@@ -9,10 +18,13 @@ export interface Passage extends Vector2 {
 }
 export interface DungeonMap {
     width: number
-    tileheight: number
+    height: number
     tilewidth: number
+    tileheight: number
     layers: { name: string; objects?: Passage[]; data?: number[] }[]
 }
+
+export type DungeonDoor = Passage & WorldObjectBounds
 
 export async function expectViewportFor(page: Page, locationId: string): Promise<void> {
     await expect
@@ -88,6 +100,100 @@ export async function cross(page: Page, { x, y }: Vector2): Promise<void> {
         { x, y }
     )
     expect(result, result.reason).toMatchObject({ status: 'location_changed' })
+}
+
+export async function crossDungeon(page: Page, target: Vector2): Promise<void> {
+    const underground = await page.evaluate(
+        () => window.__ratataTest!.getState().location?.biome === 'dungeon'
+    )
+    if (underground) await openDungeonDoorsTo(page, target)
+    await cross(page, target)
+}
+
+export function dungeonDoors(map: DungeonMap): DungeonDoor[] {
+    return mapObjects(map, 'World interactions').filter(
+        (object): object is DungeonDoor =>
+            object.type === 'door' && property(object, 'doorAppearance') === 'dungeon'
+    )
+}
+
+export async function openDungeonDoorsTo(page: Page, target: Vector2): Promise<void> {
+    const map = await currentMap(page)
+    const doors = dungeonDoors(map)
+    if (doors.length === 0) return
+
+    const { position, reveals } = await page.evaluate(() => {
+        const { player, snapshot } = window.__ratataTest!.getState()
+        return { position: player!.position, reveals: snapshot?.dungeonReveals ?? [] }
+    })
+    const path = dungeonPath(map, position, target, reveals)
+    const opened = new Set<DungeonDoor>()
+    for (const [index, cell] of path.entries()) {
+        const door = doors.find(
+            ({ x, y, width, height }) =>
+                cell.x >= x && cell.x < x + width && cell.y >= y && cell.y < y + height
+        )
+        const previous = path[index - 1]
+        if (!door || !previous || opened.has(door)) continue
+
+        const id = String(property(door, 'interactionId'))
+        if ((await dungeonDoorState(page, id)) !== 'open') {
+            await walkTo(page, previous, 2)
+            await setDungeonDoor(page, id, 'open')
+        }
+        opened.add(door)
+    }
+}
+
+export function dungeonPath(
+    map: DungeonMap,
+    from: Vector2,
+    to: Vector2,
+    reveals: readonly DungeonRevealSnapshot[] = []
+): Vector2[] {
+    const { width, height, tilewidth: tileWidth, tileheight: tileHeight } = map
+    const solid = map.layers.find(({ name }) => name === 'Collision')!.data!.map(Boolean)
+    for (const { cells } of reveals) {
+        for (const { index, solid: blocked } of cells) solid[index] = blocked
+    }
+
+    const tile = ({ x, y }: Vector2) => ({
+        x: Math.floor(x / tileWidth),
+        y: Math.floor(y / tileHeight),
+    })
+    return findPath(
+        {
+            id: 'dungeon',
+            solidLayerNames: ['Collision'],
+            solid,
+            width,
+            height,
+            tileWidth,
+            tileHeight,
+        },
+        tile(from),
+        tile(to)
+    ).map(({ x, y }) => ({ x: (x + 0.5) * tileWidth, y: (y + 0.5) * tileHeight }))
+}
+
+export function dungeonDoorState(page: Page, id: string): Promise<DoorState | undefined> {
+    return page.evaluate(
+        (objectId) =>
+            window
+                .__ratataTest!.getState()
+                .snapshot?.adventure?.worldObjects?.find((object) => object.id === objectId)?.door
+                ?.state,
+        id
+    )
+}
+
+export async function setDungeonDoor(page: Page, id: string, action: 'open' | 'close') {
+    await page.evaluate(
+        ({ objectId, doorAction }) =>
+            window.__ratataTest!.send({ type: 'world_interact', objectId, doorAction }),
+        { objectId: id, doorAction: action }
+    )
+    await expect.poll(() => dungeonDoorState(page, id)).toBe(action === 'open' ? 'open' : 'closed')
 }
 
 export function currentDungeonContainer(page: Page) {

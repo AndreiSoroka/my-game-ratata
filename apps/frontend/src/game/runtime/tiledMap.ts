@@ -8,6 +8,7 @@ import {
 import { type AmbientTerrain, readAmbientTerrain } from './mapAmbientTerrain'
 import { type MapBuilding, readMapBuildings } from './mapBuildings'
 import { type MapDepthProp, readDepthProps } from './mapDepthProps'
+import { type DungeonDoorArt, readDungeonArt } from './mapDungeonArt'
 import { type DungeonLight, readDungeonLights } from './mapDungeonLights'
 import { createDungeonRevealUpdater } from './mapDungeonReveals'
 import { readDungeonWallTrim } from './mapDungeonWallTrim'
@@ -55,6 +56,7 @@ export interface RenderedTiledMap {
     depthProps: MapDepthProp[]
     dungeonLights?: DungeonLight[]
     facadeDoorIds: ReadonlySet<string>
+    dungeonDoorArt?: DungeonDoorArt
     applyDungeonReveals?: (reveals: readonly DungeonRevealSnapshot[]) => boolean
     harvestGraphics: HarvestGraphics
     footsteps: FootstepMap
@@ -96,6 +98,11 @@ export async function loadRenderedTiledMap(
               renderMap(map, tilesets, true)
           )
         : []
+    const depthProps = readDepthProps(
+        map.layers.find((layer) => layer.name === 'Depth props')?.objects ?? [],
+        (canvas, tiles, columns) => renderDepthProp(canvas, tiles, columns, map, tilesets)
+    )
+    const terrain = readTerrain(map, bitmap, tilesets)
 
     return {
         animatedWater: readWaterAnimation(map, tilesets, waterTileset),
@@ -112,13 +119,10 @@ export async function loadRenderedTiledMap(
         ),
         bitmap,
         buildings,
-        facadeDoorIds: readFacadeDoorIds(map),
-        depthProps: readDepthProps(
-            map.layers.find((layer) => layer.name === 'Depth props')?.objects ?? [],
-            (canvas, tiles, columns) => renderDepthProp(canvas, tiles, columns, map, tilesets)
-        ),
+        depthProps,
+        ...readMapDoors(map, tilesets, terrain.visibility, depthProps),
         harvestGraphics: readHarvestGraphics(map, tilesets),
-        ...readTerrain(map, bitmap, tilesets),
+        ...terrain,
         height: map.height,
         tileHeight: map.tileheight,
         tileWidth: map.tilewidth,
@@ -128,19 +132,39 @@ export async function loadRenderedTiledMap(
     }
 }
 
-function readFacadeDoorIds(map: TiledMap): ReadonlySet<string> {
+function readMapDoors(
+    map: TiledMap,
+    tilesets: readonly LoadedTileset[],
+    visibility: MapVisibility,
+    depthProps: readonly MapDepthProp[]
+): Pick<RenderedTiledMap, 'facadeDoorIds' | 'dungeonDoorArt'> {
     const interactions = map.layers.find(
         (layer) => layer.type === 'objectgroup' && layer.name === 'World interactions'
     )
-    const ids = new Set<string>()
-    for (const object of interactions?.objects ?? []) {
-        if (object.type !== 'door') continue
-        const appearance = object.properties?.find((property) => property.name === 'doorAppearance')
-        if (appearance?.value !== 'facade') continue
-        const id = object.properties?.find((property) => property.name === 'interactionId')?.value
-        if (typeof id === 'string') ids.add(id)
+    const doors = interactions?.objects?.filter(({ type }) => type === 'door') ?? []
+    const facadeDoorIds = new Set(doorsWithAppearance(doors, 'facade').keys())
+    const atlasIndex = map.tilesets.findIndex(
+        ({ source }) => source === 'tilesets/0x72Dungeon/dungeon.json'
+    )
+    const dungeonDoorArt = readDungeonArt(
+        visibility,
+        depthProps,
+        doorsWithAppearance(doors, 'dungeon'),
+        tilesets[atlasIndex]?.image
+    )
+    return { facadeDoorIds, dungeonDoorArt }
+}
+
+function doorsWithAppearance(doors: readonly TiledLandmark[], appearance: string) {
+    const result = new Map<string, TiledLandmark>()
+    for (const door of doors) {
+        const { properties } = door
+        const style = properties?.find(({ name }) => name === 'doorAppearance')?.value
+        if (style !== appearance) continue
+        const id = properties?.find(({ name }) => name === 'interactionId')?.value
+        if (typeof id === 'string') result.set(id, door)
     }
-    return ids
+    return result
 }
 
 function readTerrain(map: TiledMap, bitmap: HTMLCanvasElement, tilesets: LoadedTileset[]) {

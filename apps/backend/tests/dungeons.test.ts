@@ -36,6 +36,27 @@ afterEach(() => {
     vi.unstubAllGlobals()
 })
 
+it('gives each live world its own dungeon door state', () => {
+    const maps = new WorldMaps({ seed: 'dungeon-halls-19' })
+    const center = maps.navigation(CENTER_LOCATION_ID)
+    const first = new WorldLocations(center, undefined, maps).get(
+        'dungeon-large'
+    ).navigation
+    const door = first.grid.doors?.find(({ id }) =>
+        id.startsWith('dungeon-large:door:chamber-')
+    )
+    assert(door !== undefined)
+    expect(first.door(door.id)?.state).toBe('closed')
+    expect(first.setDoorState(door.id, 'open')).toBe(true)
+
+    const second = new WorldLocations(center, undefined, maps).get(
+        'dungeon-large'
+    ).navigation
+    expect(first.door(door.id)?.state).toBe('open')
+    expect(second.door(door.id)?.state).toBe('closed')
+    expect(maps.navigation('dungeon-large').door(door.id)?.state).toBe('closed')
+})
+
 it('loads reciprocal passages on the same generated maps and only crosses during actual motion', () => {
     const maps = new WorldMaps({ seed: 'dungeon-9', epoch: 'dungeons' })
     const world = new WorldLocations(

@@ -11,10 +11,15 @@ import { expect, it } from 'vitest'
 import { AdventureService } from '../src/game/adventure'
 import { parseAgentDecision } from '../src/game/agentDecisionParsing'
 import { GameCharacter } from '../src/game/character'
+import { Mob1Controller } from '../src/game/controllers'
 import { findActorPath } from '../src/game/doorNavigation'
+import { recordProjectileNoise } from '../src/game/hearing'
 import { parseClientMessage } from '../src/game/messages'
 import { advanceCharacter } from '../src/game/movement'
 import { NavigationService } from '../src/game/navigation'
+import { pursuits } from '../src/game/pursuitState'
+import { findVisibleTarget } from '../src/game/queries'
+import type { GameRoom } from '../src/game/room'
 import {
     loadWorldObjects,
     readWorldObjects,
@@ -104,15 +109,19 @@ function actor(
     })
 }
 
-function fixture() {
+function fixture(doorWidth = doorway.width) {
     const width = 7
     const height = 5
     const solid = Array<boolean>(width * height).fill(false)
     for (let x = 0; x < width; x++) {
-        solid[2 * width + x] = x !== 3
+        solid[2 * width + x] = x < 3 || x >= 3 + doorWidth / 16
     }
     const doors = [
-        { id: 'door', initialState: 'closed', bounds: doorway },
+        {
+            id: 'door',
+            initialState: 'closed',
+            bounds: { ...doorway, width: doorWidth },
+        },
         { id: 'locked', initialState: 'locked', bounds: locked },
     ] as const
     const objects: WorldObjectDefinition[] = doors.map(
@@ -246,3 +255,125 @@ it('lets a scripted pedestrian open a closed doorway on its planned route withou
     expect(navigation.isSolidTile({ x: 0, y: 0 })).toBe(true)
     expect(navigation.isSolidTile({ x: 3, y: 2 })).toBe(false)
 })
+
+it('opens and closes a double doorway as one object and checks occupancy on both tiles', () => {
+    const { adventure, navigation, use } = fixture(32)
+    const outside = actor('outside', outdoors)
+    const inside = actor('inside', indoors)
+    const threshold = [
+        { x: 56, y: 40 },
+        { x: 72, y: 40 },
+    ]
+
+    function expectDoorway(blocked: boolean) {
+        for (const point of threshold) {
+            const from = { x: point.x, y: outdoors.y }
+            const to = { x: point.x, y: indoors.y }
+            expect(navigation.doorAt(point)?.id).toBe('door')
+            expect(navigation.isSolidTile(navigation.worldToTile(point))).toBe(
+                blocked
+            )
+            expect(navigation.hasLineOfSight(from, to)).toBe(!blocked)
+            expect(navigation.findPathWorld(from, to).at(-1)).toEqual(
+                blocked ? undefined : to
+            )
+        }
+    }
+
+    expectDoorway(true)
+    expect(use(outside, 'open').events).toMatchObject([
+        { kind: 'door_interact', objectId: 'door' },
+    ])
+    expect(adventure.snapshot(inside.id).worldObjects?.[0]?.door?.state).toBe(
+        'open'
+    )
+    expectDoorway(false)
+    for (const point of threshold) {
+        const occupant = actor('occupant', point)
+        expect(use(inside, 'close', [occupant]).accepted).toBe(false)
+        expectDoorway(false)
+    }
+    expect(use(inside, 'close').events).toHaveLength(1)
+    expectDoorway(true)
+})
+
+it.each(['last seen', 'heard'])(
+    'lets a skeleton open both tiles while investigating a %s position',
+    (knowledge) => {
+        const { navigation, use } = fixture(32)
+        const skeleton = new GameCharacter({
+            id: 'skeleton',
+            archetype: 'skeleton',
+            nickname: 'Skeleton',
+            controllerKind: 'mob1',
+            spawnPosition: { x: 72, y: outdoors.y },
+        })
+        const target = actor('target', { x: 72, y: indoors.y })
+        const slime = new GameCharacter({
+            id: 'slime',
+            archetype: 'slime',
+            nickname: 'Slime',
+            controllerKind: 'mob1',
+            spawnPosition: skeleton.position,
+        })
+        const characters = [skeleton, target]
+        const room = {
+            charactersFor: () => characters,
+            getCharacter: (id: string) =>
+                characters.find((character) => character.id === id),
+            navigationFor: () => navigation,
+            findVisibleTarget: (observer: GameCharacter, radius: number) =>
+                findVisibleTarget(
+                    characters,
+                    navigation,
+                    observer,
+                    radius,
+                    now
+                ),
+            requestScavenge: () => false,
+        } as unknown as GameRoom
+        const controller = new Mob1Controller(1, { fleeWhenThreatened: false })
+
+        if (knowledge === 'last seen') {
+            expect(use(target, 'open').accepted).toBe(true)
+            controller.update(skeleton, room, now)
+            expect(pursuits.get(skeleton)?.lastKnown).toEqual(target.position)
+            expect(use(target, 'close', [skeleton]).accepted).toBe(true)
+        } else {
+            recordProjectileNoise(room, target, target.position, now)
+        }
+
+        expect(
+            navigation.hasLineOfSight(skeleton.position, target.position)
+        ).toBe(false)
+        expect(findActorPath(navigation, slime, target.position)).toEqual([])
+        expect(findActorPath(navigation, skeleton, { x: 88, y: 40 })).toEqual(
+            []
+        )
+        controller.update(skeleton, room, now + 50)
+        expect(skeleton.remainingPath()).toEqual([
+            { x: 72, y: 40 },
+            target.position,
+        ])
+        if (knowledge === 'heard') {
+            expect(pursuits.has(skeleton)).toBe(false)
+        }
+
+        const events: GameEventPayload[] = []
+        for (let tick = 1; tick <= 20; tick++) {
+            advanceCharacter({
+                character: skeleton,
+                navigation,
+                deltaMs: 50,
+                now: now + tick * 50,
+                onEvents: (step) => events.push(...step),
+            })
+        }
+        expect(
+            events.filter(({ kind }) => kind === 'door_interact')
+        ).toMatchObject([{ actorId: skeleton.id, objectId: 'door' }])
+        expect(navigation.door('door')?.state).toBe('open')
+        expect(navigation.door('locked')?.state).toBe('locked')
+        expect(skeleton.position).toEqual(target.position)
+    }
+)

@@ -83,20 +83,9 @@ function navigationForLocation(
         return center
     }
     if (maps !== undefined) {
-        const navigation = maps.navigation(id)
-        return biome === 'dungeon' ? dungeonNavigation(navigation) : navigation
+        return maps.navigation(id, { fresh: biome === 'dungeon' })
     }
     return center.grid.id === 'map1' || center.grid.id === CENTER_LOCATION_ID
         ? loadNavigationService(id)
         : new NavigationService({ ...center.grid, id })
-}
-
-function dungeonNavigation(source: NavigationService): NavigationService {
-    const { solid, baseSolid, surfaces, ...grid } = source.grid
-    return new NavigationService({
-        ...grid,
-        solid: solid.slice(),
-        ...(baseSolid === undefined ? {} : { baseSolid: baseSolid.slice() }),
-        ...(surfaces === undefined ? {} : { surfaces: surfaces.slice() }),
-    })
 }

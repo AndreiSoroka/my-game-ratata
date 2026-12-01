@@ -17,7 +17,7 @@ import {
 } from '../../../scripts/generate-dungeons.mjs'
 import {
     closeDungeonContainer,
-    cross,
+    crossDungeon,
     currentDungeonContainer,
     currentMap,
     currentPassage,
@@ -90,13 +90,13 @@ test('walks through a tower and every floor with Bran and a working viewport', a
     ]
     for (const destination of route) {
         const previous = await playerLocation(page)
-        await cross(page, await currentPassage(page, destination))
+        await crossDungeon(page, await currentPassage(page, destination))
         await expectViewportFor(page, destination)
         await expectBranInLocation(page, destination)
         expect(await page.evaluate(() => window.__ratataTest!.observe().exits)).toEqual([])
         await expectAwayFromThreshold(page, await currentPassage(page, previous!))
     }
-    await cross(page, await currentPassage(page, nearest.id))
+    await crossDungeon(page, await currentPassage(page, nearest.id))
     await expectViewportFor(page, nearest.id)
     await expectBranInLocation(page, nearest.id)
     expect(await page.evaluate(() => window.__ratataTest!.getState().player!.id)).toBe(playerId)
@@ -113,7 +113,7 @@ if (seed === 'dungeon-832')
         await page.goto('/?test=1')
         await page.waitForFunction(() => Boolean(window.__ratataTest))
         await page.evaluate(() => window.__ratataTest!.join('Stair explorer', 'vanguard'))
-        await cross(page, await currentPassage(page, entrance.id))
+        await crossDungeon(page, await currentPassage(page, entrance.id))
         await expectViewportFor(page, entrance.id)
 
         for (const [from, destination, axisY] of [
@@ -163,7 +163,7 @@ if (seed === 'dungeon-832')
         await page.waitForFunction(() => Boolean(window.__ratataTest))
         await page.evaluate(() => window.__ratataTest!.join('Secret explorer', 'vanguard'))
         explorer = await page.evaluate(() => window.__ratataTest!.getState().localPlayerId!)
-        await cross(page, await currentPassage(page, first.id))
+        await crossDungeon(page, await currentPassage(page, first.id))
         await expectViewportFor(page, first.id)
         const publicMap = await currentMap(page)
         expect(publicMap.layers.some(({ name }) => name === 'Dungeon secrets')).toBe(false)
@@ -203,9 +203,9 @@ if (seed === 'dungeon-832')
         await expectLootInBag(page, taken!.instanceId)
         await closeDungeonContainer(page, chestId)
 
-        await cross(page, await currentPassage(page, CENTER_LOCATION_ID))
+        await crossDungeon(page, await currentPassage(page, CENTER_LOCATION_ID))
         await expectViewportFor(page, CENTER_LOCATION_ID)
-        await cross(page, await currentPassage(page, first.id))
+        await crossDungeon(page, await currentPassage(page, first.id))
         await expectViewportFor(page, first.id)
         expect((await secretState(page, finalId)).revealed).toEqual(secrets.map(({ id }) => id))
         const finalWall = secrets.at(-1)!
@@ -252,7 +252,7 @@ if (seed === 'dungeon-9')
         await page.waitForFunction(() => Boolean(window.__ratataTest))
         await page.evaluate(() => window.__ratataTest!.join('Fat Zombie explorer', 'vanguard'))
         for (const { id } of [entrance, depth]) {
-            await cross(page, await currentPassage(page, id))
+            await crossDungeon(page, await currentPassage(page, id))
             await expectViewportFor(page, id)
         }
         const { x, y } = spawns[0]!

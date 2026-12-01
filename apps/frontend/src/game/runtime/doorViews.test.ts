@@ -9,11 +9,22 @@ const TestActor = vi.hoisted(
         class {
             public readonly graphics = { isVisible: true, use: vi.fn<(graphic: unknown) => void>() }
             public readonly kill = vi.fn<() => void>()
+            public constructor(public readonly options: unknown) {}
         }
 )
 vi.mock('excalibur', () => ({
     Actor: TestActor,
-    Canvas: class {},
+    Canvas: class {
+        public constructor(
+            public readonly options: {
+                draw: (ctx: CanvasRenderingContext2D) => void
+                height: number
+            }
+        ) {}
+        public get height(): number {
+            return this.options.height
+        }
+    },
     vec: (x: number, y: number) => ({ x, y }),
 }))
 
@@ -86,4 +97,32 @@ it('clears actors on map changes and leaves doors already drawn in the facade al
     views.setMap(new Set())
     views.update([lockedDoor], hidden)
     expect(add).toHaveBeenCalledTimes(2)
+})
+
+it('draws a dungeon door above its threshold and switches the atlas art in place', () => {
+    const { add, views } = setup()
+    const [closed, open] = [document.createElement('canvas'), document.createElement('canvas')]
+    for (const bitmap of [closed, open]) {
+        bitmap.width = 32
+        bitmap.height = 48
+    }
+    const closedDoor = { ...door('closed'), bounds: { x: 64, y: 64, width: 32, height: 16 } }
+    views.setMap(new Set(), { ids: new Set([closedDoor.id]), open, closed })
+
+    views.update([closedDoor], () => false)
+    const actor = add.mock.calls[0]![0]
+    expect(actor.options).toMatchObject({ pos: { x: 64, y: 32 }, width: 32, height: 48, z: 80 })
+    const drawImage = vi.fn<CanvasRenderingContext2D['drawImage']>()
+    const ctx = { drawImage } as unknown as CanvasRenderingContext2D
+    const graphic = () =>
+        actor.graphics.use.mock.lastCall![0] as {
+            options: { draw: (context: CanvasRenderingContext2D) => void }
+        }
+    graphic().options.draw(ctx)
+    expect(drawImage).toHaveBeenLastCalledWith(closed, 0, 0)
+
+    views.update([{ ...closedDoor, door: { state: 'open' } }], () => false)
+    graphic().options.draw(ctx)
+    expect(drawImage).toHaveBeenLastCalledWith(open, 0, 0)
+    expect(add).toHaveBeenCalledOnce()
 })

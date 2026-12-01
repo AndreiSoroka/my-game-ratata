@@ -7,6 +7,7 @@ import {
     findSpacedAttackApproachPath,
 } from './characterSpacing'
 import { isTargetInAttackRange } from './combat'
+import { findActorPath } from './doorNavigation'
 import { lastHeardCombatNoise, lastHeardPoint } from './hearing'
 import { distance } from './math'
 import {
@@ -214,9 +215,7 @@ export class Mob1Controller implements CharacterController {
             return
         }
         if (!character.hasPath() || now - this.lastPlanAt >= 500) {
-            character.setPath(
-                navigation.findPathWorld(character.position, point)
-            )
+            character.setPath(findActorPath(navigation, character, point))
             this.lastPlanAt = now
         }
     }

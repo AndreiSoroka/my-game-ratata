@@ -237,10 +237,19 @@ export class WorldMaps {
         return this.secrets.get(locationId)
     }
 
-    public navigation(locationId: string): NavigationService {
+    public navigation(
+        locationId: string,
+        options: { fresh?: boolean } = {}
+    ): NavigationService {
         const entry = this.entries.get(locationId)
         if (entry === undefined) {
             throw new Error(`Unknown world map: ${locationId}`)
+        }
+        if (options.fresh === true) {
+            return new NavigationService({
+                ...buildGrid(locationId, entry.source),
+                asset: entry.navigation.summary.asset,
+            })
         }
         return entry.navigation
     }

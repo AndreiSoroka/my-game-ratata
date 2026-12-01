@@ -39,6 +39,7 @@ export const worldMapLabels = {
         'The Bell of Memory in Novogorod’s chapel.',
     ],
     'houseDoor.name': ['Дверь дома', 'House Door'],
+    'dungeonDoor.name': ['Дверь подземелья', 'Dungeon Door'],
     'herbalistHouse.name': ['Дом травницы', 'Herbalist’s House'],
     'bakerHouse.name': ['Дом пекаря', 'Baker’s House'],
     'cartographerHouse.name': ['Дом картографа', 'Cartographer’s House'],

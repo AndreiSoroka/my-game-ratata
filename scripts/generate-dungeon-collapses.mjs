@@ -22,6 +22,7 @@ function layout({ id, map }) {
     const stone = layer(map, 'Stone floor').data
     const surfaces = layer(map, 'Footstep surfaces').data
     const furnishing = layer(map, 'Exit arch and wall torches').data
+    const closedDoors = new Set()
     const reserved = new Set(
         [
             ...objects(map, 'Dungeon lights'),
@@ -29,8 +30,24 @@ function layout({ id, map }) {
         ].map(cell)
     )
     for (const secret of objects(map, 'Dungeon secrets')) {
+        reserved.add(cell(secret) + width)
         for (const patch of JSON.parse(property(secret, 'tiles')))
             reserved.add(patch.index)
+    }
+    for (const door of objects(map, 'World interactions')) {
+        if (door.type !== 'door') continue
+        if (property(door, 'doorState') !== 'open')
+            reserveBounds(closedDoors, at, tilewidth, tileheight, door)
+        // A collapse must leave both sides of the threshold available for opening it.
+        reserveBounds(reserved, at, tilewidth, tileheight, {
+            ...door,
+            y: door.y - tileheight,
+            height: door.height + 2 * tileheight,
+        })
+    }
+    for (const prop of objects(map, 'Depth props')) {
+        if (prop.name === 'dungeon-column')
+            reserveBounds(reserved, at, tilewidth, tileheight, prop)
     }
     return {
         id,
@@ -49,8 +66,17 @@ function layout({ id, map }) {
         surfaces,
         furnishing,
         reserved,
+        closedDoors,
         walkable: solid.filter((value) => value === 0).length,
     }
+}
+
+function reserveBounds(reserved, at, tilewidth, tileheight, bounds) {
+    const right = Math.ceil((bounds.x + bounds.width) / tilewidth)
+    const bottom = Math.ceil((bounds.y + bounds.height) / tileheight)
+    for (let y = Math.floor(bounds.y / tileheight); y < bottom; y++)
+        for (let x = Math.floor(bounds.x / tilewidth); x < right; x++)
+            reserved.add(at(x, y))
 }
 
 function contains({ x, y, width, height }, point) {
@@ -132,13 +158,34 @@ function keepsRoutes(floor, index) {
         x: property(floor.up, 'arrivalX'),
         y: property(floor.up, 'arrivalY'),
     })
-    const distances = walkDistances(floor, [arrival], new Set([index]))
-    return (
+    const hole = new Set([index])
+    const distances = walkDistances(floor, [arrival], hole)
+    if (
         distances.reduce(
             (openCells, distance) => openCells + Number(distance >= 0),
             0
-        ) ===
+        ) !==
         floor.walkable - 1
+    ) {
+        return false
+    }
+    if (!floor.closedDoors.size) return true
+
+    // Test the component that contains the hole before and after the collapse.
+    // The entrance may be outside this component when a door is closed.
+    const { closedDoors, solid, width } = floor
+    const neighbor = [index - 1, index + 1, index - width, index + width].find(
+        (cell) => !solid[cell] && !closedDoors.has(cell)
+    )
+    if (neighbor === undefined) return false
+    const before = walkDistances(floor, [index], closedDoors)
+    const after = walkDistances(
+        floor,
+        [neighbor],
+        new Set([...closedDoors, index])
+    )
+    return before.every(
+        (distance, cell) => distance < 0 || cell === index || after[cell] >= 0
     )
 }
 

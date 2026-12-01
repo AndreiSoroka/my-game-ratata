@@ -93,6 +93,11 @@ each floor. Each world seed places at least one small crypt and one large dungeo
 with up to two medium dungeons. Rooms range from 3×3 to 30×30 tiles and connect
 via corridors.
 
+Spacious halls can contain a separate walled chamber with a row of stone
+columns. Wooden doors guard those chambers and some corridors, including routes
+to stairs. Open them from either side. Skeletons can open unlocked doors while
+following a route.
+
 Some floors hide extra rooms behind ordinary-looking masonry. Listen for a
 draft within two tiles as you walk along the wall or stop nearby. Melee strikes,
 arrows and damaging spells can open a passage. A secret room may hide another

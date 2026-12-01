@@ -9,6 +9,7 @@ import type { Engine } from 'excalibur'
 import { type BellImages, BellViews } from './bellViews'
 import { DoorViews } from './doorViews'
 import { FurnaceViews } from './furnaceViews'
+import type { DungeonDoorArt } from './mapDungeonArt'
 import type { MapVisibility } from './mapVisibility'
 import { SignReadingViews } from './signReadingViews'
 
@@ -26,9 +27,13 @@ export class InteractionObjectViews {
         this.signs = new SignReadingViews(engine)
     }
 
-    public setMap(map: MapVisibility, facadeDoorIds: ReadonlySet<string>): void {
+    public setMap(
+        map: MapVisibility,
+        facadeDoorIds: ReadonlySet<string>,
+        dungeonDoorArt?: DungeonDoorArt
+    ): void {
         this.bells.clear()
-        this.doors.setMap(facadeDoorIds)
+        this.doors.setMap(facadeDoorIds, dungeonDoorArt)
         this.furnaces.clear()
         this.signs.setMap(map)
     }

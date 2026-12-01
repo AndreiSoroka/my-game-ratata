@@ -6,6 +6,8 @@ import {
 } from '@my-game-ratata/contracts'
 import { Actor, Canvas, type Engine, vec } from 'excalibur'
 
+import type { DungeonDoorArt } from './mapDungeonArt'
+
 interface DoorView {
     actor: Actor
     state: DoorState
@@ -15,6 +17,7 @@ interface DoorView {
 export class DoorViews {
     private readonly views = new Map<string, DoorView>()
     private facadeDoorIds: ReadonlySet<string> = new Set()
+    private dungeonLeaves?: { ids: ReadonlySet<string>; open: Canvas; closed: Canvas }
     private readonly leaves = {
         open: doorLeaf('open'),
         closed: doorLeaf('closed'),
@@ -23,9 +26,14 @@ export class DoorViews {
 
     public constructor(private readonly engine: Engine) {}
 
-    public setMap(facadeDoorIds: ReadonlySet<string>): void {
+    public setMap(facadeDoorIds: ReadonlySet<string>, dungeonArt?: DungeonDoorArt): void {
         this.clear()
         this.facadeDoorIds = facadeDoorIds
+        this.dungeonLeaves = dungeonArt && {
+            ids: dungeonArt.ids,
+            open: dungeonLeaf(dungeonArt.open),
+            closed: dungeonLeaf(dungeonArt.closed),
+        }
     }
 
     public update(
@@ -36,16 +44,8 @@ export class DoorViews {
         for (const object of objects) {
             if (object.kind !== 'door' || !object.door || this.facadeDoorIds.has(object.id))
                 continue
-            const { bounds, id, door } = object
-            const state = doorApproachPoints(bounds, door.state).some(visible)
-                ? door.state
-                : 'closed'
-            active.add(id)
-            const view = this.views.get(id) ?? this.create(object, state)
-            if (view.state !== state) {
-                view.actor.graphics.use(this.leaves[state])
-                view.state = state
-            }
+            this.updateDoor(object, object.door.state, visible)
+            active.add(object.id)
         }
         for (const [id, view] of this.views) {
             if (active.has(id)) continue
@@ -59,21 +59,58 @@ export class DoorViews {
         this.views.clear()
     }
 
-    private create({ id, bounds }: WorldObjectSnapshot, state: DoorState): DoorView {
+    private updateDoor(
+        object: WorldObjectSnapshot,
+        snapshotState: DoorState,
+        visible: (point: Vector2) => boolean
+    ): void {
+        const { bounds, id } = object
+        const dungeon = this.dungeonLeaves?.ids.has(id) ? this.dungeonLeaves : undefined
+        // Dungeon lighting masks unseen doors independently of interaction reach.
+        const state =
+            dungeon || doorApproachPoints(bounds, snapshotState).some(visible)
+                ? snapshotState
+                : 'closed'
+        const graphic = dungeon ? dungeon[state === 'open' ? 'open' : 'closed'] : this.leaves[state]
+        const view = this.views.get(id) ?? this.create(object, state, graphic, Boolean(dungeon))
+        if (view.state !== state) {
+            view.actor.graphics.use(graphic)
+            view.state = state
+        }
+    }
+
+    private create(
+        { id, bounds }: WorldObjectSnapshot,
+        state: DoorState,
+        graphic: Canvas,
+        dungeon: boolean
+    ): DoorView {
+        const baseY = bounds.y + bounds.height
+        const height = dungeon ? graphic.height : bounds.height
         const actor = new Actor({
-            pos: vec(bounds.x, bounds.y),
-            z: bounds.y + bounds.height,
+            pos: vec(bounds.x, baseY - height),
+            z: baseY,
             anchor: vec(0, 0),
             width: bounds.width,
-            height: bounds.height,
-            scale: vec(bounds.width / 16, bounds.height / 16),
+            height,
+            scale: dungeon ? vec(1, 1) : vec(bounds.width / 16, bounds.height / 16),
         })
-        actor.graphics.use(this.leaves[state])
+        actor.graphics.use(graphic)
         this.engine.add(actor)
         const view = { actor, state }
         this.views.set(id, view)
         return view
     }
+}
+
+function dungeonLeaf(bitmap: HTMLCanvasElement): Canvas {
+    return new Canvas({
+        width: bitmap.width,
+        height: bitmap.height,
+        cache: true,
+        smoothing: false,
+        draw: (ctx) => ctx.drawImage(bitmap, 0, 0),
+    })
 }
 
 function doorLeaf(state: DoorState): Canvas {

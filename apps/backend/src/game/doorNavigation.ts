@@ -16,9 +16,10 @@ export function canAutoOpenDoors(actor: GameCharacter): boolean {
 
 function scriptedDoorControl(actor: GameCharacter): boolean {
     return (
-        actor.controllerKind === 'scripted' &&
         actor.soul.controlSource === 'script' &&
-        actor.creatureType === 'humanoid'
+        ((actor.controllerKind === 'scripted' &&
+            actor.creatureType === 'humanoid') ||
+            (actor.controllerKind === 'mob1' && actor.archetype === 'skeleton'))
     )
 }
 

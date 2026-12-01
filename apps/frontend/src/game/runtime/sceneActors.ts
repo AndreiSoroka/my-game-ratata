@@ -155,7 +155,7 @@ export class SceneActors {
         this.worldActors.clear()
         this.setCombatTarget(undefined)
         this.routeWaypoints.clear()
-        this.interactionObjects.setMap(map.visibility, map.facadeDoorIds)
+        this.interactionObjects.setMap(map.visibility, map.facadeDoorIds, map.dungeonDoorArt)
         this.trainingAreas = map.training.areas
         this.mapVisibility?.resourceInterest?.clear()
         this.mapVisibility = map.visibility
@@ -252,17 +252,14 @@ export class SceneActors {
         this.gravePositions = new Map(
             (snapshot.graves ?? []).map((grave) => [grave.id, grave.position])
         )
-        const nodes = snapshot.adventure?.resourceNodes ?? []
-        this.depthProps.updateResources(nodes, snapshot.viewBounds)
-        this.depthProps.updateGraves(snapshot.graves ?? [], snapshot.viewBounds)
-        if (this.mapVisibility)
-            updateObstacleVisibility(
-                this.mapVisibility,
-                nodes,
-                snapshot.viewBounds,
-                snapshot.adventure?.worldObjects
-            )
-        if (terrainChanged) this.mapView.refreshDungeonOcclusion()
+        const { adventure, viewBounds } = snapshot
+        const nodes = adventure?.resourceNodes ?? []
+        this.depthProps.updateResources(nodes, viewBounds)
+        this.depthProps.updateGraves(snapshot.graves ?? [], viewBounds)
+        const obstaclesChanged =
+            this.mapVisibility &&
+            updateObstacleVisibility(this.mapVisibility, nodes, viewBounds, adventure?.worldObjects)
+        if (terrainChanged || obstaclesChanged) this.mapView.refreshDungeonOcclusion()
     }
 
     private updateObserver(player: CharacterSnapshot | undefined, snapshot: WorldSnapshot): void {

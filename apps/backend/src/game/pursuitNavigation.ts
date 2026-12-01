@@ -7,6 +7,7 @@ import {
 
 import type { GameCharacter } from './character'
 import { portalReach } from './cityPortals'
+import { findActorPath } from './doorNavigation'
 import { lastHeardCombatNoise } from './hearing'
 import { distance } from './math'
 import type { NavigationService, TileCoordinate } from './navigation'
@@ -36,7 +37,7 @@ export function planPursuit(
     }
     state.lastPlanAt = now
     actor.setPath(
-        navigation.findPathWorld(actor.position, point, false, canVisit)
+        findActorPath(navigation, actor, point, actor.position, canVisit)
     )
 }
 
@@ -103,7 +104,7 @@ export function planHomeArrival(
         (a, b) => distance(actor.position, a) - distance(actor.position, b)
     )
     const reachable = candidates.find(
-        (point) => navigation.findPathWorld(actor.position, point).length > 0
+        (point) => findActorPath(navigation, actor, point).length > 0
     )
     if (reachable !== undefined) {
         planPursuit(actor, reachable, state, navigation, now)

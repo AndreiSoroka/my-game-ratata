@@ -19,7 +19,7 @@ import {
 } from './dungeon-corpse-combat'
 import {
     closeDungeonContainer,
-    cross,
+    crossDungeon,
     currentPassage,
     type DungeonMap,
     expectViewportFor,
@@ -62,7 +62,7 @@ if (process.env['GAME_WORLD_SEED'] === seed)
                         `Crypt ranger ${index + 1}`
                     )
                     for (const { id } of [entrance, depth]) {
-                        await cross(ranger, await currentPassage(ranger, id))
+                        await crossDungeon(ranger, await currentPassage(ranger, id))
                         await expectViewportFor(ranger, id)
                     }
                 })
@@ -102,7 +102,7 @@ if (process.env['GAME_WORLD_SEED'] === seed)
             await closeDungeonContainer(witness, body.id)
 
             for (const id of [entrance.id, depth.id]) {
-                await cross(witness, await currentPassage(witness, id))
+                await crossDungeon(witness, await currentPassage(witness, id))
                 await expectViewportFor(witness, id)
             }
             await walkTo(witness, body.position, 14)

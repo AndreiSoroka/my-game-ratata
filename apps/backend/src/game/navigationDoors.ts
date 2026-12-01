@@ -1,11 +1,12 @@
 import type { DoorState } from '@my-game-ratata/contracts'
 
 import type { MapGrid, TileCoordinate } from './navigation'
+import { cellsInBounds } from './navigationVisibility'
 import type { AuthoredDoor } from './worldObjectData'
 
 export interface NavigationDoor extends AuthoredDoor {
     state: DoorState
-    cell: number
+    cells: readonly number[]
 }
 
 export class NavigationDoors {
@@ -38,10 +39,12 @@ export class NavigationDoors {
             return false
         }
         door.state = state
-        if (state === 'closed') {
-            this.closed.add(door.cell)
-        } else {
-            this.closed.delete(door.cell)
+        for (const cell of door.cells) {
+            if (state === 'closed') {
+                this.closed.add(cell)
+            } else {
+                this.closed.delete(cell)
+            }
         }
         return true
     }
@@ -62,24 +65,34 @@ export class NavigationDoors {
         const { tileWidth, tileHeight } = this.grid
         const x = bounds.x / tileWidth
         const y = bounds.y / tileHeight
-        const cell = this.cell({ x, y })
+        const columns = bounds.width / tileWidth
+        const locked = door.initialState === 'locked'
         if (
-            bounds.width !== tileWidth ||
+            (columns !== 1 && (columns !== 2 || locked)) ||
             bounds.height !== tileHeight ||
             !Number.isInteger(x) ||
             !Number.isInteger(y) ||
-            cell === undefined ||
-            this.byId.has(door.id) ||
-            this.byCell.has(cell) ||
-            (door.initialState === 'locked') !== this.grid.solid[cell]
+            this.byId.has(door.id)
         ) {
             throw new Error(`Invalid authored door ${door.id}`)
         }
-        const entry = { ...door, state: door.initialState, cell }
+        const cells = cellsInBounds(this.grid, bounds)
+        if (
+            cells.length !== columns ||
+            cells.some(
+                (cell) =>
+                    this.byCell.has(cell) || locked !== this.grid.solid[cell]
+            )
+        ) {
+            throw new Error(`Invalid authored door ${door.id}`)
+        }
+        const entry = { ...door, state: door.initialState, cells }
         this.byId.set(door.id, entry)
-        this.byCell.set(cell, entry)
-        if (entry.state === 'closed') {
-            this.closed.add(cell)
+        for (const cell of cells) {
+            this.byCell.set(cell, entry)
+            if (entry.state === 'closed') {
+                this.closed.add(cell)
+            }
         }
     }
 

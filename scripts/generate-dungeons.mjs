@@ -1,11 +1,19 @@
 import { worldDungeonNames } from '../contracts/src/worldMapLabels.ts'
 import { recordProp } from './generate-depth.mjs'
 import {
+    addDungeonArchitecture,
+    addDungeonColumns,
+    dungeonDoorObjects,
+    walkDistances,
+} from './generate-dungeons-architecture.mjs'
+import {
     createSecretLayerObjects,
     secretReserveRows,
 } from './generate-dungeons-secrets.mjs'
 import { fatZombieSpawnPoints } from './generate-dungeons-zombies.mjs'
 import { pavingGid } from './generate-ground.mjs'
+
+export { walkDistances } from './generate-dungeons-architecture.mjs'
 
 const tileSize = 16
 const originalGid = 2048
@@ -129,12 +137,6 @@ const prop = (name, type, value) => ({ name, type, value })
 const tileCenter = (tile) => (tile + 0.5) * tileSize
 const originalTile = (x, y) => originalGid + y * 32 + x
 const connectedWall = (x, y) => connectedWallsGid + y * 12 + x
-const cardinal = [
-    [-1, 0],
-    [1, 0],
-    [0, -1],
-    [0, 1],
-]
 
 function point(id, name, type, x, y, properties = []) {
     return {
@@ -198,34 +200,6 @@ function rectangularTrigger(x, y, tiles) {
         prop('triggerWidth', 'int', tiles * tileSize),
         prop('triggerHeight', 'int', tiles * tileSize),
     ]
-}
-
-export function walkDistances({ at, height, solid, width }, start, extraWalls) {
-    const distance = new Int16Array(width * height).fill(-1)
-    const queue = [...start]
-    for (const cell of queue) distance[cell] = 0
-    for (const cell of queue) {
-        const x = cell % width
-        const y = Math.floor(cell / width)
-        for (const [dx, dy] of cardinal) {
-            const nx = x + dx
-            const ny = y + dy
-            const next = at(nx, ny)
-            if (
-                nx < 0 ||
-                nx >= width ||
-                ny < 0 ||
-                ny >= height ||
-                solid[next] ||
-                extraWalls?.has(next) ||
-                distance[next] !== -1
-            )
-                continue
-            distance[next] = distance[cell] + 1
-            queue.push(next)
-        }
-    }
-    return distance
 }
 
 export function addDungeonTower(
@@ -663,6 +637,15 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
     const grid = { width, height, at, solid }
     const entry = rooms[0]
     const entrances = carvePassages(links, rooms, grid)
+    const architecture =
+        fixedLayout === undefined
+            ? addDungeonArchitecture(
+                  grid,
+                  rooms,
+                  entrances,
+                  seededRoll(`${stream}:architecture`)
+              )
+            : undefined
     const [upstairs] = entrances
     const upperSteps = new Set(upstairs.arch.slice(0, 2))
     const passageCells = new Set(entrances.flatMap(({ arch }) => arch))
@@ -824,6 +807,19 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
                   prop,
               })
             : []
+    const chamber = architecture?.chamber
+    const doors = dungeonDoorObjects(id, architecture?.doors ?? [])
+    const columns = architecture
+        ? addDungeonColumns({
+              grid,
+              rooms,
+              architecture,
+              surfaces,
+              points: [...passages, ...lights, ...secrets],
+              spawns,
+              locationId: id,
+          })
+        : []
     const fatZombiePositions =
         fixedLayout === undefined
             ? fatZombieSpawnPoints({
@@ -899,9 +895,39 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
             ...(secrets.length === 0
                 ? []
                 : [objectLayer(10, 'Dungeon secrets', secrets)]),
+            ...(chamber === undefined
+                ? []
+                : [
+                      objectLayer(11, 'Dungeon chambers', [
+                          {
+                              ...point(
+                                  130,
+                                  'Chamber',
+                                  'room',
+                                  chamber.x * tileSize,
+                                  chamber.y * tileSize
+                              ),
+                              point: false,
+                              width: chamber.width * tileSize,
+                              height: chamber.height * tileSize,
+                          },
+                      ]),
+                  ]),
+            ...(doors.length === 0
+                ? []
+                : [objectLayer(12, 'World interactions', doors)]),
+            ...(columns.length === 0
+                ? []
+                : [objectLayer(13, 'Depth props', columns)]),
         ],
-        nextlayerid: 11,
-        nextobjectid: 103,
+        nextlayerid: columns.length ? 14 : doors.length ? 13 : 11,
+        nextobjectid: columns.length
+            ? columns.at(-1).id + 1
+            : chamber !== undefined
+              ? 131
+              : doors.length
+                ? doors.at(-1).id + 1
+                : 103,
         orientation: 'orthogonal',
         properties: [
             prop('locationName', 'string', definition.name),
@@ -916,7 +942,7 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
             ...(fixedLayout === undefined
                 ? [prop('generationSeed', 'string', String(seed))]
                 : []),
-            prop('generationVersion', 'int', 2),
+            prop('generationVersion', 'int', fixedLayout === undefined ? 3 : 2),
         ],
         renderorder: 'right-down',
         tiledversion: '1.11.2',

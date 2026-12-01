@@ -1,10 +1,10 @@
-import type { Vector2, ViewportBounds } from '@my-game-ratata/contracts'
+import type { Vector2, ViewportBounds, WorldObjectBounds } from '@my-game-ratata/contracts'
 
 import type { MapVisibility } from './mapVisibility'
 
 const rayTolerance = 1e-6
 
-/** Stop a light ray at the first opaque tile, without skipping narrow diagonal corners. */
+/** Trace full walls and grounded column footprints, without skipping narrow diagonal corners. */
 export function dungeonRayDistance(
     map: MapVisibility,
     origin: Vector2,
@@ -13,7 +13,8 @@ export function dungeonRayDistance(
 ): number {
     let column = Math.floor(origin.x / map.tileWidth)
     let row = Math.floor(origin.y / map.tileHeight)
-    if (blocksLight(map, column, row)) return 0
+    const firstHit = lightBlockerDistance(map, origin, direction, column, row, 0)
+    if (firstHit < limit) return firstHit
 
     const stepX = Math.sign(direction.x)
     const stepY = Math.sign(direction.y)
@@ -38,9 +39,37 @@ export function dungeonRayDistance(
             row += stepY
             nextY += strideY
         }
-        if (blocksLight(map, column, row)) return distance
+        const hit = lightBlockerDistance(map, origin, direction, column, row, distance)
+        if (hit < limit) return hit
     }
     return limit
+}
+
+function lightBlockerDistance(
+    map: MapVisibility,
+    origin: Vector2,
+    direction: Vector2,
+    column: number,
+    row: number,
+    entryDistance: number
+): number {
+    if (blocksLight(map, column, row)) return entryDistance
+    const footprint = columnFootprint(map, row * map.width + column)
+    if (!footprint) return Infinity
+    const [left, right] = rayInterval(origin.x, direction.x, footprint.x, footprint.width)
+    const [top, bottom] = rayInterval(origin.y, direction.y, footprint.y, footprint.height)
+    const near = Math.max(left, top, entryDistance)
+    return near <= Math.min(right, bottom) ? near : Infinity
+}
+
+function rayInterval(origin: number, direction: number, start: number, length: number) {
+    if (direction === 0)
+        return origin >= start && origin <= start + length
+            ? ([-Infinity, Infinity] as const)
+            : ([Infinity, -Infinity] as const)
+    const first = (start - origin) / direction
+    const last = first + length / direction
+    return [Math.min(first, last), Math.max(first, last)] as const
 }
 
 const lightRays = Array.from({ length: 256 }, (_, index) => {
@@ -65,6 +94,7 @@ interface WallFace {
 export interface DungeonOcclusion {
     floor: Path2D
     walls: ReadonlyMap<number, WallFace>
+    raisedSurfaces: ReadonlyMap<Path2D, number>
 }
 
 const wallDirections = [
@@ -89,7 +119,7 @@ export function dungeonOcclusion(
     const walls = new Map<number, WallFace>()
     const { tileWidth, tileHeight } = map
     if (blocksLight(map, Math.floor(point.x / tileWidth), Math.floor(point.y / tileHeight)))
-        return { floor, walls }
+        return { floor, walls, raisedSurfaces: new Map() }
 
     lightRays.forEach((direction, index) => {
         const distance = dungeonRayDistance(map, point, direction, radius)
@@ -107,31 +137,75 @@ export function dungeonOcclusion(
     for (let row = top; row < bottom; row++) {
         for (let column = left; column < right; column++) {
             const cell = row * map.width + column
-            if (!map.solid[cell]) continue
+            if (!blocksLight(map, column, row)) continue
             const firstFace = cell * (wallDirections.length + 1)
+            const bounds = {
+                x: column * tileWidth,
+                y: row * tileHeight,
+                width: tileWidth,
+                height: tileHeight,
+            }
             for (const [side, direction] of wallDirections.entries()) {
                 if (blocksLight(map, column + direction.x, row + direction.y)) continue
-                const face = visibleWallFace(map, point, radius, column, row, direction)
+                const face = visibleWallFace(map, point, radius, bounds, direction)
                 if (face) walls.set(firstFace + side, face)
             }
             const trim = visibleWallTrim(map, point, radius, column, row)
             if (trim) walls.set(firstFace + wallDirections.length, trim)
         }
     }
-    return { floor, walls }
+    return { floor, walls, raisedSurfaces: visibleRaisedSurfaces(map, point, radius, walls) }
+}
+
+// Let tall sprites receive light from the visible face of their grounded footprint.
+function visibleRaisedSurfaces(
+    map: MapVisibility,
+    point: Vector2,
+    radius: number,
+    walls: ReadonlyMap<number, WallFace>
+) {
+    const raisedSurfaces = new Map<Path2D, number>()
+    for (const { cells, silhouette } of map.dungeonRaisedSurfaces ?? []) {
+        const footprint = columnFootprint(map, cells[0]!)
+        const sides = footprint
+            ? columnSurfaceSides(map, point, radius, footprint)
+            : raisedSurfaceSides(cells, walls)
+        if (sides !== 0) raisedSurfaces.set(silhouette, sides)
+    }
+    return raisedSurfaces
+}
+
+function columnSurfaceSides(
+    map: MapVisibility,
+    point: Vector2,
+    radius: number,
+    footprint: WorldObjectBounds
+) {
+    let sides = 0
+    for (const [side, direction] of wallDirections.entries()) {
+        if (visibleWallFace(map, point, radius, footprint, direction)) sides |= 1 << side
+    }
+    return sides
+}
+
+function raisedSurfaceSides(cells: readonly number[], walls: ReadonlyMap<number, WallFace>) {
+    let sides = 0
+    for (const cell of cells) {
+        const firstFace = cell * (wallDirections.length + 1)
+        for (let side = 0; side < wallDirections.length; side++) {
+            if (walls.has(firstFace + side)) sides |= 1 << side
+        }
+    }
+    return sides
 }
 
 function visibleWallFace(
     map: MapVisibility,
     point: Vector2,
     radius: number,
-    column: number,
-    row: number,
+    { x, y, width, height }: WorldObjectBounds,
     direction: Vector2
 ): WallFace | undefined {
-    const { tileWidth: width, tileHeight: height } = map
-    const x = column * width
-    const y = row * height
     const vertical = direction.x !== 0
     const edgeX = direction.x > 0 ? x + width : x
     const edgeY = direction.y > 0 ? y + height : y
@@ -206,9 +280,22 @@ export function dungeonLightPath(
     observer: DungeonOcclusion = occlusion
 ): Path2D {
     const path = new Path2D(occlusion.floor)
-    for (const [key, { x, y, width, height, vertical, visible }] of occlusion.walls) {
+    addWallFaces(path, occlusion.walls, observer.walls)
+    for (const [silhouette, sides] of occlusion.raisedSurfaces) {
+        const seenSides = observer.raisedSurfaces.get(silhouette) ?? 0
+        if ((sides & seenSides) !== 0) path.addPath(silhouette)
+    }
+    return path
+}
+
+function addWallFaces(
+    path: Path2D,
+    walls: ReadonlyMap<number, WallFace>,
+    observerWalls: ReadonlyMap<number, WallFace>
+): void {
+    for (const [key, { x, y, width, height, vertical, visible }] of walls) {
         // A light on the other side of a one-tile wall illuminates a different face.
-        const seen = observer.walls.get(key)?.visible
+        const seen = observerWalls.get(key)?.visible
         if (!seen) continue
         let start = 0
         for (let index = 0; index <= visible.length; index++) {
@@ -220,7 +307,6 @@ export function dungeonLightPath(
             start = index + 1
         }
     }
-    return path
 }
 
 function blocksLight(map: MapVisibility, column: number, row: number): boolean {
@@ -229,8 +315,16 @@ function blocksLight(map: MapVisibility, column: number, row: number): boolean {
         row < 0 ||
         column >= map.width ||
         row >= map.height ||
-        map.solid[row * map.width + column] === true
+        fullTileBlocksLight(map, row * map.width + column)
     )
+}
+
+function fullTileBlocksLight(map: MapVisibility, cell: number): boolean {
+    return map.solid[cell] === true && !map.dungeonColumnFootprints?.has(cell)
+}
+
+function columnFootprint(map: MapVisibility, cell: number): WorldObjectBounds | undefined {
+    return map.solid[cell] ? map.dungeonColumnFootprints?.get(cell) : undefined
 }
 
 function boundaryDistance(origin: number, direction: number, tile: number, size: number): number {

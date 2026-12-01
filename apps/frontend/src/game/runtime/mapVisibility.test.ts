@@ -92,19 +92,22 @@ describe('door obstacle reconciliation', () => {
             kind: 'door',
             name: 'Дверь',
             position: center,
-            bounds: footprint,
+            bounds: { ...footprint, width: 32 },
             depleted: false,
             door: { state: 'closed' },
         }
-        const crossesDoor = () => mapHasLineOfSight(map, { x: 72, y: 88 }, { x: 72, y: 56 })
-        updateObstacleVisibility(map, [tree], undefined, [door])
-        expect(crossesDoor()).toBe(false)
-        updateObstacleVisibility(map, [tree], undefined, [{ ...door, door: { state: 'open' } }])
-        expect(crossesDoor()).toBe(true)
+        const crossesDoor = (x: number) => mapHasLineOfSight(map, { x, y: 88 }, { x, y: 56 })
+        expect(updateObstacleVisibility(map, [tree], undefined, [door])).toBe(true)
+        expect(updateObstacleVisibility(map, [tree], undefined, [door])).toBe(false)
+        expect([72, 88].some(crossesDoor)).toBe(false)
+        expect(
+            updateObstacleVisibility(map, [tree], undefined, [{ ...door, door: { state: 'open' } }])
+        ).toBe(true)
+        expect([72, 88].every(crossesDoor)).toBe(true)
         expect(map.solid[1]).toBe(true)
         expect(map.solid[2 * map.width + 2]).toBe(true)
         updateObstacleVisibility(map, [], undefined, [door])
-        expect(crossesDoor()).toBe(false)
+        expect([72, 88].some(crossesDoor)).toBe(false)
         expect(map.solid[2 * map.width + 2]).toBe(false)
     })
 })

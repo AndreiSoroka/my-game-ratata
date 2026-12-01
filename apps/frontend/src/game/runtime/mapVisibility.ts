@@ -7,6 +7,7 @@ import type {
 } from '@my-game-ratata/contracts'
 import { interactionApproachPoints } from '@my-game-ratata/contracts'
 
+import type { DungeonRaisedSurface } from './mapDungeonArt'
 import type { DungeonWallTrim } from './mapDungeonWallTrim'
 import { WorldInterestCache } from './worldInterest'
 
@@ -18,6 +19,8 @@ export interface MapVisibility {
     solid: boolean[]
     dungeonWallTrim?: { walls: readonly number[]; tiles: ReadonlyMap<number, DungeonWallTrim> }
     dungeonExitFacade?: WorldObjectBounds
+    dungeonColumnFootprints?: ReadonlyMap<number, WorldObjectBounds>
+    dungeonRaisedSurfaces?: readonly DungeonRaisedSurface[]
     resourceBase?: boolean[]
     obstacleSignature?: string
     resourceInterest?: WorldInterestCache<AdventureResourceNode>
@@ -69,7 +72,7 @@ export function updateObstacleVisibility(
     nodes: readonly AdventureResourceNode[],
     viewBounds?: ViewportBounds,
     objects: readonly WorldObjectSnapshot[] = []
-): void {
+): boolean {
     map.resourceInterest ??= new WorldInterestCache<AdventureResourceNode>()
     const sources = map.resourceInterest.update(
         nodes.filter((node) => node.source !== undefined),
@@ -82,7 +85,7 @@ export function updateObstacleVisibility(
         sources.map((node) => [node.id, node.phase, node.collisionBounds]),
         blockedDoors.map((door) => door.bounds),
     ])
-    if (signature === map.obstacleSignature) return
+    if (signature === map.obstacleSignature) return false
     map.obstacleSignature = signature
     map.resourceBase ??= map.solid.slice()
     map.solid = map.resourceBase.slice()
@@ -90,6 +93,7 @@ export function updateObstacleVisibility(
         if (node.collisionBounds) markObstacle(map, node.collisionBounds)
     }
     for (const door of blockedDoors) markObstacle(map, door.bounds)
+    return true
 }
 
 function markObstacle(map: MapVisibility, bounds: WorldObjectBounds): void {
