@@ -1,5 +1,13 @@
+import { writeFile } from 'node:fs/promises'
+
+import { CENTER_LOCATION_ID, REGION_NAME } from '@my-game-ratata/contracts'
 import { expect, test } from '@playwright/test'
 
+import {
+    debugDungeonDefinitions,
+    generateDebugDungeonMap,
+} from '../../../../scripts/generate-debug-dungeons.mjs'
+import { generateDungeonFloors } from '../../../../scripts/generate-dungeons.mjs'
 import type {} from './harness'
 
 const webgl2 = { webgl2: true, lost: false, lostEvents: 0, preserve: false }
@@ -14,6 +22,29 @@ const animatedNorthBankColors = [northBankShadow, flatWater]
 test.beforeEach(async ({ page }) => {
     await page.goto('/e2e/engine/')
     await page.getByRole('button', { name: 'Enable engine audio' }).click()
+})
+
+test('lights the debug dungeon landing caps from both sides and shows the torch on its wall', async ({
+    page,
+}, info) => {
+    const secondFloor = generateDungeonFloors(debugDungeonDefinitions(CENTER_LOCATION_ID)[1]!)[1]!
+    const map = generateDebugDungeonMap(secondFloor, 'ratata-debug', REGION_NAME)
+    await page.route('**/game/map/debug-landing-lighting.json', (route) =>
+        route.fulfill({ json: map })
+    )
+    const result = await page.evaluate(() => window.engineHarness.dungeonLanding())
+    for (const [side, view] of Object.entries({ north: result.north, south: result.south })) {
+        const frame = info.outputPath(`landing-from-${side}.png`)
+        await writeFile(frame, Buffer.from(view.imageUrl.split(',')[1]!, 'base64'))
+        await info.attach(`landing-from-${side}`, { path: frame, contentType: 'image/png' })
+    }
+    expect(result).toMatchObject(webgl2)
+    for (const view of [result.north, result.south]) {
+        for (const cap of view.caps) expect(cap[0]).toBeGreaterThan(80)
+    }
+    expect(result.south.mount[0]).toBeGreaterThan(60)
+    expect(result.south.flame[0]).toBeGreaterThan(210)
+    expect(result.south.corridor[0]).toBeLessThan(110)
 })
 
 test('renders moving, depth-sorted particles and uploads changed raster pixels', async ({

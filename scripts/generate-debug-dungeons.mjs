@@ -1,6 +1,7 @@
 import {
     createDungeonTowerPassage,
     generateDungeonMap,
+    wallTorchMounts,
 } from './generate-dungeons.mjs'
 import {
     mapMessageText,
@@ -103,12 +104,28 @@ export function generateDebugDungeonMap(definition, lootSeed, regionName) {
                 : [ordinaryRoom],
         ...(finalFloor ? { secret } : {}),
     })
-    const furnishings = map.layers.find(
-        ({ name }) => name === 'Exit arch and wall torches'
-    ).data
-    const lights = map.layers.find(({ name }) => name === 'Dungeon lights')
-    for (const [index, x] of [7, 16].entries()) {
-        const y = ordinaryRoom.y
+    const layer = (name) => map.layers.find((layer) => layer.name === name)
+    const furnishings = layer('Exit arch and wall torches').data
+    const lights = layer('Dungeon lights')
+    const canMountTorch = wallTorchMounts(
+        map.width,
+        layer('Collision').data,
+        layer('Dungeon walls').data,
+        furnishings,
+        layer('Dungeon secrets')?.objects ?? []
+    )
+    const y = ordinaryRoom.y
+    const mountColumns = Array.from(
+        { length: ordinaryRoom.width - 2 },
+        (_, index) => ordinaryRoom.x + index + 1
+    )
+    for (const [index, preferred] of [7, 16].entries()) {
+        const x = mountColumns
+            .filter((x) => canMountTorch(x, y))
+            .sort(
+                (a, b) => Math.abs(a - preferred) - Math.abs(b - preferred)
+            )[0]
+        if (x === undefined) continue
         furnishings[(y - 1) * map.width + x] = 3073
         lights.objects.push({
             id: 110 + index,

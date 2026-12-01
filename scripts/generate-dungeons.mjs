@@ -432,6 +432,30 @@ function wallTile(open, x, y) {
     return open(x, y + 2) ? originalTile(2, 0) : 0
 }
 
+function isSouthWallFace(gid) {
+    return gid >= originalTile(1, 1) && gid <= originalTile(3, 1)
+}
+
+export function wallTorchMounts(width, solid, walls, furnishings, secrets) {
+    const changedMounts = new Set()
+    for (const secret of secrets) {
+        const tiles = secret.properties.find(({ name }) => name === 'tiles')
+        for (const { index, solid, wallGid } of JSON.parse(tiles.value)) {
+            if (!solid || !isSouthWallFace(wallGid)) changedMounts.add(index)
+        }
+    }
+    return (x, y) => {
+        const mount = (y - 1) * width + x
+        return (
+            solid[mount] === 1 &&
+            solid[mount + width] === 0 &&
+            isSouthWallFace(walls[mount]) &&
+            furnishings[mount] === 0 &&
+            !changedMounts.has(mount)
+        )
+    }
+}
+
 function cornerWallTile(open, floor, x, y) {
     if (floor(x + 1, y + 1)) return wallCornerGid + 2
     if (floor(x - 1, y + 1)) return wallCornerGid + 3
@@ -588,6 +612,18 @@ function wallGids(
                 walls[cell] =
                     wallTile(open, x, y) || cornerWallTile(open, floor, x, y)
         }
+    // Thin walls have a floor tile above the face. Draw the four-pixel top course
+    // over that floor fringe so the corridor shoulder joins the side masonry.
+    for (let y = 2; y < height - 1; y++) {
+        for (let x = 1; x < width - 1; x++) {
+            if (
+                isSouthWallFace(walls[at(x, y)]) &&
+                floor(x, y - 1) &&
+                floor(x, y + 1)
+            )
+                walls[at(x, y - 1)] = originalTile(2, 0)
+        }
+    }
     for (const { x, y } of secretMouths) {
         if (!open(x, y) || !open(x, y - 1)) continue
         // A newly exposed side face must retain the room's cap along its base.
@@ -680,41 +716,6 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
     const distantRooms = rooms
         .slice(1)
         .sort((a, b) => distanceFromEntrySouth(b) - distanceFromEntrySouth(a))
-    const wallTorchRadius = 94
-    const lights = []
-    for (const [index, room] of distantRooms.entries()) {
-        const candidates = Array.from(
-            { length: room.width - 2 },
-            (_, column) => room.x + column + 1
-        ).filter((x) => !open(x, room.y - 1))
-        if (!candidates.length) continue
-        const x = candidates[roll(candidates.length)]
-        const y = room.y
-        const lightX = tileCenter(x)
-        const lightY = y * tileSize + 3
-        const lit =
-            index % 2 === 0 &&
-            entrances.every(
-                (entrance) =>
-                    Math.hypot(
-                        lightX - tileCenter(entrance.x + 0.5),
-                        lightY - tileCenter(entrance.arrivalY)
-                    ) > wallTorchRadius
-            )
-        furnishings[at(x, y - 1)] = propGid + (lit ? 1 : 0)
-        if (lit)
-            lights.push(
-                point(20 + index, 'Настенный факел', 'torch', lightX, lightY, [
-                    prop('radius', 'int', wallTorchRadius),
-                    prop('lit', 'bool', true),
-                ])
-            )
-    }
-    const nearEntryTorch = [entry.centerX - 1, entry.centerX + 1].find(
-        (x) => !open(x, entry.y - 1)
-    )
-    if (nearEntryTorch !== undefined)
-        furnishings[at(nearEntryTorch, entry.y - 1)] = propGid
     for (const { arch, backing, link } of entrances) {
         const tiles = passageTiles(link)
         for (const [index, cell] of arch.entries()) {
@@ -807,6 +808,48 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
                   prop,
               })
             : []
+    const canMountTorch = wallTorchMounts(
+        width,
+        solid,
+        walls,
+        furnishings,
+        secrets
+    )
+    const wallTorchRadius = 94
+    const lights = []
+    for (const [index, room] of distantRooms.entries()) {
+        const y = room.y
+        const candidates = Array.from(
+            { length: room.width - 2 },
+            (_, column) => room.x + column + 1
+        ).filter((x) => canMountTorch(x, y))
+        if (!candidates.length) continue
+        const x = candidates[roll(candidates.length)]
+        const lightX = tileCenter(x)
+        const lightY = y * tileSize + 3
+        const lit =
+            index % 2 === 0 &&
+            entrances.every(
+                (entrance) =>
+                    Math.hypot(
+                        lightX - tileCenter(entrance.x + 0.5),
+                        lightY - tileCenter(entrance.arrivalY)
+                    ) > wallTorchRadius
+            )
+        furnishings[at(x, y - 1)] = propGid + (lit ? 1 : 0)
+        if (lit)
+            lights.push(
+                point(20 + index, 'Настенный факел', 'torch', lightX, lightY, [
+                    prop('radius', 'int', wallTorchRadius),
+                    prop('lit', 'bool', true),
+                ])
+            )
+    }
+    const nearEntryTorch = [entry.centerX - 1, entry.centerX + 1].find((x) =>
+        canMountTorch(x, entry.y)
+    )
+    if (nearEntryTorch !== undefined)
+        furnishings[at(nearEntryTorch, entry.y - 1)] = propGid
     const chamber = architecture?.chamber
     const doors = dungeonDoorObjects(id, architecture?.doors ?? [])
     const columns = architecture

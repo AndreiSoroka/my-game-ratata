@@ -137,8 +137,10 @@ export function dungeonOcclusion(
     for (let row = top; row < bottom; row++) {
         for (let column = left; column < right; column++) {
             const cell = row * map.width + column
-            if (!blocksLight(map, column, row)) continue
             const firstFace = cell * (wallDirections.length + 1)
+            const trim = visibleWallTrim(map, point, radius, column, row)
+            if (trim) walls.set(firstFace + wallDirections.length, trim)
+            if (!blocksLight(map, column, row)) continue
             const bounds = {
                 x: column * tileWidth,
                 y: row * tileHeight,
@@ -150,8 +152,6 @@ export function dungeonOcclusion(
                 const face = visibleWallFace(map, point, radius, bounds, direction)
                 if (face) walls.set(firstFace + side, face)
             }
-            const trim = visibleWallTrim(map, point, radius, column, row)
-            if (trim) walls.set(firstFace + wallDirections.length, trim)
         }
     }
     return { floor, walls, raisedSurfaces: visibleRaisedSurfaces(map, point, radius, walls) }

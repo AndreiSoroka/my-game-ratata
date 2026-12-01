@@ -109,6 +109,7 @@ test('the unchanged surface placement leads to one to five floors with independe
                 const map = generateDungeonMap(floor, seed, REGION_NAME)
                 counts[floor.size].add(checkOrdinaryFloor(map, floor))
                 zombieCounts[floor.size].add(checkFatZombieSpawns(map, floor))
+                checkWallTorchMounts(map)
                 for (const feature of checkArchitecture(map))
                     architecture.add(feature)
                 if (!index)
@@ -142,6 +143,34 @@ test('the unchanged surface placement leads to one to five floors with independe
         )
     }
 })
+
+function checkWallTorchMounts(map) {
+    const walls = layer(map, 'Dungeon walls').data
+    const collision = layer(map, 'Collision').data
+    const furnishings = layer(map, 'Exit arch and wall torches').data
+    const lights = layer(map, 'Dungeon lights').objects
+    const secrets = layer(map, 'Dungeon secrets')?.objects ?? []
+    const stages = secrets.flatMap((secret) =>
+        JSON.parse(property(secret, 'tiles'))
+    )
+    const southFace = (gid) => [2081, 2082, 2083].includes(gid)
+    const litMounts = new Set()
+    for (const [index, tile] of furnishings.entries()) {
+        if (tile !== 3072 && tile !== 3073) continue
+        assert.equal(collision[index], 1)
+        assert.equal(collision[index + map.width], 0)
+        assert.ok(southFace(walls[index]))
+        for (const change of stages) {
+            if (change.index !== index) continue
+            assert.equal(change.solid, true)
+            assert.ok(southFace(change.wallGid))
+        }
+        if (tile === 3073) litMounts.add(index)
+    }
+    assert.equal(lights.length, litMounts.size)
+    for (const light of lights)
+        assert.ok(litMounts.has(cellAt(map, light.x, light.y - 16)))
+}
 
 function checkArchitecture(map) {
     const features = []
@@ -579,6 +608,7 @@ test('debug caves have fixed floors, marked final passages, and seed-dependent t
         )
         for (const [floorIndex, floor] of floors.entries()) {
             const map = maps[floorIndex]
+            checkWallTorchMounts(map)
             const [upstairs] = layer(map, 'Dungeon passages').objects
             const walls = layer(map, 'Dungeon walls').data
             const left = cellAt(map, upstairs.x - 8, upstairs.y)
@@ -645,6 +675,31 @@ test('debug caves have fixed floors, marked final passages, and seed-dependent t
             assert.equal(checkSecrets(map, secrets), 1)
         }
     }
+})
+
+test('a widened debug landing joins its side walls to the corridor shoulders', () => {
+    const [, definition] = debugDungeonDefinitions(CENTER_LOCATION_ID)
+    const [, floor] = generateDungeonFloors(definition)
+    const map = generateDebugDungeonMap(floor, 'loot-0', REGION_NAME)
+    const walls = layer(map, 'Dungeon walls').data
+    const collision = layer(map, 'Collision').data
+    const stone = layer(map, 'Stone floor').data
+    const surfaces = layer(map, 'Footstep surfaces').data
+    for (const [x, face] of [
+        [4, 2083],
+        [8, 2081],
+    ]) {
+        const cap = cellAt(map, x * 16, 12 * 16)
+        assert.equal(walls[cap], 2050)
+        assert.equal(walls[cap + map.width], face)
+        assert.equal(collision[cap], 0)
+        assert.ok(stone[cap] && surfaces[cap])
+    }
+    const furnishings = layer(map, 'Exit arch and wall torches').data
+    const formerTorch = cellAt(map, 7 * 16, 13 * 16)
+    assert.equal(collision[formerTorch], 0)
+    assert.equal(furnishings[formerTorch], 0)
+    assert.equal(furnishings[formerTorch + 1], 3073)
 })
 
 test('collapsing floors keep exact stair offsets, use ordinary rooms and preserve routes', () => {
