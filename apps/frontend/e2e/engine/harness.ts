@@ -6,7 +6,11 @@ import { verifyBattleMusic } from './battleMusicProbe'
 import { verifyCastAndWaterAudio } from './castAndWaterProbe'
 import { verifyDungeonLighting } from './dungeonLightingProbe'
 import { verifyCancellation, verifyReentry, verifyStartupFailures } from './lifecycleProbe'
-import { verifyAshExhaustionRendering, verifyRendering } from './renderingProbe'
+import {
+    verifyAshExhaustionRendering,
+    verifyHolyImpactRendering,
+    verifyRendering,
+} from './renderingProbe'
 import {
     verifyReducedWaterMotion,
     verifyWaterFallback,
@@ -16,6 +20,7 @@ import {
 interface EngineHarness {
     render: () => ReturnType<typeof verifyRendering>
     ashExhaustion: () => ReturnType<typeof verifyAshExhaustionRendering>
+    holyImpact: () => ReturnType<typeof verifyHolyImpactRendering>
     dungeon: () => ReturnType<typeof verifyDungeonLighting>
     water: () => ReturnType<typeof verifyWaterRendering>
     waterFallback: () => ReturnType<typeof verifyWaterFallback>
@@ -60,6 +65,7 @@ unlock.addEventListener(
 window.engineHarness = {
     render: () => audioReady.promise.then(verifyRendering),
     ashExhaustion: () => audioReady.promise.then(verifyAshExhaustionRendering),
+    holyImpact: () => audioReady.promise.then(verifyHolyImpactRendering),
     dungeon: () => audioReady.promise.then(verifyDungeonLighting),
     water: () => audioReady.promise.then(verifyWaterRendering),
     waterFallback: () => audioReady.promise.then(verifyWaterFallback),

@@ -52,6 +52,22 @@ test('renders Ash curse flight and impact only where the authoritative effect is
     expect(result.impact).toBeGreaterThan(10)
 })
 
+test('renders a holy prayer flash on each hit body and follows movement until it fades', async ({
+    page,
+}) => {
+    const result = await page.evaluate(() => window.engineHarness.holyImpact())
+    expect(result).toMatchObject({
+        ...webgl2,
+        before: [0, 0, 255],
+        oldPosition: [0, 0, 0],
+        expired: [0, 0, 255],
+    })
+    for (const impact of [result.firstHit, result.lethalHit, result.movedHit]) {
+        expect(impact[0]).toBeGreaterThan(180)
+        expect(impact[1]).toBeGreaterThan(150)
+    }
+})
+
 test('renders dungeon darkness, moving lantern light and wall shadows in WebGL2', async ({
     page,
 }) => {

@@ -14,6 +14,8 @@ import {
     prayerAreaOpacity,
     prayerAreaPulseAmplitude,
     prayerAreaPulseDurationMs,
+    prayerAreaRotationDirections,
+    prayerAreaRotationDurationMs,
     prayerAreaSources,
 } from '../assets/prayerAreaAssets'
 import { drawPrayerAreaOutline } from '../runtime/prayerAreaOutline'
@@ -33,6 +35,11 @@ export const Default: StoryObj = {
         const gallery = document.createElement('section')
         gallery.className = 'rpg-panel prayer-areas-preview'
         gallery.setAttribute('aria-label', 'Зоны молитв')
+        gallery.style.setProperty('--prayer-area-pulse-duration', `${prayerAreaPulseDurationMs}ms`)
+        gallery.style.setProperty(
+            '--prayer-area-rotation-duration',
+            `${prayerAreaRotationDurationMs}ms`
+        )
         for (const surface of surfaces) {
             const row = document.createElement('section')
             row.className = 'prayer-areas-preview__surface'
@@ -65,7 +72,11 @@ function prayerSample(abilityId: PrayerActionId, surface: EffectSurface): HTMLEl
         '--prayer-area-opacity-max',
         String(prayerAreaOpacity + prayerAreaPulseAmplitude)
     )
-    effect.style.animationDuration = `${prayerAreaPulseDurationMs}ms`
+    const rotation = prayerAreaRotationDirections[abilityId]
+    if (rotation !== 0) {
+        effect.classList.add('prayer-areas-preview__effect--rotating')
+        effect.style.setProperty('--prayer-area-turn', `${rotation}turn`)
+    }
     const sprite = document.createElement('img')
     sprite.src = prayerAreaSources[abilityId]
     sprite.alt = ''

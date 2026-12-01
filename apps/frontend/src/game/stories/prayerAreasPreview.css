@@ -1,4 +1,6 @@
 .prayer-areas-preview {
+    --rpg-text: var(--color-text);
+
     display: grid;
     gap: 20px;
     max-width: 960px;
@@ -46,9 +48,13 @@
 .prayer-areas-preview__effect {
     width: 100%;
     opacity: var(--prayer-area-opacity);
-    animation-name: prayer-area-pulse;
-    animation-timing-function: ease-in-out;
-    animation-iteration-count: infinite;
+    animation: prayer-area-pulse var(--prayer-area-pulse-duration) ease-in-out infinite;
+}
+
+.prayer-areas-preview__effect--rotating {
+    animation:
+        prayer-area-pulse var(--prayer-area-pulse-duration) ease-in-out infinite,
+        prayer-area-rotation var(--prayer-area-rotation-duration) linear infinite;
 }
 
 @keyframes prayer-area-pulse {
@@ -58,6 +64,15 @@
     }
     50% {
         opacity: var(--prayer-area-opacity-max);
+    }
+}
+
+@keyframes prayer-area-rotation {
+    from {
+        transform: rotate(0turn);
+    }
+    to {
+        transform: rotate(var(--prayer-area-turn));
     }
 }
 

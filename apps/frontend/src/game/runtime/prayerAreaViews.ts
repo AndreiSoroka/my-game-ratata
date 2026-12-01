@@ -20,6 +20,8 @@ import {
     prayerAreaOpacity,
     prayerAreaPulseAmplitude,
     prayerAreaPulseDurationMs,
+    prayerAreaRotationDirections,
+    prayerAreaRotationDurationMs,
 } from '../assets/prayerAreaAssets'
 import { drawPrayerAreaOutline } from './prayerAreaOutline'
 
@@ -35,11 +37,20 @@ interface PrayerAreaView {
     actor: Actor
     abilityId: PrayerActionId
     radius: number
+    startedAt?: number
+    rotationElapsedMs: number
 }
 
 const spriteRadius = PRAYER_RULES.radius
 const spriteDiameter = spriteRadius * 2
 const outlinePadding = 1
+
+function setRotation(view: PrayerAreaView, elapsedMs: number): void {
+    view.rotationElapsedMs = elapsedMs % prayerAreaRotationDurationMs
+    view.actor.rotation =
+        (prayerAreaRotationDirections[view.abilityId] * view.rotationElapsedMs * 2 * Math.PI) /
+        prayerAreaRotationDurationMs
+}
 
 function activePrayerCast(character: CharacterSnapshot, serverTime: number) {
     if (!character.alive || character.life?.retired || character.tags.includes('offline'))
@@ -74,27 +85,7 @@ export class PrayerAreaViews {
     public sync(characters: readonly CharacterSnapshot[], serverTime: number): void {
         const active = new Set<string>()
         for (const character of characters) {
-            const cast = activePrayerCast(character, serverTime)
-            if (!cast) continue
-
-            const graphic = this.graphicFor(cast.abilityId)
-            if (!graphic) continue
-            const parameters = snapshotPrayerParameters(character, cast.abilityId)
-            const radius = cast.radius ?? parameters.energyRecoveryRadius ?? parameters.radius
-            if (!Number.isFinite(radius) || radius <= 0) continue
-
-            active.add(character.id)
-            const view =
-                this.views.get(character.id) ??
-                this.create(character.id, cast.abilityId, radius, graphic)
-            if (view.abilityId !== cast.abilityId) {
-                view.actor.graphics.use(graphic)
-                view.abilityId = cast.abilityId
-            }
-            view.radius = radius
-            view.actor.pos = vec(character.position.x, character.position.y)
-            const scale = radius / spriteRadius
-            view.actor.scale = vec(scale, scale)
+            if (this.syncCharacter(character, serverTime)) active.add(character.id)
         }
         for (const [id, view] of this.views) {
             if (active.has(id)) continue
@@ -121,6 +112,35 @@ export class PrayerAreaViews {
     public clear(): void {
         for (const view of this.views.values()) view.actor.kill()
         this.views.clear()
+    }
+
+    private syncCharacter(character: CharacterSnapshot, serverTime: number): boolean {
+        const cast = activePrayerCast(character, serverTime)
+        if (!cast) return false
+
+        const graphic = this.graphicFor(cast.abilityId)
+        if (!graphic) return false
+        const parameters = snapshotPrayerParameters(character, cast.abilityId)
+        const radius = cast.radius ?? parameters.energyRecoveryRadius ?? parameters.radius
+        if (!Number.isFinite(radius) || radius <= 0) return false
+
+        const view =
+            this.views.get(character.id) ??
+            this.create(character.id, cast.abilityId, radius, graphic)
+        const newCast = view.startedAt !== cast.startedAt || view.abilityId !== cast.abilityId
+        if (view.abilityId !== cast.abilityId) {
+            view.actor.graphics.use(graphic)
+            view.abilityId = cast.abilityId
+        }
+        if (newCast) {
+            view.startedAt = cast.startedAt
+            if (!this.reducedMotion) setRotation(view, serverTime - cast.startedAt)
+        }
+        view.radius = radius
+        view.actor.pos = vec(character.position.x, character.position.y)
+        const scale = radius / spriteRadius
+        view.actor.scale = vec(scale, scale)
+        return true
     }
 
     private graphicFor(abilityId: PrayerActionId): GraphicsGroup | undefined {
@@ -156,6 +176,7 @@ export class PrayerAreaViews {
         })
         actor.graphics.use(graphic)
         actor.graphics.opacity = prayerAreaOpacity
+        const view: PrayerAreaView = { actor, abilityId, radius, rotationElapsedMs: 0 }
         if (!this.reducedMotion) {
             let elapsedMs = 0
             actor.graphics.opacity = prayerAreaOpacity - prayerAreaPulseAmplitude
@@ -165,9 +186,9 @@ export class PrayerAreaViews {
                     prayerAreaOpacity -
                     prayerAreaPulseAmplitude *
                         Math.cos((elapsedMs * 2 * Math.PI) / prayerAreaPulseDurationMs)
+                setRotation(view, view.rotationElapsedMs + event.elapsed)
             })
         }
-        const view = { actor, abilityId, radius }
         this.views.set(id, view)
         this.engine.add(actor)
         return view

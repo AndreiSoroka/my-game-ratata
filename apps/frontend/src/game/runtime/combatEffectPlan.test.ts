@@ -30,32 +30,29 @@ describe('authoritative combat presentation', () => {
             duration: ABILITY_DEFINITIONS.spark.windupMs,
         })
     })
-    it('creates a prayer wave and individual impact only after a positive authoritative hit or absorption', () => {
+    it('shows a holy impact on a confirmed hit and keeps fully absorbed hits on the barrier', () => {
         const actor = characterFixture('priest')
+        const smite = { abilityId: 'pray', damageKind: 'holy', targetId: 'victim' } as const
         expect(
-            combatEffectCues({ kind: 'cast', abilityId: 'pray', phase: 'completed' }, actor).map(
+            combatEffectCues({ ...smite, kind: 'cast', phase: 'completed' }, actor).map(
                 (cue) => cue.kind
             )
         ).toEqual(['devotion'])
+        expect(combatEffectCues({ ...smite, kind: 'damage', amount: 0 }, actor)).toEqual([])
+        expect(combatEffectCues({ ...smite, kind: 'miss' }, actor)).toEqual([])
         expect(
-            combatEffectCues(
-                { kind: 'damage', abilityId: 'pray', targetId: 'victim', amount: 0 },
-                actor
-            )
-        ).toEqual([])
-        const hit = combatEffectCues(
-            { kind: 'damage', abilityId: 'pray', targetId: 'victim', amount: 5 },
-            actor
-        )
+            combatEffectCues({ ...smite, kind: 'heal', amount: 5 }, actor).map((cue) => cue.kind)
+        ).toEqual(['restore'])
+        const hit = combatEffectCues({ ...smite, kind: 'damage', amount: 5 }, actor)
         expect(hit.map((cue) => [cue.kind, cue.targetId])).toEqual([
             ['wave', actor.id],
-            ['prayer_hit', 'victim'],
+            ['holy_impact', 'victim'],
         ])
-        const absorbed = combatEffectCues(
-            { kind: 'absorb', abilityId: 'pray', targetId: 'protected', amount: 5 },
-            actor
-        )
-        expect(absorbed.map((cue) => cue.targetId)).toEqual(['protected', actor.id, 'protected'])
+        const absorbed = combatEffectCues({ ...smite, kind: 'absorb', amount: 5 }, actor)
+        expect(absorbed.map((cue) => [cue.kind, cue.targetId])).toEqual([
+            ['barrier', 'victim'],
+            ['wave', actor.id],
+        ])
     })
     it.each([undefined, 'ally'])(
         'keeps a completed prayer to %s cosmetic and on the caster',
@@ -116,6 +113,21 @@ describe('authoritative combat presentation', () => {
             )
         ).toEqual([])
     })
+})
+
+it('retains the Ash prayer impact treatment', () => {
+    expect(
+        combatEffectCues(
+            {
+                kind: 'damage',
+                abilityId: 'pray_grave',
+                damageKind: 'unholy',
+                targetId: 'victim',
+                amount: 5,
+            },
+            characterFixture('ash')
+        ).map((cue) => cue.kind)
+    ).toEqual(['wave', 'prayer_hit'])
 })
 
 it('follows the caster during an Ash rite and renders taming success at the skeleton', () => {

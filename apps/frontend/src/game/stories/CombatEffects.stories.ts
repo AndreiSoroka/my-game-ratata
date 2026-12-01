@@ -37,6 +37,11 @@ export const Hearth: Story = {
     name: 'Хранитель Очага · пламя',
     render: ({ surface }) => prayer('hearth', 'HP', true, surface),
 }
+export const HolyImpact: Story = {
+    name: 'Кара Матери · попадание',
+    render: ({ surface }) =>
+        effectPreview('hearth', [{ kind: 'holy_impact', label: 'Вспышка Кары Матери' }], surface),
+}
 export const Road: Story = {
     name: 'Ветер Дорог · ветер',
     render: ({ surface }) => prayer('road', 'энергия', false, surface),

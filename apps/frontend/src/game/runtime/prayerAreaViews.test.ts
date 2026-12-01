@@ -35,6 +35,7 @@ interface AreaActor {
     >
     readonly kill: ReturnType<typeof vi.fn<() => void>>
     pos: { x: number; y: number }
+    rotation: number
     scale: { x: number; y: number }
 }
 
@@ -44,6 +45,7 @@ vi.mock('excalibur', () => ({
         public readonly on =
             vi.fn<(event: 'preupdate', handler: (event: { elapsed: number }) => void) => void>()
         public readonly kill = vi.fn<() => void>()
+        public rotation = 0
         public constructor(public readonly options: AreaActor['options']) {}
     },
     Canvas: class {
@@ -76,7 +78,13 @@ function setup(reducedMotion = false) {
     return { views, add, images }
 }
 
-function caster(id: string, abilityId: PrayerActionId, radius?: number, completesAt = 4000) {
+function caster(
+    id: string,
+    abilityId: PrayerActionId,
+    radius?: number,
+    completesAt = 4000,
+    startedAt = 1000
+) {
     const abilities: CharacterAbilitiesSnapshot = {
         known: [abilityId],
         cooldowns: {},
@@ -95,7 +103,7 @@ function caster(id: string, abilityId: PrayerActionId, radius?: number, complete
         casting: {
             abilityId,
             targetId: 'target',
-            startedAt: 1000,
+            startedAt,
             completesAt,
             ...(radius === undefined ? {} : { radius }),
         },
@@ -160,14 +168,53 @@ it('softly pulses each caster on scene updates without changing its shared graph
     expect(first.graphics.opacity).toBeCloseTo(0.4)
 })
 
+it.each([
+    ['pray', 1],
+    ['pray_road', 1],
+    ['pray_woven', 1],
+    ['pray_grave', -1],
+    ['pray_lantern', 0],
+] as const)(
+    'rotates %s at the expected speed from the original cast start',
+    (abilityId, direction) => {
+        const { views, add } = setup()
+        const actor = caster('priest', abilityId, 48, 25_000)
+        views.sync([actor], 1500)
+        const area = add.mock.calls[0]![0]
+        const update = area.on.mock.calls[0]![1]
+        expect(area.rotation).toBeCloseTo((direction * Math.PI) / 12)
+
+        update({ elapsed: 2500 })
+        expect(area.rotation).toBeCloseTo((direction * Math.PI) / 2)
+        views.sync([actor], 3950)
+        expect(area.rotation).toBeCloseTo((direction * Math.PI) / 2)
+
+        update({ elapsed: 12_000 })
+        expect(area.rotation).toBeCloseTo((direction * Math.PI) / 2)
+    }
+)
+
+it('restarts rotation for a new cast of the same prayer on a reused view', () => {
+    const { views, add } = setup()
+    views.sync([caster('priest', 'pray')], 3500)
+    const area = add.mock.calls[0]![0]
+    expect(area.rotation).toBeGreaterThan(0)
+
+    views.sync([caster('priest', 'pray', 48, 7000, 4000)], 4000)
+    expect(add).toHaveBeenCalledOnce()
+    expect(area.rotation).toBe(0)
+})
+
 it('keeps prayer areas quietly static with reduced motion and removes them on teardown', () => {
     const { views, add } = setup(true)
     views.sync([caster('priest', 'pray')], 1500)
     const area = add.mock.calls[0]![0]
     expect(area.graphics.opacity).toBeCloseTo(0.32)
+    expect(area.rotation).toBe(0)
     expect(area.on).not.toHaveBeenCalled()
     views.sync([caster('priest', 'pray_road')], 2000)
     expect(area.graphics.opacity).toBeCloseTo(0.32)
+    expect(area.rotation).toBe(0)
     views.clear()
     expect(area.kill).toHaveBeenCalledOnce()
 })

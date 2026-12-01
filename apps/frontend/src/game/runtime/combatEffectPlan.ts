@@ -19,6 +19,7 @@ import { abilityName, gameLocale, tGame, tLocalized } from '@/shared/lib/i18n'
 
 import { combatHitLabel, hitColors, hitQuality } from './combatHitLabel'
 import { BARRIER_COLOR, type EffectShape, FIRE_COLOR, SPARK_COLOR } from './effectGraphics'
+import { holyPrayerImpact, isHolyMotherPrayer } from './holyPrayerImpact'
 import { deityColors } from './prayerGraphics'
 import { gatherStrikeCaption } from './runtimeEventFeedback'
 import { isFloatingNotice } from './runtimeQueries'
@@ -199,20 +200,21 @@ function prayerHit(
     base: Omit<EffectCue, 'kind'>
 ): EffectCue[] {
     if (!isPrayerAction(event.abilityId)) return []
-    return [
-        {
-            ...base,
-            kind: 'wave',
-            fromId: actor.id,
-            targetId: actor.id,
-            wave: true,
-            radius: snapshotPrayerParameters(actor, event.abilityId).radius,
-            duration: 550,
-            count: 12,
-        },
-        { ...base, kind: 'prayer_hit', duration: 550, count: 8 },
-    ]
+    const wave: EffectCue = {
+        ...base,
+        kind: 'wave',
+        fromId: actor.id,
+        targetId: actor.id,
+        wave: true,
+        radius: snapshotPrayerParameters(actor, event.abilityId).radius,
+        duration: 550,
+        count: 12,
+    }
+    return isHolyMotherPrayer(event)
+        ? [wave, ...holyPrayerImpact(event)]
+        : [wave, { ...base, kind: 'prayer_hit', duration: 550, count: 8 }]
 }
+
 export function eventCaption(event: GameEventPayload): string | undefined {
     const captions: Partial<Record<GameEventPayload['kind'], () => string | undefined>> = {
         tree_chop: () => gatherStrikeCaption(event),

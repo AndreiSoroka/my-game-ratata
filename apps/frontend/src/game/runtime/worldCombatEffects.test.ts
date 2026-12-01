@@ -1,4 +1,10 @@
-import { ABILITY_DEFINITIONS, authoredPhrase, localizedTextPair } from '@my-game-ratata/contracts'
+import {
+    ABILITY_DEFINITIONS,
+    authoredPhrase,
+    type CharacterSnapshot,
+    localizedTextPair,
+    type Vector2,
+} from '@my-game-ratata/contracts'
 import type { Engine } from 'excalibur'
 import { beforeEach, expect, it, vi } from 'vitest'
 
@@ -100,7 +106,10 @@ it.each(['tree_chop', 'stone_mine'] as const)(
         expect(shouldPresentWorldEvent(event, undefined, 'grove')).toBe(false)
     }
 )
-function setup() {
+function setup(
+    targets: CharacterSnapshot[] = [],
+    characterPosition?: (id: string) => Vector2 | undefined
+) {
     let tick: ((event: { elapsed: number }) => void) | undefined
     const actor = characterFixture('archer', { position: { x: 100, y: 100 }, facing: 'left' })
     const world = vi.fn<
@@ -118,9 +127,9 @@ function setup() {
     } as unknown as Engine
     const effects = new CombatEffects(
         engine,
-        (id) => (id === actor.id ? actor : undefined),
+        (id) => (id === actor.id ? actor : targets.find((target) => target.id === id)),
         world,
-        undefined,
+        characterPosition,
         ({ position }) =>
             position && { position, captionAnchor: { x: position.x, y: position.y - 65 } }
     )
@@ -138,6 +147,32 @@ it('aims a projectile at the typed grave without manufacturing a character targe
     expect(rendered.views[0]?.pos).toEqual({ x: 125, y: 85 })
     frame(halfway)
     expect(rendered.views[0]?.dead).toBe(true)
+    effects.dispose()
+})
+
+it('flashes on each visible holy prayer victim, even when the caster and damage are hidden', () => {
+    const first = characterFixture('first', { alive: false, position: { x: 120, y: 120 } })
+    const second = characterFixture('second', { position: { x: 160, y: 140 } })
+    let secondPosition = second.position
+    const { effects, frame } = setup([first, second], (id) =>
+        id === second.id ? secondPosition : undefined
+    )
+    const hit = { kind: 'damage', damageKind: 'holy' } as const
+    effects.receive({ ...hit, abilityId: 'pray', targetId: first.id })
+    effects.receive({ ...hit, abilityId: 'pray_woven', targetId: second.id })
+    effects.receive({ ...hit, abilityId: 'pray', targetId: 'unseen' })
+    expect(rendered.views.map((view) => view.pos)).toEqual([
+        { x: 120, y: 105 },
+        { x: 160, y: 125 },
+    ])
+    secondPosition = { x: 166, y: 148 }
+    frame(219)
+    expect(rendered.views.map(({ pos, dead }) => ({ pos, dead }))).toEqual([
+        { pos: { x: 120, y: 105 }, dead: false },
+        { pos: { x: 166, y: 133 }, dead: false },
+    ])
+    frame(1)
+    expect(rendered.views.every(({ dead }) => dead)).toBe(true)
     effects.dispose()
 })
 

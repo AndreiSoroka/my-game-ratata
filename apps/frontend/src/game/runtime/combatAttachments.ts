@@ -77,10 +77,14 @@ export function repositionCombatAttachments(
         if (!position) continue
         const progress = reduced ? 0 : Math.min(1, (now - effect.started) / effect.duration)
         const offset = effect.labelCharacterId ? 42 : 15
-        const rise = cue?.channel ? 0 : progress * 8
+        const rise = attachedCueRise(cue, progress)
         effect.actor.pos = vec(position.x, position.y - offset - rise)
         effect.actor.z = position.y + (effect.labelCharacterId ? 30 : 10)
     }
+}
+
+function attachedCueRise(cue: EffectCue | undefined, progress: number): number {
+    return cue?.channel || cue?.kind === 'holy_impact' ? 0 : progress * 8
 }
 
 function attachedCueId(cue: EffectCue | undefined): string | undefined {

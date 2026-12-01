@@ -26,6 +26,7 @@ import { aimEffectPosition, combatEffectPose, isMeleeEffect } from './combatEffe
 import { CombatParticles } from './combatParticles'
 import { EFFECT_BUDGET } from './effectBudget'
 import { BARRIER_COLOR, EffectGraphics } from './effectGraphics'
+import { holyPrayerImpact } from './holyPrayerImpact'
 import { isGatherStrikeEvent } from './runtimeQueries'
 
 type EffectTarget = Pick<CharacterSnapshot, 'position'> & { captionAnchor?: Vector2 }
@@ -76,7 +77,8 @@ export class CombatEffects {
         if (!target) return
         if (event.kind === 'notice' && event.noticeKind === 'prayer_unanswered')
             this.removePrayerCompletion(event)
-        if (actor) for (const cue of combatEffectCues(event, actor)) this.visual(cue)
+        const cues = actor ? combatEffectCues(event, actor) : holyPrayerImpact(event)
+        for (const cue of cues) this.visual(cue)
         const caption = eventCaption(event)
         if (caption)
             this.label(
@@ -272,7 +274,7 @@ export class CombatEffects {
             effect.actor.pos = vec(target.position.x, target.position.y - 15)
             return
         }
-        if (this.reduced || isMeleeEffect(cue.kind)) return
+        if (this.reduced || isMeleeEffect(cue.kind) || cue.kind === 'holy_impact') return
         if (cue.travel) {
             effect.actor.pos = vec(
                 effect.from.x +

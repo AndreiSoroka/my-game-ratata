@@ -4,7 +4,16 @@ import { Canvas } from 'excalibur'
 import { drawPrayerGraphic, type PrayerShape } from './prayerGraphics'
 
 export type EffectShape =
-    PrayerShape | 'aim' | 'arrow' | 'spark' | 'fireball' | 'slash' | 'bone' | 'barrier' | 'shards'
+    | PrayerShape
+    | 'aim'
+    | 'arrow'
+    | 'spark'
+    | 'fireball'
+    | 'slash'
+    | 'bone'
+    | 'barrier'
+    | 'shards'
+    | 'holy_impact'
 export const SPARK_COLOR = '#8cbbff'
 export const BARRIER_COLOR = '#96beed'
 export const FIRE_COLOR = '#ffa75b'
@@ -123,6 +132,22 @@ function slash(ctx: Context, bone = false): void {
         ctx.fillRect(9, 12, 4, 4)
     }
 }
+function holyImpact(ctx: Context): void {
+    ctx.fillStyle = '#db9238'
+    ctx.fillRect(-2, -12, 4, 24)
+    ctx.fillRect(-12, -2, 24, 4)
+    ctx.fillStyle = '#ffc65e'
+    ctx.fillRect(-5, -8, 10, 16)
+    ctx.fillRect(-8, -5, 16, 10)
+    ctx.fillRect(-10, -9, 3, 3)
+    ctx.fillRect(8, -8, 3, 3)
+    ctx.fillRect(-10, 7, 3, 3)
+    ctx.fillRect(7, 8, 3, 3)
+    ctx.fillStyle = '#fff8de'
+    ctx.fillRect(-2, -9, 4, 18)
+    ctx.fillRect(-9, -2, 18, 4)
+    ctx.fillRect(-4, -4, 8, 8)
+}
 /** Shared by runtime cached Canvas and focused Storybook previews. */
 export function drawEffectGraphic(
     ctx: Context,
@@ -145,6 +170,7 @@ export function drawEffectGraphic(
         shards,
         slash,
         bone: (context) => slash(context, true),
+        holy_impact: holyImpact,
     }
     const render = renderers[kind]
     if (render) render(ctx)

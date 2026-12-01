@@ -1,10 +1,11 @@
-import type { MagicEffectSnapshot } from '@my-game-ratata/contracts'
+import type { GameEventPayload, MagicEffectSnapshot } from '@my-game-ratata/contracts'
 import { Actor, Canvas, Color, ImageSource, Particle } from 'excalibur'
 
 import type { EffectCue } from '../../src/game/runtime/combatEffectPlan'
+import { CombatEffects } from '../../src/game/runtime/combatEffects'
 import { CombatParticles } from '../../src/game/runtime/combatParticles'
 import { MagicViews } from '../../src/game/runtime/magicViews'
-import { worldFixture } from '../../src/game/testing/characterFixture'
+import { characterFixture, worldFixture } from '../../src/game/testing/characterFixture'
 import { capture, mountEngine, pixel, startEngine, type TestEngine } from './engineSupport'
 
 const roadCue = {
@@ -142,6 +143,64 @@ export async function verifyAshExhaustionRendering() {
             noFlightTailOnImpact: ashPixels(impact, 112, -20, -12) === 0,
             hidden: ashPixels(hidden, 112) === 0,
             expired: ashPixels(expired, 112) === 0,
+        }
+    } finally {
+        await run.owner.cancel()
+    }
+}
+
+export async function verifyHolyImpactRendering() {
+    const run = mountEngine()
+    const y = 55
+    const first = characterFixture('skeleton', {
+        creatureType: 'undead',
+        position: { x: 40, y: y + 15 },
+    })
+    const second = characterFixture('fallen', {
+        creatureType: 'undead',
+        position: { x: 112, y: y + 15 },
+        alive: false,
+    })
+    const characters = new Map([first, second].map((target) => [target.id, target]))
+    let firstX = first.position.x
+    const effects = new CombatEffects(
+        run.engine,
+        (id) => characters.get(id),
+        undefined,
+        (id) => (id === first.id ? { x: firstX, y: first.position.y } : undefined)
+    )
+    run.owner.addCleanup(() => effects.dispose())
+    try {
+        await startEngine(run)
+        const body = new Actor({ x: firstX, y, width: 14, height: 20, color: Color.Blue })
+        run.engine.add(body)
+
+        const hit = {
+            kind: 'damage',
+            damageKind: 'holy',
+            abilityId: 'pray',
+            targetId: first.id,
+        } satisfies GameEventPayload
+        const before = pixel(await capture(run, 16), firstX, y)
+        effects.receive(hit)
+        effects.receive({ ...hit, abilityId: 'pray_woven', targetId: second.id, amount: 1 })
+        const impact = await capture(run, 16)
+        const firstHit = pixel(impact, firstX, y)
+        const lethalHit = pixel(impact, second.position.x, y)
+
+        firstX = 70
+        body.pos.x = firstX
+        const moved = await capture(run, 16)
+        run.clock.run(14, 16)
+        const expired = await capture(run, 16)
+        return {
+            ...run.contextStatus(),
+            before,
+            firstHit,
+            lethalHit,
+            oldPosition: pixel(moved, first.position.x, y),
+            movedHit: pixel(moved, firstX, y),
+            expired: pixel(expired, firstX, y),
         }
     } finally {
         await run.owner.cancel()
