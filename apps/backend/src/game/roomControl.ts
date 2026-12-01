@@ -2,11 +2,10 @@ import {
     authoredPhrase,
     type CharacterControlCommand,
     type ClientMessage,
-    type GameEventPayload,
     PERSONAL_HOSTILITY_RANGE,
 } from '@my-game-ratata/contracts'
 
-import { isRepeatedAttack } from './autoActionRules'
+import { rejectedAutoActionNotice } from './autoActionNotices'
 import type { GameCharacter } from './character'
 import { waitsToReplaceQueuedAttack } from './characterAutoAction'
 import {
@@ -29,15 +28,15 @@ export function handleRoomControl(
         setPersonalHostility(actor, message, room, now)
         return true
     }
-    if (
-        message.type === 'auto_action' ||
-        message.type === 'auto_attack' ||
-        message.type === 'follow' ||
-        message.type === 'set_prayer_focus' ||
-        message.type === 'cancel_control'
-    ) {
-        if (!setCharacterControl(actor, message, room, now)) {
-            room.publishEvents([rejectedControlNotice(actor.id, message)])
+    if (isRoomControlCommand(message)) {
+        const accepted = setCharacterControl(actor, message, room, now)
+        if (!accepted && message.type !== 'weak_auto_attack') {
+            room.publishEvents([
+                rejectedAutoActionNotice(
+                    actor.id,
+                    message.type === 'auto_action' ? message.action : null
+                ),
+            ])
         }
         return true
     }
@@ -67,23 +66,17 @@ export function handleRoomControl(
     return false
 }
 
-function rejectedControlNotice(
-    actorId: string,
-    command: CharacterControlCommand
-): GameEventPayload {
-    const action = command.type === 'auto_action' ? command.action : null
-    const requestedTargetId = isRepeatedAttack(action)
-        ? action.targetId
-        : undefined
-    return {
-        kind: 'notice',
-        actorId,
-        audienceIds: [actorId],
-        ...authoredPhrase(
-            'combat.actionTargetUnavailable',
-            requestedTargetId === undefined ? undefined : { requestedTargetId }
-        ),
-    }
+function isRoomControlCommand(
+    message: ClientMessage
+): message is CharacterControlCommand {
+    return (
+        message.type === 'auto_action' ||
+        message.type === 'auto_attack' ||
+        message.type === 'weak_auto_attack' ||
+        message.type === 'follow' ||
+        message.type === 'set_prayer_focus' ||
+        message.type === 'cancel_control'
+    )
 }
 
 function setPersonalHostility(

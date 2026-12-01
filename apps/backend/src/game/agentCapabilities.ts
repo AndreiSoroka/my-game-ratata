@@ -33,6 +33,7 @@ export function isAgentControl(
         decision.type === 'auto_action' ||
         decision.type === 'follow' ||
         decision.type === 'auto_attack' ||
+        decision.type === 'weak_auto_attack' ||
         decision.type === 'set_prayer_focus' ||
         decision.type === 'cancel_control'
     )

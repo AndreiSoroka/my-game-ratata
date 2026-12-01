@@ -82,6 +82,35 @@ export const Vanguard = themedHotbarStory('vanguard')
 export const Ranger = themedHotbarStory('ranger')
 export const Arcanist = themedHotbarStory('arcanist')
 export const Cleric = themedHotbarStory('cleric')
+export const MeleeWaiting: Story = {
+    parameters: { heroClass: 'vanguard' },
+    render() {
+        const target = characterFixture('skeleton', {
+            archetype: 'skeleton',
+            faction: 'monsters',
+            relationship: 'hostile',
+        })
+        const player = characterFixture('tired-adventurer', {
+            heroClass: 'vanguard',
+            resources: {
+                ...previewPlayer.resources,
+                energy: { kind: 'percent', percent: 0, hasCapacity: true },
+            },
+            control: {
+                mode: 'action',
+                targetId: target.id,
+                action: { kind: 'attack', targetId: target.id },
+                waiting: 'resources',
+            },
+        })
+        return renderVueStory(ActionHotbar, {
+            player,
+            target,
+            characters: [player, target],
+            blocked: false,
+        })
+    },
+}
 export const ClericWaiting: Story = {
     parameters: { heroClass: 'cleric' },
     render() {

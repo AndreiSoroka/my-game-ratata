@@ -1,5 +1,6 @@
 import {
     type CharacterAutoAction as AnyAutoAction,
+    isBladeAttackAbility,
     isItemBroken,
     isMotherPrayer,
     type WorldCombatTarget,
@@ -11,6 +12,7 @@ type CharacterAutoAction = Exclude<
 >
 
 import type { AbilityContext } from './abilityContext'
+import { bladeTargetInReach } from './bladeTechniques'
 import type { GameCharacter } from './character'
 import { isTargetInAttackRange } from './combat'
 import { buildAbilityAttackZones, isInZones } from './combatGeometry'
@@ -113,6 +115,14 @@ export function reachedAutoWorldTarget(
         )
     }
     const id = action.abilityId
+    if (isBladeAttackAbility(id)) {
+        return bladeTargetInReach(
+            actor,
+            id,
+            grave.position,
+            context.navigation.grid.tileWidth
+        )
+    }
     return id === 'shot' || id === 'spark' || id === 'skeleton_strike'
         ? isInZones(
               grave,

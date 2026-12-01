@@ -176,6 +176,11 @@ export const worldActionMessages = {
     vulnerability: ['Уязвимость', 'Vulnerability'],
     waitingAttack: ['Ждём восстановления удара', 'Waiting for attack cooldown'],
     waitingEnergy: ['Ждём силы', 'Waiting for energy'],
+    waitingMana: ['Ждём ману', 'Waiting for mana'],
+    weakAttackWhileWaiting: [
+        'Ждём силы · {number} — слабый удар',
+        'Waiting for energy · {number} for a weak strike',
+    ],
     weakened: ['Ослабление', 'Weakened'],
     ashExhaustion: ['Истощение Праха', 'Ash exhaustion'],
     ashExhaustionRank: [

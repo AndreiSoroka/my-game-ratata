@@ -131,6 +131,7 @@ function visibility(): void {
     if (document.hidden) release()
 }
 function receive(event: GameEventPayload): void {
+    hotbar.value?.rejectAbilityAction(event)
     const key = rejectedAttackTargetKey(event, props.player.id)
     const recovery = key && hotbar.value?.rejectAttackRetarget(key)
     if (recovery) restoreAttackSelection(recovery.targetKey, recovery.manual)

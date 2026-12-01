@@ -17,6 +17,7 @@ import {
     advanceAutoAction,
     clearAutoAction,
     replaceAutoAction,
+    runWeakAutoAttack,
     setAutoPrayerFocus,
     snapshotAutoAction,
 } from './characterAutoAction'
@@ -55,14 +56,11 @@ const sightRange = 240
 export function snapshotControl(
     actor: GameCharacter
 ): CharacterControlSnapshot {
-    const state = controls.get(actor)
+    const { mode = 'none', targetId = null } = controls.get(actor) ?? {}
     return (
         snapshotFurnaceActivity(actor) ??
         snapshotCharacterRoute(actor) ??
-        snapshotAutoAction(actor) ?? {
-            mode: state?.mode ?? 'none',
-            targetId: state?.targetId ?? null,
-        }
+        snapshotAutoAction(actor) ?? { mode, targetId }
     )
 }
 export function cancelCharacterControl(
@@ -90,6 +88,9 @@ export function setCharacterControl(
         return replaceAutoAction(actor, command.action, world, now, () =>
             cancelCharacterControl(actor)
         )
+    }
+    if (command.type === 'weak_auto_attack') {
+        return runWeakAutoAttack(actor, world, now)
     }
     if (command.type === 'set_prayer_focus') {
         setAutoPrayerFocus(actor, command)

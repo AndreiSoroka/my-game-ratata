@@ -1,10 +1,12 @@
 import {
     type AbilityId,
+    type AttackAbilityId,
     type CharacterAutoAction,
     type CharacterSnapshot,
     type ClientMessage,
     isArrowAbility,
     isAshRiteId,
+    isAttackAbility,
     isPrayerAction,
     type PartyMemberSnapshot,
     type PrayerActionId,
@@ -25,7 +27,7 @@ import {
     guardBlocksBinding,
 } from './bladeHotbar'
 import type { HotbarBinding } from './hotbarBindings'
-import { combatAddress } from './hotbarCombatTarget'
+import { combatAddress, focusedCombatAddress } from './hotbarCombatTarget'
 import type { createGestures } from './hotbarGestures'
 import { canRequestHotbarPrayer, hotbarPrayerCommand, hotbarPrayerTargeting } from './hotbarPrayer'
 import { activateMagic, magicUnavailable } from './magicHotbar'
@@ -94,37 +96,15 @@ function abilityResourceReason(
     if (check === 'energy') return tGame('game.world.insufficientEnergy')
     return check === 'ready' ? undefined : tGame('game.world.unavailableNow')
 }
-function actionFor(
-    binding: Extract<HotbarBinding, { kind: 'ability' }>,
-    props: HotbarProps
-): Extract<CharacterAutoAction, { kind: 'ability' | 'prayer' }> | undefined {
-    if (isPrayerAction(binding.id))
-        return {
-            kind: 'prayer',
-            abilityId: binding.id,
-            targeting: hotbarPrayerTargeting(binding.id, props),
-        }
-    if (isAshRiteId(binding.id)) return undefined
-    return {
-        kind: 'ability',
-        abilityId: binding.id,
-        ...combatAddress(props, binding.id),
-    }
-}
-
-function singleCommand(
-    action: Extract<CharacterAutoAction, { kind: 'ability' | 'prayer' }>
-): ClientMessage {
-    if (action.kind === 'prayer') return hotbarPrayerCommand(action)
-    return {
-        type: 'use_ability',
-        abilityId: action.abilityId,
-        ...(action.target
-            ? { target: action.target }
-            : action.targetId
-              ? { targetId: action.targetId }
-              : {}),
-    }
+function queuedAbility(
+    props: HotbarProps,
+    abilityId: AttackAbilityId
+): Extract<CharacterAutoAction, { kind: 'ability'; once: true }> | undefined {
+    const address = focusedCombatAddress(props, abilityId)
+    if (address?.targetId !== undefined)
+        return { kind: 'ability', abilityId, targetId: address.targetId, once: true }
+    if (address?.target && abilityId !== 'sniper_shot')
+        return { kind: 'ability', abilityId, target: address.target, once: true }
 }
 interface ActionState {
     bindings: Ref<(HotbarBinding | null)[]>
@@ -149,14 +129,28 @@ export function createActivator(
             if (command && !unavailable(binding)) emit('command', command)
             return
         }
-        const action = actionFor(binding, props)
-        if (!action) return
-        // The server can choose a cheaper recipient than the projected prayer preview.
-        const ready = isPrayerAction(binding.id)
-            ? canRequestHotbarPrayer(props.player, binding.id)
-            : !unavailable(binding)
-        if (ready) emit('command', singleCommand(action))
-        gestures.remember(index, action)
+        if (isPrayerAction(binding.id)) {
+            const action = {
+                kind: 'prayer',
+                abilityId: binding.id,
+                targeting: hotbarPrayerTargeting(binding.id, props),
+            } as const
+            // The server can choose a cheaper recipient than the projected prayer preview.
+            if (canRequestHotbarPrayer(props.player, binding.id))
+                emit('command', hotbarPrayerCommand(action))
+            gestures.remember(index, action)
+            return
+        }
+        const once = isAttackAbility(binding.id) ? queuedAbility(props, binding.id) : undefined
+        if (once) {
+            const { once: _once, ...repeat } = once
+            emit('command', { type: 'auto_action', action: once })
+            gestures.markAttackPending(once)
+            gestures.remember(index, repeat)
+            return
+        }
+        if (!unavailable(binding)) emit('command', { type: 'use_ability', abilityId: binding.id })
+        gestures.remember(index, { kind: 'ability', abilityId: binding.id })
     }
     return function activate(index: number): void {
         const binding = actionableBinding(bindings.value[index], props)
@@ -165,6 +159,10 @@ export function createActivator(
         if (activateGuard(binding, known.value, unavailable, gestures, emit)) return
         if (activateMagic(binding, props, known.value, unavailable, gestures, emit)) return
         if (binding.kind === 'attack') {
+            if (gestures.weakAttackAvailable(index)) {
+                emit('command', { type: 'weak_auto_attack' })
+                return
+            }
             activateBasicAttack(props, emit, gestures, index, combatAddress(props))
             return
         }

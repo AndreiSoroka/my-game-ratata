@@ -1,6 +1,11 @@
-import type { Vector2 } from '@my-game-ratata/contracts'
+import {
+    type AttackAbilityId,
+    isArrowAbility,
+    type Vector2,
+} from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
+import { magicBlocksMovement } from './magicState'
 import { hasMovementAxis } from './stopCorrection'
 
 export function canWalkDuringPrayer(actor: GameCharacter): boolean {
@@ -29,6 +34,18 @@ export function manualMovementPreemptsAttack(actor: GameCharacter): boolean {
     return (
         actor.config.basicAttackKind === 'melee' &&
         hasMovementAxis(actor.getMoveInput())
+    )
+}
+
+export function attackAbilityMovementBlocked(
+    actor: GameCharacter,
+    id: AttackAbilityId,
+    now: number
+): boolean {
+    return (
+        ((isArrowAbility(id) || id === 'spark') &&
+            actor.movement.dashUntil > now) ||
+        (id === 'lunge' && magicBlocksMovement(actor, now))
     )
 }
 

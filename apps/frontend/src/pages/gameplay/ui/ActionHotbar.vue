@@ -73,6 +73,7 @@ const {
     retargetAttack,
     loseAttackRetarget,
     rejectAttackRetarget,
+    rejectAbilityAction,
 } = useHotbarActions(props, emit)
 const actions = computed(() => bindings.value.map(describeAction))
 
@@ -182,6 +183,7 @@ defineExpose({
     retargetAttack,
     loseAttackRetarget,
     rejectAttackRetarget,
+    rejectAbilityAction,
 })
 </script>
 <template>

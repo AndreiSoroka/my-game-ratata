@@ -1,6 +1,7 @@
 import type {
     AbilityId,
     AshRiteId,
+    AttackAbilityId,
     PrayerActionId,
     PrayerIntent,
     PrayerTargeting,
@@ -30,6 +31,21 @@ export type CharacterAutoAction =
           abilityId: Exclude<AbilityId, PrayerActionId | AshRiteId>
           targetId?: string
           target?: import('./graves').WorldCombatTarget
+          once?: never
+      }
+    | {
+          kind: 'ability'
+          abilityId: AttackAbilityId
+          targetId: string
+          target?: never
+          once: true
+      }
+    | {
+          kind: 'ability'
+          abilityId: Exclude<AttackAbilityId, 'sniper_shot'>
+          targetId?: never
+          target: import('./graves').WorldCombatTarget
+          once: true
       }
     | { kind: 'prayer'; abilityId?: PrayerActionId; intent: PrayerIntent }
     | {
@@ -78,5 +94,6 @@ export type CharacterControlCommand =
           targetId?: never
       }
     | { type: 'auto_attack'; targetId: string | null }
+    | { type: 'weak_auto_attack' }
     | { type: 'follow'; targetId: string | null }
     | { type: 'cancel_control' }

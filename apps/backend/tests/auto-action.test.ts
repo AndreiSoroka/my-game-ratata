@@ -151,8 +151,22 @@ describe('automatic action authority and target loss', () => {
         expect(f.tick(1100)).toBe(false)
         expect(snapshotControl(f.actor).mode).toBe('none')
         expect(f.actor.hasPath()).toBe(false)
-        expect(f.events).toEqual([])
+        expect(f.events).toMatchObject([
+            {
+                kind: 'notice',
+                audienceIds: [f.actor.id],
+                textMessage: {
+                    params: {
+                        requestedAbilityId: 'spark',
+                        requestedTargetId: f.target.id,
+                    },
+                },
+            },
+        ])
     })
+})
+
+describe('automatic action actor eligibility', () => {
     it.each(['dead', 'offline', 'retired', 'stunned', 'unknown'] as const)(
         'stops when the actor becomes %s without spending costs',
         (reason) => {
@@ -182,7 +196,7 @@ describe('automatic action authority and target loss', () => {
             expect(f.tick(1100)).toBe(false)
             expect(snapshotControl(f.actor).mode).toBe('none')
             expect(f.actor.mana).toBe(mana)
-            expect(f.events).toEqual([])
+            expect(f.events.every(({ kind }) => kind === 'notice')).toBe(true)
         }
     )
     it('rejects friendly combat and broken melee weapons before enabling', () => {

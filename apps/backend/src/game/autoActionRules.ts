@@ -1,6 +1,7 @@
 import {
     type AutoActionWaiting,
     type CharacterAutoAction,
+    isAttackAbility,
     isItemBroken,
     isMotherPrayer,
     prayerManaCost,
@@ -17,8 +18,10 @@ type PinnedAction = Exclude<CombatAction, PriorityPrayer>
 import type { AbilityContext } from './abilityContext'
 import { activeBarrier, knowsAbility } from './abilityState'
 import { resolvedActionCosts } from './autoActionCosts'
+import { pendingAutoAction } from './autoActionExecution'
 import {
     availableActor,
+    availableOffensiveAbility,
     legalPrayerTarget,
     reachedAutoActionTarget,
     untargetedAction,
@@ -29,7 +32,6 @@ import type { GameCharacter } from './character'
 import { availableToAttack } from './combat'
 import { canUseCombat } from './combatPermission'
 import { canAttackCharacter } from './combatTargets'
-import { activeMagicChannel } from './magicState'
 import { planMotherPrayer } from './motherPrayerPlan'
 import { canStartPrayer } from './prayerCastStart'
 import { ashPrayerLacksHealth, prayerHarmTargets } from './prayerContext'
@@ -43,14 +45,16 @@ export function isRepeatedAttack(
     return action?.kind === 'attack' && action.once !== true
 }
 
-export function canRunAutoAction(
+export function keepsRepeatedMeleeOnRejection(
     actor: GameCharacter,
-    action: CombatAction,
-    context: AbilityContext | undefined
+    current: CombatAction | undefined,
+    next: CombatAction,
+    context: AbilityContext
 ): boolean {
     return (
-        context !== undefined &&
-        autoActionStatus(actor, action, context) !== 'stop'
+        isRepeatedAttack(current) &&
+        isRepeatedAttack(next) &&
+        autoActionStatus(actor, current, context) !== 'stop'
     )
 }
 
@@ -99,7 +103,7 @@ function pinnedActionStatus(
     ) {
         return 'stop'
     }
-    if (pendingAction(actor, action, context.now)) {
+    if (pendingAutoAction(actor, action, context.now)) {
         return 'action'
     }
     if (!reachedAutoActionTarget(actor, action, target, context)) {
@@ -121,7 +125,7 @@ function priorityPrayerStatus(
     action: PriorityPrayer,
     context: AbilityContext
 ): AutoActionStatus {
-    if (pendingAction(actor, action, context.now)) {
+    if (pendingAutoAction(actor, action, context.now)) {
         return 'action'
     }
     if (cooldownAt(actor, action) > context.now) {
@@ -150,21 +154,6 @@ function priorityPrayerStatus(
         automatic: true,
     })
     return plan === undefined ? 'resources' : 'ready'
-}
-function pendingAction(
-    actor: GameCharacter,
-    action: CombatAction,
-    now: number
-): boolean {
-    return (
-        actor.abilities.casting !== null ||
-        activeMagicChannel(actor, now) !== undefined ||
-        actor.isActionLocked(now) ||
-        actor.pendingAttack?.sparkPath !== undefined ||
-        (action.kind === 'attack' &&
-            action.once === true &&
-            actor.pendingAttack !== undefined)
-    )
 }
 function hasResources(
     actor: GameCharacter,
@@ -291,6 +280,9 @@ function available(
                 !actor.combat.defensiveStance &&
                 availableToAttack(actor, now))
         )
+    }
+    if (action.kind === 'ability' && isAttackAbility(action.abilityId)) {
+        return availableOffensiveAbility(actor, action.abilityId, now)
     }
     return knowsAbility(
         actor,

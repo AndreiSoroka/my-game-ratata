@@ -88,6 +88,7 @@ export function parseClientMessage(
         [
             'auto_action',
             'auto_attack',
+            'weak_auto_attack',
             'follow',
             'cancel_control',
             'set_prayer_focus',

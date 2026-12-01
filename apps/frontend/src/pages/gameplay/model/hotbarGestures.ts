@@ -1,11 +1,13 @@
-import type {
-    CharacterAutoAction,
-    CharacterSnapshot,
-    PrayerTargeting,
-} from '@my-game-ratata/contracts'
+import type { CharacterAutoAction, PrayerTargeting } from '@my-game-ratata/contracts'
 import { reactive } from 'vue'
 
 import type { HotbarEmit, HotbarProps } from './hotbarActions'
+import {
+    type AttackRequestState,
+    combatTargetKey,
+    createAttackRequests,
+    isOneShotAttack,
+} from './hotbarAttackRequests'
 import { bindingMatchesAction, type HotbarBinding } from './hotbarBindings'
 import { hotbarPrayerTargeting, isTriagePrayer } from './hotbarPrayer'
 
@@ -23,13 +25,10 @@ export interface AttackSelectionRecovery {
     manual?: true
 }
 
-interface GestureState {
+interface GestureState extends AttackRequestState {
     previous?: { index: number; at: number; action: CharacterAutoAction }
-    optimistic?: CharacterAutoAction
     expectedSelection?: { key: string | undefined }
     retarget?: AttackRetarget
-    pendingAttack?: { targetKey: string; combatId: string | undefined }
-    activeIndex?: number
     lastFood?: { index: number; at: number }
     suppressServer: boolean
 }
@@ -51,9 +50,7 @@ export function createGestures(
     }
     const serverRepeat = () => {
         const serverAction = props.player.control?.action
-        return serverAction?.kind === 'attack' && serverAction.once === true
-            ? undefined
-            : serverAction
+        return isOneShotAttack(serverAction) ? undefined : serverAction
     }
     const action = () => state.optimistic ?? (state.suppressServer ? undefined : serverRepeat())
     const triageAbility = () => {
@@ -66,6 +63,7 @@ export function createGestures(
     const activeIndex = () =>
         state.activeIndex ??
         bindings().findIndex((binding) => bindingMatchesAction(binding, action()))
+    const { acknowledgeAttack, ...attackRequests } = createAttackRequests(state, () => props.player)
     const { confirmRetarget, ...attackRecovery } = createAttackRecovery(state, serverRepeat, emit)
     const repeatControls = createRepeatGesture(state, emit, { action, activeIndex, reset, props })
     return {
@@ -73,10 +71,12 @@ export function createGestures(
         resetSelection,
         triageAbility,
         ...attackRecovery,
+        ...attackRequests,
         acknowledge(): void {
             const repeat = serverRepeat()
             confirmRetarget(repeat)
-            acknowledge(state, props.player, repeat)
+            acknowledgeAttack()
+            acknowledgeRepeat(state, repeat)
         },
         syncPrayerFocus(): void {
             const abilityId = triageAbility()
@@ -90,9 +90,6 @@ export function createGestures(
             state.expectedSelection = undefined
             if (!expected || expected.key !== key) resetSelection()
         },
-        hasPendingAttack: (targetKey: string) => hasPendingAttack(state, props.player, targetKey),
-        markAttackPending: (attack: CharacterAutoAction) =>
-            markAttackPending(state, props.player, attack),
         active: (index: number, binding: HotbarBinding | null) =>
             index === activeIndex() && bindingMatchesAction(binding, action()),
         rememberFood: (index: number) => {
@@ -221,8 +218,25 @@ function createRepeatGesture(
         showRepeat(index, next)
         return true
     }
+    function weakAttackShortcut(): number | undefined {
+        const { control, basicAttackKind } = controls.props.player
+        const repeat = control?.action
+        if (
+            control?.mode !== 'action' ||
+            control.waiting !== 'resources' ||
+            (basicAttackKind ?? 'melee') !== 'melee' ||
+            repeat?.kind !== 'attack' ||
+            repeat.once === true ||
+            !sameRepeat(repeat, controls.action())
+        )
+            return undefined
+        const index = controls.activeIndex()
+        return index >= 0 ? index + 1 : undefined
+    }
     return {
         repeat,
+        weakAttackShortcut,
+        weakAttackAvailable: (index: number) => weakAttackShortcut() === index + 1,
         retargetAttack: (targetId: string, previous: boolean) =>
             retarget({ kind: 'attack', targetId }, controls.action(), { previous }),
     }
@@ -247,41 +261,9 @@ function repeatAction(
 }
 function attackTargetKey(action: CharacterAutoAction | undefined): string | undefined {
     if (action?.kind !== 'attack') return undefined
-    if (action.target) return `${action.target.kind}:${action.target.id}`
-    return action.targetId ? `character:${action.targetId}` : undefined
+    return combatTargetKey(action)
 }
-function hasPendingAttack(
-    state: GestureState,
-    player: CharacterSnapshot,
-    targetKey: string
-): boolean {
-    const mode = player.control?.mode
-    return (
-        attackTargetKey(state.optimistic) === targetKey ||
-        (state.pendingAttack?.targetKey === targetKey && mode !== 'route' && mode !== 'follow')
-    )
-}
-function markAttackPending(
-    state: GestureState,
-    player: CharacterSnapshot,
-    attack: CharacterAutoAction
-): void {
-    const targetKey = attackTargetKey(attack)
-    if (targetKey) state.pendingAttack = { targetKey, combatId: player.combat?.action?.id }
-}
-function acknowledge(
-    state: GestureState,
-    player: CharacterSnapshot,
-    repeat: CharacterAutoAction | undefined
-): void {
-    const pending = state.pendingAttack
-    const combatId = player.combat?.action?.id
-    if (
-        pending &&
-        (attackTargetKey(player.control?.action) === pending.targetKey ||
-            (combatId !== undefined && combatId !== pending.combatId))
-    )
-        state.pendingAttack = undefined
+function acknowledgeRepeat(state: GestureState, repeat: CharacterAutoAction | undefined): void {
     if (sameRepeat(repeat, state.optimistic)) state.optimistic = undefined
     if (repeat === undefined && state.optimistic === undefined) {
         state.activeIndex = undefined

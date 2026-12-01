@@ -28,6 +28,7 @@ import {
     buildAttackZones,
     isInAttackGeometry,
 } from './combatGeometry'
+import { attackAbilityMovementBlocked } from './combatMovement'
 import { allowsSharedCombat } from './combatPermission'
 import { consumeRunicShot } from './constellations'
 import {
@@ -244,10 +245,6 @@ function canStartArrow(
     id: AttackAbilityId,
     selected: GameCharacter | undefined
 ): boolean {
-    const { actor, now } = context
-    if (isArrowAbility(id) && actor.movement.dashUntil > now) {
-        return false
-    }
     if (id !== 'sniper_shot') {
         return true
     }
@@ -264,7 +261,7 @@ function abilityStartReady(
 ): boolean {
     return (
         !(id === 'skeleton_strike' && brokenWeapon(context.actor)) &&
-        !(id === 'spark' && context.actor.movement.dashUntil > context.now) &&
+        !attackAbilityMovementBlocked(context.actor, id, context.now) &&
         ready(context) &&
         abilityReady(context.actor, id, context.now) &&
         prepareTarget(context)

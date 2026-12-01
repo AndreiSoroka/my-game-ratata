@@ -49,6 +49,23 @@ for (const width of [1280, 390]) {
         await expect(bar).toHaveScreenshot(`hotbar-cleric-waiting-${width}.png`)
     })
 }
+
+test('production melee hotbar shows the weak strike shortcut while waiting for energy', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 1280, height: 844 })
+    await page.goto('/iframe.html?id=game-actionhotbar--melee-waiting&viewMode=story')
+    const bar = page.getByLabel('Быстрые действия')
+    await expect(bar.getByRole('status')).toHaveText('Ждём силы · 1 — слабый удар')
+    await expect(bar.getByRole('button', { name: /^1: Удар ножом/ })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+    )
+    await expectUiFits(bar, 1280)
+    await readyUiStory(page)
+    await expect(bar).toHaveScreenshot('hotbar-melee-waiting-1280.png')
+})
+
 for (const width of [1280, 390, 320]) {
     for (const { state, second, pressed, contextCount } of [
         { state: 'blade-techniques', second: 'Широкий размах', pressed: 'false', contextCount: 1 },

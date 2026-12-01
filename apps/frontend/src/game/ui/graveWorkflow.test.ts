@@ -43,7 +43,15 @@ describe('typed grave projectiles', () => {
         try {
             wrapper.vm.activate(1)
             expect(wrapper.emitted('command')?.at(-1)).toEqual([
-                { type: 'use_ability', abilityId: 'shot', target: { kind: 'grave', id: grave.id } },
+                {
+                    type: 'auto_action',
+                    action: {
+                        kind: 'ability',
+                        abilityId: 'shot',
+                        target: { kind: 'grave', id: grave.id },
+                        once: true,
+                    },
+                },
             ])
             expect(wrapper.emitted('shotPreviewChange')?.at(-1)).toEqual([undefined])
             wrapper.vm.activate(1)

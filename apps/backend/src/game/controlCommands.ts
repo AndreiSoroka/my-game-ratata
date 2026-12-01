@@ -1,7 +1,10 @@
-import type {
-    AbilityClientMessage,
-    CharacterAutoAction,
-    CharacterControlCommand,
+import {
+    type AbilityClientMessage,
+    type AbilityId,
+    type CharacterAutoAction,
+    type CharacterControlCommand,
+    isAttackAbility,
+    type WorldCombatTarget,
 } from '@my-game-ratata/contracts'
 
 import { parseAbilityCommand } from './abilityCommands'
@@ -27,19 +30,29 @@ export function parseControlCommand(
     if (record['type'] === 'cancel_control') {
         return { type: 'cancel_control' }
     }
-    if (record['type'] === 'set_prayer_focus') {
-        const targetId = record['targetId']
-        if (record['target'] !== undefined) {
-            const target = parseWorldCombatTarget(record['target'])
-            return target !== undefined && targetId === undefined
-                ? { type: 'set_prayer_focus', target }
-                : undefined
-        }
-        return targetId === null || validAbilityTargetId(targetId)
-            ? { type: 'set_prayer_focus', targetId }
+    if (record['type'] === 'weak_auto_attack') {
+        return Object.keys(record).length === 1
+            ? { type: 'weak_auto_attack' }
             : undefined
     }
+    if (record['type'] === 'set_prayer_focus') {
+        return parsePrayerFocus(record)
+    }
     return parseTargetControl(record['type'], record['targetId'])
+}
+function parsePrayerFocus(
+    record: Record<string, unknown>
+): CharacterControlCommand | undefined {
+    const targetId = record['targetId']
+    if (record['target'] !== undefined) {
+        const target = parseWorldCombatTarget(record['target'])
+        return target !== undefined && targetId === undefined
+            ? { type: 'set_prayer_focus', target }
+            : undefined
+    }
+    return targetId === null || validAbilityTargetId(targetId)
+        ? { type: 'set_prayer_focus', targetId }
+        : undefined
 }
 function parseTargetControl(
     type: unknown,
@@ -63,7 +76,7 @@ export function parseAutoAction(
     }
     const record = value as Record<string, unknown>
     if ('once' in record) {
-        return parseSingleAttack(record)
+        return parseSingleAction(record)
     }
     if (record['kind'] === 'gather') {
         return parseGatherAction(record)
@@ -80,10 +93,20 @@ export function parseAutoAction(
     }
     return parseAutomaticAbility(record)
 }
+function parseSingleAction(
+    record: Record<string, unknown>
+): CharacterAutoAction | undefined {
+    if (record['once'] !== true) {
+        return undefined
+    }
+    return record['kind'] === 'ability'
+        ? parseAutomaticAbility(record, true)
+        : parseSingleAttack(record)
+}
 function parseSingleAttack(
     record: Record<string, unknown>
 ): CharacterAutoAction | undefined {
-    if (record['kind'] !== 'attack' || record['once'] !== true) {
+    if (record['kind'] !== 'attack') {
         return undefined
     }
     const reference = parseCombatReference(record)
@@ -96,7 +119,8 @@ function parseSingleAttack(
     return undefined
 }
 function parseAutomaticAbility(
-    record: Record<string, unknown>
+    record: Record<string, unknown>,
+    once = false
 ): CharacterAutoAction | undefined {
     const message = parseAbilityCommand({
         type: 'use_ability',
@@ -120,6 +144,13 @@ function parseAutomaticAbility(
     ) {
         return undefined
     }
+    if (once) {
+        return parseSingleAbility(
+            message.abilityId,
+            message.targetId,
+            message.target
+        )
+    }
     return {
         kind: 'ability',
         abilityId: message.abilityId,
@@ -128,6 +159,22 @@ function parseAutomaticAbility(
             : { targetId: message.targetId }),
         ...(message.target === undefined ? {} : { target: message.target }),
     }
+}
+
+function parseSingleAbility(
+    abilityId: AbilityId,
+    targetId: string | undefined,
+    target: WorldCombatTarget | undefined
+): CharacterAutoAction | undefined {
+    if (!isAttackAbility(abilityId)) {
+        return undefined
+    }
+    if (targetId !== undefined) {
+        return { kind: 'ability', abilityId, targetId, once: true }
+    }
+    return target !== undefined && abilityId !== 'sniper_shot'
+        ? { kind: 'ability', abilityId, target, once: true }
+        : undefined
 }
 
 function parseAutomaticPrayer(

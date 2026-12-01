@@ -19,31 +19,44 @@ export function combatAddress(
     props: HotbarProps,
     abilityId?: AbilityId
 ): CombatAddress | undefined {
-    if (abilityId === 'defensive_stance') return undefined
     const aim = abilityId ?? basicRangedAbility(props.player.basicAttackKind)
-    return aimedGraveAddress(props, aim) ?? aimedCharacterAddress(props, aim)
+    const address = focusedCombatAddress(props, aim)
+    const position = address?.target ? props.grave?.position : props.target?.position
+    return aim &&
+        position &&
+        !aimedAttackInReach(props.player, position, aim, props.tileSize, !address?.target)
+        ? undefined
+        : address
 }
 
-function aimedGraveAddress(
-    { grave, canReachGrave, player, tileSize }: HotbarProps,
-    aim: AbilityId | undefined
+/** A visible, compatible focus may still need an approach before the attack can start. */
+export function focusedCombatAddress(
+    props: HotbarProps,
+    abilityId: AbilityId | undefined
 ): CombatAddress | undefined {
-    if (aim === 'sniper_shot' || grave?.phase !== 'active' || canReachGrave?.(grave) === false)
-        return undefined
-    return aim === undefined || aimedAttackInReach(player, grave.position, aim, tileSize, false)
-        ? { target: { kind: 'grave', id: grave.id } }
-        : undefined
+    if (abilityId === 'defensive_stance') return undefined
+    return focusedGraveAddress(props, abilityId) ?? focusedCharacterAddress(props, abilityId)
 }
 
-function aimedCharacterAddress(
-    { target, canReach, player, tileSize }: HotbarProps,
-    aim: AbilityId | undefined
+function focusedGraveAddress(
+    { grave, canReachGrave }: HotbarProps,
+    abilityId: AbilityId | undefined
+): CombatAddress | undefined {
+    if (
+        grave?.phase === 'active' &&
+        abilityId !== 'sniper_shot' &&
+        canReachGrave?.(grave) !== false
+    )
+        return { target: { kind: 'grave', id: grave.id } }
+}
+
+function focusedCharacterAddress(
+    { target, canReach, player }: HotbarProps,
+    abilityId: AbilityId | undefined
 ): CombatAddress | undefined {
     if (!target || !isLivingTarget(target) || canReach?.(target) === false) return undefined
-    if (!isFireSpell(aim ?? '') && !attackableTarget(target, player)) return undefined
-    return aim === undefined || aimedAttackInReach(player, target.position, aim, tileSize)
-        ? { targetId: target.id }
-        : undefined
+    if (!isFireSpell(abilityId ?? '') && !attackableTarget(target, player)) return undefined
+    return { targetId: target.id }
 }
 
 function isLivingTarget(target: CharacterSnapshot): boolean {

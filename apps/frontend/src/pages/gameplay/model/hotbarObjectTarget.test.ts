@@ -1,4 +1,4 @@
-import { forwardShot } from '@my-game-ratata/contracts'
+import { abilityIds, forwardShot, isAttackAbility } from '@my-game-ratata/contracts'
 import { mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 
@@ -70,7 +70,12 @@ it('discards a pending repetition gesture when an object replaces a combat targe
         wrapper.vm.activate(1)
         wrapper.vm.activate(1)
         expect(wrapper.emitted('command')).toEqual([
-            [{ type: 'use_ability', abilityId: 'shot', targetId: enemy.id }],
+            [
+                {
+                    type: 'auto_action',
+                    action: { kind: 'ability', abilityId: 'shot', targetId: enemy.id, once: true },
+                },
+            ],
             [{ type: 'use_ability', abilityId: 'shot' }],
             [{ type: 'auto_action', action: { kind: 'ability', abilityId: 'shot' } }],
         ])
@@ -94,11 +99,25 @@ it('fires Sniper forward or at a hostile and displays the shared attack cooldown
         const slots = wrapper.findAll('.hotbar-slot')
         expect(slots[2]!.attributes('aria-description')).toContain('вперёд ↓')
         wrapper.vm.activate(2)
-        await wrapper.setProps({ target })
+        await wrapper.setProps({ target: undefined, grave: graveFixture() })
+        expect(slots[2]!.attributes('aria-description')).toContain('вперёд ↓')
+        wrapper.vm.activate(2)
+        await wrapper.setProps({ target, grave: undefined })
         wrapper.vm.activate(2)
         expect(wrapper.emitted('command')).toEqual([
             [{ type: 'use_ability', abilityId: 'sniper_shot' }],
-            [{ type: 'use_ability', abilityId: 'sniper_shot', targetId: target.id }],
+            [{ type: 'use_ability', abilityId: 'sniper_shot' }],
+            [
+                {
+                    type: 'auto_action',
+                    action: {
+                        kind: 'ability',
+                        abilityId: 'sniper_shot',
+                        targetId: target.id,
+                        once: true,
+                    },
+                },
+            ],
         ])
         await wrapper.setProps({
             player: { ...player, cooldowns: { ...player.cooldowns, attackMsLeft: 1800 } },
@@ -110,16 +129,37 @@ it('fires Sniper forward or at a hostile and displays the shared attack cooldown
     }
 })
 
-it.each([
-    ['shot', { x: 40, y: 17 }],
-    ['sniper_shot', { x: 161, y: 0 }],
-    ['spark', { x: 40, y: 17 }],
-    ['skeleton_strike', { x: 40, y: 17 }],
-    ['pommel_strike', { x: 18, y: 0 }],
-] as const)(
-    'uses %s forward while the hostile focus is outside its reach',
-    (abilityId, position) => {
+it('keeps forward Spark available when the highlighted hostile is behind cover', () => {
+    const player = characterFixture('mage', {
+        abilities: { known: ['spark'], cooldowns: {}, casting: null, barrier: null },
+    })
+    const target = characterFixture('enemy', { faction: 'monsters' })
+    const wrapper = mount(ActionHotbar, {
+        props: {
+            player,
+            target,
+            characters: [player, target],
+            canReach: () => false,
+            blocked: false,
+        },
+    })
+    try {
+        expect(wrapper.findAll('.hotbar-slot')[1]!.attributes('aria-description')).toContain(
+            'вперёд'
+        )
+        wrapper.vm.activate(1)
+        expect(wrapper.emitted('command')).toEqual([[{ type: 'use_ability', abilityId: 'spark' }]])
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it.each(abilityIds.filter(isAttackAbility))(
+    'pins an off-axis focus for both a single %s and repeat',
+    async (abilityId) => {
+        const clock = vi.spyOn(performance, 'now').mockReturnValue(1000)
         const player = characterFixture('self', {
+            facing: 'left',
             abilities: {
                 known: [abilityId],
                 cooldowns: {},
@@ -140,15 +180,42 @@ it.each([
                 },
             },
         })
-        const target = characterFixture('enemy', { faction: 'monsters', position })
+        const target = characterFixture('enemy', {
+            faction: 'monsters',
+            position: abilityId === 'sniper_shot' ? { x: 161, y: 17 } : { x: 40, y: 17 },
+        })
+        const repeat = { kind: 'ability', abilityId, targetId: target.id } as const
+        const once = { ...repeat, once: true } as const
         const wrapper = mount(ActionHotbar, {
             props: { player, target, characters: [player, target], blocked: false },
         })
         try {
+            const slot = wrapper.findAll('.hotbar-slot')[1]!
+            expect(slot.attributes('aria-description')).not.toContain('вперёд')
+            expect(wrapper.emitted('shotPreviewChange')?.at(-1)).toEqual([undefined])
             wrapper.vm.activate(1)
-            expect(wrapper.emitted('command')).toEqual([[{ type: 'use_ability', abilityId }]])
+            await wrapper.setProps({
+                player: {
+                    ...player,
+                    control: {
+                        mode: 'action',
+                        action: once,
+                        targetId: target.id,
+                        waiting: 'range',
+                    },
+                },
+            })
+            expect(wrapper.get('.hotbar-waiting').text()).toBe('Подходим к цели')
+            expect(slot.attributes('aria-pressed')).toBe('false')
+            wrapper.vm.activate(1)
+            wrapper.vm.activate(1)
+            expect(wrapper.emitted('command')).toEqual([
+                [{ type: 'auto_action', action: once }],
+                [{ type: 'auto_action', action: repeat }],
+            ])
         } finally {
             wrapper.unmount()
+            clock.mockRestore()
         }
     }
 )

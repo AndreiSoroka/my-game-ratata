@@ -45,7 +45,7 @@ it('parses one-shot attack commands with exactly one character or typed grave ta
         { ...action, once: false },
         {
             kind: 'ability',
-            abilityId: 'spark',
+            abilityId: 'barrier',
             targetId: 'enemy',
             once: true,
         },

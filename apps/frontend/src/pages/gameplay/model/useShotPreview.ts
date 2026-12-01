@@ -9,7 +9,7 @@ import { computed, onBeforeUnmount, type Ref, watch } from 'vue'
 import { attackAbilityRange } from '../../../game/ui/combatTargeting'
 import type { HotbarProps } from './hotbarActions'
 import type { HotbarBinding } from './hotbarBindings'
-import { combatAddress } from './hotbarCombatTarget'
+import { focusedCombatAddress } from './hotbarCombatTarget'
 
 export function useShotPreview(
     props: HotbarProps,
@@ -23,7 +23,7 @@ export function useShotPreview(
             (binding) =>
                 binding?.kind === 'ability' &&
                 (isArrowAbility(binding.id) || binding.id === 'spark') &&
-                !combatAddress(props, binding.id)
+                !focusedCombatAddress(props, binding.id)
         )
         if (assigned?.kind !== 'ability') return undefined
         const range = attackAbilityRange(props.player, assigned.id, props.tileSize)

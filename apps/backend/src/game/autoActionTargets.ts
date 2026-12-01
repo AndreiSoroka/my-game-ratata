@@ -1,45 +1,53 @@
 import {
-    type CharacterAutoAction as AnyAutoAction,
+    type AttackAbilityId,
+    type CharacterAutoAction,
     type CharacterControlSnapshot,
-    isArrowAbility,
+    isAttackAbility,
     isBladeAttackAbility,
+    isItemBroken,
     type PrayerActionId,
     profileForPrayer,
 } from '@my-game-ratata/contracts'
 
-type CharacterAutoAction = Exclude<
-    AnyAutoAction,
+type PinnedAutoAction = Exclude<
+    CharacterAutoAction,
     { kind: 'gather' | 'plant_tree' } | { targeting: unknown }
 >
 
 import type { AbilityContext } from './abilityContext'
+import { ashTargetCastInProgress, knowsAbility } from './abilityState'
 import {
     autoWorldTarget,
     reachedAutoWorldTarget,
 } from './autoActionWorldTargets'
+import { bladeTargetInReach } from './bladeTechniques'
 import type { GameCharacter } from './character'
 import { canObserveRoomCharacter } from './characterSight'
-import { isTargetInAttackRange } from './combat'
+import { availableToAttack, isTargetInAttackRange } from './combat'
 import { sniperAttackGeometry } from './combatArchery'
 import {
     buildAbilityAttackZones,
     isInAttackGeometry,
     isInZones,
 } from './combatGeometry'
-import { manualMovementPreemptsAttack } from './combatMovement'
+import {
+    attackAbilityMovementBlocked,
+    manualMovementPreemptsAttack,
+} from './combatMovement'
 import { canUseCombat } from './combatPermission'
 import { canAttackCharacter, hasAttackRelationship } from './combatTargets'
 import { companionProfiles } from './companionProfiles'
 import { effectiveAbility } from './effectiveParameters'
 import { canTargetByFaction } from './factions'
+import { magicAttackWindingUp } from './magicState'
 import { distance } from './math'
 import { prayerResourceMissing, validPrayerIntent } from './prayerContext'
 import { prayerParameters } from './prayerParameters'
 import { visibilityRadius } from './queries'
-import { canUseResurrection } from './skillProgression'
+import { canUseResurrection, hasEquippedSword } from './skillProgression'
 export function legalPrayerTarget(
     actor: GameCharacter,
-    action: Extract<CharacterAutoAction, { kind: 'prayer' }>,
+    action: Extract<PinnedAutoAction, { kind: 'prayer' }>,
     target: GameCharacter,
     context: AbilityContext
 ): boolean {
@@ -77,7 +85,7 @@ export function legalPrayerTarget(
 }
 export function untargetedAction(
     actor: GameCharacter,
-    action: CharacterAutoAction,
+    action: PinnedAutoAction,
     context: AbilityContext
 ): boolean | undefined {
     if (action.kind === 'ability') {
@@ -98,18 +106,14 @@ function untargetedAbility({
     abilityId,
     target,
     targetId,
-}: Extract<CharacterAutoAction, { kind: 'ability' }>): boolean | undefined {
+}: Extract<PinnedAutoAction, { kind: 'ability' }>): boolean | undefined {
     if (target !== undefined) {
         return undefined
     }
     if (abilityId === 'barrier') {
         return targetId === undefined
     }
-    return targetId === undefined &&
-        (isArrowAbility(abilityId) ||
-            abilityId === 'spark' ||
-            abilityId === 'skeleton_strike' ||
-            isBladeAttackAbility(abilityId))
+    return targetId === undefined && isAttackAbility(abilityId)
         ? true
         : undefined
 }
@@ -153,6 +157,34 @@ export function availableActor(actor: GameCharacter, now?: number): boolean {
         (now === undefined || actor.stunUntil <= now)
     )
 }
+export function availableOffensiveAbility(
+    actor: GameCharacter,
+    id: AttackAbilityId,
+    now: number
+): boolean {
+    return (
+        availableToAttack(actor, now) &&
+        !actor.combat.defensiveStance &&
+        knowsAbility(actor, id) &&
+        (!isBladeAttackAbility(id) || hasEquippedSword(actor)) &&
+        (id !== 'skeleton_strike' ||
+            actor.equipment.weapon === undefined ||
+            !isItemBroken(actor.equipment.weapon))
+    )
+}
+
+export function offensiveAbilityMustWait(
+    actor: GameCharacter,
+    id: AttackAbilityId,
+    now: number
+): boolean {
+    return (
+        actor.pendingAttack !== undefined ||
+        ashTargetCastInProgress(actor) ||
+        magicAttackWindingUp(actor) ||
+        attackAbilityMovementBlocked(actor, id, now)
+    )
+}
 export function reachedTarget(
     actor: GameCharacter,
     target: GameCharacter,
@@ -166,7 +198,7 @@ export function reachedTarget(
 
 export function reachedAutoActionTarget(
     actor: GameCharacter,
-    action: CharacterAutoAction,
+    action: PinnedAutoAction,
     target: GameCharacter | undefined,
     context: AbilityContext
 ): boolean {
@@ -191,6 +223,9 @@ export function reachedAutoActionTarget(
         )
     }
     const id = action.abilityId
+    if (isBladeAttackAbility(id)) {
+        return bladeTargetInReach(actor, id, target.position, tileSize)
+    }
     if (id === 'sniper_shot') {
         return isInAttackGeometry(
             target.position,

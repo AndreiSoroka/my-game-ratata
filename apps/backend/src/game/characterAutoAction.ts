@@ -1,27 +1,33 @@
 import {
-    type AbilityClientMessage,
     type AutoActionWaiting,
     type CharacterAutoAction,
     type CharacterControlCommand,
     type CharacterControlSnapshot,
     type ClientMessage,
+    isAttackAbility,
     isMotherPrayer,
 } from '@my-game-ratata/contracts'
 
-import { handleAbilityCommand } from './abilityCommands'
 import type { AbilityContext } from './abilityContext'
+import {
+    executeAutoAction,
+    keepsMovingShotRoute,
+    singleAbilityCanResolve,
+} from './autoActionExecution'
 import { sameCombatAction } from './autoActionIdentity'
+import { rejectedAutoActionNotice } from './autoActionNotices'
 import {
     autoActionStatus,
     autoTargetId,
-    canRunAutoAction,
     type CombatAction,
     isRepeatedAttack,
+    keepsRepeatedMeleeOnRejection,
 } from './autoActionRules'
 import { autoWorldTarget } from './autoActionWorldTargets'
 import type { GameCharacter } from './character'
 import type { ControlWorld } from './characterControl'
 import { findAttackApproachPath } from './characterSpacing'
+import { availableToStartAttack } from './combat'
 import { manualMovementPreemptsAttack } from './combatMovement'
 import { findActorPath } from './doorNavigation'
 import {
@@ -36,6 +42,7 @@ interface AutomaticActionState {
     action: CombatAction
     waiting: AutoActionWaiting
     lastPlanAt: number
+    sequenceAtStart: number
 }
 const actions = new WeakMap<GameCharacter, AutomaticActionState>()
 
@@ -101,23 +108,27 @@ function replaceCombatAction(
     if (current !== undefined && sameCombatAction(current, action)) {
         return true
     }
-    const retargeting = isRepeatedAttack(current) && isRepeatedAttack(action)
-    if (!retargeting) {
-        cancel()
-    }
     const context =
         world.publishEvents === undefined
             ? undefined
             : world.abilityContextFor?.(actor, now)
-    const accepted = canRunAutoAction(actor, action, context)
-    if (
-        retargeting &&
-        (accepted || !canRunAutoAction(actor, current, context))
-    ) {
+    if (context === undefined) {
+        cancel()
+        return false
+    }
+    const status = autoActionStatus(actor, action, context)
+    if (status === 'stop') {
+        if (!keepsRepeatedMeleeOnRejection(actor, current, action, context)) {
+            cancel()
+        }
+        return false
+    }
+    if (!keepsMovingShotRoute(actor, action, status)) {
         cancel()
     }
-    if (!accepted) {
-        return false
+    if (singleAbilityCanResolve(action, status)) {
+        executeAutoAction(actor, action, world, context, status)
+        return true
     }
     startAutoAction(actor, action)
     return true
@@ -132,6 +143,7 @@ function startAutoAction(actor: GameCharacter, action: CombatAction): void {
         action: next,
         waiting: null,
         lastPlanAt: -Infinity,
+        sequenceAtStart: actor.combat.sequence,
     })
     actor.clearPath()
     actor.setMoveInput({ x: 0, y: 0 })
@@ -151,15 +163,13 @@ export function advanceAutoAction(
         return undefined
     }
     const context = world.abilityContextFor?.(actor, now)
-    const status =
-        context === undefined
-            ? 'stop'
-            : autoActionStatus(actor, state.action, context)
-    if (status === 'stop' || context === undefined) {
-        actions.delete(actor)
-        actor.clearPath()
-        actor.setMoveInput({ x: 0, y: 0 })
-        return false
+    const { action } = state
+    if (context === undefined) {
+        return stopInvalidAutoAction(actor, state, world)
+    }
+    const status = autoActionStatus(actor, action, context)
+    if (status === 'stop') {
+        return stopInvalidAutoAction(actor, state, world)
     }
     state.waiting = status === 'ready' ? null : status
     if (status === 'range') {
@@ -167,62 +177,41 @@ export function advanceAutoAction(
     }
     actor.clearPath()
     actor.setMoveInput({ x: 0, y: 0 })
-    if (status !== 'ready') {
-        return true
+    if (status === 'ready' || singleAbilityCanResolve(action, status)) {
+        if (!executeAutoAction(actor, action, world, context, status)) {
+            actions.delete(actor)
+        }
     }
-    execute(actor, state.action, world, context, now)
     return true
 }
-function execute(
+function stopInvalidAutoAction(
+    actor: GameCharacter,
+    state: AutomaticActionState,
+    world: ControlWorld
+): false {
+    const { action } = state
+    const notify =
+        actor.combat.sequence === state.sequenceAtStart &&
+        action.kind === 'ability' &&
+        isAttackAbility(action.abilityId)
+    return stopAutoAction(actor, action, world, notify)
+}
+
+function stopAutoAction(
     actor: GameCharacter,
     action: CombatAction,
     world: ControlWorld,
-    context: AbilityContext,
-    now: number
-): void {
-    if (action.kind === 'attack') {
-        const sequence = actor.combat.sequence
-        world.requestAttack(actor, now, action.targetId, action.target)
-        if (action.once === true && actor.combat.sequence !== sequence) {
-            actions.delete(actor)
-        }
-        return
+    notify: boolean
+): false {
+    actions.delete(actor)
+    actor.clearPath()
+    actor.setMoveInput({ x: 0, y: 0 })
+    if (notify) {
+        world.publishEvents?.([rejectedAutoActionNotice(actor.id, action)])
     }
-    const command = autoAbilityCommand(action)
-    const events = handleAbilityCommand(actor, command, context, {
-        automatic: true,
-    }).filter((event) => event.kind !== 'notice')
-    if (events.length > 0) {
-        world.publishEvents?.(events)
-    } else if (!('targeting' in action)) {
-        actions.delete(actor)
-    }
+    return false
 }
-function autoAbilityCommand(
-    action: Exclude<CombatAction, { kind: 'attack' }>
-): AbilityClientMessage {
-    if ('targeting' in action) {
-        return {
-            type: 'use_ability',
-            abilityId: action.abilityId,
-            targeting: action.targeting,
-        }
-    }
-    if (action.kind === 'prayer') {
-        return {
-            type: 'use_ability',
-            abilityId: action.abilityId ?? 'pray',
-            intent: action.intent,
-        }
-    }
-    const { abilityId, target, targetId } = action
-    return {
-        type: 'use_ability',
-        abilityId,
-        ...(target === undefined ? {} : { target }),
-        ...(targetId === undefined ? {} : { targetId }),
-    }
-}
+
 function approach(
     actor: GameCharacter,
     state: AutomaticActionState,
@@ -244,13 +233,21 @@ function approach(
             ? findAttackApproachPath(actor, target, context.navigation)
             : findActorPath(context.navigation, actor, target.position)
     actor.setPath(path)
-    if (
-        path.length === 0 &&
-        state.action.kind === 'attack' &&
-        state.action.once === true
-    ) {
-        actions.delete(actor)
-        return false
+    return (
+        path.length > 0 || stopUnreachableAutoAction(actor, state.action, world)
+    )
+}
+
+function stopUnreachableAutoAction(
+    actor: GameCharacter,
+    action: CombatAction,
+    world: ControlWorld
+): boolean {
+    if (action.kind === 'attack') {
+        return stopAutoAction(actor, action, world, isRepeatedAttack(action))
+    }
+    if (action.kind === 'ability' && isAttackAbility(action.abilityId)) {
+        return stopAutoAction(actor, action, world, true)
     }
     return true
 }
@@ -277,4 +274,35 @@ export function replaceAutoAction(
         (action.kind !== 'attack' || !manualMovementPreemptsAttack(actor)) &&
         replaceCombatAction(actor, action, world, now, cancel)
     )
+}
+
+export function runWeakAutoAttack(
+    actor: GameCharacter,
+    world: ControlWorld,
+    now: number
+): boolean {
+    const state = actions.get(actor)
+    if (
+        state?.waiting !== 'resources' ||
+        !isRepeatedAttack(state.action) ||
+        actor.config.basicAttackKind !== 'melee' ||
+        manualMovementPreemptsAttack(actor) ||
+        !availableToStartAttack(actor, now)
+    ) {
+        return false
+    }
+    const context = world.abilityContextFor?.(actor, now)
+    if (
+        context === undefined ||
+        autoActionStatus(actor, state.action, context) !== 'resources'
+    ) {
+        return false
+    }
+    const sequence = actor.combat.sequence
+    world.requestAttack(actor, now, state.action.targetId, state.action.target)
+    if (actor.combat.sequence === sequence) {
+        return false
+    }
+    state.waiting = 'action'
+    return true
 }

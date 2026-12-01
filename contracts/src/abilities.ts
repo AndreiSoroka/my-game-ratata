@@ -1,6 +1,14 @@
-import { type ArrowAbilityId, arrowAbilityIds } from './arrowAbilities'
+import {
+    type ArrowAbilityId,
+    arrowAbilityIds,
+    isArrowAbility,
+} from './arrowAbilities'
 import { type AshRiteId, ashRiteIds, type AshRiteMessage } from './ashRites'
-import { bladeAbilityIds, type BladeAttackAbilityId } from './bladeAbilities'
+import {
+    bladeAbilityIds,
+    type BladeAttackAbilityId,
+    isBladeAttackAbility,
+} from './bladeAbilities'
 import type { LocalizedMessage } from './locales'
 import type { PrayerParametersSnapshot } from './prayerPreviewTypes'
 
@@ -65,6 +73,14 @@ export type AbilityId = (typeof abilityIds)[number]
 export type LearnAbilityId = PrayerAbilityId | 'spark' | 'barrier' | 'shot'
 export type AttackAbilityId =
     'spark' | ArrowAbilityId | 'skeleton_strike' | BladeAttackAbilityId
+export function isAttackAbility(value: unknown): value is AttackAbilityId {
+    return (
+        value === 'spark' ||
+        value === 'skeleton_strike' ||
+        isArrowAbility(value) ||
+        isBladeAttackAbility(value)
+    )
+}
 export type BasicAttackKind = 'melee' | 'arrow' | 'spark'
 export type DamageKind = 'physical' | 'arcane' | 'holy' | 'unholy' | 'poison'
 export type PrayerMode =

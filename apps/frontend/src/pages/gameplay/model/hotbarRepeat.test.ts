@@ -1,8 +1,14 @@
-import { ABILITY_DEFINITIONS, type AbilityId, type HeroClass } from '@my-game-ratata/contracts'
+import {
+    ABILITY_DEFINITIONS,
+    type AbilityId,
+    authoredPhrase,
+    type HeroClass,
+} from '@my-game-ratata/contracts'
 import { mount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { characterFixture } from '../../../game/testing/characterFixture'
+import { clickWithPointer } from '../../../game/testing/clickWithPointer'
 import ActionHotbar from '../ui/ActionHotbar.vue'
 
 afterEach(() => vi.restoreAllMocks())
@@ -12,6 +18,12 @@ function mage() {
         heroClass: 'arcanist',
         abilities: { known: ['spark'], cooldowns: {}, casting: null, barrier: null },
     })
+}
+function oneSpark(targetId: string) {
+    return {
+        type: 'auto_action',
+        action: { kind: 'ability', abilityId: 'spark', targetId, once: true },
+    } as const
 }
 it.each<[HeroClass, AbilityId[]]>([
     ['vanguard', []],
@@ -39,7 +51,7 @@ it.each<[HeroClass, AbilityId[]]>([
         wrapper.unmount()
     }
 })
-it('casts once immediately and ignores further presses after enabling repetition during cooldown', async () => {
+it('requests one aimed cast and ignores further presses after enabling repetition during cooldown', async () => {
     vi.spyOn(performance, 'now').mockReturnValue(1000)
     const player = mage()
     const wrapper = mount(ActionHotbar, {
@@ -54,7 +66,7 @@ it('casts once immediately and ignores further presses after enabling repetition
         await wrapper.setProps({ player: { ...player, control: { mode: 'none', targetId: null } } })
         wrapper.vm.activate(1)
         expect(wrapper.emitted('command')).toEqual([
-            [{ type: 'use_ability', abilityId: 'spark', targetId: enemy.id }],
+            [oneSpark(enemy.id)],
             [
                 {
                     type: 'auto_action',
@@ -66,6 +78,142 @@ it('casts once immediately and ignores further presses after enabling repetition
         wrapper.unmount()
     }
 })
+
+it('clears only the rejected request when a one-shot ability has already been promoted', async () => {
+    vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const player = mage()
+    const wrapper = mount(ActionHotbar, {
+        props: { player, characters: [player, enemy], target: enemy, blocked: false },
+    })
+    const reject = (once: boolean) =>
+        wrapper.vm.rejectAbilityAction({
+            kind: 'notice',
+            actorId: player.id,
+            ...authoredPhrase('combat.actionTargetUnavailable', {
+                requestedAbilityId: 'spark',
+                requestedTargetId: enemy.id,
+                ...(once ? { requestedOnce: 1 } : {}),
+            }),
+        })
+    try {
+        wrapper.vm.activate(1)
+        expect(wrapper.vm.hasPendingAttack(`character:${enemy.id}`)).toBe(true)
+        reject(true)
+        expect(wrapper.vm.hasPendingAttack(`character:${enemy.id}`)).toBe(false)
+        wrapper.vm.activate(1)
+        wrapper.vm.activate(1)
+        await wrapper.vm.$nextTick()
+        expect(wrapper.get('[aria-label="Автоповтор"]').text()).toBe('↻')
+        reject(true)
+        await wrapper.vm.$nextTick()
+        expect(wrapper.get('[aria-label="Автоповтор"]').text()).toBe('↻')
+        reject(false)
+        await wrapper.vm.$nextTick()
+        expect(wrapper.find('[aria-label="Автоповтор"]').exists()).toBe(false)
+        expect(wrapper.vm.hasPendingAttack(`character:${enemy.id}`)).toBe(false)
+        expect(wrapper.emitted('command')).toEqual([
+            [oneSpark(enemy.id)],
+            [oneSpark(enemy.id)],
+            [
+                {
+                    type: 'auto_action',
+                    action: { kind: 'ability', abilityId: 'spark', targetId: enemy.id },
+                },
+            ],
+        ])
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it('uses the waiting attack slot for a weak strike before attempting to acquire a target', async () => {
+    const player = characterFixture('self', {
+        control: {
+            mode: 'action',
+            targetId: enemy.id,
+            action: { kind: 'attack', targetId: enemy.id },
+            waiting: 'resources',
+        },
+    })
+    const acquireAttackTarget = vi.fn<() => string>(() => 'nearer-enemy')
+    const wrapper = mount(ActionHotbar, {
+        props: { player, acquireAttackTarget, characters: [player, enemy], blocked: false },
+    })
+    try {
+        expect(wrapper.get('.hotbar-waiting').text()).toBe('Ждём силы · 1 — слабый удар')
+        wrapper.vm.activate(0)
+        await clickWithPointer(wrapper.get('.hotbar-slot').element)
+        expect(wrapper.emitted('command')).toEqual([
+            [{ type: 'weak_auto_attack' }],
+            [{ type: 'weak_auto_attack' }],
+        ])
+        expect(acquireAttackTarget).not.toHaveBeenCalled()
+        expect(wrapper.get('[aria-label="Автоповтор"]').text()).toBe('↻')
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it('can promote a targeted cast to repeat after the single cast lacked resources', () => {
+    vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const player = mage()
+    const wrapper = mount(ActionHotbar, {
+        props: { player, characters: [player, enemy], target: enemy, blocked: false },
+    })
+    try {
+        wrapper.vm.activate(1)
+        wrapper.vm.rejectAbilityAction({
+            kind: 'notice',
+            actorId: player.id,
+            ...authoredPhrase('combat.lowSpellMana', {
+                requestedAbilityId: 'spark',
+                requestedTargetId: enemy.id,
+                requestedOnce: 1,
+            }),
+        })
+        expect(wrapper.vm.hasPendingAttack(`character:${enemy.id}`)).toBe(false)
+        wrapper.vm.activate(1)
+        expect(wrapper.emitted('command')).toEqual([
+            [oneSpark(enemy.id)],
+            [
+                {
+                    type: 'auto_action',
+                    action: { kind: 'ability', abilityId: 'spark', targetId: enemy.id },
+                },
+            ],
+        ])
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it.each([
+    ['mana', 'Повтор: ждём ману'],
+    ['energy', 'Повтор: ждём силы'],
+] as const)(
+    'uses the owner resource check when the Spark repeat is waiting for %s',
+    (resource, text) => {
+        const player = mage()
+        player.resourceChecks!.abilities.spark = resource
+        player.control = {
+            mode: 'action',
+            targetId: enemy.id,
+            action: { kind: 'ability', abilityId: 'spark', targetId: enemy.id },
+            waiting: 'resources',
+        }
+        const wrapper = mount(ActionHotbar, {
+            props: { player, characters: [player, enemy], target: enemy, blocked: false },
+        })
+        try {
+            expect(wrapper.get('.hotbar-waiting').text()).toBe(text)
+            wrapper.vm.activate(1)
+            expect(wrapper.emitted('command')).toBeUndefined()
+        } finally {
+            wrapper.unmount()
+        }
+    }
+)
+
 it('arms triage after the first prayer fills its target', async () => {
     vi.spyOn(performance, 'now').mockReturnValue(1000)
     const player = characterFixture('self', {
@@ -208,9 +356,9 @@ it('expires a double-press gesture at 301 ms and resets it when the target chang
         await wrapper.setProps({ target: other })
         wrapper.vm.activate(1)
         expect(wrapper.emitted('command')).toEqual([
-            [{ type: 'use_ability', abilityId: 'spark', targetId: enemy.id }],
-            [{ type: 'use_ability', abilityId: 'spark', targetId: enemy.id }],
-            [{ type: 'use_ability', abilityId: 'spark', targetId: other.id }],
+            [oneSpark(enemy.id)],
+            [oneSpark(enemy.id)],
+            [oneSpark(other.id)],
         ])
     } finally {
         wrapper.unmount()
@@ -276,7 +424,7 @@ it('keeps automatic repetition on one slot when the same ability is bound twice'
         expect(wrapper.findAll('.hotbar-slot')[1]!.classes()).toContain('active')
         wrapper.vm.activate(2)
         expect(wrapper.emitted('command')).toEqual([
-            [{ type: 'use_ability', abilityId: 'spark', targetId: enemy.id }],
+            [oneSpark(enemy.id)],
             [{ type: 'auto_action', action }],
         ])
         wrapper.vm.activate(2)
@@ -317,7 +465,10 @@ it('fires Shot forward without selecting a target and previews the shared facing
         wrapper.vm.resetGesture()
         wrapper.vm.activate(1)
         expect(wrapper.emitted('command')?.at(-1)).toEqual([
-            { type: 'use_ability', abilityId: 'shot', targetId: enemy.id },
+            {
+                type: 'auto_action',
+                action: { kind: 'ability', abilityId: 'shot', targetId: enemy.id, once: true },
+            },
         ])
         await wrapper.setProps({ blocked: true, target: undefined })
         expect(wrapper.emitted('shotPreviewChange')?.at(-1)).toEqual([undefined])

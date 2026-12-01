@@ -156,13 +156,14 @@ export function rejectedAttackTargetKey(
     event: GameEventPayload,
     actorId: string
 ): string | undefined {
-    const requestedTargetId = event.textMessage?.params?.['requestedTargetId']
     if (
-        event.kind === 'notice' &&
-        event.actorId === actorId &&
-        event.textMessage?.key === 'authored.combat.actionTargetUnavailable' &&
-        typeof requestedTargetId === 'string'
+        event.kind !== 'notice' ||
+        event.actorId !== actorId ||
+        event.textMessage?.key !== 'authored.combat.actionTargetUnavailable' ||
+        event.textMessage.params?.['requestedAbilityId'] !== undefined
     )
-        return `character:${requestedTargetId}`
-    return undefined
+        return undefined
+    const { requestedTargetId, requestedGraveId } = event.textMessage.params ?? {}
+    if (typeof requestedTargetId === 'string') return `character:${requestedTargetId}`
+    return typeof requestedGraveId === 'string' ? `grave:${requestedGraveId}` : undefined
 }

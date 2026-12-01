@@ -295,13 +295,14 @@ async function inspectGrave(page: Page, mobile: boolean, info: TestInfo): Promis
         await page.keyboard.press('KeyF')
     }
     await expect(selectedWorldTarget(page)).toHaveAttribute('data-selected-target-key', /^grave:/)
-    const dialog = page.getByRole('dialog', { name: 'Могила' })
-    await expect(dialog.getByLabel('Состояние могилы')).toContainText('Киркой быстрее')
-    await expect(dialog.getByRole('menuitem')).toHaveCount(0)
+    const grave = { name: 'Могила', exact: true } as const
+    const panel = page.getByRole('dialog', grave).or(page.getByRole('region', grave))
+    await expect(panel.getByLabel('Состояние могилы')).toContainText('Киркой быстрее')
+    await expect(panel.getByRole('menuitem', { name: /^(?!Обыскать:)/u })).toHaveCount(0)
     await page.screenshot({ path: info.outputPath('grave-menu.png') })
-    if (mobile) await dialog.getByRole('button', { name: 'Закрыть действия' }).click()
+    if (mobile) await panel.getByRole('button', { name: 'Закрыть действия' }).click()
     else await page.keyboard.press('Escape')
-    await expect(dialog).toHaveCount(0)
+    await expect(panel).toHaveCount(0)
 }
 
 async function startPurification(page: Page, mobile: boolean): Promise<void> {
@@ -344,29 +345,43 @@ async function shootGrave(
         grave.id
     )
     expect(before.kind).toBe('percent')
-    const actorId = await ranger.evaluate(async ({ id, key, position }) => {
+    await ranger.evaluate(async ({ key, position }) => {
         const api = window.__ratataTest!
-        // Interaction reach is wider than Shot's lane; line up with the source.
+        // The solid tile just south of the grave blocks a shot at its center.
         const approach = await api.navigate(
-            { x: position.x, y: position.y + 48 },
+            { x: position.x + 48, y: position.y },
             { timeoutMs: 15_000, tolerance: 2 }
         )
         if (approach.status !== 'arrived')
             throw new Error(`Shot approach ${approach.status}: ${approach.reason}`)
         if (!api.observe().targets.some((target) => target.key === key))
             throw new Error('The ranger cannot see the grave from the firing position')
+    }, grave)
+    await expect
+        .poll(() =>
+            ranger.evaluate(
+                () => window.__ratataTest!.getState().player?.resourceChecks?.abilities.shot
+            )
+        )
+        .toBe('ready')
+    const actorId = await ranger.evaluate((id) => {
+        const api = window.__ratataTest!
         api.send({
-            type: 'use_ability',
-            abilityId: 'shot',
-            target: { kind: 'grave', id },
+            type: 'auto_action',
+            action: {
+                kind: 'ability',
+                abilityId: 'shot',
+                target: { kind: 'grave', id },
+                once: true,
+            },
         })
         return api.getState().localPlayerId
-    }, grave)
+    }, grave.id)
     const matchingHit = () =>
         events
             .slice(first)
             .find((event) => event.actorId === actorId && event.target?.id === grave.id)
-    await expect.poll(matchingHit).toBeTruthy()
+    await expect.poll(matchingHit, { timeout: 10_000 }).toBeTruthy()
     expect(matchingHit()).not.toHaveProperty('amount')
     expect(matchingHit()?.hitQuality).toMatch(/weak|normal|strong|critical/)
     await page.evaluate(async () => {

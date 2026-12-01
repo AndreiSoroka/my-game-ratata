@@ -1,5 +1,5 @@
 import {
-    type CharacterControlSnapshot,
+    type CharacterSnapshot,
     isArrowAbility,
     isPrayerAction,
     type PrayerActionId,
@@ -18,6 +18,7 @@ import {
     type HotbarEmit,
     type HotbarProps,
 } from './hotbarActions'
+import { isOneShotAttack } from './hotbarAttackRequests'
 import { type HotbarBinding, prayerDescription, prayerPreviewUnavailable } from './hotbarBindings'
 import { createGestures } from './hotbarGestures'
 import { hotbarPrayerTargeting, isTriagePrayer } from './hotbarPrayer'
@@ -65,7 +66,7 @@ export function useHotbarActions(props: HotbarProps, emit: HotbarEmit) {
         )
     const activate = createActivator(props, emit, { bindings, food, known }, gestures, unavailable)
     const active = activeBindingCheck(props, gestures)
-    const waiting = computed(() => controlWaitingLabel(props.player.control))
+    const waiting = computed(() => controlWaitingLabel(props.player, gestures.weakAttackShortcut()))
     return {
         bindings,
         identity,
@@ -102,6 +103,7 @@ function selectionGestures(gestures: ReturnType<typeof createGestures>) {
         retargetAttack: gestures.retargetAttack,
         loseAttackRetarget: gestures.loseAttackRetarget,
         rejectAttackRetarget: gestures.rejectAttackRetarget,
+        rejectAbilityAction: gestures.rejectAbilityAction,
     }
 }
 
@@ -111,13 +113,21 @@ function bindingCooldown(binding: HotbarBinding | null, { player }: HotbarProps)
     const personal = player.abilities?.cooldowns[binding.id] ?? 0
     return isArrowAbility(binding.id) ? Math.max(personal, player.cooldowns.attackMsLeft) : personal
 }
-function controlWaitingLabel(control: CharacterControlSnapshot | undefined): string | undefined {
+function controlWaitingLabel(
+    { control, resourceChecks }: CharacterSnapshot,
+    weakAttackShortcut: number | undefined
+): string | undefined {
     if (control?.mode !== 'action') return undefined
+    const { action } = control
     const waiting = control.waiting ?? ''
-    if (control.action?.kind === 'attack' && control.action.once === true)
+    if (weakAttackShortcut !== undefined)
+        return tGame('game.world.weakAttackWhileWaiting', { number: weakAttackShortcut })
+    const waitsForMana =
+        action?.kind === 'ability' && resourceChecks?.abilities[action.abilityId] === 'mana'
+    if (isOneShotAttack(action))
         return {
             cooldown: tGame('game.world.waitingAttack'),
-            resources: tGame('game.world.waitingEnergy'),
+            resources: tGame(waitsForMana ? 'game.world.waitingMana' : 'game.world.waitingEnergy'),
             range: tGame('game.world.approachingTarget'),
             target: undefined,
             action: tGame('game.world.waitingAction'),
@@ -125,9 +135,10 @@ function controlWaitingLabel(control: CharacterControlSnapshot | undefined): str
         }[waiting]
     return {
         cooldown: tGame('game.world.repeatWaitingCooldown'),
-        resources: isTriagePrayer(control.action)
-            ? tGame('game.world.prayerWaitingMana')
-            : tGame('game.world.repeatWaitingEnergy'),
+        resources:
+            waitsForMana || isTriagePrayer(action)
+                ? tGame('game.world.prayerWaitingMana')
+                : tGame('game.world.repeatWaitingEnergy'),
         range: tGame('game.world.repeatApproach'),
         target: tGame('game.world.prayerWaitingTarget'),
         action: undefined,

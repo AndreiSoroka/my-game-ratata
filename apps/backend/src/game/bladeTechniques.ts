@@ -2,27 +2,27 @@ import {
     type AttackGeometry,
     type BladeAttackAbilityId,
     type GameEventPayload,
-    resolveCombatWeapon,
+    type Vector2,
 } from '@my-game-ratata/contracts'
 
 import { knowsAbility } from './abilityState'
 import type { GameCharacter } from './character'
 import type { PendingAttackHit } from './characterState'
-import {
-    type AttackContext,
-    availableToStartAttack,
-    isLegalAttackTarget,
-} from './combat'
+import { type AttackContext, availableToStartAttack } from './combat'
 import { startCombatAction } from './combatActions'
 import { prepareTarget } from './combatAttackTarget'
-import { buildAttackZones, isInZones } from './combatGeometry'
+import {
+    buildAttackZones,
+    isInAttackGeometry,
+    isInZones,
+} from './combatGeometry'
+import { attackAbilityMovementBlocked } from './combatMovement'
 import { allowsSharedCombat } from './combatPermission'
 import { constellationModifiers } from './constellationModifiers'
 import { effectiveAbility } from './effectiveParameters'
-import { legalGraveTarget } from './graveCombat'
-import { magicBlocksMovement } from './magicState'
-import { distance, facingDirection } from './math'
+import { facingDirection } from './math'
 import { recordPaidResources } from './resourcePractice'
+import { hasEquippedSword } from './skillProgression'
 
 type Parameters = ReturnType<typeof effectiveAbility>
 export function attemptBladeTechnique(
@@ -31,10 +31,21 @@ export function attemptBladeTechnique(
 ): GameEventPayload[] {
     const { actor, now } = context
     const parameters = effectiveAbility(actor, id, context.tileSize)
+    const target =
+        context.target === undefined
+            ? context.targets.find(({ id }) => id === context.targetId)
+            : context.graves?.get(context.target.id)
     if (
         !techniqueReady(context, id, parameters) ||
         !prepareTarget(context) ||
-        !reachableTarget(context, id, parameters.range)
+        (target !== undefined &&
+            !bladeTargetInReach(
+                actor,
+                id,
+                target.position,
+                context.tileSize,
+                parameters
+            ))
     ) {
         return []
     }
@@ -58,7 +69,14 @@ export function attemptBladeTechnique(
         },
         techniqueGeometry(actor, id, parameters)
     )
-    configureTechniqueMovement(actor, id, parameters, now, axis)
+    configureTechniqueMovement(
+        actor,
+        id,
+        parameters,
+        now,
+        axis,
+        target?.position
+    )
     return [event]
 }
 function techniqueReady(
@@ -66,13 +84,11 @@ function techniqueReady(
     id: BladeAttackAbilityId,
     parameters: Parameters
 ): boolean {
-    const weapon = resolveCombatWeapon(actor.archetype, actor.equipment.weapon)
     return (
         availableToStartAttack(actor, now) &&
-        (id !== 'lunge' || !magicBlocksMovement(actor, now)) &&
+        !attackAbilityMovementBlocked(actor, id, now) &&
         knowsAbility(actor, id) &&
-        weapon.bladeCompatible &&
-        !weapon.broken &&
+        hasEquippedSword(actor) &&
         allowsSharedCombat(actor) &&
         now >= (actor.abilities.availableAt[id] ?? 0) &&
         actor.energy >= parameters.energy
@@ -122,7 +138,8 @@ function configureTechniqueMovement(
     id: BladeAttackAbilityId,
     parameters: Parameters,
     now: number,
-    axis: boolean
+    axis: boolean,
+    target: Vector2 | undefined
 ): void {
     if (axis) {
         actor.combat.slowMovementUntil = now + parameters.movementMs
@@ -133,34 +150,50 @@ function configureTechniqueMovement(
             direction: facingDirection(actor.facing),
             startedAt: now,
             endsAt: now + 180,
-            distance: parameters.lungeDistance ?? 0,
+            distance: plannedLungeDistance(actor, parameters, target),
             moved: 0,
         }
     }
 }
-function reachableTarget(
-    context: AttackContext,
+export function bladeTargetInReach(
+    actor: GameCharacter,
     id: BladeAttackAbilityId,
-    range: number
+    target: Vector2,
+    tileSize: number,
+    parameters = effectiveAbility(actor, id, tileSize)
 ): boolean {
-    const { actor } = context
-    if (context.target !== undefined) {
-        const grave = context.graves?.get(context.target.id)
-        return (
-            legalGraveTarget(actor, grave, context.navigation) &&
-            distance(actor.position, grave.position) <= range
+    if (id === 'wide_swing' || id === 'circular_swing') {
+        return isInAttackGeometry(
+            target,
+            techniqueGeometry(actor, id, parameters)
         )
     }
-    if (context.targetId === undefined) {
-        return true
+    const offset =
+        id === 'lunge' ? plannedLungeDistance(actor, parameters, target) : 0
+    const direction = facingDirection(actor.facing)
+    const position = {
+        x: actor.position.x + offset * direction.x,
+        y: actor.position.y + offset * direction.y,
     }
-    const target = context.targets.find(
-        (candidate) => candidate.id === context.targetId
+    return isInZones(
+        { position: target },
+        buildAttackZones(actor, tileSize, position)
     )
-    if (target === undefined || !isLegalAttackTarget(actor, target, context)) {
-        return false
+}
+
+function plannedLungeDistance(
+    actor: GameCharacter,
+    parameters: Parameters,
+    target: Vector2 | undefined
+): number {
+    const distance = parameters.lungeDistance ?? 0
+    if (target === undefined) {
+        return distance
     }
-    return id === 'pommel_strike'
-        ? isInZones(target, buildAttackZones(actor, context.tileSize))
-        : distance(actor.position, target.position) <= range
+    const direction = facingDirection(actor.facing)
+    const ahead =
+        (target.x - actor.position.x) * direction.x +
+        (target.y - actor.position.y) * direction.y
+    // Accumulating movement across ticks can otherwise leave the target just behind the blade.
+    return Math.max(0, Math.min(distance, ahead - 1e-8))
 }

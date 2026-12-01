@@ -15,6 +15,7 @@ export function sameCombatAction(
             return (
                 next.kind === 'ability' &&
                 current.abilityId === next.abilityId &&
+                current.once === next.once &&
                 sameActionTarget(current, next)
             )
         case 'prayer':

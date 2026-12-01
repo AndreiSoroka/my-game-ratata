@@ -212,7 +212,12 @@ it('keeps a manually selected target when firing an explicitly targeted ability'
         pressCombatKey('Digit2')
         expect(wrapper.vm.selectedId).toBe(far.id)
         expect(send.mock.calls).toEqual([
-            [{ type: 'use_ability', abilityId: 'shot', targetId: far.id }],
+            [
+                {
+                    type: 'auto_action',
+                    action: { kind: 'ability', abilityId: 'shot', targetId: far.id, once: true },
+                },
+            ],
         ])
     } finally {
         wrapper.unmount()

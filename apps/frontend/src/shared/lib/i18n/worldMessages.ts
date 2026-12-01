@@ -21,6 +21,7 @@ export const worldMessages = {
         'Approaching the plot… · WASD / Esc to cancel',
     ],
     approachingTarget: ['Подходим к цели', 'Approaching target'],
+    attackApproachesTarget: ['Подойдёт к выбранной цели', 'Approaches the selected target'],
     arrowKeysTapChooseTap: [
         'Стрелки · Касание выбирает, повторное — сажает',
         'Arrow keys · Tap to choose, tap again to plant',
