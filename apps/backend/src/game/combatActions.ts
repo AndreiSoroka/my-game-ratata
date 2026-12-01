@@ -76,11 +76,21 @@ export function startCombatAction(
             ? {}
             : { target: { ...attack.target } }),
     }
-    return attack.delivery === 'melee_physical'
-        ? withWorldSound(event, 'attack', actor.locationId, actor.position, {
-              sourceActorId: actor.id,
-          })
-        : event
+    return withMeleeSwingSound(actor, event)
+}
+
+function withMeleeSwingSound(
+    actor: GameCharacter,
+    event: StartedCombatAction
+): StartedCombatAction {
+    const punches =
+        actor.archetype === 'skeleton' && actor.equipment.weapon === undefined
+    if (event.delivery !== 'melee_physical' || punches) {
+        return event
+    }
+    return withWorldSound(event, 'attack', actor.locationId, actor.position, {
+        sourceActorId: actor.id,
+    })
 }
 
 function startAttackAnimation(

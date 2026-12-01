@@ -32,6 +32,7 @@ export async function exerciseCombatCave(
     const slime = await inspectCombatRoom(page, map, slimeDoor, 'slime')
     const { enemy: unarmed, approach } = await openCombatRoom(page, map, unarmedDoor, 'skeleton')
     expect(unarmed.equipment.weapon).toBeUndefined()
+    expect(unarmed.visualId).toBe('skeleton_swordless')
     await walkTo(
         page,
         { x: approach.x, y: unarmedDoor.y + unarmedDoor.height + 2.5 * map.tileheight },
@@ -40,16 +41,20 @@ export async function exerciseCombatCave(
     await expect
         .poll(
             () =>
-                events.some(
-                    ({ kind, actorId, targetId, abilityId }) =>
-                        kind === 'attack' &&
-                        actorId === unarmed.id &&
-                        targetId === playerId &&
-                        abilityId === 'skeleton_strike'
+                events.find(
+                    ({ kind, actorId, targetId }) =>
+                        kind === 'damage' && actorId === unarmed.id && targetId === playerId
                 ),
             { timeout: 12_000 }
         )
-        .toBe(true)
+        .toMatchObject({ attackOrigin: 'basic', delivery: 'melee_physical' })
+    const punch = events.find(
+        ({ kind, actorId, targetId }) =>
+            kind === 'attack' && actorId === unarmed.id && targetId === playerId
+    )
+    expect(punch).toBeDefined()
+    expect(punch?.abilityId).toBeUndefined()
+    expect(punch?.audioCue).toBeUndefined()
 
     const encountered = [armed.id, zombie.id, slime.id, unarmed.id]
     expect(new Set(encountered).size).toBe(4)

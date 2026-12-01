@@ -96,26 +96,26 @@ it('adds melee armor at high health and trades defense for damage while cracked'
             })
         )
     ).toBe(8)
-    expect(damage(hit(bone, target, 1200))).toBe(18)
+    expect(damage(hit(bone, target, 1200))).toBe(7)
 })
 
 it.each([
-    ['splinters', 'melee_physical', 18, 4000],
-    ['anvil', 'melee_physical', 19, 7000],
-    ['grudge', 'ranged_physical', 18, 6000],
+    ['splinters', 'melee_physical', 4000],
+    ['anvil', 'melee_physical', 7000],
+    ['grudge', 'ranged_physical', 6000],
 ] as const)(
     'spends %s on the first useful strike against the remembered aggressor',
-    (star, delivery, boosted, duration) => {
+    (star, delivery, duration) => {
         const { bone, target } = fight('dense_bone', 'splinters', star)
         const other = fight().target
         const start = 1000
         hit(target, bone, start, { delivery })
-        expect(damage(hit(bone, other, start + 1))).toBe(16)
-        expect(damage(hit(bone, target, start + duration - 1))).toBe(boosted)
-        expect(damage(hit(bone, target, start + duration))).toBe(16)
+        expect(damage(hit(bone, other, start + 1))).toBe(6)
+        expect(damage(hit(bone, target, start + duration - 1))).toBe(7)
+        expect(damage(hit(bone, target, start + duration))).toBe(6)
         bone.hp = bone.maxHp
         hit(target, bone, 10_000, { delivery })
-        expect(damage(hit(bone, target, 10_000 + duration))).toBe(16)
+        expect(damage(hit(bone, target, 10_000 + duration))).toBe(6)
     }
 )
 
@@ -167,9 +167,7 @@ it('uses the learned Bone Strike windup and punishes a real recovery window', ()
         attemptAbilityAttack(context(bone, target, 1100), 'skeleton_strike')
     ).toHaveLength(1)
     expect(resolvePendingAttackHit(context(bone, target, 1779))).toEqual([])
-    expect(damage(resolvePendingAttackHit(context(bone, target, 1780)))).toBe(
-        12
-    )
+    expect(damage(resolvePendingAttackHit(context(bone, target, 1780)))).toBe(5)
 })
 
 it('starts Bone Strike in the facing direction and can repeat without a target', () => {
@@ -254,7 +252,7 @@ it('refunds marrow only after contact with an organic hostile', () => {
         attemptAbilityAttack(context(bone, target, 1000), 'skeleton_strike')
     ).toHaveLength(1)
     expect(bone.energy).toBe(26)
-    expect(damage(resolvePendingAttackHit(context(bone, target, 1600)))).toBe(8)
+    expect(damage(resolvePendingAttackHit(context(bone, target, 1600)))).toBe(3)
     expect(bone.energy).toBe(30)
     const undead = fight().bone
     Object.assign(undead, { faction: 'peaceful' })

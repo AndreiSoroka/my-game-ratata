@@ -222,6 +222,7 @@ it('chooses a safe basic prayer over mixed harm and respects human and model con
 })
 it('skeleton policy only chooses a heavy-strike intention and leaves combat mutation to the common port', () => {
     const actor = abilityHero('vanguard', 'undead', 'mob1')
+    actor.equipment.weapon = createItemInstance('old_sword')
     const target = abilityHero()
     const { world, published } = npcWorld([actor, target])
     const request = vi.fn<
@@ -263,6 +264,7 @@ it('skeleton policy only chooses a heavy-strike intention and leaves combat muta
 it('stows a broken sword when the skeleton has bag space and resumes ordinary melee', () => {
     const target = abilityHero()
     const { world, context, published } = npcWorld([target])
+    const requestAbility = vi.spyOn(world, 'requestAbility')
     const locations = new WorldLocations(context.navigation)
     const { character: actor } = createSkeleton(context.navigation)
     const sword = actor.equipment.weapon
@@ -271,7 +273,6 @@ it('stows a broken sword when the skeleton has bag space and resumes ordinary me
     }
     const now = Date.now()
     sword.durability = 0
-    actor.abilities.availableAt.skeleton_strike = now + 8000
     target.position = { x: actor.position.x, y: actor.position.y + 16 }
     actor.inventory = Array.from({ length: inventoryCapacity }, () =>
         createItemInstance('boots')
@@ -302,11 +303,21 @@ it('stows a broken sword when the skeleton has bag space and resumes ordinary me
     expect(actor.inventory.at(-1)).toBe(sword)
     expect(actor.snapshot(now).visualId).toBe('skeleton_swordless')
     expect(isTargetInAttackRange(actor, target, attack.tileSize)).toBe(true)
+    expect(requestAbility).not.toHaveBeenCalled()
     expect(published.map(({ kind }) => kind)).toEqual(['item_equip', 'attack'])
+    expect(published[1]).toMatchObject({
+        actorId: actor.id,
+        attackOrigin: 'basic',
+        delivery: 'melee_physical',
+    })
     expect(
         resolvePendingAttackHit({ ...attack, now: now + 500 })
     ).toContainEqual(
-        expect.objectContaining({ kind: 'damage', actorId: actor.id })
+        expect.objectContaining({
+            kind: 'damage',
+            actorId: actor.id,
+            amount: 3,
+        })
     )
 })
 

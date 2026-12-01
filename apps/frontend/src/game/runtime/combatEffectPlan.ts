@@ -113,6 +113,7 @@ function attackCues(
     actor: CharacterSnapshot,
     base: Omit<EffectCue, 'kind'>
 ): EffectCue[] {
+    if (actor.archetype === 'skeleton' && !actor.equipment.weapon && !event.abilityId) return []
     if (
         (!isArrowAbility(event.abilityId) && event.abilityId !== 'spark') ||
         event.phase === undefined

@@ -19,6 +19,7 @@ export function trySkeletonStrike(
     if (
         world.requestAbility === undefined ||
         actorRefusesCombat(actor) ||
+        actor.equipment.weapon === undefined ||
         !knowsAbility(actor, 'skeleton_strike') ||
         !canPerformSkillAction(actor, now)
     ) {

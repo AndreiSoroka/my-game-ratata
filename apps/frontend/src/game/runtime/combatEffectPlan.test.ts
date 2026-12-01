@@ -8,6 +8,17 @@ import { SPARK_COLOR } from './effectGraphics'
 vi.mock('excalibur', () => ({ Canvas: class {} }))
 
 describe('authoritative combat presentation', () => {
+    it('lets the punch animation show an unarmed skeleton attack without a weapon slash', () => {
+        const skeleton = characterFixture('skeleton', { archetype: 'skeleton' })
+        const swing = { kind: 'attack', actorId: skeleton.id, delivery: 'melee_physical' } as const
+        expect(combatEffectCues(swing, skeleton)).toEqual([])
+        const armed = {
+            ...skeleton,
+            equipment: { weapon: { instanceId: 'sword', itemId: 'old_sword' as const } },
+        }
+        expect(combatEffectCues(swing, armed)[0]).toMatchObject({ kind: 'slash' })
+    })
+
     it('renders learned shot and spark independently of starting class, at their real windup', () => {
         const warrior = characterFixture('warrior', { basicAttackKind: 'melee' })
         const shot = combatEffectCues(

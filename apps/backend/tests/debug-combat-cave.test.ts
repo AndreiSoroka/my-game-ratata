@@ -106,14 +106,14 @@ it('registers the four authored combatants with the ordinary combat rules', () =
     expect(unarmedSkeleton.equipment.weapon).toBeUndefined()
     expect(
         handleAbilityCommand(
-            unarmedSkeleton,
+            skeleton,
             { type: 'use_ability', abilityId: 'skeleton_strike' },
-            room.abilityContextFor(unarmedSkeleton, now)
+            room.abilityContextFor(skeleton, now)
         )
     ).toMatchObject([
         {
             kind: 'attack',
-            actorId: unarmedSkeleton.id,
+            actorId: skeleton.id,
             abilityId: 'skeleton_strike',
         },
     ])
