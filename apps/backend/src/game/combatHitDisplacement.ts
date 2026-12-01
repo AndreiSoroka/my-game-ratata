@@ -30,6 +30,7 @@ import {
 import { parkCart } from './worldCart'
 
 const zoneClearance = 1e-5
+const shoveEnergyDrain = 25
 
 /** Runs only for positive damage to health after the ordinary defenses. */
 export function resolveFatZombieMeleeHit(
@@ -70,6 +71,7 @@ export function resolveFatZombieMeleeHit(
     if (distance(target.position, destination) <= zoneClearance) {
         return []
     }
+    target.drainEnergy(shoveEnergyDrain)
     parkCart(target)
     target.position = destination
     target.velocity = zeroVector()

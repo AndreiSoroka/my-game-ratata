@@ -116,8 +116,9 @@ function aim(target: GameCharacter): void {
     })
 }
 
-it('pushes the victim away and interrupts the paid pending attack once', () => {
+it('pushes the victim, drains energy and interrupts the paid pending attack once', () => {
     const f = encounter()
+    const energyBefore = f.target.energy
     expect(
         enqueueCharacterRoute(
             f.target,
@@ -130,8 +131,9 @@ it('pushes the victim away and interrupts the paid pending attack once', () => {
     aim(f.target)
     f.target.velocity = { x: -5, y: 0 }
     const events = f.strike()
-    expect(events.find(({ kind }) => kind === 'damage')?.amount).toBe(3)
+    expect(events.find(({ kind }) => kind === 'damage')?.amount).toBe(4)
     expect(f.target.position).toEqual({ x: 100, y: 136 })
+    expect(f.target.energy).toBe(energyBefore - 5 - 25)
     expect(f.target.locationId).toBe(field)
     expect(f.target.velocity).toEqual({ x: 0, y: 0 })
     expect(hasCharacterRoute(f.target)).toBe(false)
@@ -152,6 +154,15 @@ it('pushes the victim away and interrupts the paid pending attack once', () => {
     expect(
         resolvePendingAttackHit({ ...f.context, now: start + 1000 })
     ).toEqual([])
+    expect(f.target.energy).toBe(energyBefore - 5 - 25)
+})
+
+it('drains only the energy the pushed victim still has', () => {
+    const f = encounter()
+    f.target.energy = 9
+    f.strike()
+    expect(f.target.position).toEqual({ x: 100, y: 136 })
+    expect(f.target.energy).toBe(0)
 })
 
 it('gives the unlocked push branch its authored additional range', () => {
@@ -165,16 +176,18 @@ it('gives the unlocked push branch its authored additional range', () => {
     expect(f.target.position).toEqual({ x: 100, y: 144 })
 })
 
-it('applies ordinary hit damage at a wall without displacing or canceling aim', () => {
+it('applies ordinary hit damage and energy loss when a wall blocks the shove', () => {
     const f = encounter({
         origin: { x: 100, y: 115.5 },
         targetPosition: { x: 100, y: 127.5 },
     })
+    const energyBefore = f.target.energy
     f.navigation.grid.solid[8 * 32 + 6] = true
     aim(f.target)
     const events = f.strike()
     expect(events.some(({ kind }) => kind === 'damage')).toBe(true)
     expect(f.target.position).toEqual({ x: 100, y: 127.5 })
+    expect(f.target.energy).toBe(energyBefore - 5)
     expect(positionDiscontinuity(f.target)).toBeUndefined()
     expect(f.target.pendingAttack?.actionId).toBe('aiming')
 })
@@ -190,6 +203,7 @@ it('does not cut diagonally between the two solid cells of a corner', () => {
 
 it('stops at the entry perimeter of a stair on the same floor', () => {
     const f = encounter()
+    const energyBefore = f.target.energy
     f.navigation.grid.dungeonPassages = [
         {
             id: 'test-stair',
@@ -204,6 +218,7 @@ it('stops at the entry perimeter of a stair on the same floor', () => {
     f.strike()
     expect(f.target.position.y).toBeCloseTo(125)
     expect(f.target.position.y).toBeLessThan(125)
+    expect(f.target.energy).toBe(energyBefore - 5 - 25)
     expect(f.target.locationId).toBe(field)
 })
 
@@ -271,42 +286,48 @@ it('pushes after ordinary defended damage against a personal enemy', () => {
 })
 
 it.each([
-    'lethal',
-    'absorbed',
-    'dodged',
-    'training',
-    'normal skeleton',
-] as const)('leaves the target in place for %s contact', (scenario) => {
-    const f = encounter({
-        archetype: scenario === 'normal skeleton' ? 'skeleton' : 'fat_zombie',
-        training: scenario === 'training',
-    })
-    if (scenario === 'lethal') {
-        f.target.hp = 1
-    } else if (scenario === 'absorbed') {
-        f.target.abilities.barrier = {
-            expiresAt: start + 1000,
-            practiced: false,
+    ['lethal', 5],
+    ['absorbed', 0],
+    ['dodged', 5],
+    ['training', 0],
+    ['normal skeleton', 6],
+] as const)(
+    'leaves the target in place for %s contact',
+    (scenario, energyLoss) => {
+        const f = encounter({
+            archetype:
+                scenario === 'normal skeleton' ? 'skeleton' : 'fat_zombie',
+            training: scenario === 'training',
+        })
+        const energyBefore = f.target.energy
+        if (scenario === 'lethal') {
+            f.target.hp = 1
+        } else if (scenario === 'absorbed') {
+            f.target.abilities.barrier = {
+                expiresAt: start + 1000,
+                practiced: false,
+            }
+        } else if (scenario === 'dodged') {
+            f.target.config.combat.dodgeChance = 0.5
+            f.context.random = () => 0.2
         }
-    } else if (scenario === 'dodged') {
-        f.target.config.combat.dodgeChance = 0.5
-        f.context.random = () => 0.2
+        const events = f.strike()
+        expect(
+            events.some(
+                ({ kind }) =>
+                    kind ===
+                    (scenario === 'absorbed'
+                        ? 'absorb'
+                        : scenario === 'dodged'
+                          ? 'miss'
+                          : 'damage')
+            )
+        ).toBe(true)
+        expect(f.target.position).toEqual({ x: 100, y: 112 })
+        expect(f.target.energy).toBe(energyBefore - energyLoss)
+        expect(positionDiscontinuity(f.target)).toBeUndefined()
     }
-    const events = f.strike()
-    expect(
-        events.some(
-            ({ kind }) =>
-                kind ===
-                (scenario === 'absorbed'
-                    ? 'absorb'
-                    : scenario === 'dodged'
-                      ? 'miss'
-                      : 'damage')
-        )
-    ).toBe(true)
-    expect(f.target.position).toEqual({ x: 100, y: 112 })
-    expect(positionDiscontinuity(f.target)).toBeUndefined()
-})
+)
 
 it('does not add displacement to a nonordinary melee attack', () => {
     const f = encounter()

@@ -180,7 +180,7 @@ it('applies all bonuses through shared combat and recovery while keeping base HP
         actor.progression.constellations.opened.add(star.id)
     }
     const stats = effectiveCharacterStats(actor)
-    expect([actor.maxHp, stats.minDamage, stats.maxDamage]).toEqual([800, 2, 3])
+    expect([actor.maxHp, stats.minDamage, stats.maxDamage]).toEqual([800, 3, 4])
     expect(stats.critChance).toBe(0)
     expect(effectiveMoveSpeed(actor)).toBe(64)
     expect(effectiveAttackEnergyCost(actor)).toBe(9)

@@ -124,10 +124,11 @@ deals 50 base physical damage and later strikes deal 40. The tile re-arms
 after 30 seconds and strikes again if a character is still standing on it.
 
 In procedurally generated dungeons, fat zombies can appear in spacious rooms from the second floor onward.
-They have ten times a dungeon skeleton's health and their slow melee hit
-pushes surviving targets away. Each starts with part of the Heavy Flesh
-constellation unlocked. A killing blow against a living enemy opens one more
-star. Fat zombies leave a Zombie heart in their bodies, and hostile skeletons
+They have ten times a dungeon skeleton's health. Their slow melee hit pushes
+surviving targets away and drains up to 25 extra energy when it moves them.
+Each starts with part of the Heavy Flesh constellation unlocked. A killing
+blow against a living enemy opens one more star. Fat zombies leave a Zombie
+heart in their bodies, and hostile skeletons
 leave a Bone. Loot the trophy within a minute to keep that enemy down for the
 world session. Otherwise, it rises where it fell with half its maximum health.
 
