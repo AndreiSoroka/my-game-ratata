@@ -4,6 +4,7 @@ import {
     CENTER_LOCATION_ID,
     DEBUG_PROCEDURAL_CAVE_ID,
     DUNGEON_MASONRY,
+    DUNGEON_MASONRY_RAIL_TO_CAP,
     DUNGEON_MASONRY_SOURCE,
     REGION_NAME,
 } from '@my-game-ratata/contracts'
@@ -190,8 +191,9 @@ it('gives both sides of the chamber walls the same rails and mirrored joints', (
         ] as const) {
             const corner = row * map.width + column
             expect(collision[corner]).toBe(1)
-            expect(walls[corner]).toBe(
-                wallTiles.firstgid + (horizontal | outside | returnPiece)
+            const tile = (walls[corner] ?? 0) - wallTiles.firstgid
+            expect(tile & (DUNGEON_MASONRY_RAIL_TO_CAP - 1)).toBe(
+                horizontal | outside | returnPiece
             )
         }
     }

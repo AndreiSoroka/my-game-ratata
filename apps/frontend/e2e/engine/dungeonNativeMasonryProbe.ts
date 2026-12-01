@@ -11,6 +11,7 @@ import { createSceneMapActor, SceneMapView } from '../../src/game/runtime/sceneM
 import { loadRenderedTiledMap } from '../../src/game/runtime/tiledMap'
 import { characterFixture, worldFixture } from '../../src/game/testing/characterFixture'
 import { dungeonFrame } from './dungeonLandingProbe'
+import { captureSolidBackedWall } from './dungeonWallJunctionProbe'
 import { mountEngine, startEngine, type TestEngine } from './engineSupport'
 
 const tile = 16
@@ -106,7 +107,11 @@ export async function verifyNativeMasonry() {
         const hero = await captureCornerHero(run, scene, observer, playerImage, (next) => {
             position = next
         })
-        return { ...run.contextStatus(), cornerShots, shoulderShots, hero }
+        const wallEnd = await captureSolidBackedWall(run, scene, (next, facing) => {
+            position = next
+            scene.updateLighting([{ ...observer, facing }], observer.id)
+        })
+        return { ...run.contextStatus(), cornerShots, shoulderShots, hero, wallEnd }
     } finally {
         await run.owner.cancel()
     }

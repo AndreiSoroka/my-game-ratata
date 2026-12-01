@@ -1,10 +1,11 @@
+import type { CharacterFacing, Vector2 } from '@my-game-ratata/contracts'
 import { vec } from 'excalibur'
 
-import { SceneMapView } from '../../src/game/runtime/sceneMapActor'
+import { createSceneMapActor, SceneMapView } from '../../src/game/runtime/sceneMapActor'
 import { loadRenderedTiledMap, type RenderedTiledMap } from '../../src/game/runtime/tiledMap'
 import { characterFixture } from '../../src/game/testing/characterFixture'
 import { dungeonFrame } from './dungeonLandingProbe'
-import { mountEngine, startEngine } from './engineSupport'
+import { mountEngine, startEngine, type TestEngine } from './engineSupport'
 
 export interface WallJunctionView {
     asset: string
@@ -58,5 +59,49 @@ export async function verifyDungeonWallJunctions(views: WallJunctionView[]) {
         return { ...run.contextStatus(), captures }
     } finally {
         await run.owner.cancel()
+    }
+}
+
+export async function captureSolidBackedWall(
+    run: TestEngine,
+    scene: SceneMapView,
+    light: (point: Vector2, facing: CharacterFacing) => void
+) {
+    scene.dispose()
+    const map = await loadRenderedTiledMap('/game/map', 'native-masonry-solid-wall.json')
+    const raw = createSceneMapActor(map)
+    run.engine.add(raw)
+    const camera = run.engine.currentScene.camera
+    camera.clearAllStrategies()
+    camera.pos = vec(144, 160)
+    camera.zoom = 1.5
+
+    const bare = await captureWallEnd(run)
+    raw.kill()
+    scene.setMap(map)
+    light({ x: 144, y: 198 }, 'up')
+    const south = await captureWallEnd(run)
+    light({ x: 102, y: 148 }, 'right')
+    const west = await captureWallEnd(run)
+    light({ x: 186, y: 148 }, 'left')
+    const east = await captureWallEnd(run)
+    return { bare, south, west, east }
+}
+
+async function captureWallEnd(run: TestEngine) {
+    const { imageUrl, colorAt } = await dungeonFrame(run)
+    return {
+        imageUrl,
+        void: colorAt(144, 147)[0]!,
+        shoulders: [112, 171].map((x) => {
+            const brightness = (y: number) =>
+                Math.max(...[0, 1, 2, 3, 4].map((offset) => colorAt(x + offset, y)[0]!))
+            return {
+                cap: Math.max(...[156, 157, 158, 159].map(brightness)),
+                railAbove: Math.min(...[145, 149, 155].map(brightness)),
+                courses: [160, 164, 168, 172].map(brightness),
+                mortar: [163, 167, 171, 175].map(brightness),
+            }
+        }),
     }
 }

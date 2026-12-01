@@ -2,6 +2,7 @@ import type { Vector2, ViewportBounds, WorldObjectBounds } from '@my-game-ratata
 import {
     DUNGEON_MASONRY,
     DUNGEON_MASONRY_CORNERS,
+    DUNGEON_MASONRY_RAIL_TO_CAP,
     DUNGEON_MASONRY_RAIL_WIDTH,
 } from '@my-game-ratata/contracts'
 
@@ -124,6 +125,7 @@ function projectCornerReturns(
     const { tileWidth, tileHeight } = map
     const railWidth = DUNGEON_MASONRY_RAIL_WIDTH
     const capHeight = masonry.overhang?.height ?? 0
+    const height = mask > DUNGEON_MASONRY_RAIL_TO_CAP ? capHeight : tileHeight + capHeight
     for (const [index, corner] of DUNGEON_MASONRY_CORNERS.entries()) {
         if (!(mask & corner.piece) || blocksLight(map, column + corner.x, row + corner.y)) continue
         // The shared vertex belongs to the diagonal floor, not the solid return.
@@ -135,7 +137,7 @@ function projectCornerReturns(
             x: column * tileWidth + (corner.x < 0 ? 0 : tileWidth - railWidth),
             y: row * tileHeight - capHeight,
             width: railWidth,
-            height: tileHeight + capHeight,
+            height,
             capHeight,
             vertical: false,
             visible: Array<boolean>(railWidth).fill(true),
@@ -182,7 +184,7 @@ function masonryFaceBounds(
         x: direction.x < 0 ? 0 : width - rail,
         y: -railCap,
         width: rail,
-        height: height + railCap,
+        height: mask > DUNGEON_MASONRY_RAIL_TO_CAP ? railCap : height + railCap,
     }
 }
 

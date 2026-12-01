@@ -43,9 +43,19 @@ test('joins the native corners and corridor shoulders before and after the shado
         ],
         corridors: [{ x: 11, y: 7, width: 2, height: 4 }],
     })
+    const solidWall = generateDungeonMap({ ...first!, floorCount: 1 }, seed, REGION_NAME, {
+        width: 21,
+        height: 20,
+        rooms: [{ x: 4, y: 5, width: 3, height: 6, centerX: 5, centerY: 8 }],
+        corridors: [
+            { x: 11, y: 5, width: 5, height: 6 },
+            { x: 4, y: 11, width: 12, height: 5 },
+        ],
+    })
     for (const [asset, map] of [
         ['native-masonry-rectangle', rectangle],
         ['native-masonry-passage', passage],
+        ['native-masonry-solid-wall', solidWall],
     ] as const) {
         await page.route(`**/game/map/${asset}.json`, (route) =>
             route.fulfill({ json: publicMap(map) })
@@ -78,6 +88,31 @@ test('joins the native corners and corridor shoulders before and after the shado
     await saveFrame(info, 'hero-in-upper-corner', result.hero.imageUrl)
     expect(visibleRows(result.hero.cornerRail, 40)).toBeGreaterThan(5)
     expect(Math.min(...result.hero.shirt)).toBeGreaterThan(10)
+
+    const { bare, south, west, east } = result.wallEnd
+    for (const [view, { imageUrl }] of Object.entries(result.wallEnd)) {
+        await saveFrame(info, `solid-backed-wall-${view}`, imageUrl)
+    }
+    for (const [index, side, lane] of [
+        [0, 'west', west],
+        [1, 'east', east],
+    ] as const) {
+        const raw = bare.shoulders[index]!
+        const lit = south.shoulders[index]!
+        expect.soft(raw.cap, `${side} raw cap`).toBeGreaterThan(130)
+        expect.soft(raw.railAbove, `${side} raw side rail above cap`).toBeGreaterThan(130)
+        expect.soft(Math.min(...raw.courses), `${side} raw courses`).toBeGreaterThan(95)
+        expect.soft(Math.max(...raw.courses), `${side} raw courses`).toBeLessThan(140)
+        expect.soft(Math.max(...raw.mortar), `${side} raw mortar under rail`).toBeLessThan(45)
+        expect.soft(lit.cap, `${side} lit cap`).toBeGreaterThan(90)
+        expect.soft(Math.min(...lit.courses), `${side} lit courses`).toBeGreaterThan(65)
+        expect.soft(Math.max(...lit.mortar), `${side} lit mortar under rail`).toBeLessThan(45)
+        expect.soft(lane.shoulders[index]!.railAbove, `${side} lit side rail`).toBeGreaterThan(90)
+        expect
+            .soft(Math.max(...lane.shoulders[index]!.courses), `${side} concealed brickwork`)
+            .toBeLessThan(30)
+    }
+    expect(south.void).toBeLessThan(15)
 })
 
 test('reveals both isolated blocks as full columns and restores them on map reload', async ({

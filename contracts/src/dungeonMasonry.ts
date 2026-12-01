@@ -2,6 +2,8 @@ export const DUNGEON_MASONRY_SOURCE = 'tilesets/Novogorod/dungeon-masonry.json'
 export const DUNGEON_MASONRY_FIRST_GID = 3240
 export const DUNGEON_MASONRY_COLUMN_TILE = 128
 export const DUNGEON_MASONRY_RAIL_WIDTH = 5
+// Add to a nonempty wall mask when the rail ends at the cap of the facade below it.
+export const DUNGEON_MASONRY_RAIL_TO_CAP = 128
 
 // A local tile ID records exposed sides and returns that join diagonally to the floor.
 export const DUNGEON_MASONRY = {

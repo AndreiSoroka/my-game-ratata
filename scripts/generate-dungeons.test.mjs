@@ -5,6 +5,7 @@ import {
     DUNGEON_MASONRY as masonry,
     DUNGEON_MASONRY_COLUMN_TILE,
     DUNGEON_MASONRY_FIRST_GID,
+    DUNGEON_MASONRY_RAIL_TO_CAP,
 } from '../contracts/src/dungeonMasonry.ts'
 import {
     CENTER_LOCATION_ID,
@@ -49,8 +50,8 @@ const doorObjects = (map) =>
     interactions(map).filter(({ type }) => type === 'door')
 const columnGid = DUNGEON_MASONRY_FIRST_GID + DUNGEON_MASONRY_COLUMN_TILE
 const wallFaces = (gid) =>
-    gid > DUNGEON_MASONRY_FIRST_GID && gid < columnGid
-        ? gid - DUNGEON_MASONRY_FIRST_GID
+    gid > DUNGEON_MASONRY_FIRST_GID
+        ? (gid - DUNGEON_MASONRY_FIRST_GID) & (DUNGEON_MASONRY_RAIL_TO_CAP - 1)
         : 0
 const hasWallFaces = (gid, faces) => (wallFaces(gid) & faces) === faces
 
@@ -1835,6 +1836,11 @@ test('opening the secret recomposes the mouth and reveals columns beside the che
     assert.equal(walls[mouth], 0)
     assertWallFaces(map, mouth - 1, horizontal | east)
     assertWallFaces(map, mouth + 1, horizontal | west)
+    for (const cell of [mouth - 1, mouth + 1])
+        assert.ok(
+            walls[cell] >
+                DUNGEON_MASONRY_FIRST_GID + DUNGEON_MASONRY_RAIL_TO_CAP
+        )
     assertWallFaces(map, mouth - map.width - 1, east)
     assertWallFaces(map, mouth - map.width + 1, west)
     const chamberShoulder = mouth - 3 * map.width

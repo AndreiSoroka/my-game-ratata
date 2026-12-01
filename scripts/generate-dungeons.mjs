@@ -3,6 +3,7 @@ import {
     DUNGEON_MASONRY_COLUMN_TILE,
     DUNGEON_MASONRY_CORNERS,
     DUNGEON_MASONRY_FIRST_GID,
+    DUNGEON_MASONRY_RAIL_TO_CAP,
     DUNGEON_MASONRY_SOURCE,
 } from '../contracts/src/dungeonMasonry.ts'
 import { GENERATED_NPC_NAMES } from '../contracts/src/npcNames.ts'
@@ -709,6 +710,13 @@ function wallGids(
             if ((dx < 0 ? left : right) || (dy < 0 ? north : south)) continue
             if (open(x + dx, y + dy)) mask |= piece
         }
+        if (
+            south &&
+            !north &&
+            left !== right &&
+            open(x + (left ? -1 : 1), y - 1)
+        )
+            mask |= DUNGEON_MASONRY_RAIL_TO_CAP
         return mask ? masonryGid + mask : 0
     })
 }
