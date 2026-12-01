@@ -173,19 +173,34 @@ function dungeonView(
     location: LocationState,
     observer: GameCharacter | undefined,
     now: number
-): Pick<WorldSnapshot, 'dungeonReveals' | 'dungeonDraft'> {
-    const { secrets, collapse } = location
-    const secretReveals = secrets?.snapshot ?? []
-    const opened = collapse?.reveal
-    const dungeonReveals =
-        opened === undefined ? secretReveals : [...secretReveals, opened]
-    const hearsDraft =
-        isDraftListener(location.description.id, observer, now) &&
-        (secrets?.draftAt(observer.position) === true ||
-            collapse?.draftAt(observer.position) === true)
+): Pick<WorldSnapshot, 'dungeonReveals' | 'dungeonDraft' | 'dungeonRubble'> {
+    const { secrets, collapse, spikes } = location
+    const dungeonReveals = [
+        ...(secrets?.snapshot ?? []),
+        collapse?.reveal,
+        spikes?.reveal,
+    ].filter((reveal) => reveal !== undefined)
     return {
         ...(dungeonReveals.length === 0 ? {} : { dungeonReveals }),
+        ...dungeonSounds(location, observer, now),
+    }
+}
+
+function dungeonSounds(
+    { description, secrets, collapse }: LocationState,
+    observer: GameCharacter | undefined,
+    now: number
+): Pick<WorldSnapshot, 'dungeonDraft' | 'dungeonRubble'> {
+    if (!isDraftListener(description.id, observer, now)) {
+        return {}
+    }
+    const hearsDraft =
+        secrets?.draftAt(observer.position) === true ||
+        collapse?.draftAt(observer.position) === true
+    const hearsRubble = collapse?.rubbleAt(observer.position) === true
+    return {
         ...(hearsDraft ? { dungeonDraft: true } : {}),
+        ...(hearsRubble ? { dungeonRubble: true } : {}),
     }
 }
 

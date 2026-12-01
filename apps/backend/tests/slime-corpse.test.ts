@@ -141,6 +141,29 @@ it('settles an existing skeleton body and cancels its pending return', () => {
     expect(lastEatenSlimeAlly(f.kaplya)).toBeUndefined()
 })
 
+it('allows a spring slime corpse to be eaten without resetting its scheduled respawn', () => {
+    const f = fixture()
+    const slime = new GameCharacter({
+        archetype: 'slime',
+        controllerKind: 'mob1',
+        id: 'spring-slime',
+        nickname: 'Spring slime',
+        locationId: f.hero.locationId,
+        spawnPosition: f.hero.position,
+        dungeonSpringHome: { sourceId: 'spring', dungeonId: 'cave', floor: 1 },
+        revivable: false,
+    })
+    f.characters.set(slime.id, slime)
+    const corpse = fall(f, slime, false)
+    slime.queueRespawn(now, 15_000)
+    expect(f.life.eatSlimeCorpse(f.kaplya, corpse, now + 5_000)).toBeDefined()
+    expect(f.life.eatSlimeCorpse(f.kaplya, corpse, now + 5_000)).toBeUndefined()
+    expect(f.characters.get(slime.id)).toBe(slime)
+    expect(slime.respawnAt).toBe(now + 600_000)
+    slime.tickTimedState(now + 600_000)
+    expect(slime.alive).toBe(true)
+})
+
 it('breaks a bound heart even after ordinary death loot has settled', () => {
     const f = fixture()
     const chest = f.inventory.containers.ritualChest('chest_forest_1')

@@ -17,6 +17,7 @@ import {
 import { generateDebugSurface } from './generate-debug-map.mjs'
 import {
     addAlternateDungeonStairs,
+    alternateStairGid,
     dungeonHoleGid,
     generateDungeonCollapses,
 } from './generate-dungeon-collapses.mjs'
@@ -32,6 +33,9 @@ const property = (object, name) =>
     object.properties.find((entry) => entry.name === name)?.value
 const cellAt = (map, x, y) =>
     Math.floor(x / 16) + Math.floor(y / 16) * map.width
+const interactions = (map) => layer(map, 'World interactions')?.objects ?? []
+const doorObjects = (map) =>
+    interactions(map).filter(({ type }) => type === 'door')
 
 function connectedFloor(map, start, closed = new Set()) {
     const collision = layer(map, 'Collision').data
@@ -77,6 +81,7 @@ test('the unchanged surface placement leads to one to five floors with independe
         large: new Set(),
     }
     const architecture = new Set()
+    const stairDirections = { up: new Set(), down: new Set() }
     const seeds = [
         ...Array.from({ length: 40 }, (_, index) => `dungeon-sweep-${index}`),
         'exit-north-18',
@@ -114,6 +119,13 @@ test('the unchanged surface placement leads to one to five floors with independe
                 checkWallTorchMounts(map)
                 for (const feature of checkArchitecture(map))
                     architecture.add(feature)
+                for (const passage of layer(map, 'Dungeon passages').objects) {
+                    const side = property(passage, 'entrySide')
+                    if (side)
+                        stairDirections[property(passage, 'direction')].add(
+                            side
+                        )
+                }
                 if (!index)
                     assert.deepEqual(
                         generateDungeonMap(floor, seed, REGION_NAME),
@@ -128,6 +140,8 @@ test('the unchanged surface placement leads to one to five floors with independe
     assert.equal(locations.size, WORLD_LOCATION_DEFINITIONS.length)
     assert.deepEqual([...variants].sort(), [0, 1, 2])
     assert.deepEqual([...depths].sort(), [1, 2, 3, 4, 5])
+    for (const sides of Object.values(stairDirections))
+        assert.deepEqual([...sides].sort(), ['east', 'north', 'south', 'west'])
     assert.deepEqual([...architecture].sort(), [
         'chamber',
         'column row',
@@ -170,15 +184,46 @@ function checkWallTorchMounts(map) {
         if (tile === 3073) litMounts.add(index)
     }
     assert.equal(lights.length, litMounts.size)
-    for (const light of lights)
+    const torches = interactions(map).filter(
+        ({ type }) => type === 'wall_torch'
+    )
+    assert.equal(torches.length, lights.length)
+    for (const light of lights) {
         assert.ok(litMounts.has(cellAt(map, light.x, light.y - 16)))
+        const torch = torches.find(
+            (object) =>
+                property(object, 'interactionId') === property(light, 'torchId')
+        )
+        assert.ok(torch)
+        assert.deepEqual([torch.x + 8, torch.y + 19], [light.x, light.y])
+    }
+    const springs = interactions(map).filter(
+        (object) => property(object, 'waterSource') === 'spring'
+    )
+    assert.ok(springs.length <= 1)
+    for (const spring of springs) {
+        const mount = cellAt(map, spring.x, spring.y)
+        assert.equal(spring.type, 'water')
+        assert.equal(collision[mount], 1)
+        assert.equal(collision[mount + map.width], 0)
+        assert.ok(southFace(walls[mount]))
+        assert.equal(furnishings[mount], 2148)
+        assert.equal(furnishings[mount + map.width], 2180)
+        assert.ok(
+            stages.every(
+                (cell) =>
+                    cell.index !== mount ||
+                    (cell.solid && southFace(cell.wallGid))
+            )
+        )
+    }
 }
 
 function checkArchitecture(map) {
     const features = []
     const rooms = layer(map, 'Dungeon rooms').objects
     const [chamber] = layer(map, 'Dungeon chambers')?.objects ?? []
-    const doors = layer(map, 'World interactions')?.objects ?? []
+    const doors = doorObjects(map)
     const columns = layer(map, 'Depth props')?.objects ?? []
     const landings = layer(map, 'Dungeon passages').objects.map((passage) =>
         cellAt(
@@ -378,10 +423,6 @@ function checkOrdinaryFloor(map, floor) {
                 safeFromStairs(spawn, 6 * 16)
         )
     )
-    if (passages.length === 2 && rooms.length === 1) {
-        assert.ok(passages[0].y < rooms[0].y)
-        assert.ok(passages[1].y > rooms[0].y + rooms[0].height)
-    }
     return rooms.length
 }
 
@@ -444,6 +485,11 @@ test('second floors can have fat zombies, with no fallback into a cramped room',
 
 function checkStair(map, passage, reachable, firstFloor) {
     const up = property(passage, 'direction') === 'up'
+    const side = property(passage, 'entrySide')
+    if (side) {
+        checkWideStair(map, passage, reachable, side)
+        return
+    }
     const outward = up ? -map.width : map.width
     const arrivalX = property(passage, 'arrivalX')
     const arrivalY = property(passage, 'arrivalY')
@@ -452,17 +498,8 @@ function checkStair(map, passage, reachable, firstFloor) {
     assert.equal(passage.x % 16, 0)
     assert.equal(arrivalX, passage.x)
     assert.equal(arrivalY - passage.y, up ? 16 : -16)
-    if (up && firstFloor) {
-        assert.equal(property(passage, 'triggerRadius'), 12)
-    } else {
-        assert.equal(property(passage, 'triggerRadius'), undefined)
-        assert.deepEqual(
-            ['triggerX', 'triggerY', 'triggerWidth', 'triggerHeight'].map(
-                (name) => property(passage, name)
-            ),
-            [passage.x - 16, passage.y - (up ? 24 : 8), 32, 32]
-        )
-    }
+    assert.equal(up && firstFloor, true)
+    assert.equal(property(passage, 'triggerRadius'), 12)
     const floor = layer(map, 'Stone floor').data
     const walls = layer(map, 'Dungeon walls').data
     const furnishings = layer(map, 'Exit arch and wall torches').data
@@ -478,11 +515,7 @@ function checkStair(map, passage, reachable, firstFloor) {
             furnishings[left],
             furnishings[right],
         ],
-        up
-            ? firstFloor
-                ? [3157, 3158, 3159, 3160]
-                : [3149, 3150, 3153, 3154]
-            : [3155, 3156, 3151, 3152]
+        [3157, 3158, 3159, 3160]
     )
     for (const cell of [left, right]) {
         for (const row of [cell, cell - outward, cell + outward]) {
@@ -498,9 +531,92 @@ function checkStair(map, passage, reachable, firstFloor) {
     }
 }
 
+function checkWideStair(map, passage, reachable, side) {
+    const velocities = {
+        north: [0, 1],
+        east: [-1, 0],
+        south: [0, -1],
+        west: [1, 0],
+    }
+    const [dx, dy] = velocities[side]
+    const { x, y } = passage
+    assert.equal(property(passage, 'arrivalX'), x - dx * 16)
+    assert.equal(property(passage, 'arrivalY'), y - dy * 16)
+    const acrossX = Math.abs(dy) * 16
+    const acrossY = Math.abs(dx) * 16
+    const cell = (across, row) =>
+        cellAt(
+            map,
+            x + (across - 0.5) * acrossX + dx * row * 16,
+            y + (across - 0.5) * acrossY + dy * row * 16
+        )
+    const arch = [cell(0, 0), cell(1, 0), cell(0, 1), cell(1, 1)].sort(
+        (a, b) => a - b
+    )
+    const origin = arch[0]
+    const trigger = property(passage, 'triggerX')
+    assert.equal(trigger, (origin % map.width) * 16)
+    assert.equal(
+        property(passage, 'triggerY'),
+        Math.floor(origin / map.width) * 16
+    )
+    assert.equal(property(passage, 'triggerWidth'), 32)
+    assert.equal(property(passage, 'triggerHeight'), 32)
+    assert.equal(property(passage, 'triggerRadius'), undefined)
+
+    const base =
+        3200 +
+        2 *
+            (Object.keys(velocities).indexOf(side) +
+                (property(passage, 'direction') === 'down' ? 4 : 0))
+    const floor = layer(map, 'Stone floor').data
+    const walls = layer(map, 'Dungeon walls').data
+    const tileset = map.tilesets.find(({ firstgid }) => firstgid === 3200)
+    assert.equal(tileset?.source, 'tilesets/Novogorod/dungeon-wide-stairs.json')
+    assert.deepEqual(
+        map.tilesets,
+        map.tilesets.slice().sort((a, b) => a.firstgid - b.firstgid)
+    )
+    const furnishings = layer(map, 'Exit arch and wall torches').data
+    const surfaces = layer(map, 'Footstep surfaces').data
+    const collision = layer(map, 'Collision').data
+    const enclosure = [
+        cell(-1, 0),
+        cell(-1, 1),
+        cell(2, 0),
+        cell(2, 1),
+        cell(0, 2),
+        cell(1, 2),
+    ]
+    assert.deepEqual(
+        arch.map((index) => furnishings[index]),
+        [base, base + 1, base + 16, base + 17]
+    )
+    for (const index of arch) {
+        assert.equal(floor[index], 0)
+        assert.equal(collision[index], 0)
+    }
+    for (const index of [cell(0, -1), cell(1, -1), ...arch]) {
+        assert.ok(reachable.has(index))
+        assert.equal(surfaces[index], 2177)
+    }
+    for (const index of enclosure) {
+        assert.equal(collision[index], 1)
+        assert.ok(walls[index])
+    }
+    for (const secret of layer(map, 'Dungeon secrets')?.objects ?? [])
+        assert.ok(
+            JSON.parse(property(secret, 'tiles')).every(
+                (change) => !enclosure.includes(change.index) || change.solid
+            )
+        )
+}
+
 function checkLinks(definition, maps) {
     for (const [index, map] of maps.entries()) {
-        const passages = layer(map, 'Dungeon passages').objects
+        const passages = layer(map, 'Dungeon passages').objects.filter(
+            (object) => !property(object, 'alternate')
+        )
         assert.equal(passages.length, index < maps.length - 1 ? 2 : 1)
         for (const link of passages) {
             const up = property(link, 'direction') === 'up'
@@ -540,21 +656,27 @@ function checkLinks(definition, maps) {
     }
 }
 
-test('only the room wall frames a descending staircase', () => {
+test('the fixed wide descent has masonry on both sides and behind both steps', () => {
     const [, definition] = debugDungeonDefinitions(CENTER_LOCATION_ID)
     const [floor] = generateDungeonFloors(definition)
     const map = generateDebugDungeonMap(floor, 'loot-0', REGION_NAME)
     const downstairs = layer(map, 'Dungeon passages').objects.find(
         (passage) => property(passage, 'direction') === 'down'
     )
-    const left = cellAt(map, downstairs.x - 8, downstairs.y)
-    const walls = layer(map, 'Dungeon walls').data
-    const collision = layer(map, 'Collision').data
-    for (const cell of [left - 1, left + 2]) {
-        assert.notEqual(walls[cell], 0)
-        assert.equal(walls[cell + map.width], 0)
-        assert.equal(collision[cell + map.width], 1)
-    }
+    assert.equal(property(downstairs, 'entrySide'), 'north')
+    checkWideStair(
+        map,
+        downstairs,
+        connectedFloor(
+            map,
+            cellAt(
+                map,
+                property(downstairs, 'arrivalX'),
+                property(downstairs, 'arrivalY')
+            )
+        ),
+        'north'
+    )
 })
 
 test('cave side walls join the upper and lower masonry at solid corners', () => {
@@ -618,19 +740,60 @@ test('debug caves have fixed floors, marked final passages, and seed-dependent t
         for (const [floorIndex, floor] of floors.entries()) {
             const map = maps[floorIndex]
             checkWallTorchMounts(map)
+            const alternate = layer(map, 'Dungeon passages').objects.find(
+                (passage) => property(passage, 'alternate')
+            )
+            const spring = interactions(map).find(
+                (object) => property(object, 'waterSource') === 'spring'
+            )
+            if (floor.id === 'dungeon-debug-shallow') {
+                assert.deepEqual([spring.x, spring.y], [19 * 16, 13 * 16])
+                assert.equal(
+                    property(spring, 'interactionId'),
+                    `${floor.id}:water:spring:19:13`
+                )
+            } else assert.equal(spring, undefined)
+            if (floor.id === 'dungeon-debug-deep') {
+                assert.deepEqual([alternate.x, alternate.y], [280, 296])
+                assert.equal(
+                    layer(map, 'Stone floor').data[cellAt(map, 280, 296)],
+                    alternateStairGid
+                )
+                assert.equal(
+                    property(alternate, 'destinationPassageId'),
+                    'dungeon-debug-deep-floor-2:up'
+                )
+            } else assert.equal(alternate, undefined)
             const [upstairs] = layer(map, 'Dungeon passages').objects
             const walls = layer(map, 'Dungeon walls').data
             const left = cellAt(map, upstairs.x - 8, upstairs.y)
             const outer = left - map.width
-            assert.deepEqual(
-                walls.slice(outer - 1, outer + 3),
-                [2050, 0, 0, 2050]
-            )
-            for (const row of [2, 3]) {
-                const behind = left - row * map.width
+            if (floor.floor === 1) {
                 assert.deepEqual(
-                    walls.slice(behind - 1, behind + 3),
-                    [0, 0, 0, 0]
+                    walls.slice(outer - 1, outer + 3),
+                    [2050, 0, 0, 2050]
+                )
+                for (const row of [2, 3]) {
+                    const behind = left - row * map.width
+                    assert.deepEqual(
+                        walls.slice(behind - 1, behind + 3),
+                        [0, 0, 0, 0]
+                    )
+                }
+            } else {
+                assert.equal(property(upstairs, 'entrySide'), 'south')
+                checkWideStair(
+                    map,
+                    upstairs,
+                    connectedFloor(
+                        map,
+                        cellAt(
+                            map,
+                            property(upstairs, 'arrivalX'),
+                            property(upstairs, 'arrivalY')
+                        )
+                    ),
+                    'south'
                 )
             }
             assert.equal(map.width, 25)
@@ -657,7 +820,7 @@ test('debug caves have fixed floors, marked final passages, and seed-dependent t
             }
             const secrets = layer(map, 'Dungeon secrets').objects
             const [secret] = secrets
-            const [sign] = layer(map, 'World interactions').objects
+            const sign = interactions(map).find(({ type }) => type === 'sign')
             assert.equal(secrets.length, 1)
             assert.equal(sign.name, 'Тут скрытый проход')
             assert.equal(sign.type, 'sign')
@@ -698,6 +861,12 @@ test('the debug combat cave has four independently gated encounters and a surfac
     const entrances = layer(hub, 'Dungeon passages').objects
     assert.equal(entrances.length, 4)
     assert.equal(new Set(entrances.map(({ id }) => id)).size, entrances.length)
+    for (const entrance of entrances) {
+        checkTowerGround(hub, entrance)
+        const reachable = connectedFloor(hub, cellAt(hub, 12 * 16, 13 * 16))
+        assert.ok(reachable.has(cellAt(hub, entrance.x + 16, entrance.y - 32)))
+        assert.ok(reachable.has(cellAt(hub, entrance.x, entrance.y)))
+    }
     const entrance = entrances.find(
         (object) => property(object, 'destinationLocationId') === definition.id
     )
@@ -727,7 +896,7 @@ test('the debug combat cave has four independently gated encounters and a surfac
         spawns.map(({ type }) => type),
         ['skeleton', 'fat_zombie', 'slime', 'unarmed_skeleton']
     )
-    const doors = layer(map, 'World interactions').objects
+    const doors = doorObjects(map)
     assert.equal(doors.length, spawns.length)
     assert.deepEqual(
         doors.map((door) => property(door, 'nameMessageKey')),
@@ -781,6 +950,10 @@ test('a widened debug landing joins its side walls to the corridor shoulders', (
         assert.equal(collision[cap], 0)
         assert.ok(stone[cap] && surfaces[cap])
     }
+    assert.deepEqual(
+        walls.slice(12 * map.width + 8, 12 * map.width + 13),
+        [2050, 3168, 3167, 0, 0]
+    )
     const furnishings = layer(map, 'Exit arch and wall torches').data
     const formerTorch = cellAt(map, 7 * 16, 13 * 16)
     assert.equal(collision[formerTorch], 0)
@@ -817,8 +990,12 @@ test('collapsing floors keep exact stair offsets, use ordinary rooms and preserv
             )
             const [up] = layer(lower, 'Dungeon passages').objects
             assert.deepEqual(trap.destination, {
-                x: trap.position.x - down.x + up.x,
-                y: trap.position.y - down.y + up.y,
+                x:
+                    trap.position.x +
+                    (Math.floor(up.x / 16) - Math.floor(down.x / 16)) * 16,
+                y:
+                    trap.position.y +
+                    (Math.floor(up.y / 16) - Math.floor(down.y / 16)) * 16,
             })
             assert.equal(
                 property(down, 'destinationPassageId'),
@@ -834,7 +1011,7 @@ test('collapsing floors keep exact stair offsets, use ordinary rooms and preserv
                 const rooms = layer(map, 'Dungeon rooms').objects
                 assert.equal(collision[index], 0)
                 assert.notEqual(stone[index], dungeonHoleGid)
-                const doors = layer(map, 'World interactions')?.objects ?? []
+                const doors = doorObjects(map)
                 const columns = layer(map, 'Depth props')?.objects ?? []
                 const secrets = layer(map, 'Dungeon secrets')?.objects ?? []
                 checksArchitecture ||= doors.length + columns.length > 0
@@ -909,12 +1086,10 @@ test('collapsing floors keep exact stair offsets, use ordinary rooms and preserv
                 property(down, 'arrivalY')
             )
             const closed = new Set(
-                (layer(upper, 'World interactions')?.objects ?? []).flatMap(
-                    (door) => {
-                        const first = cellAt(upper, door.x, door.y)
-                        return [first, first + 1]
-                    }
-                )
+                doorObjects(upper).flatMap((door) => {
+                    const first = cellAt(upper, door.x, door.y)
+                    return [first, first + 1]
+                })
             )
             const before = connectedFloor(upper, trap.cell, closed)
             const neighbor = [
@@ -1005,7 +1180,7 @@ test('alternate stairs share the usual lower landing and leave paths around each
             assert.equal(collision[cell], 0)
             assert.equal(collision[cell + map.width], 0)
             assert.ok(surfaces[cell])
-            assert.equal(stone[cell], dungeonHoleGid)
+            assert.equal(stone[cell], alternateStairGid)
             assert.ok(
                 layer(before, 'Stone floor').data.every(
                     (gid, index) => index === cell || stone[index] === gid
@@ -1035,12 +1210,10 @@ test('alternate stairs share the usual lower landing and leave paths around each
             }
 
             const closed = new Set(
-                (layer(map, 'World interactions')?.objects ?? []).flatMap(
-                    (door) => {
-                        const first = cellAt(map, door.x, door.y)
-                        return [first, first + 1]
-                    }
-                )
+                doorObjects(map).flatMap((door) => {
+                    const first = cellAt(map, door.x, door.y)
+                    return [first, first + 1]
+                })
             )
             const collapse = collapses.find(
                 ({ locationId }) => locationId === id
@@ -1090,7 +1263,11 @@ test('debug cave signs mark fixed traps with the correct weights and signed land
     )
     for (const trap of traps) {
         const { map } = floors.find(({ id }) => id === trap.locationId)
-        const [sign] = layer(map, 'World interactions').objects
+        const sign = interactions(map).find(
+            (object) =>
+                property(object, 'interactionId') ===
+                `${trap.locationId}:collapse-sign`
+        )
         assert.equal(sign.x + 24, trap.position.x)
         assert.equal(sign.y + 8, trap.position.y)
         assert.equal(
@@ -1167,6 +1344,13 @@ test('only the secret opening interrupts the top course of the wall', () => {
         cells.map((cell) => patch.get(cell)?.solid ?? collision[cell] === 1),
         [true, false, true]
     )
+    const join = cap - 2 * map.width
+    assert.deepEqual(
+        [join - 1, join, join + 1].map(
+            (cell) => patch.get(cell)?.wallGid ?? walls[cell]
+        ),
+        [3169, 0, 3170]
+    )
 })
 
 function checkSecrets(map, secrets) {
@@ -1181,7 +1365,7 @@ function checkSecrets(map, secrets) {
     const surfaces = layer(map, 'Footstep surfaces').data
     const ordinary = connectedFloor(map, start)
     const architectureCells = new Set([
-        ...(layer(map, 'World interactions')?.objects ?? []).flatMap((door) => {
+        ...doorObjects(map).flatMap((door) => {
             const first = cellAt(map, door.x, door.y)
             return [first, first + 1]
         }),
@@ -1274,6 +1458,7 @@ test('tower thresholds and arrival cells reach the ordinary surface roads', () =
                 : [generateWorldMap(definition, { dungeonEntrance: dungeon })]
         for (const map of maps) {
             const [passage] = layer(map, 'Dungeon passages').objects
+            checkTowerGround(map, passage)
             assert.equal(property(passage, 'destinationLocationId'), dungeon.id)
             assert.equal(property(passage, 'direction'), 'down')
             assert.equal(
@@ -1327,3 +1512,21 @@ test('tower thresholds and arrival cells reach the ordinary surface roads', () =
         first
     )
 })
+
+function checkTowerGround(map, passage) {
+    const solid = layer(map, 'Collision').data
+    const at = (dx, dy) => cellAt(map, passage.x + 16 * dx, passage.y + 16 * dy)
+    assert.deepEqual(
+        [-1, 0, 1].map((dx) => solid[at(dx, -2)]),
+        [0, 0, 0]
+    )
+    assert.deepEqual(
+        [-1, 0, 1].map((dx) => solid[at(dx, -1)]),
+        [0, 1, 0]
+    )
+    assert.deepEqual(
+        [-1, 0, 1].map((dx) => solid[at(dx, 0)]),
+        [1, 0, 1]
+    )
+    assert.equal(solid[at(0, 1)], 0)
+}

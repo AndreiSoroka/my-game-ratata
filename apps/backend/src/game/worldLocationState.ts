@@ -10,6 +10,7 @@ import type { CorpseWallet } from './corpseWallet'
 import { debugChests } from './debugWorldData'
 import { DungeonCollapse } from './dungeonCollapse'
 import { DungeonSecrets } from './dungeonSecrets'
+import { DungeonSpikes } from './dungeonSpikes'
 import { loadNavigationService, NavigationService } from './navigation'
 import { WorldInventory } from './worldInventory'
 import type { WorldMaps } from './worldMaps'
@@ -20,6 +21,7 @@ export interface LocationState {
     navigation: NavigationService
     secrets?: DungeonSecrets
     collapse?: DungeonCollapse
+    spikes?: DungeonSpikes
 }
 
 export function createLocationState(
@@ -31,7 +33,7 @@ export function createLocationState(
     const { id, biome } = definition
     const navigation = navigationForLocation(definition, center, maps)
     const definitions = maps?.secretDefinitions(id)
-    const collapse = createDungeonCollapse(maps, id, navigation)
+    const hazards = createDungeonHazards(maps, id, navigation)
     const inventory = new WorldInventory(
         navigation,
         id,
@@ -58,20 +60,29 @@ export function createLocationState(
                       inventory
                   ),
               }),
-        ...(collapse === undefined ? {} : { collapse }),
+        ...hazards,
         navigation,
     }
 }
 
-function createDungeonCollapse(
+function createDungeonHazards(
     maps: WorldMaps | undefined,
     id: string,
     navigation: NavigationService
-): DungeonCollapse | undefined {
-    const definition = maps?.collapseDefinitions(id)[0]
-    return definition === undefined
-        ? undefined
-        : new DungeonCollapse(definition, navigation)
+): Pick<LocationState, 'collapse' | 'spikes'> {
+    const collapse = maps?.collapseDefinitions(id)[0]
+    const spikes = maps?.spikeDefinition(id)
+    if (spikes !== undefined) {
+        navigation.grid.dungeonSpikesCell = spikes.index
+    }
+    return {
+        ...(collapse === undefined
+            ? {}
+            : { collapse: new DungeonCollapse(collapse, navigation) }),
+        ...(spikes === undefined
+            ? {}
+            : { spikes: new DungeonSpikes(spikes, navigation) }),
+    }
 }
 
 function navigationForLocation(

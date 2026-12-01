@@ -1,3 +1,4 @@
+import type { WorldSnapshot } from '@my-game-ratata/contracts'
 import { Future } from 'excalibur'
 import { expect, it, vi } from 'vitest'
 
@@ -87,5 +88,28 @@ it('forwards cast time for audio only when the current map is ready', async () =
     } finally {
         game.stop()
         pending.resolve({} as RenderedTiledMap)
+    }
+})
+
+it('preserves personal fall audio on a new snapshot stream for the next floor only', async () => {
+    const { game } = setup()
+    await startWorld(game)
+    const socket = calls.socketHandlers!
+    try {
+        const event = { kind: 'dungeon_fall', actorId: 'hero' } as const
+        socket.onEvent(event, 100_030)
+        expect(calls.audioEvent).toHaveBeenCalledWith(event, 100_030)
+        socket.onStreamReset?.({
+            serverEpoch: 'a',
+            location: { id: 'dungeon-floor-below' },
+        } as WorldSnapshot)
+        expect(calls.audioInvalidated).toHaveBeenLastCalledWith('map')
+        socket.onStreamReset?.({
+            serverEpoch: 'b',
+            location: { id: 'dungeon-floor-below' },
+        } as WorldSnapshot)
+        expect(calls.audioInvalidated).toHaveBeenLastCalledWith(undefined)
+    } finally {
+        game.stop()
     }
 })

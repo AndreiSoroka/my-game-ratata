@@ -33,6 +33,8 @@ const portalFadeRadius = 12
 const entranceFullVolumeRadius = 1
 const entranceFadeRadius = 4
 const caveWindGain = 0.65
+const movingRubbleGain = 0.9
+const stillRubbleGain = 0.25
 
 function portalGain(distance: number): number {
     const attenuation = Math.min(
@@ -133,7 +135,10 @@ export class WorldAmbience {
             return [{ id: portal.id, expiresAt: portal.expiresAt, distance }]
         })
         this.terrain.observe(snapshot, listener.position, map, now)
-        this.observeCaveWind(map, listener.position, snapshot.dungeonDraft === true, now)
+        this.observeCaveWind(map, listener.position, snapshot.dungeonDraft === true, now, {
+            nearby: snapshot.dungeonRubble === true,
+            moving: Math.hypot(listener.velocity.x, listener.velocity.y) > 0.01,
+        })
     }
 
     /** Invalidate observations and voices while keeping the applied map available for resume. */
@@ -188,18 +193,25 @@ export class WorldAmbience {
         map: AmbienceMap,
         listener: Vector2,
         draft: boolean,
-        now: number
+        now: number,
+        rubble: { nearby: boolean; moving: boolean }
     ): void {
         const entrances = map.ambientTerrain?.caveEntrances ?? []
         if (!map.underground && entrances.length === 0) return
-        const gain = map.underground
-            ? draft
-                ? caveWindGain
-                : 0
-            : entranceGain(entrances, listener, map)
-        this.dungeonDraft.observe(gain, now)
+        const sound = map.underground ? (rubble.nearby ? 'rubble' : 'caveWind') : 'wind'
+        const gain =
+            sound === 'rubble'
+                ? rubble.moving
+                    ? movingRubbleGain
+                    : stillRubbleGain
+                : sound === 'caveWind'
+                  ? draft
+                      ? caveWindGain
+                      : 0
+                  : entranceGain(entrances, listener, map)
+        this.dungeonDraft.observe(gain, now, sound)
         // Cache the clip before a short pass, once audio can play in this location.
-        if (this.audioContext().state === 'running') this.sounds.request('wind')
+        if (this.audioContext().state === 'running') this.sounds.request(sound)
     }
 
     private updatePortal(now: number): void {

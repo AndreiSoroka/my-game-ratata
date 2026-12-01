@@ -3,6 +3,7 @@ import {
     DOOR_INTERACTION_RANGE,
     doorActionForState,
     doorApproachPoints,
+    facesWallFixture,
     isStorageKind,
     type StorageKind,
     type Vector2,
@@ -23,12 +24,14 @@ const doorLabels = {
 
 export function worldInteractionTargets(snapshot: WorldSnapshot, player: CharacterSnapshot) {
     return (snapshot.adventure?.worldObjects ?? [])
-        .filter((object) => !isStorageKind(object.kind))
+        .filter(
+            (object) => !isStorageKind(object.kind) && canTargetWorldObject(object, player.position)
+        )
         .map((object) => ({
             key: `world:${object.id}`,
             name: tLocalized(object.nameMessage, object.name),
             position: object.position,
-            bounds: object.bounds,
+            bounds: object.wallMounted ? undefined : object.bounds,
             interactionAreas: object.interactionAreas,
             door: object.door,
             range: object.kind === 'door' ? DOOR_INTERACTION_RANGE : 48,
@@ -45,7 +48,10 @@ export function worldInteractionActions(
     isVisible: (position: Vector2) => boolean = () => true
 ): InteractionAction[] {
     const distance = (target: WorldObjectSnapshot) =>
-        targetInteractionDistance(player.position, target)
+        targetInteractionDistance(player.position, {
+            ...target,
+            bounds: target.wallMounted ? undefined : target.bounds,
+        })
     const objects = (snapshot.adventure?.worldObjects ?? []).filter(
         (
             target
@@ -53,6 +59,7 @@ export function worldInteractionActions(
             kind: Exclude<WorldObjectSnapshot['kind'], StorageKind>
         } =>
             !isStorageKind(target.kind) &&
+            canTargetWorldObject(target, player.position) &&
             (target.kind !== 'bell' || target.bell?.state === 'prepared') &&
             (target.kind === 'door'
                 ? target.door !== undefined &&
@@ -66,6 +73,7 @@ export function worldInteractionActions(
     const labels = {
         sign: tGame('game.world.read'),
         water: tGame('game.world.drink'),
+        wall_torch: tGame('game.world.takeWallTorch'),
         bell: tGame('game.world.awaken'),
         quest_board: tGame('game.quests.readBoard'),
         furnace: tGame('game.world.furnaceOpen'),
@@ -84,8 +92,14 @@ export function worldInteractionActions(
             label:
                 target.kind === 'quest_board'
                     ? labels.quest_board
-                    : `${labels[target.kind]}: ${tLocalized(target.nameMessage, target.name)}`,
+                    : target.kind === 'wall_torch'
+                      ? labels.wall_torch
+                      : `${labels[target.kind]}: ${tLocalized(target.nameMessage, target.name)}`,
             command: { type: 'world_interact', objectId: target.id },
         }
     })
+}
+
+export function canTargetWorldObject(object: WorldObjectSnapshot, position: Vector2): boolean {
+    return !object.depleted && (!object.wallMounted || facesWallFixture(object.position, position))
 }

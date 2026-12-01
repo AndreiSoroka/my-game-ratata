@@ -7,7 +7,7 @@ import {
 } from './generate-depth.mjs'
 import { debugDungeonEntrance } from './generate-debug-dungeons.mjs'
 import { createDebugPonds } from './generate-debug-ponds.mjs'
-import { towerTileset } from './generate-dungeons.mjs'
+import { dungeonTowerGroundCell, towerTileset } from './generate-dungeons.mjs'
 import { pavingGid } from './generate-ground.mjs'
 import { pondDecorationTilesets } from './generate-pond-life.mjs'
 import { createHarvestMetadata } from './generate-resources.mjs'
@@ -84,7 +84,7 @@ export function generateDebugSurface(definition, dungeons, regionName) {
                     dx
                 tiles.push(tile)
                 objects[cell] = tile
-                solid[cell] = dx === 1 && dy === 2 ? 0 : 1
+                solid[cell] = Number(dungeonTowerGroundCell(dx, dy))
             }
         }
         for (const dy of [0, 1]) terrain[at(x, y + dy)] = pavingGid

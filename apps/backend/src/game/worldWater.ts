@@ -21,7 +21,18 @@ export function drinkWater(
     random: () => number
 ): GameEventPayload[] {
     parkCart(actor)
-    const { restored, events } = restoreEnergy(actor, 15, now)
+    const source =
+        object.waterSource ??
+        (object.interactionAreas === undefined ? 'clean' : 'pond')
+    const amount =
+        source === 'spring'
+            ? 75
+            : source === 'clean'
+              ? 65
+              : object.pondLife
+                ? 30
+                : 40
+    const { restored, events } = restoreEnergy(actor, amount, now)
     if (restored > 0) {
         resetMartyrStreak(actor)
     }
@@ -29,7 +40,7 @@ export function drinkWater(
         restored > 0 ? 'world.drinkRestore' : 'world.drinkFull'
     )
     if (
-        object.interactionAreas !== undefined &&
+        source === 'pond' &&
         tryPondPoison(actor, object.pondLife === true, now, random)
     ) {
         const poison = authoredPhrase('world.drinkPoison')

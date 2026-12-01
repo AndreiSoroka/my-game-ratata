@@ -51,7 +51,7 @@ export interface MovementContext {
     onEvents?: (events: GameEventPayload[]) => void
     onEnergyRegen?: (rate: EnergyRecoveryRate) => void
     travelSteps?: MovementLeg[] | undefined
-    onFallMovement?: ((leg: MovementLeg, forced: boolean) => void) | undefined
+    onHazardMovement?: ((leg: MovementLeg, forced: boolean) => void) | undefined
     /** Presentation metadata only; it cannot change resolved movement. */
     onMotionResolved?: (
         sample: Readonly<{ continuationUntil?: number }>

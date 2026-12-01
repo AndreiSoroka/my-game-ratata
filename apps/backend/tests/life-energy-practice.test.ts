@@ -47,13 +47,14 @@ describe('Life energy practice', () => {
             {
                 id: 'pond',
                 kind: 'water',
+                waterSource: 'pond',
                 name: 'Пруд',
                 text: 'Берег',
                 locationId: actor.locationId,
                 bounds: { x: 120, y: 100, width: 16, height: 16 },
             },
         ])
-        recordLifeWorkSpend(actor, actor.drainEnergy(35), 1000)
+        recordLifeWorkSpend(actor, actor.drainEnergy(60), 1000)
         expect(state.opened.has('life.root')).toBe(false)
         expect(
             world.interact(
@@ -65,8 +66,8 @@ describe('Life energy practice', () => {
             )
         ).toMatchObject([{ kind: 'water_drink' }])
         expect(state.opened.has('life.root')).toBe(true)
-        expect(state.lifeEnergy.recovered).toBe(15)
-        expect(actor.progression.masteries.life.experience).toBe(0n)
+        expect(state.lifeEnergy.recovered).toBe(40)
+        expect(actor.progression.masteries.life.experience).toBe(20_000_000n)
 
         const gift = applyPrayerGift(
             actor,
@@ -77,12 +78,12 @@ describe('Life energy practice', () => {
             'pray_road'
         )
         expect(gift.meaningful).toBe(true)
-        expect(actor.progression.masteries.life.experience).toBe(10_000_000n)
+        expect(state.lifeEnergy.recovered).toBeGreaterThan(40)
         actor.applyRegen(1000, false, true, 2200)
-        expect(state.lifeEnergy.recovered).toBe(35)
-        expect(state.lifeEnergy.workRemainder).toBe(15)
+        expect(state.lifeEnergy.recovered).toBe(60)
+        expect(state.lifeEnergy.workRemainder).toBe(0)
         expect(restoreEnergy(actor, 50, 2300).restored).toBe(0)
-        expect(actor.progression.masteries.life.experience).toBe(10_000_000n)
+        expect(actor.progression.masteries.life.experience).toBe(30_000_000n)
     })
 
     it('opens Ровное дыхание from mixed work and hostile costs recovered before the hit', () => {

@@ -9,6 +9,7 @@ import {
 
 import { type GameCharacter } from './character'
 import { GameCharacter as Character } from './character'
+import type { GameCharacterOptions } from './characterIdentity'
 import { companionSoul } from './companionProfiles'
 import {
     type CharacterController,
@@ -87,7 +88,8 @@ export function createSlime(
 export function createSlimeAt(
     navigation: NavigationService,
     position: Vector2,
-    idSuffix: string
+    idSuffix: string,
+    options?: Pick<GameCharacterOptions, 'dungeonSpringHome' | 'revivable'>
 ): SpawnedCharacter {
     const slime = new Character({
         archetype: 'slime',
@@ -98,6 +100,7 @@ export function createSlimeAt(
         id: `${GENERATED_NPC_ID_PREFIXES.slime}${idSuffix}`,
         nickname: GENERATED_NPC_NAMES.slime[0],
         spawnPosition: position,
+        ...options,
     })
 
     return {

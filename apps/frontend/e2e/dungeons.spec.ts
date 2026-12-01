@@ -116,21 +116,37 @@ if (seed === 'dungeon-832')
         await crossDungeon(page, await currentPassage(page, entrance.id))
         await expectViewportFor(page, entrance.id)
 
-        for (const [from, destination, axisY] of [
-            [entrance.id, depth.id, 1],
-            [depth.id, entrance.id, -1],
+        const axes = {
+            north: { x: 0, y: 1 },
+            east: { x: -1, y: 0 },
+            south: { x: 0, y: -1 },
+            west: { x: 1, y: 0 },
+        }
+        for (const [from, destination, edge] of [
+            [entrance.id, depth.id, -1],
+            [depth.id, entrance.id, 1],
         ] as const) {
             const stair = await currentPassage(page, destination)
             const bounds = passageBounds(stair)
             assert(bounds, 'Inter-floor stairs cover the whole landing')
+            const axis = axes[property(stair, 'entrySide') as keyof typeof axes]
+            assert(axis, 'Inter-floor stairs record their approach side')
             const approach = {
-                x: bounds.x + bounds.width / 2 - axisY * (bounds.width / 2 - 2),
-                y: bounds.y + bounds.height / 2 - axisY * (bounds.height / 2 + 4),
+                x:
+                    bounds.x +
+                    bounds.width / 2 -
+                    axis.x * (bounds.width / 2 + 4) +
+                    edge * axis.y * (bounds.width / 2 - 2),
+                y:
+                    bounds.y +
+                    bounds.height / 2 -
+                    axis.y * (bounds.height / 2 + 4) -
+                    edge * axis.x * (bounds.height / 2 - 2),
             }
             await walkTo(page, approach, 1)
             await atRest(page, approach)
             expect(await playerLocation(page)).toBe(from)
-            await page.evaluate((y) => window.__ratataTest!.moveFor({ x: 0, y }, 350), axisY)
+            await page.evaluate((direction) => window.__ratataTest!.moveFor(direction, 350), axis)
             await expectViewportFor(page, destination)
             await expectAwayFromThreshold(page, await currentPassage(page, from))
         }

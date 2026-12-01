@@ -41,7 +41,7 @@ export function walkDistances({ at, height, solid, width }, start, extraWalls) {
 
 export function addDungeonArchitecture(grid, rooms, entrances, roll) {
     const chamber = addChamber(grid, rooms)
-    const stairs = entrances.map(({ x, arrivalY }) => grid.at(x + 1, arrivalY))
+    const stairs = entrances.map(({ approach }) => approach[1])
     const gate = corridorGate(grid, rooms, stairs, roll)
     const doors = []
     if (chamber) doors.push({ ...chamber.door, kind: 'chamber' })

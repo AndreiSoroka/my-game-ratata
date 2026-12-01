@@ -1,9 +1,11 @@
+import type { DungeonRevealSnapshot } from '@my-game-ratata/contracts'
 import { vec } from 'excalibur'
 
+import { updateObstacleVisibility } from '../../src/game/runtime/mapVisibility'
 import { SceneMapView } from '../../src/game/runtime/sceneMapActor'
 import { loadRenderedTiledMap } from '../../src/game/runtime/tiledMap'
 import { characterFixture } from '../../src/game/testing/characterFixture'
-import { mountEngine, pixel, startEngine, stepUntil, type TestEngine } from './engineSupport'
+import { mountEngine, pixel, startEngine, type TestEngine } from './engineSupport'
 
 export async function verifyDungeonLanding() {
     const run = mountEngine()
@@ -28,7 +30,67 @@ export async function verifyDungeonLanding() {
 }
 
 async function captureLanding(run: TestEngine) {
-    const image = await stepUntil(run.engine.screenshot(), run.clock)
+    const { imageUrl, colorAt } = await dungeonFrame(run)
+    return {
+        imageUrl,
+        caps: [colorAt(72, 207), colorAt(136, 207)],
+        mount: colorAt(130, 216),
+        flame: colorAt(136, 221),
+        corridor: colorAt(120, 221),
+    }
+}
+
+export async function verifySecretMouth(reveals: DungeonRevealSnapshot[]) {
+    const run = mountEngine()
+    let position = { x: 280, y: 201 }
+    const scene = new SceneMapView(run.engine, () => position)
+    run.owner.addCleanup(() => scene.dispose())
+    try {
+        const map = await loadRenderedTiledMap('/game/map', 'debug-landing-lighting.json')
+        await startEngine(run)
+        scene.setMap(map)
+        run.engine.currentScene.camera.pos = vec(280, 206)
+        if (!scene.revealDungeon(reveals)) throw new Error('Secret wall patch is missing')
+        updateObstacleVisibility(map.visibility, [])
+        scene.refreshDungeonOcclusion()
+        const observer = characterFixture('dungeon-mouth-observer', {
+            lightSource: 'lantern',
+        })
+        scene.updateLighting([observer], observer.id)
+        const north = await captureMouth(run)
+        position = { x: 280, y: 240 }
+        scene.updateLighting([{ ...observer, facing: 'up' }], observer.id)
+        const south = await captureMouth(run)
+        position = { x: 280, y: 147 }
+        scene.updateLighting([observer], observer.id)
+        const chamber = await captureMouth(run)
+        return { ...run.contextStatus(), north, south, chamber }
+    } finally {
+        await run.owner.cancel()
+    }
+}
+
+async function captureMouth(run: TestEngine) {
+    const { imageUrl, colorAt } = await dungeonFrame(run)
+    return {
+        imageUrl,
+        shoulders: [colorAt(262, 216)[0], colorAt(294, 216)[0]],
+        flame: colorAt(264, 221),
+        corridor: colorAt(280, 224)[0],
+        rims: [colorAt(270, 198)[0], colorAt(290, 198)[0]],
+        joined: [
+            colorAt(269, 172)[0],
+            colorAt(269, 179)[0],
+            colorAt(290, 172)[0],
+            colorAt(290, 179)[0],
+        ],
+    }
+}
+
+export async function dungeonFrame(run: TestEngine) {
+    const pending = run.engine.screenshot()
+    run.clock.step(16)
+    const image = await pending
     const canvas = document.createElement('canvas')
     canvas.width = image.width
     canvas.height = image.height
@@ -40,11 +102,5 @@ async function captureLanding(run: TestEngine) {
         const screen = run.engine.worldToScreenCoordinates(vec(x + 0.5, y + 0.5))
         return pixel(frame, Math.floor(screen.x), Math.floor(screen.y))
     }
-    return {
-        imageUrl: image.src,
-        caps: [colorAt(72, 207), colorAt(136, 207)],
-        mount: colorAt(130, 216),
-        flame: colorAt(136, 221),
-        corridor: colorAt(120, 221),
-    }
+    return { imageUrl: image.src, colorAt }
 }

@@ -115,12 +115,12 @@ export async function checkCaveEntranceWind(probe: AmbienceProbe) {
 }
 
 export async function checkDungeonDraft(probe: AmbienceProbe) {
-    const sound = probe.sounds.get('forest-wind.mp3')
-    if (!sound) throw new Error('Wind clip did not decode')
     probe.setMap(true)
     const before = probe.gains.size
     const underground = { wooded: true, portal: false }
     probe.observe(underground)
+    await waitForEngine(probe.run, () => probe.sounds.has('cave-draft.mp3'))
+    const sound = probe.sounds.get('cave-draft.mp3')!
     probe.advance(15_000)
     const beforeWalking = probe.gains.size - before
 
@@ -145,6 +145,7 @@ export async function checkDungeonDraft(probe: AmbienceProbe) {
         pitch: track.pitch,
         attackGain,
         audibleGain,
+        audibleRms: soundRms(sound.data, 1, 5) * audibleGain,
         fadedGain,
         heldDuringFade,
         stopped: track.isStopped,

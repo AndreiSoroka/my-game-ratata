@@ -9,6 +9,7 @@ import {
     CHEST_FOOTPRINT_SIZE,
     CHEST_INTERACTION_RANGE,
     doorApproachPoints,
+    facesWallFixture,
     interactionApproachPoints,
     WORLD_LOCATION_DEFINITIONS,
 } from '@my-game-ratata/contracts'
@@ -167,6 +168,8 @@ function targetObserved(
     visibility: ObservationOptions
 ): boolean {
     if (target.kind === 'building') return true
+    if (target.details.wallMounted === true && !facesWallFixture(target.position, playerPosition))
+        return false
     if (target.details.kind === 'door' && target.bounds) {
         const state = target.details.state === 'locked' ? 'locked' : 'open'
         return doorApproachPoints(target.bounds, state).some(

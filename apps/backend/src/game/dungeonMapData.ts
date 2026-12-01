@@ -72,7 +72,7 @@ export function regularDescentFor(
     )
 }
 
-function isDungeonMap(map: TiledMap): boolean {
+export function isDungeonMap(map: TiledMap): boolean {
     return (
         map.properties?.find(({ name }) => name === 'dungeon')?.value === true
     )

@@ -13,6 +13,12 @@ import { observedHerbItemId } from './herbObservation'
 import { visibilityRadius } from './queries'
 import { projectWorldSound } from './worldSound'
 
+const dungeonSoundEvents = new Set<GameEventPayload['kind']>([
+    'dungeon_fall',
+    'dungeon_collapse',
+    'dungeon_secret_open',
+])
+
 /** This projection never mutates the numeric domain event used by simulation services. */
 export function observeCombatEvent(
     event: GameEventPayload,
@@ -42,7 +48,7 @@ export function observeCombatEvent(
     if (projected !== undefined) {
         const cue = projectWorldSound(event, view)
         if (cue === undefined) {
-            if (event.kind === 'dungeon_fall') {
+            if (dungeonSoundEvents.has(event.kind)) {
                 return undefined
             }
             delete projected.audioCue

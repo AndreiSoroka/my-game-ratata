@@ -261,11 +261,17 @@ it('casts a two-way city portal underground and lets a pursuing skeleton cross',
     try {
         const { actor } = joinChestRoom(room, 'Dungeon traveller')
         const snapshots = room.snapshot(now, dungeonId).characters
-        expect(snapshots).toHaveLength(2)
-        const first = snapshots[0]
-        assert(first !== undefined)
+        const skeletons = snapshots.filter(
+            ({ archetype }) => archetype === 'skeleton'
+        )
+        expect(skeletons).toHaveLength(2)
+        const first = skeletons[0]
+        const spring = snapshots.find(({ archetype }) => archetype === 'slime')
+        assert(first !== undefined && spring !== undefined)
         const skeleton = room.getCharacter(first.id)
-        assert(skeleton !== undefined)
+        const slime = room.getCharacter(spring.id)
+        assert(skeleton !== undefined && slime !== undefined)
+        expect(slime.dungeonSpringHome?.dungeonId).toBe(dungeonId)
         const navigation = maps.navigation(dungeonId)
         actor.locationId = dungeonId
         const [neighbor] = navigation.walkableNeighbors(
@@ -295,6 +301,8 @@ it('casts a two-way city portal underground and lets a pursuing skeleton cross',
         expect(pursuits.get(skeleton)?.foreign?.locationId).toBe(
             CENTER_LOCATION_ID
         )
+        expect(slime.locationId).toBe(dungeonId)
+        expect(pursuits.get(slime)?.crossing).toBeUndefined()
         room.requestPortalUse(actor, target.id, now + 1)
         expect(actor.locationId).toBe(dungeonId)
         expect(

@@ -1,4 +1,7 @@
+import type { Vector2 } from '@my-game-ratata/contracts'
+
 import type { GameCharacter } from './character'
+import { resolveDungeonFloorMovement } from './dungeonFloorMovement'
 import { recordMovementNoise } from './hearing'
 import { harvestHerbsWhileWalking } from './herbAutoHarvest'
 import { idleSideStep } from './idleNpcSpacing'
@@ -16,6 +19,8 @@ import {
 } from './roomTravel'
 import { advanceCharacterPoison } from './slimePoison'
 import { practiceStealthMovement } from './stealthPractice'
+import type { LocationState } from './worldLocationState'
+import { dungeonPassageCrossing, type PassageMovement } from './worldPassages'
 
 export function advanceWorldCharacter(
     character: GameCharacter,
@@ -33,9 +38,11 @@ export function advanceWorldCharacter(
     }
     const intent = characterMovementIntent(character, now, deltaMs)
     const before = { ...character.position }
-    const { collapse, navigation } = world.get(character.locationId)
+    const location = world.get(character.locationId)
+    const { collapse, navigation, spikes } = location
     const travelSteps = stairMovementSteps(navigation)
-    const fallSteps: MovementLeg[] = []
+    const hazardSteps: MovementLeg[] | undefined =
+        collapse === undefined && spikes === undefined ? undefined : []
     let involuntary = false
     const idleDestination = yielding.has(character.id)
         ? idleSideStep(
@@ -53,11 +60,11 @@ export function advanceWorldCharacter(
         ...(idleDestination === undefined ? {} : { idleDestination }),
         ...(onMotionResolved === undefined ? {} : { onMotionResolved }),
         travelSteps,
-        onFallMovement:
-            collapse === undefined
+        onHazardMovement:
+            hazardSteps === undefined
                 ? undefined
                 : (leg, forced) => {
-                      fallSteps.push(leg)
+                      hazardSteps.push(leg)
                       involuntary ||= forced
                   },
         navigation,
@@ -72,25 +79,84 @@ export function advanceWorldCharacter(
             now
         )
     )
-    if (collapse !== undefined) {
-        const fall = collapse.resolveMovement(
-            character,
-            fallSteps,
-            involuntary,
-            context
-        )
-        if (fall !== undefined) {
-            onEvents(fall)
-            return
-        }
+    if (hazardSteps === undefined) {
+        finishTravel(character, context, intent, travelSteps ?? before)
+        return
     }
+    finishMovementTravel(character, context, location, {
+        before,
+        intent,
+        hazardSteps,
+        travelSteps,
+        involuntary,
+    })
+}
+
+interface ResolvedMovementTravel {
+    before: Vector2
+    intent: Vector2
+    hazardSteps: readonly MovementLeg[]
+    travelSteps: readonly MovementLeg[] | undefined
+    involuntary: boolean
+}
+
+function finishMovementTravel(
+    character: GameCharacter,
+    context: SimulationContext,
+    location: LocationState,
+    {
+        before,
+        intent,
+        hazardSteps,
+        travelSteps,
+        involuntary,
+    }: ResolvedMovementTravel
+): void {
+    const travel = () =>
+        finishTravel(character, context, intent, travelSteps ?? before)
+    const crossing = dungeonPassageCrossing(
+        location.navigation,
+        travelSteps,
+        character.position,
+        intent
+    )
+    const legIndex =
+        crossing === undefined ? -1 : hazardSteps.indexOf(crossing.step)
+    const passage =
+        crossing === undefined || legIndex < 0
+            ? undefined
+            : { order: legIndex + crossing.fraction, resolve: travel }
+    const locationId = character.locationId
+    resolveDungeonFloorMovement(
+        location,
+        character,
+        hazardSteps,
+        involuntary,
+        context,
+        passage
+    )
+    if (
+        passage === undefined &&
+        character.alive &&
+        character.locationId === locationId
+    ) {
+        travel()
+    }
+}
+
+function finishTravel(
+    character: GameCharacter,
+    context: SimulationContext,
+    intent: Vector2,
+    movement: PassageMovement
+): void {
     const notice = travelRoomCharacter(
         character,
         intent,
-        world,
+        context.world,
         context.characters,
-        now,
-        travelSteps ?? before
+        context.now,
+        movement
     )
     if (notice !== undefined) {
         sendTravelNotice(character, notice, context)

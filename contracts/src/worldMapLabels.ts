@@ -24,6 +24,12 @@ export const worldMapLabels = {
     'dresser.name': ['Комод', 'Dresser'],
     'crate.name': ['Ящик', 'Crate'],
     'well.name': ['Колодец', 'Well'],
+    'wallTorch.name': ['Настенный факел', 'Wall torch'],
+    'spring.name': ['Подземный источник', 'Cave spring'],
+    'spring.text': [
+        'Вода стекает по каменной стене.',
+        'Water runs down the stone wall.',
+    ],
     'water.name': ['Чистая вода', 'Fresh Water'],
     'water.text': [
         'Прохладная вода помогает перевести дух.',

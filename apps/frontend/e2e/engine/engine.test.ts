@@ -114,6 +114,9 @@ test('renders dungeon darkness, moving lantern light and wall shadows in WebGL2'
     expect(Math.max(...result.lantern.hiddenMarker)).toBeLessThan(15)
     expect(Math.min(...result.moved.feet)).toBeGreaterThan(220)
     expect(Math.max(...result.moved.old)).toBeLessThan(210)
+    expect(result.right[0]!).toBeGreaterThan(result.right[1]! + 50)
+    expect(result.left[0]!).toBeGreaterThan(result.left[1]! + 50)
+    expect(result.right[2]).toBeLessThan(15)
     expect(Math.min(...result.torches.visible)).toBeGreaterThan(220)
     expect(Math.max(...result.torches.hiddenMarker)).toBeLessThan(15)
     expect(result.openedMarker[0]).toBeGreaterThan(120)
@@ -313,7 +316,13 @@ test('plays attenuated portal and dungeon loops and spaces real forest cues with
             heldDuringFade: true,
             stopped: true,
         },
-        decoded: ['forest-bird-1.mp3', 'forest-bird-2.mp3', 'forest-wind.mp3', 'portal-hum.wav'],
+        decoded: [
+            'cave-draft.mp3',
+            'forest-bird-1.mp3',
+            'forest-bird-2.mp3',
+            'forest-wind.mp3',
+            'portal-hum.wav',
+        ],
     })
     expect(result.portal.duration).toBeCloseTo(4.5)
     expect(result.portal.near).toBeGreaterThan(0.135)
@@ -331,6 +340,7 @@ test('plays attenuated portal and dungeon loops and spaces real forest cues with
     expect(result.draft.attackGain).toBeLessThan(0.28)
     expect(result.draft.audibleGain).toBeGreaterThan(0.075)
     expect(result.draft.audibleGain).toBeLessThan(0.085)
+    expect(result.draft.audibleRms).toBeGreaterThan(0.003)
     expect(result.draft.fadedGain).toBeLessThan(0.12)
 })
 

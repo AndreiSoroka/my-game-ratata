@@ -24,7 +24,9 @@ const deepest = 'dungeon-debug-deepest'
 
 function fallSounds(messages: readonly ServerMessage[]) {
     return messages.flatMap((message) =>
-        message.type === 'event' && message.event.kind === 'dungeon_fall'
+        message.type === 'event' &&
+        (message.event.kind === 'dungeon_fall' ||
+            message.event.kind === 'dungeon_collapse')
             ? [message.event]
             : []
     )
@@ -180,7 +182,7 @@ it('opens the cell directly ahead only on an ordinary validated targetless hit',
     expect(
         events.filter(
             ({ kind, actorId }) =>
-                kind === 'dungeon_fall' && actorId === undefined
+                kind === 'dungeon_collapse' && actorId === undefined
         )
     ).toHaveLength(1)
     expect(actor.position).toEqual(f.approach)
@@ -272,8 +274,15 @@ it('keeps the warning private and plays the fall for the victim and nearby liste
         const tick = room.gameplayNow()
         expect(room.snapshot(tick, deep, actor.id)).toMatchObject({
             dungeonDraft: true,
+            dungeonRubble: true,
         })
         expect(room.snapshot(tick, deep).dungeonDraft).toBeUndefined()
+        expect(collapse.rubbleAt({ x: position.x + 48, y: position.y })).toBe(
+            true
+        )
+        expect(collapse.rubbleAt({ x: position.x + 49, y: position.y })).toBe(
+            false
+        )
         expect(room.snapshot(tick, deep).dungeonReveals).toBeUndefined()
         actor.setMoveInput({ x: 0, y: -1 })
         room.start()
@@ -292,7 +301,11 @@ it('keeps the warning private and plays the fall for the victim and nearby liste
         expect(fallSounds(nearby.sent)).toMatchObject([
             {
                 locationId: deep,
-                audioCue: { effect: 'dungeonFall', locationId: deep, position },
+                audioCue: {
+                    effect: 'dungeonCollapse',
+                    locationId: deep,
+                    position,
+                },
             },
         ])
         expect(fallSounds(distant.sent)).toEqual([])

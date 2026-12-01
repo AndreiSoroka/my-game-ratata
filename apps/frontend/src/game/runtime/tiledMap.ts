@@ -9,9 +9,10 @@ import { type AmbientTerrain, readAmbientTerrain } from './mapAmbientTerrain'
 import type { MapBuilding } from './mapBuildings'
 import type { MapDepthProp } from './mapDepthProps'
 import { type DungeonDoorArt, readDungeonArt } from './mapDungeonArt'
+import { type DungeonFixtures, readDungeonFixtures } from './mapDungeonFixtures'
 import { type DungeonLight, readDungeonLights } from './mapDungeonLights'
 import { createDungeonRevealUpdater } from './mapDungeonReveals'
-import { readDungeonWallTrim } from './mapDungeonWallTrim'
+import { setDungeonWallArt } from './mapDungeonWallTrim'
 import type { TiledLandmark } from './mapLandmarks'
 import { type FootstepMap, readFootstepLegend, readFootstepMap } from './mapSurfaces'
 import { type MapVisibility, readMapVisibility } from './mapVisibility'
@@ -62,6 +63,7 @@ export interface RenderedTiledMap {
     buildings: MapBuilding[]
     depthProps: MapDepthProp[]
     dungeonLights?: DungeonLight[]
+    dungeonFixtures?: DungeonFixtures
     facadeDoorIds: ReadonlySet<string>
     dungeonDoorArt?: DungeonDoorArt
     applyDungeonReveals?: (reveals: readonly DungeonRevealSnapshot[]) => boolean
@@ -173,8 +175,15 @@ function readTerrain(map: TiledMap, bitmap: HTMLCanvasElement, tilesets: LoadedT
         dungeonLights === undefined
             ? undefined
             : dungeonUpdater(map, bitmap, tilesets, visibility, footsteps)
+    const dungeonFixtures =
+        dungeonLights === undefined
+            ? undefined
+            : readDungeonFixtures(map, tilesets, (cells) =>
+                  redrawDungeonTiles(bitmap, map, tilesets, cells)
+              )
     return {
         dungeonLights,
+        dungeonFixtures,
         footsteps,
         visibility,
         ...(applyDungeonReveals === undefined ? {} : { applyDungeonReveals }),
@@ -191,20 +200,8 @@ function dungeonUpdater(
     const floor = map.layers.find(({ name }) => name === 'Stone floor')?.data
     const walls = map.layers.find(({ name }) => name === 'Dungeon walls')?.data
     if (!floor || !walls) return undefined
-    visibility.dungeonWallTrim = { walls, tiles: readDungeonWallTrim(map.tilesets) }
-    const exitAtlas = map.tilesets.find(
-        ({ source }) => source === 'tilesets/Novogorod/dungeon-surface-exit.json'
-    )
     const furnishings = map.layers.find(({ name }) => name === 'Exit arch and wall torches')?.data
-    const exit = exitAtlas ? (furnishings?.indexOf(exitAtlas.firstgid) ?? -1) : -1
-    if (exit >= 0) {
-        visibility.dungeonExitFacade = {
-            x: (exit % map.width) * map.tilewidth,
-            y: Math.floor(exit / map.width) * map.tileheight + 12,
-            width: 32,
-            height: 20,
-        }
-    }
+    setDungeonWallArt(visibility, walls, furnishings, map.tilesets)
     const surfaces = map.layers.find(({ name }) => name === 'Footstep surfaces')?.properties
     return createDungeonRevealUpdater({
         floor,

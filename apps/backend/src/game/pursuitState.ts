@@ -22,6 +22,12 @@ export interface ObservedPortal {
     returnEndpointId: string
     expiresAt: number
 }
+export interface ObservedDungeonStair {
+    from: string
+    to: string
+    passageId: string
+    expiresAt: number
+}
 export interface PursuitState {
     phase: 'chase' | 'return'
     targetId: string
@@ -30,7 +36,7 @@ export interface PursuitState {
     lastSeenAt: number
     lastPlanAt: number
     sightRadius: number
-    crossing?: ObservedExit | ObservedPortal
+    crossing?: ObservedExit | ObservedPortal | ObservedDungeonStair
     foreign?: {
         locationId: string
         entry: Vector2

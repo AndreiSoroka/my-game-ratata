@@ -16,12 +16,19 @@ import {
 import type { SoulProfile } from './characterSoul'
 import type { NpcIdentityKey } from './npcIdentityCatalog'
 
+export interface DungeonSpringHome {
+    readonly sourceId: string
+    readonly dungeonId: string
+    readonly floor: number
+}
+
 export interface GameCharacterOptions {
     ashPact?: boolean
     npcIdentityKey?: NpcIdentityKey | undefined
     trainingTarget?: { areaId: string }
     respawnPolicy?: 'automatic' | 'none'
     revivable?: boolean
+    dungeonSpringHome?: DungeonSpringHome
     creatureType?: CreatureType
     archetype: CharacterArchetype
     heroClass?: HeroClass

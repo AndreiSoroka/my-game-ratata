@@ -55,7 +55,7 @@ function inBounds(grid: MapGrid, { x, y }: TileCoordinate): boolean {
 }
 
 export function cellsInBounds(
-    grid: MapGrid,
+    grid: Pick<MapGrid, 'tileWidth' | 'tileHeight' | 'width' | 'height'>,
     bounds: WorldObjectBounds
 ): number[] {
     const cells: number[] = []

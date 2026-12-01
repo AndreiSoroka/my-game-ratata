@@ -43,6 +43,7 @@ export interface MapGrid extends CityMapMetadata, DungeonSpawnData {
     encounters?: AuthoredEncounters
     dungeonPassages?: readonly DungeonPassage[]
     openDungeonHole?: number
+    dungeonSpikesCell?: number
     training?: TrainingMapData
     /** Terrain and walls, excluding authored harvestable obstacles. */
     baseSolid?: boolean[]

@@ -18,6 +18,13 @@ import { expect, type Page, test } from '@playwright/test'
 import { dungeonHoleGid } from '../../../scripts/generate-dungeon-collapses.mjs'
 import { WorldMaps } from '../../backend/src/game/worldMaps'
 import { exerciseCombatCave } from './debug-world-combat'
+import {
+    captureDungeonAudio,
+    exerciseDungeonWallFixtures,
+    playingDungeonAudio,
+    prepareSpringSlimeFight,
+    stageMarkedSecret,
+} from './debug-world-dungeon-fixtures'
 import { exerciseDebugGrove } from './debug-world-forest'
 import { exerciseDebugBellAndMerchant } from './debug-world-merchant'
 import { exerciseDebugPonds } from './debug-world-ponds'
@@ -79,6 +86,24 @@ test('walks to the open corner and stays on the debug map', async ({ page }) => 
     expect(state).toEqual({ position: corner, locationId: CENTER_LOCATION_ID })
 })
 
+test('walks south across the grass behind the low ruin', async ({ page }) => {
+    await joinSocial(page, 'debug-ruin-grass')
+    await walkTo(page, { x: 344, y: 8 }, 1)
+    await page.evaluate(() => window.__ratataTest!.moveFor({ x: 0, y: 1 }, 650))
+    const state = await page.evaluate(() => window.__ratataTest!.getState())
+    expect(state.player!.position.y).toBeGreaterThan(32)
+    expect(state.location?.id).toBe(CENTER_LOCATION_ID)
+})
+
+test('takes a wall torch with F and drinks from the cave spring', async ({ page }) => {
+    const cave = 'dungeon-debug-shallow'
+    const events = recordEvents(page)
+    await joinSocial(page, 'debug-wall-fixtures')
+    await crossDebugPassage(page, cave)
+    await exerciseDungeonWallFixtures(page, await debugMap(page))
+    await expect.poll(() => events.some((event) => event.kind === 'water_drink')).toBe(true)
+})
+
 test('fells and shortens the same tree in the debug grove, then clears its stump', async ({
     page,
 }) => {
@@ -119,6 +144,25 @@ test('enters a tower northbound at either edge without taking a passing characte
 
 const firstCollapsePosition = { x: 136, y: 296 }
 const firstCollapseLanding = { x: 136, y: 168 }
+
+test('plays the floor rubble and keeps the fall playing across the next floor snapshot', async ({
+    page,
+}) => {
+    await captureDungeonAudio(page)
+    const upper = 'dungeon-debug-deepest'
+    await joinSocial(page, 'debug-audible-fall', 'ranger')
+    await page.evaluate(() => {
+        history.replaceState(null, '', location.pathname)
+        localStorage.setItem('ratata:audio-muted', 'false')
+    })
+    await page.keyboard.press('Shift')
+    await crossDebugPassage(page, upper)
+    await stageByFirstCollapse(page)
+    await expect.poll(() => playingDungeonAudio(page, 10)).toBe(1)
+    await cross(page, firstCollapsePosition)
+    await expectViewportFor(page, `${upper}-floor-2`)
+    await expect.poll(() => playingDungeonAudio(page, 4.2)).toBe(1)
+})
 
 test('opens a shared fragile floor with a keyboard swing and keeps the hole after returning', async ({
     browser,
@@ -281,7 +325,10 @@ for (const [depth, floors] of [
     ['deepest', 3],
 ] as const) {
     test(`reaches and opens the ${depth} cave's marked secret and returns`, async ({ page }) => {
+        const events = recordEvents(page)
         await joinSocial(page, `debug-cave-${depth}`)
+        const hasSpringSlime = depth === 'shallow'
+        await prepareSpringSlimeFight(page, hasSpringSlime)
         const firstId = `dungeon-debug-${depth}`
         const route = [
             firstId,
@@ -303,8 +350,7 @@ for (const [depth, floors] of [
                 (sign) => property(sign, 'text') === 'Тут скрытый проход'
             )
         ).toBe(true)
-        await walkTo(page, { x: 280, y: 248 }, 1)
-        await walkTo(page, { x: 280, y: 231 }, 1)
+        await stageMarkedSecret(page, events, hasSpringSlime)
         await expect
             .poll(() => page.evaluate(() => window.__ratataTest!.getState().snapshot?.dungeonDraft))
             .toBe(true)
@@ -323,6 +369,9 @@ for (const [depth, floors] of [
                 )
             )
             .toBe(true)
+        await expect
+            .poll(() => events.find((event) => event.kind === 'dungeon_secret_open')?.audioCue)
+            .toMatchObject({ effect: 'dungeonSecretOpen', locationId: floorId })
         await expect(hotbar).toHaveAttribute('data-focused-target-key', signKey)
         await walkTo(page, { x: 280, y: 168 }, 1)
         const chest = await openDungeonContainer(page, chestId)

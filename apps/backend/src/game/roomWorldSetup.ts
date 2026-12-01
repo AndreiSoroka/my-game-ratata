@@ -3,6 +3,7 @@ import type { AdventureService } from './adventure'
 import type { GameCharacter } from './character'
 import type { CompanionService } from './companions'
 import type { CharacterController } from './controllers'
+import { registerDungeonSpringSlimes } from './dungeonSpringSlimes'
 import type { NavigationService } from './navigation'
 import { resolveNpcIdentitySeed } from './npcIdentityProfiles'
 import { resolveNpcSpeechSeed } from './npcSpeechProfiles'
@@ -72,6 +73,11 @@ export function initializeRoomCharacters(environment: SpawnEnvironment): void {
         debug ? 'debug-world' : (options.worldMaps?.seed ?? options.worldSeed),
         debug
     )
+    registerDungeonSpringSlimes(world, options.worldMaps, {
+        characters,
+        controllers,
+        companions,
+    })
     const savva = characters.get(SAVVA_ID)
     if (savva !== undefined) {
         environment.life.sealHeartAtSpawn(savva)

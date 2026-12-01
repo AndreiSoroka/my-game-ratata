@@ -30,7 +30,7 @@ interface RuntimeSocketHandlers {
     onSpeechTranslation?: (translation: SpeechTranslationServerMessage) => void
     getLocale?: () => GameLocale
     onSnapshot: (snapshot: WorldSnapshot, reference: SnapshotReference) => void
-    onStreamReset?: () => void
+    onStreamReset?: (snapshot?: WorldSnapshot) => void
     onSnapshotInvalidated?: () => void
     onPlantingPreview?: (preview: PlantTreePreview) => void
     onStatus: (message: string) => void
@@ -219,7 +219,7 @@ export class RuntimeSocket {
         if (receipt.full) this.clearResync()
         if (receipt.reset) {
             this.motionProbes.stop()
-            this.handlers.onStreamReset?.()
+            this.handlers.onStreamReset?.(receipt.snapshot)
         }
         this.handlers.onSnapshot(receipt.snapshot, receipt.reference)
         if (receipt.reset || recovered) this.startMotionProbes()

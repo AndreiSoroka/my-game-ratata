@@ -19,13 +19,22 @@ const maxMaskSize = 480
 const maxCarriedLights = 24
 const footingRadius = 24
 const portalRadius = 34
+const portableOffsetRatio = 0.25
 const shade = 'rgba(4, 3, 8, 0.985)'
 export const dungeonDarknessDepth = 20_000
+
+const forward: Record<CharacterSnapshot['facing'], Vector2> = {
+    up: { x: 0, y: -1 },
+    down: { x: 0, y: 1 },
+    left: { x: -1, y: 0 },
+    right: { x: 1, y: 0 },
+}
 
 interface LightMask extends DungeonLight {
     occlusion?: DungeonOcclusion
     strength: number
     cool?: boolean
+    gradientCenter?: Vector2
 }
 
 interface DungeonFrame {
@@ -38,7 +47,7 @@ interface DungeonFrame {
 export class SceneDungeonLighting {
     private visibility: MapVisibility | undefined
     private wallLights: LightMask[] = []
-    private carriedLights: Pick<CharacterSnapshot, 'id' | 'lightSource'>[] = []
+    private carriedLights: Pick<CharacterSnapshot, 'id' | 'lightSource' | 'facing'>[] = []
     private playerId: string | undefined
     private mask: Canvas | undefined
     private frame: DungeonFrame | undefined
@@ -68,6 +77,13 @@ export class SceneDungeonLighting {
         if (!this.visibility) return
         for (const light of this.wallLights)
             light.occlusion = dungeonOcclusion(this.visibility, light, light.radius)
+        this.signature = undefined
+    }
+
+    public removeWallLights(taken: ReadonlySet<string>): void {
+        const remaining = this.wallLights.filter(({ torchId }) => !torchId || !taken.has(torchId))
+        if (remaining.length === this.wallLights.length) return
+        this.wallLights = remaining
         this.signature = undefined
     }
 
@@ -143,12 +159,19 @@ export class SceneDungeonLighting {
         observer: Vector2 | undefined
     ): LightMask[] {
         const carried: LightMask[] = []
-        for (const { id, lightSource } of this.carriedLights) {
+        for (const { id, lightSource, facing } of this.carriedLights) {
             const position = this.positionOf(id)
             if (!position || !lightSource) continue
+            const radius = PORTABLE_LIGHT_RADIUS[lightSource]
+            const offset = radius * portableOffsetRatio
+            const direction = forward[facing]
             const light = {
                 ...position,
-                radius: PORTABLE_LIGHT_RADIUS[lightSource],
+                radius,
+                gradientCenter: {
+                    x: position.x + direction.x * offset,
+                    y: position.y + direction.y * offset,
+                },
                 strength: 0.98,
             }
             if (intersectsView(light, bounds)) carried.push(light)
@@ -183,7 +206,9 @@ export class SceneDungeonLighting {
         // Just enough reflected light to orient oneself and find the ladder without equipment.
         revealLight(context, { ...observer, radius: footingRadius, strength: 0.28 })
         for (const light of lights) {
-            const occlusion = light.occlusion ?? dungeonOcclusion(visibility, light, light.radius)
+            // Shift the halo, but still trace every shadow ray from the carrier.
+            const reach = light.radius * (light.gradientCenter ? 1 + portableOffsetRatio : 1)
+            const occlusion = light.occlusion ?? dungeonOcclusion(visibility, light, reach)
             revealLight(context, light, dungeonLightPath(occlusion, view))
         }
         context.restore()
@@ -206,7 +231,9 @@ export class SceneDungeonLighting {
     }
 }
 
-function intersectsView({ x, y, radius }: DungeonLight, bounds: ViewportBounds): boolean {
+function intersectsView(light: LightMask, bounds: ViewportBounds): boolean {
+    const { x, y } = light.gradientCenter ?? light
+    const { radius } = light
     return (
         x + radius >= bounds.left &&
         x - radius <= bounds.right &&
@@ -220,7 +247,8 @@ function distanceSquared(a: Vector2, b: Vector2): number {
 }
 
 function revealLight(context: CanvasRenderingContext2D, light: LightMask, path?: Path2D): void {
-    const { x, y, radius, strength } = light
+    const { x, y } = light.gradientCenter ?? light
+    const { radius, strength } = light
     const halo = context.createRadialGradient(x, y, 0, x, y, radius)
     halo.addColorStop(0, `rgba(0, 0, 0, ${strength})`)
     halo.addColorStop(0.28, `rgba(0, 0, 0, ${strength * 0.93})`)

@@ -8,7 +8,7 @@ import type {
 import { interactionApproachPoints } from '@my-game-ratata/contracts'
 
 import type { DungeonRaisedSurface } from './mapDungeonArt'
-import type { DungeonWallTrim } from './mapDungeonWallTrim'
+import type { DungeonWallFaces, DungeonWallTrim } from './mapDungeonWallTrim'
 import { WorldInterestCache } from './worldInterest'
 
 export interface MapVisibility {
@@ -17,7 +17,11 @@ export interface MapVisibility {
     tileWidth: number
     tileHeight: number
     solid: boolean[]
-    dungeonWallTrim?: { walls: readonly number[]; tiles: ReadonlyMap<number, DungeonWallTrim> }
+    dungeonWallTrim?: {
+        walls: readonly number[]
+        tiles: ReadonlyMap<number, DungeonWallTrim>
+        faces?: ReadonlyMap<number, DungeonWallFaces>
+    }
     dungeonExitFacade?: WorldObjectBounds
     dungeonColumnFootprints?: ReadonlyMap<number, WorldObjectBounds>
     dungeonRaisedSurfaces?: readonly DungeonRaisedSurface[]

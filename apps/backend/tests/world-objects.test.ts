@@ -1,10 +1,14 @@
-import { CENTER_LOCATION_ID } from '@my-game-ratata/contracts'
+import {
+    CENTER_LOCATION_ID,
+    INVENTORY_CAPACITY,
+} from '@my-game-ratata/contracts'
 import { describe, expect, it, vi } from 'vitest'
 
 import { AdventureService } from '../src/game/adventure'
 import { GameCharacter } from '../src/game/character'
 import { retireCharacter } from '../src/game/characterLife'
 import { executeContainerCommand } from '../src/game/containerCommands'
+import { createItemInstance } from '../src/game/inventory'
 import { parseClientMessage } from '../src/game/messages'
 import { NavigationService } from '../src/game/navigation'
 import { WorldInventory } from '../src/game/worldInventory'
@@ -57,6 +61,7 @@ function fixture(kind: WorldObjectDefinition['kind'] = 'barrel') {
     })
     const service = new AdventureService({
         now: () => clock.now,
+        waterRandom: () => 0,
         worldObjects: [object],
         resourceNodes: [],
         openContainer: (who, id, now) =>
@@ -186,10 +191,14 @@ describe('authored world objects', () => {
         actor.energy = 20
         actor.hp = 1
         act()
-        expect(actor.energy).toBe(35)
+        expect(actor.energy).toBe(
+            Math.min(85, actor.config.resources.maxEnergy)
+        )
         expect(actor.hp).toBe(1)
         act()
-        expect(actor.energy).toBe(35)
+        expect(actor.energy).toBe(
+            Math.min(85, actor.config.resources.maxEnergy)
+        )
         clock.now += 5000
         actor.energy = actor.config.resources.maxEnergy - 2
         act()
@@ -198,6 +207,66 @@ describe('authored world objects', () => {
             'Прохладная вода освежает. Силы восстановлены.'
         )
     })
+})
+
+it('takes a wall torch from the front once for the whole floor', () => {
+    const { actor, act, service } = fixture('wall_torch')
+    actor.position = { x: 72, y: 58 }
+    expect(act()).toEqual([])
+    expect(actor.equipment.light).toBeUndefined()
+    actor.position = { x: 72, y: 90 }
+    actor.inventory.push(
+        ...Array.from({ length: INVENTORY_CAPACITY }, () =>
+            createItemInstance('bone')
+        )
+    )
+    expect(act()).toMatchObject([{ kind: 'item_pickup', itemId: 'torch' }])
+    expect(actor.equipment.light?.itemId).toBe('torch')
+    expect(actor.inventory).toHaveLength(INVENTORY_CAPACITY)
+    const other = new GameCharacter({
+        id: 'other-visitor',
+        nickname: 'Visitor',
+        archetype: 'human',
+        controllerKind: 'network_player',
+        spawnPosition: { x: 72, y: 90 },
+    })
+    expect(act(other)).toEqual([])
+    expect(other.equipment.light).toBeUndefined()
+    expect(
+        service.snapshot(other.id, other.locationId, other).worldObjects
+    ).toMatchObject([{ depleted: true, position: { x: 72, y: 83 } }])
+})
+
+it('leaves the mounted torch lit when the bag and light slot are full', () => {
+    const { actor, act, service } = fixture('wall_torch')
+    const lantern = createItemInstance('lantern')
+    actor.equipment.light = lantern
+    actor.inventory.push(
+        ...Array.from({ length: INVENTORY_CAPACITY }, () =>
+            createItemInstance('bone')
+        )
+    )
+    expect(act()).toEqual([])
+    expect(
+        service.snapshot(actor.id, actor.locationId, actor).worldObjects
+    ).toMatchObject([{ depleted: false }])
+    actor.inventory.pop()
+    expect(act()).toMatchObject([{ kind: 'item_pickup', itemId: 'torch' }])
+    expect(actor.equipment.light).toBe(lantern)
+    expect(actor.inventory.at(-1)?.itemId).toBe('torch')
+})
+
+it('restores energy from a spring facing the room without rolling pond poison', () => {
+    const { actor, act, clock, object } = fixture('water')
+    object.waterSource = 'spring'
+    actor.energy = 0
+    actor.position = { x: 72, y: 58 }
+    expect(act()).toEqual([])
+    expect(actor.energy).toBe(0)
+    actor.position = { x: 72, y: 90 }
+    expect(act()).toMatchObject([{ kind: 'water_drink' }])
+    expect(actor.energy).toBe(Math.min(75, actor.config.resources.maxEnergy))
+    expect(actor.snapshot(clock.now).pondPoisonUntil).toBeUndefined()
 })
 
 describe('world object validation', () => {

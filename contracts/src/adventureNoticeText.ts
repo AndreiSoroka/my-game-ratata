@@ -33,6 +33,10 @@ export const adventureNoticeLines = {
         'Speak to the nearby quest giver to accept or turn in a contract.',
     ],
     'world.well': ['Колодец', 'Well'],
+    'world.wallTorchTaken': [
+        'Факел уже сняли.',
+        'The torch has already been taken.',
+    ],
     'world.water': ['Чистая вода', 'Fresh water'],
     'world.trough': ['Поилка с водой', 'Water trough'],
     'world.pond': ['Вода у берега', 'Water at the shore'],

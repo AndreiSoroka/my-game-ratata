@@ -4,6 +4,7 @@ import {
     type FurnaceSnapshot,
     type GameEventPayload,
     isStorageKind,
+    wallFixtureApproach,
     type WorldObjectSnapshot,
 } from '@my-game-ratata/contracts'
 
@@ -16,11 +17,16 @@ import { setAuthoredNotice, setNotice } from './notices'
 import { nextSpeechId } from './speechReceipts'
 import { parkCart } from './worldCart'
 import { loadWorldObjects, type WorldObjectDefinition } from './worldObjectData'
-import { canInteractWithWorldObject as canInteract } from './worldObjectReach'
+import {
+    canInteractWithWorldObject as canInteract,
+    isWallFixture,
+} from './worldObjectReach'
+import { takeWallTorch } from './worldTorch'
 import { drinkWater } from './worldWater'
 
 export class WorldObjects {
     private readonly drinkAllowedAt = new Map<string, number>()
+    private readonly takenTorches = new Set<string>()
 
     public constructor(
         private readonly definitions?: WorldObjectDefinition[],
@@ -92,11 +98,18 @@ export class WorldObjects {
                               })
                           ),
                       }),
-                position: {
-                    x: object.bounds.x + object.bounds.width / 2,
-                    y: object.bounds.y + object.bounds.height / 2,
-                },
-                depleted: false,
+                ...(isWallFixture(object)
+                    ? {
+                          wallMounted: true as const,
+                          position: wallFixtureApproach(object.bounds),
+                      }
+                    : {
+                          position: {
+                              x: object.bounds.x + object.bounds.width / 2,
+                              y: object.bounds.y + object.bounds.height / 2,
+                          },
+                      }),
+                depleted: this.takenTorches.has(object.id),
                 ...(object.doorState === undefined
                     ? {}
                     : {
@@ -163,6 +176,9 @@ export class WorldObjects {
         }
         if (object.kind === 'bell') {
             return this.ringBell(actor, state, object)
+        }
+        if (object.kind === 'wall_torch') {
+            return takeWallTorch(actor, state, object.id, this.takenTorches)
         }
         return object.kind === 'water'
             ? this.drink(actor, state, object, now)

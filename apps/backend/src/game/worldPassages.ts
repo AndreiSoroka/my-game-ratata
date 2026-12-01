@@ -22,6 +22,11 @@ import {
 } from './travelZone'
 
 export type PassageMovement = Vector2 | readonly MovementLeg[]
+export interface DungeonPassageCrossing {
+    passage: DungeonPassage
+    step: MovementLeg
+    fraction: number
+}
 
 export function isInsideDungeonPassage(
     position: Vector2,
@@ -58,7 +63,21 @@ export function crossedDungeonPassage(
     after: Vector2,
     intent: Vector2
 ): DungeonPassage | undefined {
-    if (movement === undefined) {
+    return dungeonPassageCrossing(navigation, movement, after, intent)?.passage
+}
+
+export function dungeonPassageCrossing(
+    navigation: NavigationService,
+    movement: PassageMovement | undefined,
+    after: Vector2,
+    intent: Vector2
+): DungeonPassageCrossing | undefined {
+    const passages = navigation.grid.dungeonPassages
+    if (
+        movement === undefined ||
+        passages === undefined ||
+        passages.length === 0
+    ) {
         return undefined
     }
     const hasIntent = intent.x !== 0 || intent.y !== 0
@@ -66,13 +85,19 @@ export function crossedDungeonPassage(
         return hasIntent
             ? firstCrossedPassage(
                   navigation,
+                  passages,
                   { from: movement, to: after },
                   true
               )
             : undefined
     }
     for (const step of movement) {
-        const passage = firstCrossedPassage(navigation, step, hasIntent)
+        const passage = firstCrossedPassage(
+            navigation,
+            passages,
+            step,
+            hasIntent
+        )
         if (passage !== undefined) {
             return passage
         }
@@ -82,12 +107,14 @@ export function crossedDungeonPassage(
 
 function firstCrossedPassage(
     navigation: NavigationService,
-    { from, to }: MovementLeg,
+    passages: readonly DungeonPassage[],
+    step: MovementLeg,
     includeCircles: boolean
-): DungeonPassage | undefined {
+): DungeonPassageCrossing | undefined {
+    const { from, to } = step
     let first: DungeonPassage | undefined
     let earliest = Infinity
-    for (const passage of navigation.grid.dungeonPassages ?? []) {
+    for (const passage of passages) {
         if (!includeCircles && passage.triggerBounds === undefined) {
             continue
         }
@@ -101,7 +128,9 @@ function firstCrossedPassage(
             earliest = entry
         }
     }
-    return first
+    return first === undefined
+        ? undefined
+        : { passage: first, step, fraction: earliest }
 }
 
 function passageEntranceVisible(
@@ -115,11 +144,21 @@ function passageEntranceVisible(
         return navigation.hasLineOfSight(before, passage.position)
     }
     // Test the crossing itself so a flank wall cannot occlude a different edge of the stairs.
-    const fraction = Math.min(1, entry + 1e-6)
-    return navigation.hasLineOfSight(before, {
-        x: before.x + (after.x - before.x) * fraction,
-        y: before.y + (after.y - before.y) * fraction,
-    })
+    return navigation.hasLineOfSight(
+        before,
+        stairCrossingPoint({ from: before, to: after }, entry)
+    )
+}
+
+export function stairCrossingPoint(
+    { from, to }: MovementLeg,
+    fraction: number
+): Vector2 {
+    const inside = Math.min(1, fraction + 1e-6)
+    return {
+        x: from.x + (to.x - from.x) * inside,
+        y: from.y + (to.y - from.y) * inside,
+    }
 }
 
 export function dungeonPassageApproach(

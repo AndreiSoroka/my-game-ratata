@@ -59,6 +59,7 @@ export interface WorldSnapshot {
     dungeonReveals?: DungeonRevealSnapshot[]
     /** The local player hears a dungeon draft. No source coordinates. */
     dungeonDraft?: boolean
+    dungeonRubble?: true
     chest?: ChestContainerSnapshot | null
     party?: PartySnapshot
     location?: WorldLocation

@@ -5,7 +5,7 @@ import type {
 } from '@my-game-ratata/contracts'
 import { expect, it, vi } from 'vitest'
 
-import { dungeonRayDistance } from './dungeonShadow'
+import { dungeonRayDistance } from './dungeonLightRay'
 import { createDungeonRevealUpdater } from './mapDungeonReveals'
 import type { FootstepMap } from './mapSurfaces'
 import { mapHasLineOfSight, type MapVisibility, updateObstacleVisibility } from './mapVisibility'

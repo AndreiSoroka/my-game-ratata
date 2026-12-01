@@ -70,3 +70,15 @@ export function applyCharacterDamage(
 export function resolveRespawnDelayMs(target: GameCharacter): number {
     return target.controllerKind === 'network_player' ? 5000 : 15000
 }
+
+export function queueCharacterRespawn(
+    actor: GameCharacter,
+    now: number,
+    delayMs: number
+): void {
+    if (actor.respawnAt === 0) {
+        const delay =
+            actor.dungeonSpringHome === undefined ? delayMs : 10 * 60_000
+        actor.respawnAt = actor.mortal ? actor.reviveUntil : now + delay
+    }
+}

@@ -143,6 +143,7 @@ export class SceneActors {
     }
     public showDamage(event: GameEventPayload): void {
         if (isLocalDeath(event, this.localPlayerId)) this.autoAction.clear()
+        this.mapView.receiveDungeonEvent(event)
         this.interactionObjects.receive(event)
         this.combatEffects.receive(event)
         this.characters.receive(event, event.targetId === this.localPlayerId)
@@ -248,14 +249,13 @@ export class SceneActors {
     public readonly cancelStop = () => this.characters.cancelStop()
 
     private updateResourceViews(snapshot: WorldSnapshot): void {
+        const { adventure, graves, serverTime, viewBounds } = snapshot
         const terrainChanged = this.mapView.revealDungeon(snapshot.dungeonReveals)
-        this.gravePositions = new Map(
-            (snapshot.graves ?? []).map((grave) => [grave.id, grave.position])
-        )
-        const { adventure, viewBounds } = snapshot
+        this.mapView.syncDungeonFixtures(serverTime, adventure?.worldObjects)
+        this.gravePositions = new Map((graves ?? []).map((grave) => [grave.id, grave.position]))
         const nodes = adventure?.resourceNodes ?? []
         this.depthProps.updateResources(nodes, viewBounds)
-        this.depthProps.updateGraves(snapshot.graves ?? [], viewBounds)
+        this.depthProps.updateGraves(graves ?? [], viewBounds)
         const obstaclesChanged =
             this.mapVisibility &&
             updateObstacleVisibility(this.mapVisibility, nodes, viewBounds, adventure?.worldObjects)

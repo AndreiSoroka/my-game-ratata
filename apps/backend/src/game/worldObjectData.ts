@@ -6,6 +6,7 @@ import {
     type DoorState,
     isStorageKind,
     type LocalizedMessage,
+    type WaterSource,
     worldLandmarkNameMessage,
     worldMapMessage,
     type WorldObjectBounds,
@@ -29,6 +30,7 @@ export interface WorldObjectDefinition {
     bounds: WorldObjectBounds
     interactionAreas?: WorldObjectBounds[]
     pondLife?: true
+    waterSource?: WaterSource
     doorState?: DoorState
 }
 
@@ -89,9 +91,16 @@ export function readWorldObjects(
             object.type
         )
         const pondLife = propertyValue(object, 'pondLife')
+        const waterSource = readWaterSource(
+            object,
+            locationId,
+            interactionAreas
+        )
         if (
             pondLife !== undefined &&
-            (pondLife !== true || interactionAreas === undefined)
+            (pondLife !== true ||
+                waterSource !== 'pond' ||
+                interactionAreas === undefined)
         ) {
             throw new Error(`Invalid pond life metadata in ${locationId}`)
         }
@@ -104,6 +113,7 @@ export function readWorldObjects(
                 ...(doorState === undefined ? {} : { doorState }),
                 ...(interactionAreas === undefined ? {} : { interactionAreas }),
                 ...(pondLife === true ? { pondLife: true as const } : {}),
+                ...(waterSource === undefined ? {} : { waterSource }),
                 bounds: {
                     x: object.x,
                     y: object.y,
@@ -115,10 +125,34 @@ export function readWorldObjects(
     })
 }
 
+function readWaterSource(
+    object: MapObject,
+    locationId: string,
+    interactionAreas: WorldObjectBounds[] | undefined
+): WaterSource | undefined {
+    const source = propertyValue(object, 'waterSource')
+    if (source === undefined) {
+        return object.type === 'water'
+            ? interactionAreas === undefined
+                ? 'clean'
+                : 'pond'
+            : undefined
+    }
+    if (
+        object.type !== 'water' ||
+        (source !== 'clean' && source !== 'pond' && source !== 'spring')
+    ) {
+        throw new Error(`Invalid water source in ${locationId}`)
+    }
+    return source
+}
+
 function readWorldObjectText(object: MapObject, locationId: string) {
     const name = object.name ?? ''
     const text =
-        object.type === 'door' || object.type === 'furnace'
+        object.type === 'door' ||
+        object.type === 'furnace' ||
+        object.type === 'wall_torch'
             ? ''
             : propertyValue(object, 'text')
     if (typeof text !== 'string') {
@@ -166,6 +200,7 @@ function isWorldObjectKind(type: string): type is WorldObjectKind {
         type === 'sign' ||
         isStorageKind(type) ||
         type === 'water' ||
+        type === 'wall_torch' ||
         type === 'bell' ||
         type === 'quest_board' ||
         type === 'door' ||

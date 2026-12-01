@@ -70,6 +70,7 @@ export function rememberPursuitPortal(
             state?.phase !== 'chase' ||
             state.targetId !== target.id ||
             actor.locationId !== source.locationId ||
+            actor.dungeonSpringHome !== undefined ||
             !available(actor) ||
             !canTargetByFaction(actor, target, now) ||
             !seesPortalCrossing(
@@ -145,7 +146,7 @@ export function canPursuitTravel(
         actor.locationId === state.home.locationId &&
         exit?.from === actor.locationId &&
         exit.to === to &&
-        !('endpointId' in exit) &&
+        'direction' in exit &&
         now < exit.expiresAt
     ) {
         return true
@@ -194,7 +195,7 @@ export function recordPursuitEntry(actor: GameCharacter, now: number): void {
         state.phase === 'chase' &&
         state.foreign === undefined &&
         state.crossing !== undefined &&
-        !('endpointId' in state.crossing)
+        'direction' in state.crossing
     ) {
         recordForeignEntry(actor, state, state.crossing, now)
     }
@@ -242,7 +243,7 @@ export function pursuitPortalHomecoming(
 function recordForeignEntry(
     actor: GameCharacter,
     state: PursuitState,
-    exit: NonNullable<PursuitState['crossing']>,
+    exit: NonNullable<PursuitState['foreign']>['exit'],
     now: number
 ): void {
     state.foreign = {

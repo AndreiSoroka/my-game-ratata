@@ -42,6 +42,7 @@ import {
     dungeonSecretLayer,
     readDungeonSecrets,
 } from './dungeonSecretData'
+import type { DungeonSpikesDefinition } from './dungeonSpikesData'
 import { readHarvestSources } from './harvestData'
 import { NavigationService, resolveMapRoot } from './navigation'
 import { buildGrid, readTiledMap, type TiledMap } from './navigationGrid'
@@ -95,6 +96,9 @@ export class WorldMaps {
     public readonly regionName: string
     public readonly dungeons: readonly DungeonLocationDefinition[]
     public readonly collapseDefinitions: DungeonCollapseLookup
+    public readonly spikeDefinition: (
+        locationId: string
+    ) => DungeonSpikesDefinition | undefined
     private readonly entries = new Map<string, Entry>()
     private readonly secrets = new Map<
         string,
@@ -120,13 +124,10 @@ export class WorldMaps {
             debugSurface === undefined
                 ? this.addStandardSurface(options)
                 : this.addDebugSurface(debugSurface)
-        const { floors, collapseDefinitions } = buildDungeonFloorMaps(
-            dungeons,
-            this.seed,
-            this.regionName,
-            debug
-        )
+        const { floors, collapseDefinitions, spikeDefinition } =
+            buildDungeonFloorMaps(dungeons, this.seed, this.regionName, debug)
         this.collapseDefinitions = collapseDefinitions
+        this.spikeDefinition = spikeDefinition
         this.dungeons = floors.map(({ definition, map }) =>
             this.addFloor(definition, map)
         )

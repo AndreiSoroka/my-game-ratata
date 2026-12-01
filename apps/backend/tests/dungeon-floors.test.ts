@@ -19,6 +19,7 @@ import {
     stairMovementSteps,
     travelRoomCharacter,
 } from '../src/game/roomTravel'
+import { resolveRouteDestination } from '../src/game/routeDestination'
 import { type TravelNotice, WorldLocations } from '../src/game/worldLocations'
 import { WorldMaps } from '../src/game/worldMaps'
 import {
@@ -252,25 +253,21 @@ it('walks to the downstairs on the third floor without crossing the entry stairs
     const down = passage(world, from, 'down')
     const player = chestHero('late explorer', up.arrival)
     player.locationId = from
-    const unfilteredPath = world
-        .get(from)
-        .navigation.findPathWorld(up.arrival, down.position)
+    const { navigation } = world.get(from)
+    const route = resolveRouteDestination(up.arrival, down.position, navigation)
+    assert(route !== undefined)
+    expect(route.destination).toEqual(down.position)
     expect(
-        unfilteredPath.some((point, index) => {
-            const previous = unfilteredPath[index - 1] ?? up.arrival
+        route.path.some((point, index) => {
+            const previous = route.path[index - 1] ?? up.arrival
             return (
-                crossedDungeonPassage(
-                    world.get(from).navigation,
-                    previous,
-                    point,
-                    {
-                        x: point.x - previous.x,
-                        y: point.y - previous.y,
-                    }
-                ) === up
+                crossedDungeonPassage(navigation, previous, point, {
+                    x: point.x - previous.x,
+                    y: point.y - previous.y,
+                }) === up
             )
         })
-    ).toBe(true)
+    ).toBe(false)
     expect(walkThrough(world, player, down, { now: 1_000 })).toBeDefined()
     expect(player.locationId).toBe('dungeon-small-floor-4')
 })

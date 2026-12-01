@@ -4,7 +4,7 @@ import {
     readTrainingMapData,
 } from '@my-game-ratata/contracts'
 
-import { readDungeonMapData } from './dungeonMapData'
+import { isDungeonMap, readDungeonMapData } from './dungeonMapData'
 import { type EncounterMapObject, readEncounterData } from './encounterData'
 import { readMapBuildings } from './mapBuildings'
 import {
@@ -99,6 +99,7 @@ export function buildGrid(mapId: string, map: TiledMap): MapGrid {
     return {
         ...cityMetadata(map, mapId),
         ...readDungeonMapData(map, mapId),
+        ...readDungeonSprings(map, mapId),
         buildings: readMapBuildings(map),
         landmarks: readMapLandmarks(
             map,
@@ -129,6 +130,19 @@ export function buildGrid(mapId: string, map: TiledMap): MapGrid {
         tileWidth: map.tilewidth,
         width: map.width,
     }
+}
+
+function readDungeonSprings(
+    map: TiledMap,
+    mapId: string
+): Pick<MapGrid, 'dungeonSprings'> {
+    if (!isDungeonMap(map)) {
+        return {}
+    }
+    const sources = readWorldObjects(map, mapId)
+        .filter(({ waterSource }) => waterSource === 'spring')
+        .map(({ id, bounds }) => ({ id, bounds }))
+    return sources.length === 0 ? {} : { dungeonSprings: sources }
 }
 
 function readCartPlacementObstacles(map: TiledMap, mapId: string) {

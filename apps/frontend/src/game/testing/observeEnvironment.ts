@@ -100,18 +100,19 @@ export function environmentTargets(snapshot: WorldSnapshot): TargetDescription[]
                 },
             })),
         ...(snapshot.adventure?.worldObjects ?? [])
-            .filter((object) => !isStorageKind(object.kind))
+            .filter((object) => !isStorageKind(object.kind) && !object.depleted)
             .map((object): TargetDescription => ({
                 id: object.id,
                 kind: 'world',
                 name: tLocalized(object.nameMessage, object.name),
                 position: object.position,
-                bounds: object.bounds,
+                ...(object.wallMounted ? {} : { bounds: object.bounds }),
                 interactionAreas: object.interactionAreas,
                 interactionRange: object.kind === 'door' ? DOOR_INTERACTION_RANGE : 48,
                 details: {
                     kind: object.kind,
                     depleted: object.depleted,
+                    ...(object.wallMounted ? { wallMounted: true } : {}),
                     ...(object.door ? { state: object.door.state } : {}),
                 },
             })),

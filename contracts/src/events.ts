@@ -21,6 +21,8 @@ export const WORLD_SOUND_RADII = {
     doorClose: 160,
     doorKnock: 160,
     dungeonFall: 80,
+    dungeonCollapse: 96,
+    dungeonSecretOpen: 96,
 } as const
 
 export type WorldSoundEffect = keyof typeof WORLD_SOUND_RADII
@@ -58,6 +60,9 @@ export type GameEventKind =
     | 'damage'
     | 'world_damage'
     | 'dungeon_fall'
+    | 'dungeon_collapse'
+    | 'dungeon_secret_open'
+    | 'dungeon_spikes'
     | 'grave_ruined'
     | 'grave_purified'
     | 'grave_purification_progress'
@@ -86,6 +91,8 @@ export interface GameEventPayload {
     delivery?: import('./combat').AttackDelivery
     attackGeometry?: import('./combat').AttackGeometry
     objectId?: string
+    /** Server time of a dungeon spike strike. */
+    activatedAt?: number
     /** Tree artwork at the moment the chop was accepted. */
     treeChop?: {
         profile: import('./trees').TreeProfile

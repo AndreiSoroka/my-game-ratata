@@ -70,7 +70,11 @@ export function projectViewport(
                 ? {}
                 : {
                       worldObjects: snapshot.adventure.worldObjects.filter(
-                          (object) => object.kind === 'door' || visible(object)
+                          (object) =>
+                              object.kind === 'door' ||
+                              (object.kind === 'wall_torch' &&
+                                  object.depleted) ||
+                              visible(object)
                       ),
                   }),
         }

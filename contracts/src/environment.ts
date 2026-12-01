@@ -6,7 +6,15 @@ import type { LocalizedMessage } from './locales'
 export * from './environmentGeometry'
 
 export type WorldObjectKind =
-    'sign' | StorageKind | 'water' | 'bell' | 'quest_board' | 'door' | 'furnace'
+    | 'sign'
+    | StorageKind
+    | 'water'
+    | 'wall_torch'
+    | 'bell'
+    | 'quest_board'
+    | 'door'
+    | 'furnace'
+export type WaterSource = 'pond' | 'clean' | 'spring'
 export type DoorState = 'open' | 'closed' | 'locked'
 export type DoorAction = 'open' | 'close' | 'knock'
 
@@ -31,7 +39,24 @@ export interface WorldObjectSnapshot {
     bounds: WorldObjectBounds
     /** Exact compound footprint. Bounds alone is only its enclosing rectangle. */
     interactionAreas?: WorldObjectBounds[]
+    wallMounted?: true
     depleted: boolean
+}
+
+const wallFixtureOffset = 3
+
+export function wallFixtureApproach(bounds: WorldObjectBounds): Vector2 {
+    return {
+        x: bounds.x + bounds.width / 2,
+        y: bounds.y + bounds.height + wallFixtureOffset,
+    }
+}
+
+export function facesWallFixture(
+    approach: Vector2,
+    position: Vector2
+): boolean {
+    return position.y >= approach.y - wallFixtureOffset
 }
 
 export interface WorldObjectClientMessage {

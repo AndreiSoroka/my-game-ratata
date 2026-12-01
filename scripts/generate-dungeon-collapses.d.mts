@@ -5,6 +5,7 @@ export interface DebugDungeonCollapseFixture {
 }
 
 export const dungeonHoleGid: number
+export const alternateStairGid: number
 
 export function generateDungeonCollapses(
     floors: readonly { id: string; map: unknown }[],

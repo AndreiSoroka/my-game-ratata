@@ -170,7 +170,9 @@ export class RoomLife {
         if (corpse.kaplyaAlly) {
             rememberSlimeAllyMeal(actor, corpse.character, now)
         }
-        finalizeRoomLife(this.context(now), corpse.character, 'eaten')
+        if (corpse.character.dungeonSpringHome === undefined) {
+            finalizeRoomLife(this.context(now), corpse.character, 'eaten')
+        }
         return creditSlimeCorpse(actor, corpse.experience, id, now)
     }
 

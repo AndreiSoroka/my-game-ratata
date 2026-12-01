@@ -15,7 +15,7 @@ import {
 
 import { createAbilityState } from './abilityState'
 import type { CharacterConfig } from './characterConfig'
-import { applyCharacterDamage } from './characterDamage'
+import { applyCharacterDamage, queueCharacterRespawn } from './characterDamage'
 import {
     createCharacterReputation,
     defaultFactionFor,
@@ -91,6 +91,7 @@ export class GameCharacter {
     public readonly heroClass: HeroClass | undefined
     public readonly mortal: boolean
     public readonly respawnPolicy: 'automatic' | 'none'
+    public readonly dungeonSpringHome: GameCharacterOptions['dungeonSpringHome']
     public readonly revivable: boolean
     public readonly soul: CharacterSoul
     public progression: CharacterProgression = createProgression()
@@ -154,6 +155,7 @@ export class GameCharacter {
         this.connected = options.controllerKind === 'network_player'
         this.mortal = options.mortal ?? this.connected
         this.respawnPolicy = options.respawnPolicy ?? 'automatic'
+        this.dungeonSpringHome = options.dungeonSpringHome
         this.revivable = options.revivable ?? true
         this.abilities = createAbilityState(this.heroClass, options.archetype)
         this.config = createCharacterConfig(options.archetype, this.heroClass)
@@ -329,9 +331,7 @@ export class GameCharacter {
     }
 
     public queueRespawn(now: number, delayMs: number): void {
-        if (this.respawnAt === 0) {
-            this.respawnAt = this.mortal ? this.reviveUntil : now + delayMs
-        }
+        queueCharacterRespawn(this, now, delayMs)
     }
 
     public snapshot(now: number, includePrivate = true) {

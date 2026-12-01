@@ -86,15 +86,17 @@ remain in their windows. Gold and item condition are shown in the inventory.
 ## Dungeons
 
 Follow the wind to a stone tower and walk through its open doorway to reach the first floor. The short
-staircase in the brick arch leads back to that tower. Walk onto the stone stairs
-to move between floors.
+staircase in the brick arch leads back to that tower. Walk through the open
+edge of a stone staircase to move between floors. The entrance can face any
+of the four directions.
 Each dungeon has one to five floors, with a separate room count and layout on
 each floor. Each world seed places at least one small crypt and one large dungeon,
 with up to two medium dungeons. Rooms range from 3×3 to 30×30 tiles and connect
 via corridors.
 
 Some rooms have a second staircase set into the floor, away from the regular
-stairs. It leads to the same landing by the upstairs staircase one floor below.
+stairs. You can enter it from any side. It leads to the same landing by the
+upstairs staircase one floor below.
 
 Spacious halls can contain a separate walled chamber with a row of stone
 columns. Wooden doors guard those chambers and some corridors, including routes
@@ -108,13 +110,18 @@ wall. Two skeletons guard a shared chest in the last room. Opened passages,
 remaining loot and permanent defeats persist for the world session, including
 when you leave a floor or refresh the browser.
 
-Some rooms have a concealed weak tile with a draft. A heavy enough creature
+Some rooms have a concealed weak tile. Within three tiles, the stone crackle
+is louder as you walk past and quieter while you stand. A heavy enough creature
 breaks the tile by stepping onto it. An untargeted melee strike can also break
 the tile directly ahead. The pit stays open for the world session and drops
 creatures onto the corresponding spot one floor down. An unexpected or forced
 fall deals 30 base physical damage. Stepping into an open pit deals 20. Physical
 protection applies to both. The debug dungeons with two or three floors have
 signs next to the weak tiles.
+
+Hidden floor spikes leave holes visible once triggered. The first strike
+deals 50 base physical damage and later strikes deal 40. The tile re-arms
+after 30 seconds and strikes again if a character is still standing on it.
 
 In procedurally generated dungeons, fat zombies can appear in spacious rooms from the second floor onward.
 They have ten times a dungeon skeleton's health and their slow melee hit
@@ -125,8 +132,10 @@ leave a Bone. Loot the trophy within a minute to keep that enemy down for the
 world session. Otherwise, it rises where it fell with half its maximum health.
 
 General merchants in Novogorod sell torches for 3
-gold and lanterns for 10. Equip one in the inventory's Light slot. Torches
-illuminate four tiles and lanterns six. Wall torches light pockets of the dungeon.
+gold and lanterns for 10. Equip one in the inventory's Light slot. Both cast
+light farther ahead of you, with lanterns reaching farther than torches.
+Press F near a lit wall torch from the room side to take it. It goes into
+your Light slot if free, or into your bag if you already have a light equipped.
 The floor immediately underfoot is faintly visible in the dark, and the stone
 exit remains visible from the room side.
 Darkness affects the rendered scene. Server reach and line of sight use the
@@ -175,11 +184,15 @@ below with the hotbar.
 
 Nearby signs show their name while faced, or while standing on their footprint.
 Press F to read the authored details. Turning or moving away hides the hint.
-Wells, troughs and eligible small pond shorelines offer a drinking action; the
-selection outlines the actual water interaction area. Drinking from a pond with
+Wells, troughs, cave springs and eligible small pond shorelines offer a drinking
+action. Wells and troughs restore up to 65 energy, cave springs 75, bare ponds
+40, and ponds with plants 30. Drinking from a pond with
 plants carries a 95% poison risk, compared with 10% at a bare pond. Wells are safe
 to drink from. Pond poisoning lasts five minutes and appears in the effect strip.
 Some vegetated ponds have submerged rocks with animated ripples.
+Cave springs can attract up to three slimes across a dungeon. A defeated slime
+returns after ten minutes. They can follow stairs up to two floors from their
+home floor while staying inside the same dungeon.
 
 ## Gathering, planting and farming controls
 

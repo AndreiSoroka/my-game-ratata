@@ -168,6 +168,10 @@ function walkableFootprint(
         bounds.y + bounds.height <= worldHeight &&
         navigation
             .cellsInBounds(bounds)
-            .every((cell) => navigation.grid.solid[cell] !== true)
+            .every(
+                (cell) =>
+                    navigation.grid.solid[cell] !== true &&
+                    navigation.grid.dungeonSpikesCell !== cell
+            )
     )
 }

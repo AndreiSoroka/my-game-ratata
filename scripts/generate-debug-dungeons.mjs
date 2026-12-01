@@ -1,4 +1,11 @@
 import { DEBUG_COMBAT_CAVE_ID } from '../contracts/src/worldMapLabels.ts'
+import { addDebugAlternateDungeonStair } from './generate-dungeon-collapses.mjs'
+import {
+    dungeonInteractionLayer,
+    stampSpring,
+    wallFixtureObject,
+    wallTorchId,
+} from './generate-dungeon-wall-fixtures.mjs'
 import {
     createDungeonTowerPassage,
     generateDungeonMap,
@@ -174,6 +181,8 @@ export function generateDebugDungeonMap(definition, lootSeed, regionName) {
     const preferredColumns = combatCave
         ? [entry.centerX - 10, entry.centerX + 10]
         : [7, 16]
+    map.nextobjectid = Math.max(map.nextobjectid, 112)
+    const interactions = dungeonInteractionLayer(map)
     for (const [index, preferred] of preferredColumns.entries()) {
         const x = mountColumns
             .filter((x) => canMountTorch(x, y))
@@ -193,10 +202,25 @@ export function generateDebugDungeonMap(definition, lootSeed, regionName) {
             height: 0,
             rotation: 0,
             visible: true,
-            properties: [{ name: 'radius', type: 'int', value: 110 }],
+            properties: [
+                { name: 'radius', type: 'int', value: 110 },
+                {
+                    name: 'torchId',
+                    type: 'string',
+                    value: wallTorchId(definition.id, x, y - 1),
+                },
+            ],
         })
+        interactions.objects.push(
+            wallFixtureObject(
+                map.nextobjectid++,
+                definition.id,
+                x,
+                y - 1,
+                'torch'
+            )
+        )
     }
-    map.nextobjectid = Math.max(map.nextobjectid, 112)
     if (layout.secret)
         addSign(map, furnishings, {
             x: layout.secret.entry.x + 1,
@@ -215,28 +239,34 @@ export function generateDebugDungeonMap(definition, lootSeed, regionName) {
                 `debugCollapse${collapse.minimumWeightKg}.text`
             ),
         })
+    if (definition.id === 'dungeon-debug-shallow') {
+        const x = 19
+        if (!canMountTorch(x, y) || furnishings[y * map.width + x])
+            throw new Error('Invalid fixed dungeon spring')
+        stampSpring(furnishings, map.width, x, y - 1)
+        interactions.objects.push(
+            wallFixtureObject(
+                map.nextobjectid++,
+                definition.id,
+                x,
+                y - 1,
+                'spring'
+            )
+        )
+    }
+    if (definition.id === 'dungeon-debug-deep')
+        addDebugAlternateDungeonStair(definition.id, map, { x: 280, y: 296 })
     return map
 }
 
 function addSign(map, furnishings, { x, y, id, content }) {
     const name = mapMessageText(content.nameKey)
     furnishings[y * map.width + x] = signTileset.firstgid + 83
-    let layer = map.layers.find(({ name }) => name === 'World interactions')
-    if (layer === undefined) {
+    if (!map.tilesets.some(({ source }) => source === signTileset.source)) {
         map.tilesets.push(signTileset)
         map.tilesets.sort((a, b) => a.firstgid - b.firstgid)
-        layer = {
-            id: map.nextlayerid++,
-            name: 'World interactions',
-            type: 'objectgroup',
-            draworder: 'topdown',
-            opacity: 1,
-            visible: false,
-            objects: [],
-        }
-        map.layers.push(layer)
     }
-    layer.objects.push({
+    dungeonInteractionLayer(map).objects.push({
         id: map.nextobjectid++,
         name,
         type: 'sign',

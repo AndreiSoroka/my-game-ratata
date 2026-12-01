@@ -60,6 +60,8 @@
 ## Dropping Rocks
 
 - The unmodified high-quality MP3 preview is used as `sfx/dungeon-fall.mp3`. [Dropping Rocks by iwanPlays](https://freesound.org/people/iwanPlays/sounds/567250/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+- The high-quality MP3 previews are used for `sfx/dungeon-collapse.mp3` and `sfx/dungeon-secret-open.mp3`. [Bricks/Stones/Rocks/Gravel Falling by iwanPlays](https://freesound.org/people/iwanPlays/sounds/567249/) · [Stones Falling by iwanPlays](https://freesound.org/people/iwanPlays/sounds/567251/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+- `ambience/cave-floor-rubble.mp3` uses seconds 6–16 with short fades. [Crackling Digital Stones by metrostock99](https://freesound.org/people/metrostock99/sounds/203734/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 
 ## Original game effects
 

@@ -1,4 +1,8 @@
-import { interactionApproachPoints } from '@my-game-ratata/contracts'
+import {
+    facesWallFixture,
+    interactionApproachPoints,
+    wallFixtureApproach,
+} from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import { visibleBuildingPoint } from './mapBuildings'
@@ -23,6 +27,14 @@ export function canInteractWithWorldObject(
     ) {
         return false
     }
+    if (isWallFixture(object)) {
+        const approach = wallFixtureApproach(object.bounds)
+        return (
+            facesWallFixture(approach, actor.position) &&
+            distance(actor.position, approach) <= 48 &&
+            navigation.hasLineOfSight(actor.position, approach)
+        )
+    }
     const approaches = interactionApproachPoints(
         actor.position,
         object.interactionAreas ?? [object.bounds]
@@ -32,6 +44,10 @@ export function canInteractWithWorldObject(
             distance(actor.position, point) <= 48 &&
             navigation.hasLineOfSight(actor.position, point)
     )
+}
+
+export function isWallFixture(object: WorldObjectDefinition): boolean {
+    return object.kind === 'wall_torch' || object.waterSource === 'spring'
 }
 
 export function furnaceReachable(

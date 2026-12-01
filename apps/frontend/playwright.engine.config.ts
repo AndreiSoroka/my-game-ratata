@@ -5,7 +5,7 @@ const baseURL = `http://127.0.0.1:${port}`
 
 export default defineConfig({
     testDir: './e2e/engine',
-    testMatch: '**/engine.test.ts',
+    testMatch: '**/*.test.ts',
     timeout: 30_000,
     workers: 1,
     outputDir: 'test-results/engine',

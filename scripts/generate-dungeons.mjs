@@ -11,6 +11,18 @@ import {
     createSecretLayerObjects,
     secretReserveRows,
 } from './generate-dungeons-secrets.mjs'
+import {
+    naturalWideStair,
+    wideStairGid,
+    wideStairShape,
+    wideStairSides,
+    wideStairTiles,
+} from './generate-dungeon-stairs.mjs'
+import {
+    stampSpring,
+    wallFixtureObject,
+    wallTorchId,
+} from './generate-dungeon-wall-fixtures.mjs'
 import { fatZombieSpawnPoints } from './generate-dungeons-zombies.mjs'
 import { pavingGid } from './generate-ground.mjs'
 
@@ -21,7 +33,6 @@ const originalGid = 2048
 const propGid = 3072
 const towerGid = 3074
 const connectedWallsGid = 3101
-const stairGid = 3149
 const surfaceExitGid = 3157
 const wallCornerGid = 3161
 const originalTileset = {
@@ -37,8 +48,8 @@ const connectedWallsTileset = {
     source: 'tilesets/0x72Dungeon/low-walls.json',
 }
 const stairTileset = {
-    firstgid: stairGid,
-    source: 'tilesets/Novogorod/dungeon-stairs.json',
+    firstgid: wideStairGid,
+    source: 'tilesets/Novogorod/dungeon-wide-stairs.json',
 }
 const surfaceExitTileset = {
     firstgid: surfaceExitGid,
@@ -51,6 +62,10 @@ const wallCornerTileset = {
 export const towerTileset = {
     firstgid: towerGid,
     source: 'tilesets/Novogorod/dungeon-towers.json',
+}
+
+export function dungeonTowerGroundCell(column, row) {
+    return (row === 1 && column === 1) || (row === 2 && column !== 1)
 }
 
 const profiles = {
@@ -173,7 +188,7 @@ function objectLayer(id, name, objects) {
     }
 }
 
-function passage(id, link, x, y, arrivalY, trigger = []) {
+function passage(id, link, x, y, arrivalX, arrivalY, trigger = []) {
     return point(
         id,
         link.name,
@@ -185,7 +200,7 @@ function passage(id, link, x, y, arrivalY, trigger = []) {
             prop('destinationLocationId', 'string', link.destinationLocationId),
             prop('destinationPassageId', 'string', link.destinationPassageId),
             prop('direction', 'string', link.direction),
-            prop('arrivalX', 'int', tileCenter(x)),
+            prop('arrivalX', 'int', tileCenter(arrivalX)),
             prop('arrivalY', 'int', tileCenter(arrivalY)),
             ...(link.radius === undefined
                 ? []
@@ -313,7 +328,7 @@ export function addDungeonTower(
             objects[cell] = tile
             plants[cell] = 0
             reserved[cell] = true
-            solid[cell] = dx === 1 && dy === 2 ? 0 : 1
+            solid[cell] = Number(dungeonTowerGroundCell(dx, dy))
         }
     }
     for (const dy of [0, 1]) {
@@ -340,6 +355,7 @@ export function createDungeonTowerPassage(definition, x, y, id) {
         },
         x,
         y,
+        x,
         y + 1,
         rectangularTrigger(x, y, 1)
     )
@@ -474,7 +490,7 @@ function cornerWallTile(open, floor, x, y) {
     return floor(x - 1, y + 2) ? wallCornerGid + 1 : 0
 }
 
-function roomDoorway(room, grid, outward) {
+function roomDoorway(room, grid, outward, wide = false) {
     const { at, solid } = grid
     const y = outward < 0 ? room.y - 1 : room.y + room.height
     const open = (x, row) => solid[at(x, row)] === 0
@@ -498,6 +514,21 @@ function roomDoorway(room, grid, outward) {
             a.distance - b.distance
     )
     for (const { x, openFlanks } of candidates) {
+        if (wide) {
+            const stair = wideStairShape(
+                room,
+                grid,
+                outward < 0 ? 'south' : 'north',
+                x - room.x
+            )
+            if (
+                stair.wall.every((cell) => solid[cell]) ||
+                doorwayKeepsRoutes(grid, room, stair.arch, stair.wall)
+            ) {
+                return stair
+            }
+            continue
+        }
         const arch = [
             at(x, y + outward),
             at(x + 1, y + outward),
@@ -513,7 +544,16 @@ function roomDoorway(room, grid, outward) {
                 wall.every((cell) => solid[cell]) ||
                 doorwayKeepsRoutes(grid, room, arch, wall)
             ) {
-                return { x, y, arrivalY: y - outward, arch, backing, wall }
+                return {
+                    x: x + 0.5,
+                    y,
+                    arrivalX: x + 0.5,
+                    arrivalY: y - outward,
+                    approach: [at(x, y - outward), at(x + 1, y - outward)],
+                    arch,
+                    backing,
+                    wall,
+                }
             }
         }
     }
@@ -565,31 +605,88 @@ function floorLinks(definition) {
     ]
 }
 
-function carvePassages(links, rooms, grid) {
+function carvePassages(links, rooms, grid, fixed, roll) {
     const entry = rooms[0]
-    const landings = [entry]
-    if (links.length > 1) {
-        const distant = rooms
-            .slice(1)
-            .filter(({ width, height }) => width >= 5 && height >= 5)
-            .sort((a, b) => roomDistance(b, entry) - roomDistance(a, entry))[0]
-        landings.push(distant ?? rooms[1] ?? entry)
+    const distant = rooms
+        .slice(1)
+        .sort((a, b) => roomDistance(b, entry) - roomDistance(a, entry))
+    const preferred =
+        distant.find(({ width, height }) => width >= 5 && height >= 5) ??
+        rooms[1] ??
+        entry
+    const surface = links[0].surfaceExit
+    const commit = ({ arch, wall }) => {
+        for (const cell of arch) grid.solid[cell] = 0
+        for (const cell of wall) grid.solid[cell] = 1
     }
-    return links.map((link, index) => {
-        const room = landings[index]
-        const doorway = roomDoorway(
-            room,
-            grid,
-            link.direction === 'up' ? -1 : 1
+
+    if (fixed) {
+        const up = roomDoorway(entry, grid, -1, !surface)
+        commit(up)
+        if (links.length === 1) return [{ ...up, room: entry, link: links[0] }]
+        const down = roomDoorway(preferred, grid, 1, true)
+        commit(down)
+        return [
+            { ...up, room: entry, link: links[0] },
+            { ...down, link: links[1] },
+        ]
+    }
+
+    const orientationOrder = () => {
+        const start = roll(wideStairSides.length)
+        return [
+            ...wideStairSides.slice(start),
+            ...wideStairSides.slice(0, start),
+        ]
+    }
+    let up = surface
+        ? { ...roomDoorway(entry, grid, -1), room: entry }
+        : naturalWideStair(rooms, grid, orientationOrder())
+    const reserved = (stair) =>
+        new Set(stair ? [...stair.arch, ...stair.wall, ...stair.approach] : [])
+    const downRooms = [
+        preferred,
+        ...distant.filter((room) => room !== preferred),
+    ]
+    if (entry !== preferred) downRooms.push(entry)
+    let down =
+        links[1] && up
+            ? naturalWideStair(
+                  downRooms,
+                  grid,
+                  orientationOrder(),
+                  reserved(up)
+              )
+            : undefined
+    if (!up || (links[1] && !down)) {
+        // The three-wide corridors cannot extend beyond the outer room edges.
+        // Opposite extremes guarantee two independent recesses even in one room.
+        const northernmost = rooms.reduce((a, b) => (a.y <= b.y ? a : b))
+        const southernmost = rooms.reduce((a, b) =>
+            a.y + a.height >= b.y + b.height ? a : b
         )
-        for (const cell of doorway.arch) grid.solid[cell] = 0
-        for (const cell of doorway.wall) grid.solid[cell] = 1
-        return { ...doorway, room, link }
-    })
+        if (!surface) up = naturalWideStair([northernmost], grid, ['south'])
+        if (links[1])
+            down = naturalWideStair(
+                [southernmost],
+                grid,
+                ['north'],
+                reserved(up)
+            )
+    }
+    if (!up || (links[1] && !down))
+        throw new Error('No safe dungeon staircase placement')
+    commit(up)
+    if (!down) return [{ ...up, link: links[0] }]
+    commit(down)
+    return [
+        { ...up, link: links[0] },
+        { ...down, link: links[1] },
+    ]
 }
 
-function passageTiles(link) {
-    if (link.surfaceExit) {
+function passageTiles(entrance) {
+    if (entrance.link.surfaceExit) {
         return [
             surfaceExitGid,
             surfaceExitGid + 1,
@@ -597,9 +694,7 @@ function passageTiles(link) {
             surfaceExitGid + 3,
         ]
     }
-    return link.direction === 'up'
-        ? [stairGid, stairGid + 1, stairGid + 4, stairGid + 5]
-        : [stairGid + 6, stairGid + 7, stairGid + 2, stairGid + 3]
+    return wideStairTiles(entrance)
 }
 
 function wallGids(
@@ -623,12 +718,28 @@ function wallGids(
     // over that floor fringe so the corridor shoulder joins the side masonry.
     for (let y = 2; y < height - 1; y++) {
         for (let x = 1; x < width - 1; x++) {
+            if (!isSouthWallFace(walls[at(x, y)]) || !floor(x, y + 1)) continue
+            const cap = at(x, y - 1)
+            if (floor(x, y - 1)) walls[cap] = originalTile(2, 0)
+            else if (walls[cap] === originalTile(3, 10))
+                walls[cap] = wallCornerGid + 6
+            else if (walls[cap] === originalTile(2, 10))
+                walls[cap] = wallCornerGid + 7
+        }
+    }
+    for (let y = 1; y < height - 2; y++) {
+        for (let x = 1; x < width - 1; x++) {
+            const cell = at(x, y)
             if (
-                isSouthWallFace(walls[at(x, y)]) &&
-                floor(x, y - 1) &&
-                floor(x, y + 1)
+                walls[cell] === connectedWall(7, 1) &&
+                walls[cell + width] === originalTile(3, 10)
             )
-                walls[at(x, y - 1)] = originalTile(2, 0)
+                walls[cell] = wallCornerGid + 8
+            if (
+                walls[cell] === connectedWall(4, 1) &&
+                walls[cell + width] === originalTile(2, 10)
+            )
+                walls[cell] = wallCornerGid + 9
         }
     }
     for (const { x, y } of secretMouths) {
@@ -641,6 +752,47 @@ function wallGids(
             if (walls[cell] === sideWall && open(column, y + 1))
                 walls[cell] = wallCornerGid + 6 + index
         }
+    }
+    return walls
+}
+
+function stairWalls(walls, entrances) {
+    const southFace = originalTile(2, 1)
+    const northFace = connectedWall(5, 3)
+    const westRail = originalTile(3, 10)
+    const eastRail = originalTile(2, 10)
+    for (const { entrySide, flanks, backing } of entrances) {
+        if (entrySide === undefined) {
+            for (const cell of backing) walls[cell] = 0
+            continue
+        }
+        const horizontal = entrySide === 'west' || entrySide === 'east'
+        const flankTiles = horizontal
+            ? [southFace, northFace]
+            : [westRail, eastRail]
+        for (const [index, side] of flanks.entries()) {
+            for (const cell of side) {
+                if (
+                    walls[cell] === wallCornerGid + 6 ||
+                    walls[cell] === wallCornerGid + 7
+                )
+                    continue
+                if (
+                    cell === side[0] &&
+                    (isSouthWallFace(walls[cell]) || walls[cell] === northFace)
+                )
+                    continue
+                walls[cell] = flankTiles[index]
+            }
+        }
+        const backTile = horizontal
+            ? entrySide === 'west'
+                ? eastRail
+                : westRail
+            : entrySide === 'north'
+              ? northFace
+              : southFace
+        for (const cell of backing) walls[cell] = backTile
     }
     return walls
 }
@@ -679,7 +831,13 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
     if (fixedLayout?.corridors === undefined) connectRooms(rooms, carve, roll)
     const grid = { width, height, at, solid }
     const entry = rooms[0]
-    const entrances = carvePassages(links, rooms, grid)
+    const entrances = carvePassages(
+        links,
+        rooms,
+        grid,
+        fixedLayout !== undefined,
+        seededRoll(`${stream}:stairs`)
+    )
     const architecture =
         fixedLayout === undefined
             ? addDungeonArchitecture(
@@ -690,10 +848,16 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
               )
             : undefined
     const [upstairs] = entrances
-    const upperSteps = new Set(upstairs.arch.slice(0, 2))
+    const upperSteps = new Set(
+        upstairs.link.surfaceExit ? upstairs.arch.slice(0, 2) : []
+    )
     const passageCells = new Set(entrances.flatMap(({ arch }) => arch))
+    const protectedWalls = new Set(entrances.flatMap(({ wall }) => wall))
     const buildWalls = (layout, secretMouths = []) =>
-        wallGids(layout, upperSteps, passageCells, secretMouths)
+        stairWalls(
+            wallGids(layout, upperSteps, passageCells, secretMouths),
+            entrances
+        )
     const walls = buildWalls(grid)
     const floorVariants = [
         [1, 4],
@@ -723,29 +887,12 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
     const distantRooms = rooms
         .slice(1)
         .sort((a, b) => distanceFromEntrySouth(b) - distanceFromEntrySouth(a))
-    for (const { arch, backing, link } of entrances) {
-        const tiles = passageTiles(link)
+    for (const entrance of entrances) {
+        const { arch } = entrance
+        const tiles = passageTiles(entrance)
         for (const [index, cell] of arch.entries()) {
             floor[cell] = 0
             furnishings[cell] = tiles[index]
-        }
-        // Draw the stair or arch before its opaque backing, not as a hole in a floor.
-        for (const cell of backing) walls[cell] = 0
-        if (link.direction === 'down') {
-            // The outer steps have their own edges. Only adjacent room floor needs wall art.
-            const [outerLeft, outerRight] = arch
-            const roomOpen = (x, y) => {
-                const cell = at(x, y)
-                return cell !== outerLeft && cell !== outerRight && !solid[cell]
-            }
-            for (const cell of [outerLeft - 1, outerRight + 1]) {
-                if (!walls[cell]) continue
-                walls[cell] = wallTile(
-                    roomOpen,
-                    cell % width,
-                    Math.floor(cell / width)
-                )
-            }
         }
     }
     const guardRooms = distantRooms.filter(
@@ -783,15 +930,22 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
     )
     const stoneSurface = originalTile(1, 4)
     const surfaces = solid.map((blocked) => (blocked ? 0 : stoneSurface))
-    const passages = entrances.map(({ link, x, y, arrivalY, arch }, index) =>
-        passage(
-            10 + index,
-            link,
-            x + 0.5,
-            y,
-            arrivalY,
-            link.surfaceExit ? [] : stairTrigger(arch, width)
-        )
+    const passages = entrances.map(
+        ({ link, x, y, arrivalX, arrivalY, arch, entrySide }, index) =>
+            passage(
+                10 + index,
+                link,
+                x,
+                y,
+                arrivalX,
+                arrivalY,
+                entrySide === undefined
+                    ? []
+                    : [
+                          ...stairTrigger(arch, width),
+                          prop('entrySide', 'string', entrySide),
+                      ]
+            )
     )
     const secrets =
         fixedLayout === undefined || fixedLayout.secret !== undefined
@@ -800,6 +954,7 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
                   grid,
                   floor,
                   walls,
+                  protectedWalls,
                   surfaces,
                   stoneSurface,
                   floorVariantCount: floorVariants.length,
@@ -825,6 +980,7 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
     )
     const wallTorchRadius = 94
     const lights = []
+    const fixtures = []
     for (const [index, room] of distantRooms.entries()) {
         const y = room.y
         const candidates = Array.from(
@@ -840,24 +996,45 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
             entrances.every(
                 (entrance) =>
                     Math.hypot(
-                        lightX - tileCenter(entrance.x + 0.5),
+                        lightX - tileCenter(entrance.arrivalX),
                         lightY - tileCenter(entrance.arrivalY)
                     ) > wallTorchRadius
             )
         furnishings[at(x, y - 1)] = propGid + (lit ? 1 : 0)
-        if (lit)
+        if (lit) {
+            fixtures.push({ x, y: y - 1, kind: 'torch' })
             lights.push(
                 point(20 + index, 'Настенный факел', 'torch', lightX, lightY, [
                     prop('radius', 'int', wallTorchRadius),
                     prop('lit', 'bool', true),
+                    prop('torchId', 'string', wallTorchId(id, x, y - 1)),
                 ])
             )
+        }
     }
     const nearEntryTorch = [entry.centerX - 1, entry.centerX + 1].find((x) =>
         canMountTorch(x, entry.y)
     )
     if (nearEntryTorch !== undefined)
         furnishings[at(nearEntryTorch, entry.y - 1)] = propGid
+    const springSites =
+        fixedLayout === undefined
+            ? rooms.flatMap(({ x, y, width }) =>
+                  Array.from({ length: width - 2 }, (_, index) => ({
+                      x: x + index + 1,
+                      y,
+                  })).filter(
+                      ({ x, y }) =>
+                          canMountTorch(x, y) && furnishings[at(x, y)] === 0
+                  )
+              )
+            : []
+    const spring =
+        springSites[seededRoll(`${stream}:spring`)(springSites.length)]
+    if (spring) {
+        stampSpring(furnishings, width, spring.x, spring.y - 1)
+        fixtures.push({ x: spring.x, y: spring.y - 1, kind: 'spring' })
+    }
     const chamber = architecture?.chamber
     const doors = dungeonDoorObjects(
         id,
@@ -869,7 +1046,14 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
               rooms,
               architecture,
               surfaces,
-              points: [...passages, ...lights, ...secrets],
+              points: [
+                  ...passages,
+                  ...lights,
+                  ...secrets,
+                  ...(spring
+                      ? [{ x: tileCenter(spring.x), y: tileCenter(spring.y) }]
+                      : []),
+              ],
               spawns,
               locationId: id,
           })
@@ -881,8 +1065,8 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
                   size,
                   rooms,
                   grid,
-                  passages: entrances.map(({ x, arrivalY }) => ({
-                      x: tileCenter(x + 0.5),
+                  passages: entrances.map(({ arrivalX, arrivalY }) => ({
+                      x: tileCenter(arrivalX),
                       y: tileCenter(arrivalY),
                   })),
                   skeletons: spawns,
@@ -894,6 +1078,12 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
     const fatZombies = fatZombiePositions.map(({ x, y }, index) =>
         point(70 + index, spawnNames.fat_zombie, 'fat_zombie', x, y)
     )
+    const interactions = [
+        ...doors,
+        ...fixtures.map(({ x, y, kind }, index) =>
+            wallFixtureObject(150 + index, id, x, y, kind)
+        ),
+    ]
     const tileLayer = (
         layerId,
         name,
@@ -967,21 +1157,23 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
                           },
                       ]),
                   ]),
-            ...(doors.length === 0
+            ...(interactions.length === 0
                 ? []
-                : [objectLayer(12, 'World interactions', doors)]),
+                : [objectLayer(12, 'World interactions', interactions)]),
             ...(columns.length === 0
                 ? []
                 : [objectLayer(13, 'Depth props', columns)]),
         ],
-        nextlayerid: columns.length ? 14 : doors.length ? 13 : 11,
-        nextobjectid: columns.length
-            ? columns.at(-1).id + 1
-            : chamber !== undefined
-              ? 131
-              : doors.length
-                ? doors.at(-1).id + 1
-                : 103,
+        nextlayerid: columns.length ? 14 : interactions.length ? 13 : 11,
+        nextobjectid: fixtures.length
+            ? 150 + fixtures.length
+            : columns.length
+              ? columns.at(-1).id + 1
+              : chamber !== undefined
+                ? 131
+                : doors.length
+                  ? doors.at(-1).id + 1
+                  : 103,
         orientation: 'orthogonal',
         properties: [
             prop('locationName', 'string', definition.name),
@@ -1006,11 +1198,11 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
             originalTileset,
             propTileset,
             connectedWallsTileset,
+            ...(upstairs.link.surfaceExit ? [surfaceExitTileset] : []),
+            wallCornerTileset,
             ...(entrances.some(({ link }) => !link.surfaceExit)
                 ? [stairTileset]
                 : []),
-            ...(upstairs.link.surfaceExit ? [surfaceExitTileset] : []),
-            wallCornerTileset,
         ],
         tilewidth: tileSize,
         type: 'map',

@@ -4,6 +4,7 @@ import type { TiledLandmark } from './mapLandmarks'
 
 export interface DungeonLight extends Vector2 {
     radius: number
+    torchId?: string
 }
 
 interface DungeonMapSource {
@@ -33,7 +34,14 @@ export function readDungeonLights(map: DungeonMapSource): DungeonLight[] | undef
             properties?.some(({ name, value }) => name === 'lit' && value === false)
         )
             return []
-        const radius = properties?.find((property) => property.name === 'radius')?.value ?? 80
-        return typeof radius === 'number' && radius >= 8 && radius <= 192 ? [{ x, y, radius }] : []
+        const radius = lightRadius(properties)
+        if (radius === undefined) return []
+        const torchId = properties?.find((property) => property.name === 'torchId')?.value
+        return [{ x, y, radius, ...(typeof torchId === 'string' ? { torchId } : {}) }]
     })
+}
+
+function lightRadius(properties: TiledLandmark['properties']): number | undefined {
+    const radius = properties?.find((property) => property.name === 'radius')?.value ?? 80
+    if (typeof radius === 'number' && radius >= 8 && radius <= 192) return radius
 }

@@ -2,6 +2,7 @@ import { DEBUG_COMBAT_CAVE_ID, type Vector2 } from '@my-game-ratata/contracts'
 
 import type { EncounterMapObject } from './encounterData'
 import type { TiledMap } from './navigationGrid'
+import type { WorldObjectDefinition } from './worldObjectData'
 
 export interface DebugCombatSpawns {
     skeleton: Vector2
@@ -14,6 +15,7 @@ export interface DungeonSpawnData {
     debugCombatSpawns?: DebugCombatSpawns
     dungeonSkeletons?: readonly Vector2[]
     dungeonFatZombies?: readonly Vector2[]
+    dungeonSprings?: ReadonlyArray<Pick<WorldObjectDefinition, 'id' | 'bounds'>>
 }
 
 export function readDungeonSpawns(

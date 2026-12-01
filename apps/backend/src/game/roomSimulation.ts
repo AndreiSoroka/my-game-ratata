@@ -8,6 +8,7 @@ import { resolvePendingAttackHit } from './combat'
 import { takeProjectileInterruptions } from './combatInterruption'
 import type { CompanionService } from './companions'
 import type { CharacterController } from './controllers'
+import { resolveDungeonFloorMovement } from './dungeonFloorMovement'
 import { recordProjectileNoise } from './hearing'
 import { advanceMagicChannel } from './magicAbilities'
 import { magicChannelFor } from './magicState'
@@ -184,7 +185,7 @@ function resolveWorldAttack(
         return
     }
     const location = world.get(character.locationId)
-    const { collapse } = location
+    const { collapse, spikes } = location
     const targets = [...characters.values()].filter(
         (target) =>
             target.locationId === character.locationId &&
@@ -199,15 +200,22 @@ function resolveWorldAttack(
                 ? undefined
                 : (geometry) => collapse.strike(character, geometry, context),
         onShove:
-            collapse === undefined
+            collapse === undefined && spikes === undefined
                 ? undefined
-                : (target, movement) =>
-                      collapse.resolveMovement(
+                : (target, movement) => {
+                      const events: GameEventPayload[] = []
+                      resolveDungeonFloorMovement(
+                          location,
                           target,
                           movement,
                           true,
-                          context
-                      ) ?? [],
+                          {
+                              ...context,
+                              onEvents: (resolved) => events.push(...resolved),
+                          }
+                      )
+                      return events
+                  },
         portals: world.portals,
         now,
         respawnDelayMsFor: resolveRespawnDelayMs,

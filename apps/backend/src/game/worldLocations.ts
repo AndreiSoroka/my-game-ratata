@@ -11,29 +11,36 @@ import { CityPortals, type PortalPassage } from './cityPortals'
 import type { CorpseWallet } from './corpseWallet'
 import type { DungeonCollapseDefinition } from './dungeonCollapseData'
 import { validateDungeonLinks } from './dungeonLinks'
-import type { DungeonPassage } from './dungeonMapData'
 import type { NavigationService } from './navigation'
 import { npcModelRole } from './npcRoster'
+import { withinSpringSlimeRange } from './pursuitDungeon'
 import { returnFromPursuit } from './pursuitState'
 import {
     canPursuitTravel,
-    pursuitPortalHomecoming,
     recordPursuitEntry,
     recordPursuitPortalEntry,
 } from './pursuitTravel'
 import { edgeExitDirection, surfaceArrival } from './regionalNavigation'
 import { parkCart } from './worldCart'
 import { transferSurfaceCart } from './worldCartTravel'
+import {
+    dungeonFallLedge,
+    dungeonStairLanding,
+    forbiddenCityEntry,
+    type ObserveStairCrossing,
+    recordDungeonStairArrival,
+} from './worldDungeonTravel'
 import { createLocationState, type LocationState } from './worldLocationState'
 import { resolveDungeonFall, transferCharacter } from './worldLocationTransfer'
 export type { LocationState } from './worldLocationState'
 import type { WorldMaps } from './worldMaps'
 import {
     canUsePassage,
-    crossedDungeonPassage,
-    dungeonPassageDestination,
+    type DungeonPassageCrossing,
+    dungeonPassageCrossing,
     nextLocationToward,
     type PassageMovement,
+    stairCrossingPoint,
     stopForPassage,
 } from './worldPassages'
 
@@ -123,17 +130,24 @@ export class WorldLocations {
         character: GameCharacter,
         intent: Vector2,
         now = Date.now(),
-        movement?: PassageMovement
+        movement?: PassageMovement,
+        observeStairCrossing?: ObserveStairCrossing
     ): TravelNotice | undefined {
         const current = this.get(character.locationId)
-        const passage = crossedDungeonPassage(
+        const crossing = dungeonPassageCrossing(
             current.navigation,
             movement,
             character.position,
             intent
         )
-        if (passage !== undefined) {
-            return this.useDungeonPassage(character, passage, current, now)
+        if (crossing !== undefined) {
+            return this.useDungeonPassage(
+                character,
+                crossing,
+                current,
+                now,
+                observeStairCrossing
+            )
         }
         return current.description.biome === 'dungeon'
             ? undefined
@@ -142,17 +156,24 @@ export class WorldLocations {
 
     public fallThrough(
         actor: GameCharacter,
-        { destination, destinationLocationId }: DungeonCollapseDefinition,
+        {
+            destination,
+            destinationLocationId,
+            position,
+        }: DungeonCollapseDefinition,
         amount: number,
         now: number
     ): GameEventPayload[] {
+        const next = this.get(destinationLocationId)
+        const allowed = withinSpringSlimeRange(actor, next.description)
+        const landing = allowed ? next : this.get(actor.locationId)
+        const point = allowed
+            ? destination
+            : dungeonFallLedge(actor.position, position, landing.navigation)
         return resolveDungeonFall(actor, amount, now, () =>
-            this.transfer(
-                actor,
-                this.get(destinationLocationId),
-                destination,
-                now
-            )
+            point === undefined
+                ? undefined
+                : this.transfer(actor, landing, point, now)
         )
     }
 
@@ -206,11 +227,7 @@ export class WorldLocations {
         return notice
     }
 
-    private canTravel(
-        character: GameCharacter,
-        to: string,
-        now: number
-    ): boolean {
+    private canTravel(character: GameCharacter, to: string, now: number) {
         return canPursuitTravel(character, to, now, (home) =>
             this.nextLocationToward(character.locationId, home)
         )
@@ -218,37 +235,34 @@ export class WorldLocations {
 
     private useDungeonPassage(
         character: GameCharacter,
-        passage: DungeonPassage,
+        { passage, step, fraction }: DungeonPassageCrossing,
         current: LocationState,
-        now: number
+        now: number,
+        observeStairCrossing?: ObserveStairCrossing
     ): TravelNotice | undefined {
         const next = this.locations.get(passage.destinationLocationId)
-        const target =
-            next === undefined
-                ? undefined
-                : dungeonPassageDestination(
-                      passage,
-                      character.locationId,
-                      next.navigation,
-                      current.navigation
-                  )
-        if (
-            next === undefined ||
-            target === undefined ||
-            character.cart !== undefined ||
-            !canUsePassage(character, now) ||
-            npcModelRole(character.id) === 'city_coordinator' ||
-            forbiddenCityEntry(character, next) ||
-            next.navigation.isSolidTile(
-                next.navigation.worldToTile(target.arrival)
-            ) ||
-            !this.canTravel(character, next.description.id, now)
-        ) {
+        if (next === undefined) {
             return undefined
         }
+        const landing = dungeonStairLanding(
+            character,
+            passage,
+            current,
+            next,
+            now,
+            () => this.canTravel(character, next.description.id, now)
+        )
+        if (landing === undefined) {
+            return undefined
+        }
+        observeStairCrossing?.(
+            passage,
+            stairCrossingPoint(step, fraction),
+            next.description
+        )
         stopForPassage(character)
-        const notice = this.transfer(character, next, target.arrival, now)
-        recordPursuitEntry(character, now)
+        const notice = this.transfer(character, next, landing, now)
+        recordDungeonStairArrival(character, now)
         return notice
     }
 
@@ -265,6 +279,7 @@ export class WorldLocations {
         )
         if (
             passage === undefined ||
+            character.dungeonSpringHome !== undefined ||
             (npcModelRole(character.id) === 'city_coordinator' &&
                 passage.destination.locationId !== CENTER_LOCATION_ID) ||
             !canUsePassage(character, now) ||
@@ -298,15 +313,4 @@ export class WorldLocations {
         this.blockedEdges.delete(character.id)
         return transferCharacter(character, next, position, now)
     }
-}
-
-function forbiddenCityEntry(
-    character: GameCharacter,
-    next: LocationState
-): boolean {
-    return (
-        next.description.biome === 'city' &&
-        character.faction === 'monsters' &&
-        !pursuitPortalHomecoming(character, next.description.id)
-    )
 }

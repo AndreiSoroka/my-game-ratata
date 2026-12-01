@@ -123,6 +123,7 @@ vi.mock('./runtimePresentation', () => ({
                 isCharacterVisible: calls.characterVisible,
                 showDamage: vi.fn<(event: GameEventPayload) => void>(),
                 holdMotion: vi.fn<() => void>(),
+                resetMotion: vi.fn<() => void>(),
                 setMotionTiming: vi.fn<() => void>(),
                 beginStop: (requestId: number) => {
                     calls.beginStop(requestId)

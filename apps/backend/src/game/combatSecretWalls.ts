@@ -14,6 +14,7 @@ import { arrowReleasePath } from './combatProjectileRelease'
 import { clamp } from './math'
 import type { NavigationService } from './navigation'
 import { firstSolidImpact } from './tileRay'
+import { withWorldSound } from './worldSound'
 
 export function pendingWallContact(
     { actor, navigation, secrets }: AttackContext,
@@ -44,13 +45,18 @@ export function resolveWallContact(
     attack: PendingAttackHit,
     wallId: string | undefined
 ): { impact: number; events: GameEventPayload[] } {
-    if (wallId === undefined || context.secrets === undefined) {
+    const wall = context.secrets?.closedWall
+    if (
+        wallId === undefined ||
+        wall?.id !== wallId ||
+        context.secrets === undefined
+    ) {
         return { impact: 0, events: [] }
     }
     const { actor, random = Math.random, now } = context
     const { amount } = resolveRawAttackDamage(actor, attack, random, now)
     return context.secrets.damage(wallId, amount)
-        ? { impact: amount, events: wallOpened(actor) }
+        ? { impact: amount, events: wallOpened(actor, wall.position) }
         : { impact: 0, events: [] }
 }
 
@@ -78,11 +84,25 @@ export function damageWallInArea(
     ) {
         return []
     }
-    return secrets.damage(wall.id, amount) ? wallOpened(actor) : []
+    return secrets.damage(wall.id, amount)
+        ? wallOpened(actor, wall.position)
+        : []
 }
 
-function wallOpened(actor: GameCharacter): GameEventPayload[] {
-    return authoredAbilityNotice(actor, 'combat.secretWallOpened')
+function wallOpened(
+    actor: GameCharacter,
+    position: Vector2
+): GameEventPayload[] {
+    const { locationId } = actor
+    return [
+        ...authoredAbilityNotice(actor, 'combat.secretWallOpened'),
+        withWorldSound(
+            { kind: 'dungeon_secret_open', locationId },
+            'dungeonSecretOpen',
+            locationId,
+            position
+        ),
+    ]
 }
 
 function firstWallHit(

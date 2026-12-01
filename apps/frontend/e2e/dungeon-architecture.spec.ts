@@ -3,7 +3,7 @@ import { writeFile } from 'node:fs/promises'
 import { CENTER_LOCATION_ID, type Vector2 } from '@my-game-ratata/contracts'
 import { expect, type Page, test, type TestInfo } from '@playwright/test'
 
-import { dungeonHoleGid } from '../../../scripts/generate-dungeon-collapses.mjs'
+import { alternateStairGid } from '../../../scripts/generate-dungeon-collapses.mjs'
 import {
     cross,
     crossDungeon,
@@ -143,7 +143,7 @@ if (process.env['GAME_WORLD_SEED'] === 'dungeon-descent-380')
             Math.floor(alternate!.y / map.tileheight) * map.width +
             Math.floor(alternate!.x / map.tilewidth)
         expect(map.layers.find(({ name }) => name === 'Stone floor')?.data?.[cell]).toBe(
-            dungeonHoleGid
+            alternateStairGid
         )
 
         await crossDungeon(page, alternate!)

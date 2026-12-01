@@ -4,6 +4,7 @@ import type { WorldAmbienceSounds } from './worldAmbienceSounds'
 
 const draftFadeMs = 400
 const snapshotGraceMs = 500
+type CaveAmbience = 'wind' | 'caveWind' | 'rubble'
 
 /** One wind loop driven by the listener's most recent cave observation. */
 export class DungeonDraftAmbience {
@@ -12,6 +13,7 @@ export class DungeonDraftAmbience {
     private track: SoundTrack | undefined
     private stopAt: number | undefined
     private startFailed = false
+    private sound: CaveAmbience = 'wind'
 
     public constructor(private readonly sounds: WorldAmbienceSounds) {}
 
@@ -19,7 +21,11 @@ export class DungeonDraftAmbience {
         return this.audibleUntil !== undefined || this.track !== undefined
     }
 
-    public observe(gain: number, now: number): void {
+    public observe(gain: number, now: number, sound: CaveAmbience = 'wind'): void {
+        if (gain > 0 && this.sound !== sound) {
+            this.stopPlayback()
+            this.sound = sound
+        }
         this.gain = gain
         this.audibleUntil = gain > 0 ? now + snapshotGraceMs : undefined
     }
@@ -52,13 +58,14 @@ export class DungeonDraftAmbience {
     }
 
     private start(): SoundTrack | undefined {
-        this.sounds.request('wind')
-        if (this.startFailed || !this.sounds.isReady('wind')) return undefined
+        const sound = this.sound
+        this.sounds.request(sound)
+        if (this.startFailed || !this.sounds.isReady(sound)) return undefined
         // Start past the recording’s leading fade and lower its pitch underground.
-        const track = this.sounds.play('wind', {
+        const track = this.sounds.play(sound, {
             loop: true,
-            position: 650,
-            pitch: -300,
+            position: sound === 'rubble' ? 0 : 650,
+            pitch: sound === 'rubble' ? 0 : -300,
             volume: 0,
         })
         this.startFailed = track === undefined

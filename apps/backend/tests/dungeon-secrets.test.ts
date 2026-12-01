@@ -9,6 +9,7 @@ import {
     attemptAttack,
     resolvePendingAttackHit,
 } from '../src/game/combat'
+import { observeCombatEvents } from '../src/game/combatObservation'
 import type { DungeonSecretDefinition } from '../src/game/dungeonSecretData'
 import { DungeonSecrets } from '../src/game/dungeonSecrets'
 import { createItemInstance } from '../src/game/inventory'
@@ -104,6 +105,25 @@ it.each<AttackTest>([
     expect(events[0]?.kind).toBe('attack')
     const resolved = resolvePendingAttackHit(f.context(3000))
     expect(resolved.some((event) => event.kind === 'notice')).toBe(true)
+    const opening = resolved.filter(
+        (event) => event.kind === 'dungeon_secret_open'
+    )
+    expect(
+        observeCombatEvents(opening, {
+            observer: f.actor,
+            navigation: f.navigation,
+            getCharacter: () => undefined,
+            now: 3000,
+        })
+    ).toMatchObject([
+        {
+            audioCue: {
+                effect: 'dungeonSecretOpen',
+                locationId: f.actor.locationId,
+                position: { x: 104, y: 120 },
+            },
+        },
+    ])
     expect(resolved.some((event) => event.kind === 'damage')).toBe(false)
     expect(
         f.navigation.hasLineOfSight(f.actor.position, f.target.position)

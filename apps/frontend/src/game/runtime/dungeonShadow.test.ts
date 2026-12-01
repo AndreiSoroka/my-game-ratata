@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { dungeonLightPath, dungeonOcclusion, dungeonRayDistance } from './dungeonShadow'
+import { dungeonRayDistance } from './dungeonLightRay'
+import { dungeonLightPath, dungeonOcclusion } from './dungeonShadow'
 import { readDungeonArt } from './mapDungeonArt'
 import { mapHasLineOfSight, type MapVisibility } from './mapVisibility'
 

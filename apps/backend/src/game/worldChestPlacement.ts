@@ -37,7 +37,9 @@ export function createWorldChests(
     occupied.push(...cartAreas)
     const passageClearance = chestPassageClearanceCells(navigation)
     const isCellClear = (cell: number) =>
-        navigation.grid.solid[cell] !== true && !passageClearance.has(cell)
+        navigation.grid.solid[cell] !== true &&
+        navigation.grid.dungeonSpikesCell !== cell &&
+        !passageClearance.has(cell)
     const large = navigation.grid.width >= 64 && navigation.grid.height >= 64
     const tiles = large
         ? [

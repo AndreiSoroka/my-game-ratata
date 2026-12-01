@@ -18,6 +18,7 @@ export function createSecretLayerObjects(options) {
         grid,
         floor,
         walls,
+        protectedWalls,
         surfaces,
         stoneSurface,
         roll,
@@ -28,7 +29,7 @@ export function createSecretLayerObjects(options) {
     } = options
     const secret =
         layout === undefined
-            ? generateSecret(grid, walls, roll)
+            ? generateSecret(grid, walls, roll, protectedWalls)
             : fixedSecret(grid, layout)
     if (secret === undefined) return []
     const { split, rooms } = secret
@@ -100,7 +101,7 @@ export function createSecretLayerObjects(options) {
     ]
 }
 
-function generateSecret(grid, walls, roll) {
+function generateSecret(grid, walls, roll, protectedWalls) {
     if (roll(100) >= 30) return undefined
 
     const roomCount = 1 + roll(3)
@@ -109,7 +110,15 @@ function generateSecret(grid, walls, roll) {
         width: 5 + 2 * roll(2),
         height: 4 + roll(3),
     }))
-    return { ...placeSecret(grid, walls, roomSizes, split, roll), split }
+    const placement = placeSecret(
+        grid,
+        walls,
+        roomSizes,
+        split,
+        roll,
+        protectedWalls
+    )
+    return placement && { ...placement, split }
 }
 
 function fixedSecret(grid, { entry, rooms, pillars = [] }) {
@@ -134,7 +143,7 @@ function stageProperties(id, roomCount, patch, prop, reward) {
     ]
 }
 
-function placeSecret(grid, walls, roomSizes, split, roll) {
+function placeSecret(grid, walls, roomSizes, split, roll, protectedWalls) {
     const candidates = exposedWallSites(grid, walls)
     while (candidates.length > 0) {
         const [entry] = candidates.splice(roll(candidates.length), 1)
@@ -145,6 +154,12 @@ function placeSecret(grid, walls, roomSizes, split, roll) {
             height,
         }))
         const opened = carveSecret(grid, entry, rooms)
+        if (
+            [...protectedWalls].some(
+                (cell) => opened[cell] !== grid.solid[cell]
+            )
+        )
+            continue
         if (!hasOneSeam(grid, grid.solid, opened, entry)) continue
         if (split === 0) return { entry, rooms, opened }
         const prefixRooms = rooms.slice(0, split)
@@ -161,7 +176,6 @@ function placeSecret(grid, walls, roomSizes, split, roll) {
                 nested: { entry: nestedEntry, prefix },
             }
     }
-    throw new Error('Dungeon secret strip has no isolated wall connection')
 }
 
 function exposedWallSites({ width, height, at, solid }, walls) {

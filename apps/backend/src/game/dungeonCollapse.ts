@@ -12,6 +12,10 @@ import { attackDelivery } from './combatDefense'
 import { isInAttackGeometry } from './combatGeometry'
 import { available } from './crimeRules'
 import type { DungeonCollapseDefinition } from './dungeonCollapseData'
+import {
+    type DungeonHazardContact,
+    dungeonHazardContact,
+} from './dungeonHazardContact'
 import { withinDungeonDraftRange } from './dungeonSecrets'
 import { resolvedWeaponWear } from './itemDurability'
 import { facingDirection } from './math'
@@ -19,11 +23,7 @@ import type { MovementLeg } from './movement'
 import type { NavigationService } from './navigation'
 import { isOpenDungeonHole } from './pathfinding'
 import { invalidateManualStop } from './stopCorrection'
-import {
-    isInsideTravelZone,
-    type TravelZone,
-    travelZoneEntryFraction,
-} from './travelZone'
+import { isInsideTravelZone, type TravelZone } from './travelZone'
 import type { WorldLocations } from './worldLocations'
 import { withWorldSound } from './worldSound'
 
@@ -87,6 +87,17 @@ export class DungeonCollapse {
         )
     }
 
+    public rubbleAt(position: Vector2): boolean {
+        const source = this.definition.position
+        const { tileWidth, tileHeight } = this.navigation.grid
+        return (
+            Math.hypot(
+                (position.x - source.x) / tileWidth,
+                (position.y - source.y) / tileHeight
+            ) <= 3 && this.navigation.hasLineOfSight(position, source)
+        )
+    }
+
     public get reveal(): DungeonRevealSnapshot | undefined {
         return this.opened
     }
@@ -97,22 +108,41 @@ export class DungeonCollapse {
         forced: boolean,
         context: DungeonFallContext
     ): GameEventPayload[] | undefined {
-        if (!this.affects(actor)) {
-            return undefined
-        }
-        const entered = this.enters(movement)
-        if (!entered && !isInsideTravelZone(actor.position, this.zone)) {
-            return undefined
-        }
+        const contact = this.movementContact(actor, movement)
+        return contact === undefined
+            ? undefined
+            : this.resolveContact(actor, contact, forced, context)
+    }
+
+    public movementContact(
+        actor: GameCharacter,
+        movement: readonly MovementLeg[]
+    ) {
+        return this.affects(actor) &&
+            (this.opened !== undefined ||
+                actor.config.weightKg >= this.definition.minimumWeightKg)
+            ? dungeonHazardContact(
+                  this.navigation,
+                  this.zone,
+                  movement,
+                  actor.position
+              )
+            : undefined
+    }
+
+    public resolveContact(
+        actor: GameCharacter,
+        contact: DungeonHazardContact,
+        forced: boolean,
+        context: DungeonFallContext
+    ): GameEventPayload[] {
         if (this.opened === undefined) {
-            return actor.config.weightKg >= this.definition.minimumWeightKg
-                ? this.open(context, actor)
-                : undefined
+            return this.open(context, actor)
         }
         const events = context.world.fallThrough(
             actor,
             this.definition,
-            forced || !entered ? 30 : 20,
+            forced || !contact.swept ? 30 : 20,
             context.now
         )
         return [...events, this.fallSound()]
@@ -134,20 +164,6 @@ export class DungeonCollapse {
             actor.trainingTarget === undefined &&
             actor.locationId === this.definition.locationId
         )
-    }
-
-    private enters(legs: readonly MovementLeg[]): boolean {
-        return legs.some(({ from, to }) => {
-            const entry = travelZoneEntryFraction(from, to, this.zone)
-            if (entry === undefined) {
-                return false
-            }
-            const fraction = Math.min(1, entry + 1e-6)
-            return this.navigation.hasLineOfSight(from, {
-                x: from.x + (to.x - from.x) * fraction,
-                y: from.y + (to.y - from.y) * fraction,
-            })
-        })
     }
 
     private canHit(actor: GameCharacter, geometry: AttackGeometry): boolean {
@@ -202,9 +218,15 @@ export class DungeonCollapse {
                 events.push(...this.reactToOpening(occupant, world, now))
             }
         }
-        if (events.length > 0) {
-            events.push(this.fallSound())
-        }
+        const { locationId, position } = this.definition
+        events.push(
+            withWorldSound(
+                { kind: 'dungeon_collapse', locationId },
+                'dungeonCollapse',
+                locationId,
+                position
+            )
+        )
         return events
     }
 

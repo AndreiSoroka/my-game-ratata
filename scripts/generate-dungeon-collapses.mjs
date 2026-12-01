@@ -2,6 +2,7 @@ import { seededRoll, walkDistances } from './generate-dungeons.mjs'
 
 // Original 0x72 Dungeon atlas: row 9, column 6.
 export const dungeonHoleGid = 2048 + 9 * 32 + 6
+export const alternateStairGid = 2437
 
 const layer = (map, name) => map.layers.find((entry) => entry.name === name)
 const objects = (map, name) => layer(map, name)?.objects ?? []
@@ -35,6 +36,12 @@ function layout({ id, map }) {
             reserved.add(patch.index)
     }
     for (const door of objects(map, 'World interactions')) {
+        if (property(door, 'waterSource') === 'spring') {
+            reserveBounds(reserved, at, tilewidth, tileheight, {
+                ...door,
+                y: door.y + tileheight,
+            })
+        }
         if (door.type !== 'door') continue
         if (property(door, 'doorState') !== 'open')
             reserveBounds(closedDoors, at, tilewidth, tileheight, door)
@@ -148,9 +155,19 @@ function reciprocal(upper, lower) {
 }
 
 function destinationOf(position, upper, lower) {
+    // A wide stair's midpoint lies between two cells, on a different axis
+    // when it is turned. Compare actual tile centers on the two floors.
+    const anchor = (coordinate, size) =>
+        (Math.floor(coordinate / size) + 0.5) * size
     return {
-        x: position.x + lower.up.x - upper.down.x,
-        y: position.y + lower.up.y - upper.down.y,
+        x:
+            position.x +
+            anchor(lower.up.x, lower.tilewidth) -
+            anchor(upper.down.x, upper.tilewidth),
+        y:
+            position.y +
+            anchor(lower.up.y, lower.tileheight) -
+            anchor(upper.down.y, upper.tileheight),
     }
 }
 
@@ -314,6 +331,18 @@ export function addAlternateDungeonStairs(floors, seed, collapses) {
         stampAlternateStair(floor, position)
 }
 
+export function addDebugAlternateDungeonStair(id, map, position) {
+    const floor = layout({ id, map })
+    if (
+        !floor.down ||
+        !stairClearance(floor, position.x, position.y) ||
+        !keepsRoutes(floor, floor.cell(position))
+    ) {
+        throw new Error(`Invalid fixed alternate stair on ${id}`)
+    }
+    stampAlternateStair(floor, position)
+}
+
 function stairSites(floor) {
     const { tilewidth, tileheight } = floor
     const sites = []
@@ -402,7 +431,7 @@ function stampAlternateStair(floor, { x, y }) {
             prop('triggerHeight', 'int', tileheight),
         ],
     })
-    floor.stone[floor.cell({ x, y })] = dungeonHoleGid
+    floor.stone[floor.cell({ x, y })] = alternateStairGid
 }
 
 function validPlacement(upper, lower, position, destination) {

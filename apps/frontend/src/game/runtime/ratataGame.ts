@@ -100,7 +100,14 @@ export class RatataGame {
             onSpeechTranslation: options.onSpeechTranslation,
             getLocale: () => gameLocale.value,
             onSnapshot: (snapshot, reference) => this.applySnapshot(snapshot, reference),
-            onStreamReset: () => this.invalidateAudioSnapshot('resetMotion'),
+            onStreamReset: (incoming) => {
+                const current = this.snapshot
+                const sameWorldTravel =
+                    current?.serverEpoch !== undefined &&
+                    current.serverEpoch === incoming?.serverEpoch &&
+                    current.location?.id !== incoming.location?.id
+                this.invalidateAudioSnapshot('resetMotion', sameWorldTravel)
+            },
             onSnapshotInvalidated: () => this.invalidateAudioSnapshot('holdMotion'),
             onPlantingPreview: (preview) => this.planting.receive(preview),
             onStatus: (status) => {
@@ -244,10 +251,15 @@ export class RatataGame {
         updateRuntimeDebug(this.view, this.snapshot, this.localPlayerId)
     }
 
-    private invalidateAudioSnapshot(motion?: 'resetMotion' | 'holdMotion'): void {
+    private invalidateAudioSnapshot(
+        motion?: 'resetMotion' | 'holdMotion',
+        mapChanged = false
+    ): void {
         if (motion) this.view?.sceneActors[motion]()
         this.audioSnapshotValid = false
-        this.view?.audio.invalidateWorld(motion === undefined ? 'death' : undefined)
+        this.view?.audio.invalidateWorld(
+            mapChanged ? 'map' : motion === undefined ? 'death' : undefined
+        )
     }
 
     public readonly retryMap = (): void => this.world.retryMap()

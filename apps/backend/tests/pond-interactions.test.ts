@@ -103,7 +103,9 @@ describe('exact pond reach', () => {
         (position) => {
             const { actor, drink } = fixture(position)
             expect(drink()).toMatchObject([{ kind: 'water_drink' }])
-            expect(actor.energy).toBe(35)
+            expect(actor.energy).toBe(
+                Math.min(60, actor.config.resources.maxEnergy)
+            )
         }
     )
     it('rejects a dry envelope corner and an intervening wall', () => {
@@ -186,12 +188,16 @@ describe('pond poisoning', () => {
         expect(rolls).toBe(0)
         actor.position = { x: 40, y: 88 }
         expect(drink()[0]?.kind).toBe('water_drink')
-        expect(actor.energy).toBe(35)
+        expect(actor.energy).toBe(
+            Math.min(50, actor.config.resources.maxEnergy)
+        )
         const expiresAt = actor.snapshot(clock.now).pondPoisonUntil
         expect(drink()).toEqual([])
         clock.now += 5_000
         expect(drink()[0]?.kind).toBe('water_drink')
-        expect(actor.energy).toBe(50)
+        expect(actor.energy).toBe(
+            Math.min(80, actor.config.resources.maxEnergy)
+        )
         expect(rolls).toBe(1)
         expect(actor.snapshot(clock.now).pondPoisonUntil).toBe(expiresAt)
     })

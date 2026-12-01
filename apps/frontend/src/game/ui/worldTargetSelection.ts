@@ -27,6 +27,7 @@ import {
 import { herbItemForNode } from '../assets/herbAppearance'
 import { attackAbilityRange, relation } from './combatTargeting'
 import { targetInteractionDistance } from './interactionTargets'
+import { canTargetWorldObject } from './worldInteractionActions'
 
 export type WorldSelectionTargetKind =
     'character' | 'world' | 'resource' | 'farm' | 'chest' | 'item' | 'grave' | 'portal'
@@ -102,14 +103,17 @@ export function worldTargetCandidates(
             bounds: graveBounds(grave.position),
         })),
         ...(snapshot.adventure?.worldObjects ?? [])
-            .filter((object) => !isStorageKind(object.kind))
+            .filter(
+                (object) =>
+                    !isStorageKind(object.kind) && canTargetWorldObject(object, player.position)
+            )
             .map((object): WorldSelectionTarget => ({
                 key: `world:${object.id}`,
                 id: object.id,
                 kind: 'world',
                 name: tLocalized(object.nameMessage, object.name),
                 position: object.position,
-                bounds: object.bounds,
+                bounds: object.wallMounted ? undefined : object.bounds,
                 interactionAreas: object.interactionAreas,
                 door: object.door,
             })),

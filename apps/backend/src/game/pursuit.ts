@@ -9,6 +9,7 @@ import { available, humanControlled } from './crimeRules'
 import { canTargetByFaction } from './factions'
 import { distance } from './math'
 import {
+    approachObservedDungeonStair,
     approachPortal,
     approachPursuitExit,
     approachRegionalHome,
@@ -174,11 +175,21 @@ function investigateExit(
     const navigation = room.navigationFor(actor)
     const exit = state.crossing
     if (exit?.from === actor.locationId && now < exit.expiresAt) {
-        if (!('endpointId' in exit)) {
+        if ('direction' in exit) {
             approachPursuitExit(actor, exit, state, navigation, now)
             return { handled: true, returning: false }
         }
-        if (approachPortal(actor, exit.endpointId, state, room, now)) {
+        const approached =
+            'passageId' in exit
+                ? approachObservedDungeonStair(
+                      actor,
+                      exit.passageId,
+                      state,
+                      navigation,
+                      now
+                  )
+                : approachPortal(actor, exit.endpointId, state, room, now)
+        if (approached) {
             return { handled: true, returning: false }
         }
     }
@@ -218,6 +229,8 @@ function returnHome(
             return { handled: true, returning: true }
         }
         planHomeArrival(actor, state, navigation, now)
+    } else if (actor.dungeonSpringHome !== undefined) {
+        approachRegionalHome(actor, state, room, now)
     } else if (
         state.foreign?.exit !== undefined &&
         'endpointId' in state.foreign.exit

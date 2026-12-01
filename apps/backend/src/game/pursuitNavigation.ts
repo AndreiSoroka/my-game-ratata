@@ -8,6 +8,7 @@ import {
 import type { GameCharacter } from './character'
 import { portalReach } from './cityPortals'
 import { findActorPath } from './doorNavigation'
+import type { DungeonPassage } from './dungeonMapData'
 import { lastHeardCombatNoise } from './hearing'
 import { distance } from './math'
 import type { NavigationService, TileCoordinate } from './navigation'
@@ -208,14 +209,7 @@ export function approachRegionalHome(
     const navigation = room.navigationFor(actor)
     const passage = dungeonPassageTo(navigation, next)
     if (passage !== undefined) {
-        planPursuit(
-            actor,
-            dungeonPassageApproach(actor.position, passage),
-            state,
-            navigation,
-            now,
-            (tile) => outsideUnchosenPassages(navigation, tile, passage)
-        )
+        approachDungeonStair(actor, passage, state, navigation, now)
         return
     }
     const exit = regionalExit(
@@ -239,5 +233,39 @@ export function approachRegionalHome(
         state,
         navigation,
         now
+    )
+}
+
+export function approachDungeonStair(
+    actor: GameCharacter,
+    passage: DungeonPassage,
+    state: PursuitState,
+    navigation: NavigationService,
+    now: number
+): boolean {
+    planPursuit(
+        actor,
+        dungeonPassageApproach(actor.position, passage),
+        state,
+        navigation,
+        now,
+        (tile) => outsideUnchosenPassages(navigation, tile, passage)
+    )
+    return actor.hasPath()
+}
+
+export function approachObservedDungeonStair(
+    actor: GameCharacter,
+    passageId: string,
+    state: PursuitState,
+    navigation: NavigationService,
+    now: number
+): boolean {
+    const passage = navigation.grid.dungeonPassages?.find(
+        ({ id }) => id === passageId
+    )
+    return (
+        passage !== undefined &&
+        approachDungeonStair(actor, passage, state, navigation, now)
     )
 }

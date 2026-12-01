@@ -259,13 +259,17 @@ function recordMovementLeg(
     forced: boolean
 ): void {
     const yielding = context.idleDestination !== undefined
-    context.onFallMovement?.(
-        { from, to },
+    const travelSteps = forced || yielding ? undefined : context.travelSteps
+    if (context.onHazardMovement === undefined && travelSteps === undefined) {
+        return
+    }
+    // Both traces refer to the same leg so stair and floor contacts share its position in the tick.
+    const leg = { from, to }
+    context.onHazardMovement?.(
+        leg,
         yielding || (forced && context.character.combat.lunge === undefined)
     )
-    if (!forced && !yielding) {
-        context.travelSteps?.push({ from, to })
-    }
+    travelSteps?.push(leg)
 }
 
 function dashTime({ character, now, deltaMs }: MovementContext): number {

@@ -54,6 +54,8 @@ interface FixedDungeonLayout {
 
 export const towerTileset: { firstgid: number; source: string }
 
+export function dungeonTowerGroundCell(column: number, row: number): boolean
+
 export function seededRoll(seed: string | number): (limit: number) => number
 
 export function createDungeonTowerPassage(

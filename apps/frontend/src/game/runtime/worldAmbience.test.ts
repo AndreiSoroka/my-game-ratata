@@ -383,7 +383,7 @@ it('uses one louder cave wind loop and reverses its fade when the draft returns'
     test.ambience.setMap(locationId, { ...map, underground: true })
     test.observe(snapshot())
     await test.step()
-    const wind = test.sounds.get(windFile)!
+    const wind = test.sounds.get('cave-draft.mp3')!
     expect(wind.start).not.toHaveBeenCalled()
     test.observe(draft)
     await test.step()
@@ -410,6 +410,23 @@ it('uses one louder cave wind loop and reverses its fade when the draft returns'
     expect(track?.volume).toBe(0)
     await test.step(400)
     expect(track?.isStopped).toBe(true)
+})
+
+it('keeps one rubble loop and lowers the same track when the player stops', async () => {
+    const test = setup()
+    test.ambience.setMap(locationId, { ...map, underground: true })
+    const near = { ...snapshot(), dungeonRubble: true as const }
+    near.characters[0]!.velocity = { x: 25, y: 0 }
+    test.observe(near)
+    await test.step()
+    const sound = test.sounds.get('cave-floor-rubble.mp3')!
+    const track = sound.voices[0]
+    expect(track?.volume).toBe(0.9)
+    near.characters[0]!.velocity = { x: 0, y: 0 }
+    test.observe(near)
+    await test.step()
+    expect(track?.volume).toBe(0.25)
+    expect(sound.start).toHaveBeenCalledOnce()
 })
 
 it('does not replay a late draft decode and drops a current gust on disconnect or travel', async () => {

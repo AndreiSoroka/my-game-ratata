@@ -15,6 +15,7 @@ import {
     generateDungeonFloors,
     generateDungeonMap,
 } from '../../../../scripts/generate-dungeons.mjs'
+import { generateDungeonSpikes } from './dungeonSpikesData'
 import { readTiledMap, type TiledMap } from './navigationGrid'
 
 export interface DungeonCollapseDefinition {
@@ -52,13 +53,16 @@ export function buildDungeonFloorMaps(
         seed,
         debug ? debugDungeonCollapses : undefined
     )
+    const collapseList = [...collapses.values()].flat()
     if (!debug) {
-        addAlternateDungeonStairs(floors, seed, [...collapses.values()].flat())
+        addAlternateDungeonStairs(floors, seed, collapseList)
     }
+    const spikes = generateDungeonSpikes(floors, collapseList, seed, debug)
     return {
         floors,
         collapseDefinitions: (locationId: string) =>
             collapses.get(locationId) ?? [],
+        spikeDefinition: (locationId: string) => spikes.get(locationId),
     }
 }
 

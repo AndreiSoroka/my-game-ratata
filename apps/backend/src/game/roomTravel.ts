@@ -12,6 +12,7 @@ import { magicBlocksMovement } from './magicState'
 import { mobFleeTravelIntent } from './mobFlee'
 import type { MovementLeg } from './movement'
 import type { NavigationService } from './navigation'
+import { rememberPursuitDungeonStair } from './pursuitDungeon'
 import { rememberPursuitExit } from './pursuitTravel'
 import { type RoomSocket, send } from './roomMessaging'
 import type { TravelNotice, WorldLocations } from './worldLocations'
@@ -62,21 +63,30 @@ export function travelRoomCharacter(
     now: number,
     movement?: PassageMovement
 ): TravelNotice | undefined {
-    if (
-        !character.alive ||
-        character.tags.has('offline') ||
-        quickShotBlocksMovement(character) ||
-        sparkBlocksTravel(character) ||
-        (character.isActionLocked(now) && !canWalkDuringPrayer(character)) ||
-        magicBlocksMovement(character, now) ||
-        character.stunUntil > now
-    ) {
+    if (!canTravelRoomCharacter(character, now)) {
         return undefined
     }
     const from = character.locationId
     const edge = { ...character.position }
     const navigation = world.get(from).navigation
-    const notice = world.travel(character, intent, now, movement)
+    const notice = world.travel(
+        character,
+        intent,
+        now,
+        movement,
+        navigation.grid.dungeonPassages === undefined
+            ? undefined
+            : (passage, point, destination) =>
+                  rememberPursuitDungeonStair(
+                      character,
+                      passage,
+                      point,
+                      destination,
+                      characters.values(),
+                      navigation,
+                      now
+                  )
+    )
     if (from !== character.locationId) {
         const previous = getWorldLocationDefinition(from)
         const next = getWorldLocationDefinition(character.locationId)
@@ -108,6 +118,21 @@ export function travelRoomCharacter(
         }
     }
     return notice
+}
+
+function canTravelRoomCharacter(
+    character: GameCharacter,
+    now: number
+): boolean {
+    return (
+        character.alive &&
+        !character.tags.has('offline') &&
+        !quickShotBlocksMovement(character) &&
+        !sparkBlocksTravel(character) &&
+        (!character.isActionLocked(now) || canWalkDuringPrayer(character)) &&
+        !magicBlocksMovement(character, now) &&
+        character.stunUntil <= now
+    )
 }
 
 export function sendTravelNotice(
