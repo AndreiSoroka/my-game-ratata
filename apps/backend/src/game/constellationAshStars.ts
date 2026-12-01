@@ -1,4 +1,8 @@
-import type { AbilityId } from '@my-game-ratata/contracts'
+import {
+    type AbilityId,
+    ASH_SKELETON_HEAL_TIERS,
+    type AshSkeletonHealTier,
+} from '@my-game-ratata/contracts'
 
 import { type ConstellationStar, star } from './constellationDefinition'
 import type { SkyPoint } from './constellationGeometry'
@@ -14,14 +18,37 @@ type AshStar = readonly [
     ability?: AbilityId,
 ]
 
+function hpExchange(ratio: number): readonly [number, number] {
+    return ratio < 1 ? [1 / ratio, 1] : [1, ratio]
+}
+
+export function ashSkeletonHealingText(
+    tier: AshSkeletonHealTier
+): readonly [string, string] {
+    const { ratio, successChance, bonusRatio, bonusChance } =
+        ASH_SKELETON_HEAL_TIERS[tier]
+    const [cost, healing] = hpExchange(ratio)
+    if (bonusChance === 0) {
+        return [
+            `Лечение другого скелета срабатывает с вероятностью ${String(successChance * 100)}%. За ${String(cost)} своих HP вы восстанавливаете скелету ${String(healing)} HP.`,
+            `Healing another skeleton succeeds ${String(successChance * 100)}% of the time. Spending ${String(cost)} of your HP restores ${String(healing)} HP to the skeleton.`,
+        ]
+    }
+    const [bonusCost, bonusHealing] = hpExchange(bonusRatio)
+    return [
+        `Лечение другого скелета срабатывает всегда. С вероятностью ${String(bonusChance * 100)}% вы восстанавливаете ${String(bonusHealing)} HP за ${String(bonusCost)} своих HP, иначе ${String(healing)} HP за ${String(cost)} своих HP.`,
+        `Healing another skeleton always succeeds. There is a ${String(bonusChance * 100)}% chance to restore ${String(bonusHealing)} HP for ${String(bonusCost)} of your HP. Otherwise, you restore ${String(healing)} HP for ${String(cost)} of your HP.`,
+    ]
+}
+
 /** Four planar branches. Event stars follow mastery and their parent directly. */
 // prettier-ignore
 const authored: readonly AshStar[] = [
-    ['heal_power1', 'Костяной шов', 'Лечение сильнее на 15%.', 'root', 1, -300, 0],
-    ['heal_power2', 'Костяная вязь', 'Лечение сильнее ещё на 15%.', 'heal_power1', 4, -500, 0],
-    ['heal_power3', 'Целый остов', 'Лечение сильнее ещё на 15%.', 'heal_power2', 8, -720, 0],
-    ['heal_chance1', 'Ответ из праха', 'Шанс исцеления выше на 3 п.п.', 'heal_power1', 2, -480, -190],
-    ['heal_chance2', 'Голос из праха', 'Шанс исцеления выше ещё на 3 п.п.', 'heal_chance1', 6, -700, -240],
+    ['heal_power1', 'Костяной шов', 'Обычное лечение сильнее на 15%.', 'root', 1, -300, 0],
+    ['heal_power2', 'Костяная вязь', 'Обычное лечение сильнее ещё на 15%.', 'heal_power1', 4, -500, 0],
+    ['heal_power3', 'Целый остов', 'Обычное лечение сильнее ещё на 15%.', 'heal_power2', 8, -720, 0],
+    ['heal_chance1', 'Ответ из праха', 'Шанс обычного исцеления выше на 3 п.п.', 'heal_power1', 2, -480, -190],
+    ['heal_chance2', 'Голос из праха', 'Шанс обычного исцеления выше ещё на 3 п.п.', 'heal_chance1', 6, -700, -240],
     ['heal_radius1', 'Шёпот через стену', 'Радиус исцеления больше на одну клетку. Преграды по-прежнему заслоняют цель.', 'heal_power1', 3, -480, 190],
     ['heal_radius2', 'Дальний зов', 'Радиус исцеления больше ещё на одну клетку.', 'heal_radius1', 7, -720, 190],
     ['heal_walk', 'Неслышная поступь', 'Молитву целения можно читать обычным шагом.', 'heal_radius1', 8, -700, 375],
@@ -59,6 +86,9 @@ const authored: readonly AshStar[] = [
     ['dash', 'Пепельный шаг', 'После полезного лечения следующий рывок в течение 8 секунд стоит на 5 энергии меньше.', 'brand', 5, -320, 410],
     ['mana', 'Плата за милость', 'Полезное лечение другого союзника возвращает 2 маны раз в 15 секунд.', 'dash', 8, -530, 460],
     ['heart', 'Сердце лича', 'Связывает сердце с сундуком для возвращения через десять минут с 70% опыта.', 'brand', 9, 205, 530, 'ash_heart'],
+    ['skeleton_heal1', 'Костяной обмен I', ashSkeletonHealingText(1)[0], 'heal_power1', 2, -475, -95],
+    ['skeleton_heal2', 'Костяной обмен II', ashSkeletonHealingText(2)[0], 'skeleton_heal1', 4, -715, -95],
+    ['skeleton_heal3', 'Костяной обмен III', ashSkeletonHealingText(3)[0], 'skeleton_heal2', 5, -955, -95],
 ]
 
 export const ashStars: ConstellationStar[] = authored.map(

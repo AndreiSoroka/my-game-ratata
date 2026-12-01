@@ -673,10 +673,13 @@
             "aliases": [
                 "молитва Праха",
                 "здоровье нежити",
+                "лечение скелета",
+                "Костяной обмен",
                 "вернуть павшую нежить"
             ],
             "extends": "faith.resourceGifts",
             "sources": [
+                "contracts/src/ash.ts",
                 "contracts/src/prayer.ts",
                 "apps/backend/src/game/prayer.ts",
                 "apps/backend/src/game/prayerGifts.ts"

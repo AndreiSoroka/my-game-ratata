@@ -27,7 +27,7 @@ export function prayerAnswerFormula(ability?: PrayerAbilityId) {
               : ability === 'pray_lantern'
                 ? 'Шанс восстановления маны, %'
                 : ability === 'pray_grave'
-                  ? 'Шанс лечения нежити, %'
+                  ? 'Шанс обычного лечения нежити, %'
                   : 'Шанс молитвы, %'
     return chanceFormula(label, 'B', {
         B: '80 при благосклонности; 55 при нейтральном настроении; 25 при гневе. Уровень мастерства не меняет вероятность.',

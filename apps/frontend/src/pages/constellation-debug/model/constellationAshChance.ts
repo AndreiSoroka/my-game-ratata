@@ -10,6 +10,7 @@ import {
 
 import type { ConstellationStar } from '../../../../../backend/src/game/constellationCatalog'
 import { prayerAnswerChance } from '../../../../../backend/src/game/prayerProbability'
+import { ashSkeletonHealingFormulas } from './constellationAshSkeletonHealing'
 import { chanceFormula, withChanceFormulas } from './constellationChanceFormula'
 import { chancePercent } from './constellationChanceMath'
 import type { ConstellationChanceFormula } from './constellationChanceTypes'
@@ -93,7 +94,7 @@ function describeHealing(activeIds: ReadonlySet<string>) {
     return withChanceFormulas(
         {
             summary:
-                'Хранитель Праха может исцелить раненого союзника из нежити. Шанс ответа зависит от настроения и изученных усилений.',
+                'Хранитель Праха исцеляет нежить. Лечение другого скелета расходует здоровье молящегося и зависит от звёзд «Костяной обмен».',
             examples: [
                 ...examples(
                     (mood) =>
@@ -108,18 +109,25 @@ function describeHealing(activeIds: ReadonlySet<string>) {
             notes: [
                 'Доступная раненая цель должна быть рядом в прямой видимости. Некромант может исцелить себя, если относится к нежити.',
                 'Если изучено лечение второй цели, один бросок применяется к обеим. Вторая цель требует дополнительной маны.',
-                'Нужен ответ Хранителя Праха. Школа выбирает своего покровителя независимо от выбора в интерфейсе.',
+                'Настроение Хранителя Праха и звёзды силы и шанса влияют на обычное лечение. Шанс и пропорции обмена HP для другого скелета заданы изученными звёздами обмена.',
+                'Скелет забирает здоровье только за восстановленные HP. У молящегося остаётся хотя бы 1 HP.',
+                'С благословением используются два броска. Меньший определяет успех и силу обмена.',
                 ...(revival?.notes ?? []),
             ],
         },
         [
-            cappedAshChance('Шанс лечения нежити, %', ash.healChanceBonus),
-            rollUnder('Шанс лечения нежити'),
-            chanceFormula('Лечение при ответе, HP', `min(N, round(${info.basePower} × Q × M))`, {
-                N: 'Недостающее здоровье цели.',
-                Q: quality,
-                M: `Множитель лечения по изученным звёздам Праха. В этой конфигурации ${decimal(ash.healPower)}.`,
-            }),
+            cappedAshChance('Шанс обычного лечения нежити, %', ash.healChanceBonus),
+            rollUnder('Шанс обычного лечения нежити'),
+            chanceFormula(
+                'Обычное лечение при ответе, HP',
+                `min(N, round(${info.basePower} × Q × M))`,
+                {
+                    N: 'Недостающее здоровье цели.',
+                    Q: quality,
+                    M: `Множитель лечения по изученным звёздам Праха. В этой конфигурации ${decimal(ash.healPower)}.`,
+                }
+            ),
+            ...ashSkeletonHealingFormulas(ash.skeletonHealTier),
             ...(revival?.formulaDetails ?? []),
         ]
     )
@@ -180,7 +188,9 @@ function describeBrand() {
 function describeGuaranteedAsh(node: ConstellationStar, activeIds: ReadonlySet<string>) {
     const ash = resolveAshParameters(activeIds)
     const id = node.id.slice(path.length)
-    const details = [...ashModifierFormulas(id, ash), ...ashRiteFormulas(id, ash)]
+    const details = id.startsWith('skeleton_heal')
+        ? ashSkeletonHealingFormulas(ash.skeletonHealTier)
+        : [...ashModifierFormulas(id, ash), ...ashRiteFormulas(id, ash)]
     return withChanceFormulas(
         {
             deterministic: true,
@@ -196,9 +206,9 @@ type AshParameters = ReturnType<typeof resolveAshParameters>
 
 function ashModifierFormulas(id: string, ash: AshParameters): ConstellationChanceFormula[] {
     if (id.startsWith('heal_power'))
-        return [chanceFormula('Текущий множитель лечения', decimal(ash.healPower))]
+        return [chanceFormula('Текущий множитель обычного лечения', decimal(ash.healPower))]
     if (id.startsWith('heal_chance'))
-        return [cappedAshChance('Текущий шанс лечения нежити, %', ash.healChanceBonus)]
+        return [cappedAshChance('Текущий шанс обычного лечения нежити, %', ash.healChanceBonus)]
     if (id.startsWith('heal_radius'))
         return [radiusFormula('Дальность лечения, px', ash.healRadiusCells)]
     if (id === 'heal_second')

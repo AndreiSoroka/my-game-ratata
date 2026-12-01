@@ -32,7 +32,7 @@ import { canAttackCharacter } from './combatTargets'
 import { activeMagicChannel } from './magicState'
 import { planMotherPrayer } from './motherPrayerPlan'
 import { canStartPrayer } from './prayerCastStart'
-import { prayerHarmTargets } from './prayerContext'
+import { ashPrayerLacksHealth, prayerHarmTargets } from './prayerContext'
 import { prayerAvailableAt } from './prayerParameters'
 import { resolvePriorityPrayer } from './prayerSelection'
 
@@ -177,6 +177,17 @@ function hasResources(
     const costs = resolvedActionCosts(actor, action, context)
     if (isBarrierAction(action)) {
         return actor.mana > costs.mana
+    }
+    if (
+        action.kind === 'prayer' &&
+        ashPrayerLacksHealth(
+            actor,
+            action.intent,
+            context,
+            action.abilityId ?? 'pray'
+        )
+    ) {
+        return false
     }
     return actor.mana >= costs.mana && actor.energy >= costs.energy
 }

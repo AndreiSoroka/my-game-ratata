@@ -1,4 +1,5 @@
 import { isMotherPrayer, type PrayerMode, prayerSchoolId } from './abilities'
+import { ASH_RULES, ashHealingTransfersHp } from './ash'
 import type { WorldGraveSnapshot } from './graves'
 import { healthNeedsRestoration } from './health'
 import type { CharacterSnapshot } from './index'
@@ -57,6 +58,61 @@ export function eligibleGift(
     )
 }
 
+export function ashHealSpendsCasterHp(
+    context: PreviewContext,
+    target: CharacterSnapshot,
+    mode: PrayerMode
+): boolean {
+    return (
+        mode === 'restore' &&
+        context.abilityId === 'pray_grave' &&
+        ashHealingTransfersHp(context.player, target)
+    )
+}
+
+export function ashHealHpAvailable(player: CharacterSnapshot): boolean {
+    return (
+        player.resourceChecks?.ashHealHpAvailable ??
+        (player.health.kind !== 'exact' ||
+            player.health.current > ASH_RULES.skeletonHealHpFloor)
+    )
+}
+
+export function affordableGift(
+    context: PreviewContext,
+    target: CharacterSnapshot,
+    mode: 'restore' | 'revive',
+    allowFull = false
+): boolean {
+    return (
+        eligibleGift(context, target, mode, allowFull) &&
+        (!ashHealSpendsCasterHp(context, target, mode) ||
+            ashHealHpAvailable(context.player))
+    )
+}
+
+/** Explain the missing HP on a manual preference with no useful fallback. */
+export function blockedPreferredAshHeal(
+    context: PreviewContext,
+    candidates: readonly CharacterSnapshot[],
+    selectedId?: string
+) {
+    if (
+        context.abilityId !== 'pray_grave' ||
+        context.options.automatic === true ||
+        selectedId === undefined ||
+        ashHealHpAvailable(context.player)
+    ) {
+        return undefined
+    }
+    const preferred = candidates.find((target) => target.id === selectedId)
+    return preferred !== undefined &&
+        ashHealSpendsCasterHp(context, preferred, 'restore') &&
+        eligibleGift(context, preferred, 'restore')
+        ? { mode: 'restore' as const, targetId: preferred.id }
+        : undefined
+}
+
 function canAid(context: PreviewContext, target: CharacterSnapshot): boolean {
     return (
         target.id === context.player.id ||
@@ -105,6 +161,16 @@ export function distanceOrder(
     const delta = previewDistance(context, a) - previewDistance(context, b)
     return delta !== 0 ? delta : a.id.localeCompare(b.id)
 }
+
+export function orderedGiftCandidates(
+    context: PreviewContext,
+    includesCaster = false
+): CharacterSnapshot[] {
+    return context.all
+        .filter((target) => includesCaster || target.id !== context.player.id)
+        .sort((a, b) => distanceOrder(context, a, b))
+}
+
 function eligibleRevival(
     context: PreviewContext,
     target: CharacterSnapshot

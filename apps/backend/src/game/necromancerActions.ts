@@ -23,7 +23,7 @@ import type {
     NecromancerScene,
     NecromancerTactic,
 } from './necromancerTactics'
-import { validPrayerIntent } from './prayerContext'
+import { ashPrayerLacksHealth, validPrayerIntent } from './prayerContext'
 import type { GameRoom } from './room'
 
 const orders = {
@@ -67,15 +67,16 @@ export function necromancerCanPray(
     intent: PrayerIntent,
     now: number
 ): boolean {
+    if (
+        actor.mana < (intent.mode === 'revive' ? REVIVE_MANA_COST : 5) ||
+        (actor.abilities.availableAt.pray_grave ?? 0) > now
+    ) {
+        return false
+    }
+    const context = room.abilityContextFor(actor, now)
     return (
-        actor.mana >= (intent.mode === 'revive' ? REVIVE_MANA_COST : 5) &&
-        (actor.abilities.availableAt.pray_grave ?? 0) <= now &&
-        validPrayerIntent(
-            actor,
-            intent,
-            room.abilityContextFor(actor, now),
-            'pray_grave'
-        )
+        validPrayerIntent(actor, intent, context, 'pray_grave') &&
+        !ashPrayerLacksHealth(actor, intent, context, 'pray_grave')
     )
 }
 
@@ -214,17 +215,12 @@ export function fightAsNecromancer(
     target: GameCharacter,
     now: number
 ): void {
+    const tileWidth = room.navigationFor(actor).grid.tileWidth
     actor.updateFacing({
         x: target.position.x - actor.position.x,
         y: target.position.y - actor.position.y,
     })
-    if (
-        isTargetInAttackRange(
-            actor,
-            target,
-            room.navigationFor(actor).grid.tileWidth
-        )
-    ) {
+    if (isTargetInAttackRange(actor, target, tileWidth)) {
         actor.clearPath()
         room.requestAttack(actor, now, target.id)
         return

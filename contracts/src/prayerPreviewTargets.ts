@@ -3,10 +3,13 @@ import type { CharacterSnapshot } from './index'
 import { chooseOtherPrayerPriority } from './prayer'
 import { affordableMotherPreview } from './prayerPreviewBudget'
 import {
+    affordableGift,
+    blockedPreferredAshHeal,
     distanceOrder,
     eligibleGift,
     harmTargets,
     nearbyGraves,
+    orderedGiftCandidates,
     roadSongCanHelpPreview,
 } from './prayerPreviewEligibility'
 import { previewTargetLimit } from './prayerPreviewParameters'
@@ -54,7 +57,7 @@ function otherPriorityIntent(
     harmed: readonly CharacterSnapshot[],
     selectedId: string | undefined
 ): PrayerIntent {
-    const { all, player, abilityId, options } = context
+    const { player, abilityId, options } = context
     const road = abilityId === 'pray_road'
     if (
         road &&
@@ -64,26 +67,26 @@ function otherPriorityIntent(
     ) {
         return devotion
     }
-    const ordered = all
-        .filter(
-            (target) =>
-                target.id !== player.id && target.trainingTarget === undefined
-        )
-        .sort((a, b) => distanceOrder(context, a, b))
-    return chooseOtherPrayerPriority(
+    const ordered = orderedGiftCandidates(context).filter(
+        (target) => target.trainingTarget === undefined
+    )
+    const intent = chooseOtherPrayerPriority(
         ordered,
         player,
         selectedId,
         (target, mode, preferred) =>
             mode === 'harm'
                 ? harmed.includes(target)
-                : eligibleGift(
+                : affordableGift(
                       context,
                       target,
                       mode,
                       road && (preferred || target.id === player.id)
                   )
     )
+    return intent.mode === 'devotion'
+        ? (blockedPreferredAshHeal(context, ordered, selectedId) ?? intent)
+        : intent
 }
 
 function forcedSelfIntent(
@@ -112,10 +115,8 @@ function chooseIntent(
     if (selectedId !== undefined) {
         return selectedIntent(context, harmed, selectedId)
     }
-    const { all, player } = context
-    const ordered = all
-        .filter((target) => target.id !== player.id)
-        .sort((a, b) => distanceOrder(context, a, b))
+    const { player } = context
+    const ordered = orderedGiftCandidates(context)
     for (const mode of ['revive', 'restore'] as const) {
         const target = ordered.find((candidate) =>
             eligibleGift(context, candidate, mode)
@@ -294,17 +295,17 @@ function addAdditionalTargets(
 }
 
 function addNearbyGifts(context: PreviewContext, add: AddPreviewTarget): void {
-    const ordered = [...context.all]
-        .filter((target) => target.id !== context.player.id)
-        .sort((a, b) => distanceOrder(context, a, b))
+    // Ash includes the caster in the same distance order as its other secondary candidates.
+    const ash = context.abilityId === 'pray_grave'
+    const ordered = orderedGiftCandidates(context, ash)
     for (const mode of ['revive', 'restore'] as const) {
         for (const target of ordered) {
-            if (eligibleGift(context, target, mode)) {
+            if (affordableGift(context, target, mode)) {
                 add(target.id, mode)
             }
         }
     }
-    if (eligibleGift(context, context.player, 'restore')) {
+    if (!ash && eligibleGift(context, context.player, 'restore')) {
         add(context.player.id, 'restore')
     }
 }

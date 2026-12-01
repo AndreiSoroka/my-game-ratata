@@ -10,8 +10,8 @@ it('describes all prayer nodes with independent readable complete mathematical l
     const prayers = fullConstellationCatalog.filter((node) =>
         node.constellationId.startsWith('prayer')
     )
-    expect(prayers).toHaveLength(91)
-    expect(prayers.filter((node) => node.constellationId === 'prayer_grave')).toHaveLength(44)
+    expect(prayers).toHaveLength(94)
+    expect(prayers.filter((node) => node.constellationId === 'prayer_grave')).toHaveLength(47)
     for (const node of prayers) {
         const result = description(node.id)
         expect(result.summary.length).toBeGreaterThan(0)
@@ -72,6 +72,16 @@ it('shows the curse as a separate mood roll with a reduction specific to each ra
     ])
     expect(description('prayer_grave.exhaustion2').formulas).toEqual(['B + 10', '12', '30', '30'])
     expect(description('prayer_grave.exhaustion3').formulas).toEqual(['B + 10', '12', '70', '30'])
+})
+it('explains each Bone exchange tier independently of the ordinary healing formula', () => {
+    const root = description('prayer_grave.root')
+    expect(root.formulas).toContain('70')
+    expect(root.formulas).toContain('min(N, max(0, H − 1) × R × K)')
+    expect(root.formulas).toContain('A / (R × K)')
+    const formulas = (tier: number) => description(`prayer_grave.skeleton_heal${tier}`).formulas
+    expect(formulas(1).slice(1, 5)).toEqual(['100', '0,5', '30', '1'])
+    expect(formulas(2).slice(1, 5)).toEqual(['100', '1', '50', '2'])
+    expect(formulas(3).slice(1, 5)).toEqual(['100', '2', '75', '5'])
 })
 it('reports the song multiplier separately from the final Road Prayer roll', () => {
     const root = description('prayer_road.root')

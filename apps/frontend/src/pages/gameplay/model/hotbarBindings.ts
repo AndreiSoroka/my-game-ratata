@@ -97,7 +97,10 @@ function prayerPrice(preview: PrayerPreview): string {
         preview.abilityId === 'pray_woven' ||
         (preview.abilityId === 'pray' && (preview.targetCount ?? 0) > 1)
     const mana = perTarget ? (preview.cost?.manaPerTarget ?? preview.manaCost) : preview.manaCost
-    return `${mana} MP${perTarget ? tGame('game.world.perTarget') : ''}`
+    const cost = `${mana} MP${perTarget ? tGame('game.world.perTarget') : ''}`
+    return preview.spendsCasterHp
+        ? tGame('game.world.prayerHealthTransferCost', { mana: cost })
+        : cost
 }
 
 function prayerGift(

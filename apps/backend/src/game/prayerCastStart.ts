@@ -24,7 +24,7 @@ import {
     planMotherPrayer,
 } from './motherPrayerPlan'
 import { ensurePrayerAuraEnvironment } from './prayerAuras'
-import { validPrayerIntent } from './prayerContext'
+import { ashPrayerLacksHealth, validPrayerIntent } from './prayerContext'
 import {
     prayerAvailableAt,
     prayerParameters,
@@ -62,6 +62,9 @@ export function beginPrayerCast(
         : undefined
     if (!validCastPlan(actor, intent, context, abilityId, plan)) {
         return authoredAbilityNotice(actor, 'combat.prayerInvalidPlan')
+    }
+    if (ashPrayerLacksHealth(actor, intent, context, abilityId)) {
+        return authoredAbilityNotice(actor, 'combat.lowAshHealingHp')
     }
     const parameters = prayerParameters(
         actor,

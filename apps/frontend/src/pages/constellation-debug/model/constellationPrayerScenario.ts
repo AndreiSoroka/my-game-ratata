@@ -14,6 +14,7 @@ import {
     prayerMoodQuality,
     prayerPurificationChance,
 } from '../../../../../backend/src/game/prayerProbability'
+import { ashSkeletonHealingMetrics } from './constellationAshSkeletonHealing'
 import { chancePercent, successWithAdvantage } from './constellationChanceMath'
 import { calculatePrayerBuild, type PrayerBuildResult } from './constellationPrayerBuild'
 
@@ -142,7 +143,7 @@ const chanceLabels: Record<PrayerAbilityId, string> = {
     pray: 'Шанс лечения',
     pray_road: 'Шанс восстановления энергии',
     pray_lantern: 'Шанс восстановления маны',
-    pray_grave: 'Шанс лечения нежити',
+    pray_grave: 'Шанс обычного лечения нежити',
 }
 const reviveNodes: Partial<Record<PrayerAbilityId, string>> = {
     pray: 'prayer.revive',
@@ -160,6 +161,9 @@ function outcomeMetrics(
     const own = ownOutcomeMetrics(nodeId, ability, mood, answer, chance)
     if (own !== undefined) return own
     const metrics = [{ label: chanceLabels[ability], value: chance(answer) }]
+    if (ability === 'pray_grave') {
+        metrics.push(...ashSkeletonHealingMetrics(activeIds, chance))
+    }
     if (ability === 'pray') {
         metrics.push({
             label: 'Шанс очищения могилы',

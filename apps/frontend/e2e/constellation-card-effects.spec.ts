@@ -96,6 +96,10 @@ test('active cards keep school and action improvements isolated', async ({ page 
     }
     await inspectCard(page, 'prayer_grave.root', 'Молитва праха')
     await expect(bullets(page).filter({ hasText: /Возвращает павших.*нежит/i })).toHaveCount(1)
+    await expect(bullets(page).filter({ hasText: /75%.*5 HP за 1 своих HP/ })).toHaveCount(1)
+    await toggleBySpace(page, 'prayer_grave.skeleton_heal3', false)
+    await inspectCard(page, 'prayer_grave.root', 'Молитва праха')
+    await expect(bullets(page).filter({ hasText: /50%.*2 HP за 1 своих HP/ })).toHaveCount(1)
     await toggleBySpace(page, 'prayer_grave.revive', false)
     await inspectCard(page, 'prayer_grave.root', 'Молитва праха')
     await expect(bullets(page).filter({ hasText: /Возвращает павших/i })).toHaveCount(0)

@@ -91,6 +91,8 @@ export interface PrayerPreview {
     abilityId?: PrayerActionId
     intent: PrayerIntent | null
     manaCost: number
+    /** A planned recipient also needs the caster's HP if healing succeeds. */
+    spendsCasterHp?: boolean
     harmfulTargets: number
     /** Actual bounded recipients of Kara, when supplied by a resolved preview. */
     harmfulTargetIds?: string[]

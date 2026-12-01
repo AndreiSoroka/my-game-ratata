@@ -20,6 +20,10 @@ export const adventureNoticeLines = {
         'The prayer is on cooldown.',
     ],
     'prayer.preview.mana': ['Недостаточно маны.', 'Not enough mana.'],
+    'prayer.preview.ashHealHp': [
+        'Недостаточно здоровья для исцеления скелета.',
+        'Not enough health to heal a skeleton.',
+    ],
     'quest.workerRequestUnavailable': [
         'Обращение недоступно. Откройте разговор снова.',
         'This request is unavailable. Reopen the conversation.',

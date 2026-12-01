@@ -1,3 +1,5 @@
+import type { CharacterArchetype } from './creatures'
+
 export const ASH_RULES = {
     brandDamage: 6,
     brandWindupMs: 1_500,
@@ -7,6 +9,8 @@ export const ASH_RULES = {
     manaGift: 2,
     manaGiftCooldownMs: 15_000,
     extraHealMana: 5,
+    skeletonHealHpFloor: 1,
+    dustKinHealMultiplier: 1.4,
     raiseMana: 15,
     raiseWindupMs: 2_500,
     raiseCooldownMs: 30_000,
@@ -24,6 +28,22 @@ export const ASH_RULES = {
 } as const
 
 export type AshExhaustionRank = 1 | 2 | 3
+export type AshSkeletonHealTier = 0 | 1 | 2 | 3
+
+/** Ratios are HP restored to the skeleton per HP paid by the caster. */
+export const ASH_SKELETON_HEAL_TIERS = [
+    { successChance: 0.7, ratio: 0.5, bonusChance: 0, bonusRatio: 0.5 },
+    { successChance: 1, ratio: 0.5, bonusChance: 0.3, bonusRatio: 1 },
+    { successChance: 1, ratio: 1, bonusChance: 0.5, bonusRatio: 2 },
+    { successChance: 1, ratio: 2, bonusChance: 0.75, bonusRatio: 5 },
+] as const
+
+export function ashHealingTransfersHp(
+    actor: { id: string },
+    target: { id: string; archetype: CharacterArchetype }
+): boolean {
+    return actor.id !== target.id && target.archetype === 'skeleton'
+}
 
 function ranked(ids: ReadonlySet<string>, family: string, ranks: number) {
     let count = 0
@@ -33,10 +53,10 @@ function ranked(ids: ReadonlySet<string>, family: string, ranks: number) {
     return count
 }
 
-function exhaustionRank(ids: ReadonlySet<string>): AshExhaustionRank | 0 {
+function highestRank(ids: ReadonlySet<string>, family: string): 0 | 1 | 2 | 3 {
     return (
         ([3, 2, 1] as const).find((rank) =>
-            ids.has(`prayer_grave.exhaustion${String(rank)}`)
+            ids.has(`prayer_grave.${family}${String(rank)}`)
         ) ?? 0
     )
 }
@@ -46,6 +66,7 @@ export function resolveAshParameters(ids: ReadonlySet<string>) {
     return {
         healPower: 1 + ranked(ids, 'heal_power', 3) * 0.15,
         healChanceBonus: ranked(ids, 'heal_chance', 2) * 0.03,
+        skeletonHealTier: highestRank(ids, 'skeleton_heal'),
         healRadiusCells: ranked(ids, 'heal_radius', 2),
         healWalking: ids.has('prayer_grave.heal_walk'),
         healSecond: ids.has('prayer_grave.heal_second'),
@@ -62,7 +83,7 @@ export function resolveAshParameters(ids: ReadonlySet<string>) {
             ASH_RULES.raiseWindupMs -
             Number(ids.has('prayer_grave.raise_focus')) * 300,
         omenRank: ranked(ids, 'omen', 4),
-        exhaustionRank: exhaustionRank(ids),
+        exhaustionRank: highestRank(ids, 'exhaustion'),
         brand: ids.has('prayer_grave.brand'),
         dash: ids.has('prayer_grave.dash'),
         mana: ids.has('prayer_grave.mana'),

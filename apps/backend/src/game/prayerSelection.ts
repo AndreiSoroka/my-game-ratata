@@ -1,10 +1,8 @@
 import {
-    ASH_RULES,
     chooseMotherPrayerPriority,
     isMotherPrayer,
     type PrayerActionId,
     type PrayerIntent,
-    prayerManaCost,
     type PrayerParametersSnapshot,
     type PrayerPreview,
     prayerPreviewRefusal,
@@ -14,7 +12,7 @@ import {
 
 import type { AbilityContext } from './abilityContext'
 import { knowsAbility } from './abilityState'
-import { planAshSecondaryHeal } from './ashPrayerTargets'
+import { previewPrayerGiftCost } from './ashPrayerTargets'
 import type { GameCharacter } from './character'
 import { canUseCombat } from './combatPermission'
 import { constellationModifiers } from './constellationModifiers'
@@ -26,6 +24,7 @@ import {
 } from './motherPrayerPlan'
 import { resolveOtherPrayer } from './otherPrayerSelection'
 import {
+    ashPrayerLacksHealth,
     prayerHarmTargets,
     previewHarmTargets,
     validPrayerIntent,
@@ -71,7 +70,7 @@ export function resolvePriorityPrayer(
         context,
         abilityId,
         targeting.preferredTargetId,
-        canHarm
+        { canHarm, automatic }
     )
 }
 
@@ -103,7 +102,10 @@ export function resolvePrayerIntent(
               ? graveIntent(target.id)
               : { mode: target.kind, targetId: target.id }
     }
-    return resolveOtherPrayer(actor, context, abilityId, undefined, true)
+    return resolveOtherPrayer(actor, context, abilityId, undefined, {
+        canHarm: true,
+        automatic: false,
+    })
 }
 
 export function previewPrayer(
@@ -125,11 +127,6 @@ export function previewPrayer(
         abilityId,
         intent.mode
     )
-    const baseCost = prayerManaCost(intent.mode, abilityId)
-    const secondary =
-        planAshSecondaryHeal(actor, intent, context, abilityId, baseCost) !==
-        undefined
-    const manaCost = baseCost + (secondary ? ASH_RULES.extraHealMana : 0)
     if (isMotherPrayer(abilityId)) {
         return previewMother(
             actor,
@@ -140,23 +137,24 @@ export function previewPrayer(
             selectedTargetId
         )
     }
+    const cost = previewPrayerGiftCost(actor, intent, context, abilityId)
     return {
         abilityId,
         intent,
-        manaCost,
+        ...cost,
         radius: parameters.radius,
         durationMs: intent.mode === 'devotion' ? 400 : parameters.durationMs,
         harmfulTargets: targets.length,
-        ...(abilityId !== 'pray_grave' || intent.mode === 'devotion'
-            ? {}
-            : { targetCount: secondary ? 2 : 1 }),
         includesSelf: targets.some((target) => target.id === actor.id),
         includesAllies: targets.some(
             (target) =>
                 target.id !== actor.id && target.faction === actor.faction
         ),
         ...prayerPreviewRefusal(
-            prayerUnavailable(actor, context.now, manaCost, abilityId)
+            prayerUnavailable(actor, context.now, cost.manaCost, abilityId) ??
+                (ashPrayerLacksHealth(actor, intent, context, abilityId)
+                    ? 'prayer.preview.ashHealHp'
+                    : null)
         ),
     }
 }

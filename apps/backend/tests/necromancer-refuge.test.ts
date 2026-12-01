@@ -63,6 +63,7 @@ it('generates one reachable Ash refuge in each corner using deterministic world 
             exhaustionRank: 2,
             healPower: 1.3,
             healRadiusCells: 1,
+            skeletonHealTier: 3,
         })
         const skeleton = createSkeleton(navigation).character
         const slime = createSlime(navigation).character

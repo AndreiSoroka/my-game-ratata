@@ -2,116 +2,28 @@ import {
     calculateResurrectionResources,
     type ConstellationId,
     type GameEventPayload,
-    MASTERY_REWARDS,
     type PrayerActionId,
     type PrayerIntent,
     profileForPrayer,
     type ResurrectionParameters,
 } from '@my-game-ratata/contracts'
 
-import type { AbilityContext } from './abilityContext'
-import {
-    consumeHealingProvenance,
-    type RoadPrayerCastState,
-} from './abilityState'
+import { consumeHealingProvenance } from './abilityState'
+import { buyAshHealing } from './ashHealing'
 import { ashSummoner } from './ashSkeletonState'
 import type { GameCharacter } from './character'
 import { restoreCharacter } from './characterRecovery'
 import { effectiveMaxEnergy, effectiveMaxMana } from './effectiveResources'
 import { recordMartyrRecovery, resetMartyrStreak } from './martyr'
-import { prayerGiftTargets, prayerResourceMissing } from './prayerContext'
+import { prayerResourceMissing } from './prayerContext'
 import {
     consumeResourceRecovery,
     practiceResourceMissing,
     restoreEnergy,
 } from './resourcePractice'
 import { characterResurrectionParameters } from './resurrection'
-import { finishRoadPrayerRecovery } from './roadPrayerRecovery'
 import { dustPrayerQuality, receivesDustKin } from './undeadTactics'
 import { recordVitalityRecovery } from './vitalityPractice'
-
-export function applyPrayerGifts(
-    actor: GameCharacter,
-    intent: PrayerIntent,
-    context: AbilityContext,
-    succeeds: boolean,
-    quality: number,
-    abilityId: PrayerActionId = 'pray',
-    factors?: Record<ConstellationId, number>,
-    resurrection?: ResurrectionParameters,
-    road?: RoadPrayerCastState,
-    secondaryTargetId?: string
-) {
-    const recipients =
-        intent.mode === 'revive'
-            ? context.characters.filter(
-                  (target) => target.id === intent.targetId
-              )
-            : prayerGiftTargets(
-                  actor,
-                  intent,
-                  context,
-                  abilityId,
-                  secondaryTargetId
-              )
-    const events: GameEventPayload[] = []
-    let meaningful = false
-    let meaningfulAllyHeal = false
-    let experience = 0
-    for (const target of recipients) {
-        if (!succeeds) {
-            continue
-        }
-        const gift = applyPrayerGift(
-            actor,
-            target,
-            intent,
-            context.now,
-            quality,
-            abilityId,
-            target === actor ? factors : undefined,
-            resurrection,
-            context.random
-        )
-        events.push(...gift.events)
-        meaningful ||= gift.meaningful
-        if (gift.meaningful) {
-            meaningfulAllyHeal ||= usefulAllyHealing(
-                actor,
-                target,
-                gift.hpRecovery
-            )
-            experience +=
-                intent.mode === 'revive'
-                    ? MASTERY_REWARDS.resurrection
-                    : profileForPrayer(abilityId).resource === 'hp'
-                      ? MASTERY_REWARDS.healing
-                      : MASTERY_REWARDS.resourceRecovery
-        }
-    }
-    const recoveryExperience = finishRoadPrayerRecovery(
-        road,
-        actor,
-        intent,
-        context,
-        succeeds,
-        events.some((event) => event.kind === 'heal')
-    )
-    return {
-        events,
-        meaningful: meaningful || recoveryExperience > 0,
-        meaningfulAllyHeal,
-        experience: Math.max(experience, recoveryExperience),
-    }
-}
-
-function usefulAllyHealing(
-    actor: GameCharacter,
-    target: GameCharacter,
-    hpRecovery: boolean
-): boolean {
-    return target !== actor && hpRecovery
-}
 
 function meaningfulGiftAttempt(
     actor: GameCharacter,
@@ -141,7 +53,8 @@ export function applyPrayerGift(
     abilityId: PrayerActionId = 'pray',
     factors?: Record<ConstellationId, number>,
     resurrection?: ResurrectionParameters,
-    random: () => number = Math.random
+    random: () => number = Math.random,
+    ashTransferRatio?: number
 ) {
     if (intent.mode === 'revive') {
         return reviveGift(
@@ -155,18 +68,22 @@ export function applyPrayerGift(
             random
         )
     }
-    const profile = profileForPrayer(abilityId)
-    const power =
-        profile.resource === 'hp' ? 6 : profile.resource === 'energy' ? 15 : 12
+    const { resource } = profileForPrayer(abilityId)
     const missing = prayerResourceMissing(actor, target, abilityId)
-    const giftQuality = dustPrayerQuality(actor, target, abilityId, quality)
-    const amount = Math.min(missing, Math.round(power * giftQuality))
+    const amount = restorationAmount(
+        actor,
+        target,
+        abilityId,
+        quality,
+        missing,
+        ashTransferRatio
+    )
     if (amount <= 0) {
         return { events: [], meaningful: false, hpRecovery: false }
     }
     const lifeEvents: GameEventPayload[] = []
     let meaningful = prayerGiftTrains(target, abilityId)
-    if (profile.resource === 'hp') {
+    if (resource === 'hp') {
         const useful = consumeHealingProvenance(target, amount, missing)
         meaningful = useful > 0 && meaningful
         target.hp += amount
@@ -179,25 +96,21 @@ export function applyPrayerGift(
                 factors
             )
         )
-    } else if (profile.resource === 'energy') {
+    } else if (resource === 'energy') {
         const recovery = restoreEnergy(target, amount, now, factors)
         meaningful = recovery.useful >= 1 && meaningful
         lifeEvents.push(...recovery.events)
     } else {
         meaningful =
-            consumeResourceRecovery(
-                target,
-                profile.resource,
-                amount,
-                missing
-            ) >= 1 && meaningful
-        target[profile.resource] += amount
+            consumeResourceRecovery(target, resource, amount, missing) >= 1 &&
+            meaningful
+        target[resource] += amount
     }
     recordMartyrRecovery(target, actor.id)
     resetForUsefulGift(actor, target, abilityId, meaningful)
     return {
         meaningful,
-        hpRecovery: profile.resource === 'hp',
+        hpRecovery: resource === 'hp',
         events: [
             ...lifeEvents,
             {
@@ -206,10 +119,32 @@ export function applyPrayerGift(
                 targetId: target.id,
                 amount,
                 abilityId,
-                text: profile.resource,
+                text: resource,
             },
         ],
     }
+}
+
+function restorationAmount(
+    actor: GameCharacter,
+    target: GameCharacter,
+    abilityId: PrayerActionId,
+    quality: number,
+    missing: number,
+    ashTransferRatio?: number
+): number {
+    const giftQuality = dustPrayerQuality(
+        actor,
+        target,
+        abilityId,
+        ashTransferRatio ?? quality
+    )
+    if (ashTransferRatio !== undefined) {
+        return buyAshHealing(actor, missing, giftQuality)
+    }
+    const { resource } = profileForPrayer(abilityId)
+    const power = resource === 'hp' ? 6 : resource === 'energy' ? 15 : 12
+    return Math.min(missing, Math.round(power * giftQuality))
 }
 
 function prayerGiftTrains(

@@ -1,7 +1,13 @@
 import type { GameEventPayload, Vector2 } from '@my-game-ratata/contracts'
 import { describe, expect, it } from 'vitest'
 
+import {
+    bindAshSkeleton,
+    markAshSummon,
+    setAshSkeletonOrder,
+} from '../src/game/ashSkeletonState'
 import { GameCharacter } from '../src/game/character'
+import { characterClearance } from '../src/game/characterSpacing'
 import { attemptAttack, resolvePendingAttackHit } from '../src/game/combat'
 import { Mob1Controller } from '../src/game/controllers'
 import { distance } from '../src/game/math'
@@ -15,14 +21,15 @@ import { createSkeleton, createSlime } from '../src/game/spawns'
 function mob(
     id: string,
     position: Vector2,
-    archetype: 'skeleton' | 'slime' = 'skeleton'
+    archetype: 'skeleton' | 'slime' = 'skeleton',
+    faction: GameCharacter['faction'] = 'monsters'
 ) {
     return new GameCharacter({
         id,
         nickname: id,
         archetype,
         controllerKind: 'mob1',
-        faction: 'monsters',
+        faction,
         locationId: 'map-3-2',
         spawnPosition: position,
     })
@@ -38,6 +45,67 @@ function arena() {
         solidLayerNames: [],
         solid: Array<boolean>(900).fill(false),
     })
+}
+
+function ashOwner(position: Vector2, ashPact: boolean) {
+    return new GameCharacter({
+        id: 'owner',
+        nickname: 'Owner',
+        archetype: 'human',
+        controllerKind: 'network_player',
+        faction: 'peaceful',
+        locationId: 'map-3-2',
+        spawnPosition: position,
+        ashPact,
+    })
+}
+
+function advanceCrowd(
+    mobs: GameCharacter[],
+    owner: GameCharacter,
+    navigation = arena(),
+    stationary: readonly GameCharacter[] = []
+) {
+    const characters = [...mobs, owner, ...stationary]
+    const controllers = mobs.map(
+        () => new Mob1Controller(1, { fleeWhenThreatened: false })
+    )
+    const events: GameEventPayload[] = []
+    let now = 5_000
+    const context = (actor: GameCharacter) => ({
+        actor,
+        now,
+        navigation,
+        targets: characters,
+        tileSize: 16,
+        random: () => 0.9,
+        respawnDelayMsFor: () => 15_000,
+    })
+    const room = {
+        navigationFor: () => navigation,
+        charactersFor: () => characters,
+        getCharacter: (id: string) =>
+            characters.find((actor) => actor.id === id),
+        findVisibleTarget: (actor: GameCharacter, radius: number) =>
+            findVisibleTarget(characters, navigation, actor, radius, now),
+        requestScavenge: () => false,
+        publishEvents: (next: GameEventPayload[]) => events.push(...next),
+        requestAttack: (
+            actor: GameCharacter,
+            _now: number,
+            targetId?: string
+        ) => events.push(...attemptAttack({ ...context(actor), targetId })),
+    } as unknown as GameRoom
+    for (; now < 8_000; now += 50) {
+        mobs.forEach((actor, index) =>
+            controllers[index]?.update(actor, room, now)
+        )
+        for (const actor of mobs) {
+            advanceCharacter({ character: actor, navigation, now, deltaMs: 50 })
+            events.push(...resolvePendingAttackHit(context(actor)))
+        }
+    }
+    return events
 }
 
 describe('mob crowd avoidance uses ordinary movement', () => {
@@ -139,6 +207,152 @@ describe('mob crowd avoidance uses ordinary movement', () => {
             }
         }
     )
+})
+
+describe('Ash skeletons share standing space with other skeletons', () => {
+    it('parks bound and raised followers apart even when their factions differ', () => {
+        const owner = ashOwner({ x: 128, y: 88 }, true)
+        const bound = mob('bound', { x: 64, y: 88 })
+        const raised = mob('raised', { x: 48, y: 88 }, 'skeleton', 'peaceful')
+        bindAshSkeleton(bound, owner)
+        markAshSummon(raised, owner.id)
+
+        advanceCrowd([bound, raised], owner)
+
+        expect(
+            distance(bound.position, raised.position)
+        ).toBeGreaterThanOrEqual(characterClearance)
+        for (const actor of [bound, raised]) {
+            expect(
+                distance(actor.position, owner.position)
+            ).toBeLessThanOrEqual(28)
+            expect(actor.hasPath()).toBe(false)
+        }
+    })
+
+    it('uses a vacant place near a guard post occupied by another skeleton', () => {
+        const anchor = { x: 112, y: 88 }
+        const owner = ashOwner({ x: 160, y: 88 }, true)
+        const guard = mob('bound', anchor)
+        const ordered = mob('ordered', { x: 40, y: 88 })
+        bindAshSkeleton(guard, owner, {
+            locationId: owner.locationId,
+            position: anchor,
+        })
+        setAshSkeletonOrder(ordered, {
+            ownerId: owner.id,
+            ownerFaction: owner.faction,
+            ownerAshPact: owner.ashPact,
+            kind: 'guard',
+            locationId: owner.locationId,
+            anchor,
+        })
+
+        advanceCrowd([guard, ordered], owner)
+
+        expect(guard.position).toEqual(anchor)
+        expect(distance(guard.position, ordered.position)).toBeCloseTo(
+            characterClearance
+        )
+        expect(ordered.hasPath()).toBe(false)
+    })
+
+    it('can pass an allied skeleton in a one-tile passage to a clear stopping place', () => {
+        const navigation = arena()
+        navigation.grid.solid.fill(true)
+        for (let x = 1; x < navigation.grid.width - 1; x++) {
+            navigation.grid.solid[5 * navigation.grid.width + x] = false
+        }
+        const anchor = { x: 88, y: 88 }
+        const owner = ashOwner({ x: 152, y: 88 }, true)
+        const guard = mob('bound', anchor)
+        const raised = mob('raised', { x: 48, y: 88 }, 'skeleton', 'peaceful')
+        bindAshSkeleton(guard, owner, {
+            locationId: owner.locationId,
+            position: anchor,
+        })
+        markAshSummon(raised, owner.id)
+
+        advanceCrowd([guard, raised], owner, navigation)
+
+        expect(distance(guard.position, anchor)).toBeLessThanOrEqual(
+            navigation.grid.tileWidth
+        )
+        expect(raised.position.x).toBeGreaterThan(
+            guard.position.x + characterClearance
+        )
+        expect(distance(raised.position, owner.position)).toBeLessThanOrEqual(
+            28
+        )
+        expect(raised.hasPath()).toBe(false)
+    })
+
+    it('lets wild and raised opponents hit from separate melee positions', () => {
+        const owner = ashOwner({ x: 40, y: 88 }, false)
+        const raised = mob('raised', { x: 72, y: 88 }, 'skeleton', 'peaceful')
+        const wild = mob('wild', { x: 100, y: 88 })
+        markAshSummon(raised, owner.id)
+        for (const actor of [wild, raised]) {
+            actor.maxHp = actor.hp = 1000
+        }
+
+        const events = advanceCrowd([raised, wild], owner)
+
+        expect(distance(raised.position, wild.position)).toBeGreaterThanOrEqual(
+            characterClearance - 1e-8
+        )
+        for (const [actor, target] of [
+            [wild, raised],
+            [raised, wild],
+        ] as const) {
+            expect(events).toContainEqual(
+                expect.objectContaining({
+                    kind: 'damage',
+                    actorId: actor.id,
+                    targetId: target.id,
+                })
+            )
+        }
+    })
+})
+
+describe('skeletons wait for a vacant attack position', () => {
+    it('waits outside attack range when skeletons occupy every fighting place', () => {
+        const navigation = arena()
+        navigation.grid.solid.fill(true)
+        for (let x = 1; x <= 5; x++) {
+            navigation.grid.solid[5 * navigation.grid.width + x] = false
+        }
+        const origin = { x: 40, y: 88 }
+        const attacker = mob('attacker', origin)
+        const target = ashOwner({ x: 88, y: 88 }, false)
+        const occupants = [
+            mob('first', { x: 72, y: 88 }),
+            mob('second', { x: 88, y: 88 }),
+        ]
+
+        const events = advanceCrowd([attacker], target, navigation, occupants)
+
+        expect(attacker.position).toEqual(origin)
+        expect(attacker.hasPath()).toBe(false)
+        expect(events).toEqual([])
+    })
+
+    it('holds both attacks when opposing skeletons overlap and have no place to yield', () => {
+        const navigation = arena()
+        navigation.grid.solid.fill(true)
+        navigation.grid.solid[5 * navigation.grid.width + 5] = false
+        const position = { x: 88, y: 88 }
+        const owner = ashOwner(position, false)
+        const raised = mob('raised', position, 'skeleton', 'peaceful')
+        const wild = mob('wild', position)
+        markAshSummon(raised, owner.id)
+
+        const events = advanceCrowd([raised, wild], owner, navigation)
+
+        expect(raised.hasPath() || wild.hasPath()).toBe(false)
+        expect(events).toEqual([])
+    })
 })
 
 describe('mob crowd avoidance respects available space and life state', () => {

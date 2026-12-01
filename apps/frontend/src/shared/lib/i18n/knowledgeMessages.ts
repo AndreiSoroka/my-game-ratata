@@ -160,7 +160,7 @@ export const knowledgeMessages = {
         'Опыт за победы над противниками и наследие павших.',
         'Experience for victories and the legacy of the fallen.',
     ],
-    undeadHealingChance: ['Шанс лечения нежити', 'Undead healing chance'],
+    undeadHealingChance: ['Шанс обычного лечения нежити', 'Ordinary undead healing chance'],
     unknown: ['Неизвестно', 'Unknown'],
     untilMoodChanges: ['До смены настроения', 'Until the mood changes'],
     unusedDiscoveries: ['% · Неиспользованных открытий:', '% · Unused discoveries:'],

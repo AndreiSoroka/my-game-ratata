@@ -5,6 +5,7 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { AbilityContext } from './abilityContext'
+import { ashHealNeedsHp } from './ashHealing'
 import type { GameCharacter } from './character'
 import { distance } from './math'
 import {
@@ -18,7 +19,7 @@ export function resolveOtherPrayer(
     context: AbilityContext,
     abilityId: PrayerActionId,
     preferredTargetId: string | undefined,
-    canHarm: boolean
+    { canHarm, automatic }: { canHarm: boolean; automatic: boolean }
 ): PrayerIntent {
     const ordered = context.characters
         .filter(
@@ -34,12 +35,18 @@ export function resolveOtherPrayer(
     const threats = new Set(
         canHarm ? prayerHarmTargets(actor, context, abilityId) : []
     )
-    return chooseOtherPrayerPriority(
+    const intent = chooseOtherPrayerPriority(
         ordered,
         actor,
         preferredTargetId,
         (target, mode, preferred) => {
             if (mode === 'harm' && !threats.has(target)) {
+                return false
+            }
+            if (
+                mode === 'restore' &&
+                ashHealNeedsHp(actor, target, abilityId)
+            ) {
                 return false
             }
             if (
@@ -59,4 +66,19 @@ export function resolveOtherPrayer(
             )
         }
     )
+    if (automatic || intent.mode !== 'devotion' || abilityId !== 'pray_grave') {
+        return intent
+    }
+    // Let an explicit, otherwise eligible request report the HP refusal.
+    const preferred = ordered.find(({ id }) => id === preferredTargetId)
+    if (
+        preferred === undefined ||
+        !ashHealNeedsHp(actor, preferred, abilityId)
+    ) {
+        return intent
+    }
+    const restore = { mode: 'restore', targetId: preferred.id } as const
+    return validPrayerIntent(actor, restore, context, abilityId)
+        ? restore
+        : intent
 }

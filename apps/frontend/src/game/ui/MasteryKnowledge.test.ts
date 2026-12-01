@@ -35,7 +35,7 @@ it.each([
     ['hearth', 'Шанс лечения'],
     ['road', 'Шанс восстановления энергии'],
     ['lantern', 'Шанс восстановления маны'],
-    ['grave', 'Шанс лечения нежити'],
+    ['grave', 'Шанс обычного лечения нежити'],
 ] as const)(
     'labels the known %s deity chance by its actual restorative effect',
     (id: DeityId, label: string) => {

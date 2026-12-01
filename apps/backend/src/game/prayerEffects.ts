@@ -16,7 +16,7 @@ import { ashHealingChance, miracleChance } from './deities'
 import { effectiveMaxMana } from './effectiveResources'
 import { resetMartyrStreak } from './martyr'
 import { unansweredPrayer } from './prayerFeedback'
-import { applyPrayerGifts } from './prayerGifts'
+import { applyPrayerGifts } from './prayerGiftResolution'
 import { applyPrayerGraves } from './prayerGraves'
 import { applyAshBrand, applyPrayerWave } from './prayerWave'
 import { characterResurrectionParameters } from './resurrection'
@@ -55,8 +55,7 @@ export function completePrayer(
         actor,
         intent,
         context,
-        answered,
-        quality * giftPower(actor, abilityId),
+        { succeeds: answered, quality, roll },
         abilityId,
         factors,
         resurrection,
@@ -120,13 +119,6 @@ function giftAnswerChance(
               now,
               PRAYER_SCHOOL_DEFINITIONS[prayerSchoolId(abilityId)].deityId
           )
-}
-
-function giftPower(actor: GameCharacter, abilityId: PrayerActionId): number {
-    if (abilityId === 'pray') {
-        return constellationModifiers(actor).prayerGiftMultiplier
-    }
-    return abilityId === 'pray_grave' ? ashParameters(actor).healPower : 1
 }
 
 function resolveHarm(

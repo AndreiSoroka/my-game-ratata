@@ -48,6 +48,10 @@ export const combatNoticeLines = {
         'Недостаточно маны для молитвы.',
         'Not enough mana for this prayer.',
     ],
+    'combat.lowAshHealingHp': [
+        'Недостаточно здоровья для исцеления скелета.',
+        'Not enough health to heal a skeleton.',
+    ],
     'combat.prayerUnavailable': [
         'Молитву сейчас нельзя начать.',
         'You cannot start a prayer right now.',

@@ -126,6 +126,10 @@ export const worldActionMessages = {
     ],
     prayerCannotCleanse: ['Эта молитва не очищает могилы.', 'This prayer cannot cleanse graves.'],
     prayerCooldown: ['Молитва восстанавливается', 'Prayer on cooldown'],
+    prayerHealthTransferCost: [
+        '{mana} + своё здоровье при успехе',
+        '{mana} + your own health on success',
+    ],
     prayerNotEnoughMana: ['Недостаточно маны для молитвы', 'Not enough mana to pray'],
     prayerProtection: ['Защита молитвы', 'Prayer protection'],
     prayerWaitingMana: ['Повтор: ждём ману', 'Repeat · Waiting for mana'],

@@ -2,7 +2,10 @@ import { PURSUIT_RULES, type Vector2 } from '@my-game-ratata/contracts'
 
 import { advanceAshSkeleton } from './ashSkeletonController'
 import { type GameCharacter } from './character'
-import { findAttackApproachPath } from './characterSpacing'
+import {
+    findAttackApproachPath,
+    findSpacedAttackApproachPath,
+} from './characterSpacing'
 import { isTargetInAttackRange } from './combat'
 import { lastHeardCombatNoise, lastHeardPoint } from './hearing'
 import { distance } from './math'
@@ -18,7 +21,7 @@ import {
     shouldFlee,
 } from './mobFlee'
 import { tryPursuitDash } from './mobPursuit'
-import { MobSpacing } from './mobSpacing'
+import { canHoldAttackPosition, MobSpacing } from './mobSpacing'
 import type { NavigationService, TileCoordinate } from './navigation'
 import { requestNpcAttack } from './npcAbilities'
 import { advancePursuit, refreshPursuitObservation } from './pursuit'
@@ -67,7 +70,7 @@ export class Mob1Controller implements CharacterController {
             }
             return
         }
-        if (advanceAshSkeleton(character, room, now)) {
+        if (advanceAshSkeleton(character, room, now, this.spacing)) {
             return
         }
 
@@ -86,7 +89,7 @@ export class Mob1Controller implements CharacterController {
             this.combatInvestigationPoint = undefined
         }
         if (decision.returning) {
-            if (target !== undefined) {
+            if (canHoldAttackPosition(character, target)) {
                 character.clearPath()
                 character.setMoveInput({ x: 0, y: 0 })
                 requestNpcAttack(character, target, room, now)
@@ -130,6 +133,7 @@ export class Mob1Controller implements CharacterController {
         })
 
         if (
+            canHoldAttackPosition(character, target) &&
             isTargetInAttackRange(
                 character,
                 target,
@@ -227,8 +231,19 @@ export class Mob1Controller implements CharacterController {
         const dash = this.pursuitDash(character, target, navigation, now)
         if (dash.length > 0) {
             room.publishEvents(dash)
-        } else {
-            this.chase(character, target, navigation, now)
+        } else if (
+            now - this.lastPlanAt >= 500 ||
+            (!character.hasPath() && character.archetype !== 'skeleton')
+        ) {
+            character.setPath(
+                findSpacedAttackApproachPath(
+                    character,
+                    target,
+                    navigation,
+                    room.charactersFor(character)
+                ) ?? findAttackApproachPath(character, target, navigation)
+            )
+            this.lastPlanAt = now
         }
     }
 
@@ -245,20 +260,6 @@ export class Mob1Controller implements CharacterController {
             return []
         }
         return tryPursuitDash(character, target, navigation, now)
-    }
-
-    private chase(
-        character: GameCharacter,
-        target: GameCharacter,
-        navigation: NavigationService,
-        now: number
-    ): void {
-        if (character.hasPath() && now - this.lastPlanAt < 500) {
-            return
-        }
-
-        character.setPath(findAttackApproachPath(character, target, navigation))
-        this.lastPlanAt = now
     }
 
     private flee(

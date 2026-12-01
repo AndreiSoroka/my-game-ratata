@@ -127,10 +127,17 @@ it.each([
             for (const mastery of Object.values(caster.progression.masteries)) {
                 mastery.level = level
             }
-            const target = abilityHero(
-                'vanguard',
-                abilityId === 'pray_grave' ? 'undead' : 'humanoid'
-            )
+            const target =
+                abilityId === 'pray_grave'
+                    ? new GameCharacter({
+                          id: 'zombie',
+                          nickname: 'Zombie',
+                          archetype: 'fat_zombie',
+                          controllerKind: 'mob1',
+                          faction: 'peaceful',
+                          spawnPosition: { ...caster.position },
+                      })
+                    : abilityHero('vanguard')
             target[resource] -= 20
             if (resource !== 'hp') {
                 recordUsefulResourceSpend(target, resource, 20)

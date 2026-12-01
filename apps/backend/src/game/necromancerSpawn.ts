@@ -104,6 +104,9 @@ function teachSavvaAsh(character: GameCharacter): void {
         'heal_power2',
         'heal_chance1',
         'heal_radius1',
+        'skeleton_heal1',
+        'skeleton_heal2',
+        'skeleton_heal3',
     ]) {
         character.progression.constellations.opened.add(`prayer_grave.${star}`)
     }

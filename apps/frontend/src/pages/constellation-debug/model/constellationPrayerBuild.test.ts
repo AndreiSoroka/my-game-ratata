@@ -130,7 +130,9 @@ it('applies the full Ash healing build independently of Mother prayer bonuses', 
     expect(metric(result, 'Лечение')).toBe('11 HP нежити')
     expect(metric(result, 'Радиус')).toBe('5 клеток')
     expect(metric(result, 'Максимум целей исцеления')).toBe('2')
-    expect(result.metrics).toContainEqual({ label: 'Шанс лечения нежити', value: '86%' })
+    expect(result.metrics).toContainEqual({ label: 'Шанс обычного лечения нежити', value: '86%' })
+    expect(result.metrics).toContainEqual({ label: 'Шанс лечения другого скелета', value: '100%' })
+    expect(result.metrics).toContainEqual({ label: 'Шанс улучшенного обмена', value: '75%' })
 })
 
 it('combines Ash revival ranks at the root while its unlock keeps the base roll', () => {

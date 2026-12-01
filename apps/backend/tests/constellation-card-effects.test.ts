@@ -110,6 +110,21 @@ describe('earned effects of active constellation cards', () => {
             resolveConstellationCardEffects('prayer.root', missingOwnRevival)
         ).toContain(revival)
     })
+    it('shows only the current skeleton healing tier in both locales', () => {
+        const learned = new Set(['prayer_grave.root'])
+        const rows = () =>
+            resolveConstellationCardEffectRows('prayer_grave.root', learned)
+        expect(rows()?.[0]).toEqual([
+            'Лечение другого скелета срабатывает с вероятностью 70%. За 2 своих HP вы восстанавливаете скелету 1 HP.',
+            'Healing another skeleton succeeds 70% of the time. Spending 2 of your HP restores 1 HP to the skeleton.',
+        ])
+        learned.add('prayer_grave.skeleton_heal1')
+        learned.add('prayer_grave.skeleton_heal2')
+        learned.add('prayer_grave.skeleton_heal3')
+        expect(rows()?.[0]?.[0]).toContain('75% вы восстанавливаете 5 HP')
+        expect(rows()?.[0]?.[1]).toContain('75% chance to restore 5 HP')
+        expect(rows()?.flat().join(' ')).not.toMatch(/30%|50%|70%/)
+    })
 })
 
 it('includes only the applicable learned modifiers of both shots and both fireballs', () => {

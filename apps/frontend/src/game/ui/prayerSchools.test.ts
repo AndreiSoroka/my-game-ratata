@@ -280,3 +280,114 @@ it('previews Ash revival with its own reach and shows the second heal only when 
         targetCount: 2,
     })
 })
+
+it('reserves the Ash HP cost for a reachable wounded skeleton and skips it when unaffordable', () => {
+    const player = allPrayers()
+    player.abilities!.prayers!.pray_grave!.targetLimit = 2
+    player.resourceChecks!.ashSecondHeal = true
+    const health = { kind: 'percent', percent: 40 } as const
+    const skeleton = characterFixture('skeleton', {
+        archetype: 'skeleton',
+        creatureType: 'undead',
+        health,
+        position: { x: player.position.x + 8, y: player.position.y },
+    })
+    const zombie = characterFixture('zombie', {
+        archetype: 'fat_zombie',
+        creatureType: 'undead',
+        health,
+        position: { x: player.position.x + 16, y: player.position.y },
+    })
+    const options = { abilityId: 'pray_grave' as const }
+    const characters = [skeleton, zombie]
+    player.health = { kind: 'exact', current: 1, max: 20 }
+    expect(previewPrayerFromSnapshots(player, characters, skeleton.id, options)).toMatchObject({
+        intent: { mode: 'restore', targetId: skeleton.id },
+        spendsCasterHp: true,
+        unavailableReasonMessage: { key: 'authored.prayer.preview.ashHealHp' },
+    })
+
+    player.health = health
+    player.resourceChecks!.ashHealHpAvailable = false
+    const auto = previewPrayerFromSnapshots(player, characters, undefined, options)
+    expect(auto).toMatchObject({
+        intent: { mode: 'restore', targetId: zombie.id },
+        manaCost: 5,
+        targetCount: 1,
+        unavailableReason: null,
+    })
+    expect(auto.spendsCasterHp).toBeUndefined()
+    expect(
+        previewPrayerFromSnapshots(player, characters, skeleton.id, { ...options, triage: true })
+    ).toEqual(auto)
+    expect(
+        previewPrayerFromSnapshots(player, [skeleton], skeleton.id, {
+            ...options,
+            triage: true,
+            automatic: true,
+        })
+    ).toMatchObject({ intent: { mode: 'devotion' }, targetCount: 0 })
+
+    player.resourceChecks!.ashHealHpAvailable = true
+    expect(previewPrayerFromSnapshots(player, characters, zombie.id, options)).toMatchObject({
+        intent: { mode: 'restore', targetId: zombie.id },
+        manaCost: 10,
+        targetCount: 2,
+        spendsCasterHp: true,
+        unavailableReason: null,
+    })
+    expect(
+        previewPrayerFromSnapshots(player, characters, skeleton.id, {
+            ...options,
+            canReach: () => false,
+        }).spendsCasterHp
+    ).toBeUndefined()
+
+    player.archetype = 'skeleton'
+    player.creatureType = 'undead'
+    const selfSecondary = previewPrayerFromSnapshots(player, characters, zombie.id, options)
+    expect(selfSecondary.targetCount).toBe(2)
+    expect(selfSecondary.spendsCasterHp).toBeUndefined()
+})
+
+it('shows the Ash HP price and refusal while sending the preferred focus for server triage', async () => {
+    const player = allPrayers()
+    player.abilities!.known = ['pray_grave']
+    const target = characterFixture('skeleton', {
+        archetype: 'skeleton',
+        creatureType: 'undead',
+        health: { kind: 'percent', percent: 40 },
+        position: player.position,
+    })
+    const view = mount(ActionHotbar, {
+        props: { player, prayerFocusId: target.id, characters: [target], blocked: false },
+    })
+    try {
+        await view.vm.edit(0)
+        await view.get('.hotbar-picker [data-dialog-action]').trigger('click')
+        expect(view.get('.hotbar-slot').attributes('aria-description')).toContain(
+            '5 MP + своё здоровье при успехе'
+        )
+        await view.setProps({
+            player: {
+                ...player,
+                resourceChecks: { ...player.resourceChecks!, ashHealHpAvailable: false },
+            },
+        })
+        expect(view.get('.hotbar-slot').attributes('aria-description')).toBe(
+            'Недостаточно здоровья для исцеления скелета.'
+        )
+        view.vm.activate(0)
+        expect(view.emitted('command')).toEqual([
+            [
+                {
+                    type: 'use_ability',
+                    abilityId: 'pray_grave',
+                    targeting: { mode: 'triage', preferredTargetId: target.id },
+                },
+            ],
+        ])
+    } finally {
+        view.unmount()
+    }
+})

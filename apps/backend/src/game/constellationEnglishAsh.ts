@@ -1,30 +1,46 @@
+import { ashSkeletonHealingText } from './constellationAshStars'
 import type { StarText } from './constellationEnglishText'
 
 export const constellationEnglishAsh: Readonly<Record<string, StarText>> = {
     'prayer_grave.root': [
         'Prayer of ashes',
-        'Call on the Ash Guardian. You may restore health to yourself or an undead ally.',
+        'Call on the Ash Guardian to heal yourself or an undead ally. Healing another skeleton draws on your HP.',
     ],
     'prayer_grave.revive': [
         'Return from ashes',
         'Bring back a fallen undead ally whose soul has not yet left this world.',
     ],
-    'prayer_grave.heal_power1': ['Bone stitch', 'Healing is 15% stronger.'],
+    'prayer_grave.heal_power1': [
+        'Bone stitch',
+        'Ordinary healing is 15% stronger.',
+    ],
     'prayer_grave.heal_power2': [
         'Woven bones',
-        'Healing is another 15% stronger.',
+        'Ordinary healing is another 15% stronger.',
     ],
     'prayer_grave.heal_power3': [
         'Whole frame',
-        'Healing is another 15% stronger.',
+        'Ordinary healing is another 15% stronger.',
     ],
     'prayer_grave.heal_chance1': [
         'Answer from ashes',
-        'The healing chance rises by 3 percentage points.',
+        'The chance of ordinary healing rises by 3 percentage points.',
     ],
     'prayer_grave.heal_chance2': [
         'Voice from ashes',
-        'The healing chance rises by another 3 percentage points.',
+        'The chance of ordinary healing rises by another 3 percentage points.',
+    ],
+    'prayer_grave.skeleton_heal1': [
+        'Bone exchange I',
+        ashSkeletonHealingText(1)[1],
+    ],
+    'prayer_grave.skeleton_heal2': [
+        'Bone exchange II',
+        ashSkeletonHealingText(2)[1],
+    ],
+    'prayer_grave.skeleton_heal3': [
+        'Bone exchange III',
+        ashSkeletonHealingText(3)[1],
     ],
     'prayer_grave.heal_radius1': [
         'Whisper through the wall',

@@ -1,4 +1,8 @@
-import type { DamageKind, PrayerActionId } from '@my-game-ratata/contracts'
+import {
+    ASH_RULES,
+    type DamageKind,
+    type PrayerActionId,
+} from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import type { PendingAttackHit } from './characterState'
@@ -199,7 +203,9 @@ export function dustPrayerQuality(
     ability: PrayerActionId,
     quality: number
 ): number {
-    return quality * (receivesDustKin(actor, target, ability) ? 1.4 : 1)
+    return receivesDustKin(actor, target, ability)
+        ? quality * ASH_RULES.dustKinHealMultiplier
+        : quality
 }
 
 function hasTactic(actor: GameCharacter, id: string): boolean {

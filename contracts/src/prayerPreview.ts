@@ -14,6 +14,10 @@ import {
     prayerManaCost,
     profileForPrayer,
 } from './prayer'
+import {
+    ashHealHpAvailable,
+    ashHealSpendsCasterHp,
+} from './prayerPreviewEligibility'
 import { previewModeGeometry } from './prayerPreviewParameters'
 import {
     choosePrayerPreviewTargets,
@@ -77,10 +81,19 @@ export function previewPrayerFromSnapshots(
         context,
         selectedTargetId
     )
+    const spendsCasterHp =
+        abilityId === 'pray_grave' &&
+        intent.mode === 'restore' &&
+        context.all.some(
+            (target) =>
+                targets.some(({ id }) => id === target.id) &&
+                ashHealSpendsCasterHp(context, target, intent.mode)
+        )
     return {
         abilityId,
         intent,
         manaCost: previewManaCost(context, intent.mode, targets.length),
+        ...(spendsCasterHp ? { spendsCasterHp } : {}),
         ...(context.parameters.cost === undefined
             ? {}
             : { cost: context.parameters.cost }),
@@ -97,7 +110,12 @@ export function previewPrayerFromSnapshots(
                     : target.relationship === 'friendly')
         ),
         ...prayerPreviewRefusal(
-            previewUnavailableReason(context, intent.mode, selectedTargetId)
+            previewUnavailableReason(
+                context,
+                intent.mode,
+                spendsCasterHp,
+                selectedTargetId
+            )
         ),
     }
 }
@@ -132,6 +150,7 @@ function previewManaCost(
 function previewUnavailableReason(
     context: PreviewContext,
     mode: PrayerMode,
+    spendsCasterHp: boolean,
     selectedId?: string
 ): PrayerUnavailableKey | null {
     return context.options.triage !== true &&
@@ -139,12 +158,18 @@ function previewUnavailableReason(
         selectedId !== context.player.id &&
         mode === 'devotion'
         ? 'prayer.preview.targetUnavailable'
-        : unavailableReason(context.player, mode, context.abilityId)
+        : unavailableReason(
+              context.player,
+              mode,
+              context.abilityId,
+              spendsCasterHp
+          )
 }
 function unavailableReason(
     player: CharacterSnapshot,
     mode: PrayerMode,
-    abilityId: PrayerActionId
+    abilityId: PrayerActionId,
+    spendsCasterHp: boolean
 ): PrayerUnavailableKey | null {
     if (player.abilities?.known.includes(abilityId) !== true) {
         return 'prayer.preview.notLearned'
@@ -159,9 +184,12 @@ function unavailableReason(
     if ((player.abilities.cooldowns[abilityId] ?? 0) > 0) {
         return 'prayer.preview.cooldown'
     }
-    return player.resourceChecks?.prayers[abilityId][mode] === 'ready'
-        ? null
-        : 'prayer.preview.mana'
+    if (player.resourceChecks?.prayers[abilityId][mode] !== 'ready') {
+        return 'prayer.preview.mana'
+    }
+    return spendsCasterHp && !ashHealHpAvailable(player)
+        ? 'prayer.preview.ashHealHp'
+        : null
 }
 
 function previewParameters(context: PreviewContext, mode: PrayerMode) {

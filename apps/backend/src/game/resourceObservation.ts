@@ -172,6 +172,26 @@ export function resourceChecks(
                 },
             ])
         ) as CharacterResourceChecks['prayers'],
+        ...ashHealingResourceChecks(character, check),
+        dash: check(0, effectiveDashCost(character, now)),
+        sow: check(0, sowEnergyCost),
+        sowEnergyCost,
+        plantEnergyCost: effectiveWorkEnergy(character, TREE_PLANT_ENERGY),
+        steal: check(0, effectiveTheftCost(character)),
+    }
+}
+
+function ashHealingResourceChecks(
+    character: GameCharacter,
+    check: (mana: number) => ResourceCheck
+): Pick<CharacterResourceChecks, 'ashHealHpAvailable' | 'ashSecondHeal'> {
+    return {
+        ...(character.abilities.known.has('pray_grave')
+            ? {
+                  ashHealHpAvailable:
+                      character.hp > ASH_RULES.skeletonHealHpFloor,
+              }
+            : {}),
         ...(hasStar(character, 'prayer_grave.heal_second')
             ? {
                   ashSecondHeal:
@@ -181,11 +201,6 @@ export function resourceChecks(
                       ) === 'ready',
               }
             : {}),
-        dash: check(0, effectiveDashCost(character, now)),
-        sow: check(0, sowEnergyCost),
-        sowEnergyCost,
-        plantEnergyCost: effectiveWorkEnergy(character, TREE_PLANT_ENERGY),
-        steal: check(0, effectiveTheftCost(character)),
     }
 }
 

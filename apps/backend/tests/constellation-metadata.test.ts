@@ -346,7 +346,7 @@ describe('known prayer school cards', () => {
             fullConstellationCatalog.filter(
                 (node) => node.constellationId === 'prayer_grave'
             )
-        ).toHaveLength(44)
+        ).toHaveLength(47)
     })
 })
 

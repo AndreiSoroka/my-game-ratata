@@ -11,8 +11,14 @@ import {
     ashSummonWanders,
 } from './ashSkeletonState'
 import type { GameCharacter } from './character'
+import {
+    findAttackApproachPath,
+    findSpacedAttackApproachPath,
+    findStandingApproach,
+} from './characterSpacing'
 import { isTargetInAttackRange } from './combat'
 import { distance } from './math'
+import { canHoldAttackPosition, type MobSpacing } from './mobSpacing'
 import type { NavigationService } from './navigation'
 import { requestNpcAttack } from './npcAbilities'
 import { findVisibleTarget } from './queries'
@@ -24,7 +30,8 @@ const commandRadius = 112
 export function advanceAshSkeleton(
     actor: GameCharacter,
     room: GameRoom,
-    now: number
+    now: number,
+    spacing: MobSpacing
 ): boolean {
     const bond = ashSkeletonBond(actor)
     const order = ashSkeletonOrder(actor)
@@ -32,7 +39,7 @@ export function advanceAshSkeleton(
     if (ownerId === undefined || ashSummonWanders(actor)) {
         return false
     }
-    if (actor.isActionLocked(now)) {
+    if (actor.stunUntil > now || actor.isActionLocked(now)) {
         return true
     }
     const owner = room.getCharacter(ownerId)
@@ -51,20 +58,59 @@ export function advanceAshSkeleton(
         actor.clearPath()
         return true
     }
-    const enemies = orderTargets(
-        room.charactersFor(actor),
+    const hunt = order?.kind === 'hunt_slimes'
+    advanceLocalOrder(actor, room, now, spacing, {
         anchor,
-        order?.kind === 'hunt_slimes'
-    )
+        navigation,
+        hunt,
+        range: guard !== undefined || hunt ? navigation.grid.tileWidth : 28,
+    })
+    return true
+}
+
+function advanceLocalOrder(
+    actor: GameCharacter,
+    room: GameRoom,
+    now: number,
+    spacing: MobSpacing,
+    {
+        anchor,
+        navigation,
+        hunt,
+        range,
+    }: {
+        anchor: Vector2
+        navigation: NavigationService
+        hunt: boolean
+        range: number
+    }
+): void {
+    const characters = room.charactersFor(actor)
+    const enemies = orderTargets(characters, anchor, hunt)
     const target = chooseTarget(actor, enemies, navigation, now)
     if (
-        target !== undefined &&
-        attackTarget(actor, target, room, now, navigation.grid.tileWidth)
+        spacing.update(actor, characters, navigation, now, target?.id) ||
+        (canHoldAttackPosition(actor, target) &&
+            attackTarget(actor, target, room, now, navigation.grid.tileWidth))
     ) {
-        return true
+        return
     }
-    advanceToDestination(actor, anchor, target, navigation, now)
-    return true
+    if (now < (orderPlans.get(actor) ?? 0)) {
+        return
+    }
+    orderPlans.set(actor, now + 400)
+    if (target === undefined) {
+        holdNearAnchor(actor, anchor, room, range)
+    } else {
+        actor.setPath(
+            findSpacedAttackApproachPath(
+                actor,
+                target,
+                navigation,
+                characters
+            ) ?? findAttackApproachPath(actor, target, navigation)
+        )
+    }
 }
 
 function crossingDestination(
@@ -103,22 +149,17 @@ function chooseTarget(
     )
 }
 
-function advanceToDestination(
+function holdNearAnchor(
     actor: GameCharacter,
     anchor: Vector2,
-    target: GameCharacter | undefined,
-    navigation: NavigationService,
-    now: number
+    room: GameRoom,
+    range: number
 ): void {
-    const destination = target?.position ?? anchor
-    if (
-        target === undefined &&
-        distance(actor.position, destination) <= navigation.grid.tileWidth
-    ) {
+    const approach = findStandingApproach(actor, anchor, room, range, true)
+    if (approach.kind === 'approaching') {
+        actor.setPath(approach.path)
+    } else if (approach.kind !== 'followingPath') {
         actor.clearPath()
-    } else if (now >= (orderPlans.get(actor) ?? 0)) {
-        actor.setPath(navigation.findPathWorld(actor.position, destination))
-        orderPlans.set(actor, now + 400)
     }
 }
 

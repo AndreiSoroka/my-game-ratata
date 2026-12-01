@@ -10,6 +10,7 @@ import type { NavigationService } from './navigation'
 
 export const characterClearance = 16
 export const stepAsideDistance = 24
+export const spacingEpsilon = 1e-8
 const standingDirections = [
     { x: 1, y: 0 },
     { x: 1, y: 1 },
@@ -49,47 +50,57 @@ type StandingApproach =
     | { kind: 'approaching'; path: Vector2[] }
     | { kind: 'unavailable' }
 
-/** A soft preference for a reachable place beside another character. */
+/** A soft preference for a reachable place near another character or an anchor. */
 export function findStandingApproach(
     actor: GameCharacter,
-    target: GameCharacter,
+    target: GameCharacter | Vector2,
     world: Pick<CompanionWorld, 'charactersFor' | 'navigationFor'>,
     range: number,
     retainPath = false
 ): StandingApproach {
     const navigation = world.navigationFor(actor)
+    const fixedAnchor = 'x' in target
+    const center = fixedAnchor ? target : target.position
     const occupied = standingOccupancy(
         actor,
-        world.charactersFor?.(actor) ?? [target]
+        world.charactersFor?.(actor) ?? (fixedAnchor ? [] : [target])
     )
     const canStand = (point: Vector2) =>
-        distance(point, target.position) <= range &&
-        occupied.every(
-            (other) => distance(point, other) >= characterClearance
-        ) &&
-        navigation.hasLineOfSight(point, target.position)
+        distance(point, center) <= range + spacingEpsilon &&
+        clearOfPeers(point, occupied) &&
+        navigation.hasLineOfSight(point, center)
     if (canStand(actor.position)) {
         return { kind: 'arrived' }
     }
-    const destination = actor.path.at(-1)
-    if (
-        retainPath &&
-        destination !== undefined &&
-        insideTravelEdges(destination, navigation) &&
-        canStand(destination)
-    ) {
+    if (retainPath && canKeepStandingPath(actor, navigation, canStand)) {
         return { kind: 'followingPath' }
     }
     const path = pathToStandingPlace(
         actor,
-        target.position,
-        [characterClearance + 1, stepAsideDistance, range - 1],
+        center,
+        fixedAnchor
+            ? [0, range, range / 2]
+            : [characterClearance + 1, stepAsideDistance, range - 1],
         navigation,
-        canStand
+        canStand,
+        fixedAnchor ? occupied : []
     )
     return path === undefined
         ? { kind: 'unavailable' }
         : { kind: 'approaching', path }
+}
+
+function canKeepStandingPath(
+    actor: GameCharacter,
+    navigation: NavigationService,
+    canStand: (point: Vector2) => boolean
+): boolean {
+    const destination = actor.path.at(-1)
+    return (
+        destination !== undefined &&
+        insideTravelEdges(destination, navigation) &&
+        canStand(destination)
+    )
 }
 
 /** A nearby attack position uses the same reach and sight as a real swing. */
@@ -101,34 +112,76 @@ export function findAttackApproachPath(
     if (actor.config.basicAttackKind !== 'melee') {
         return findActorPath(navigation, actor, target.position)
     }
-    const tileSize = navigation.grid.tileWidth
-    const path = pathToStandingPlace(
+    return (
+        pathNearAttack(actor, target, navigation, []) ??
+        findActorPath(navigation, actor, target.position)
+    )
+}
+
+export function findSpacedAttackApproachPath(
+    actor: GameCharacter,
+    target: GameCharacter,
+    navigation: NavigationService,
+    characters: readonly GameCharacter[]
+): Vector2[] | undefined {
+    if (actor.archetype !== 'skeleton') {
+        return undefined
+    }
+    const radius = characterClearance + navigation.grid.tileWidth * 2
+    const occupied = standingOccupancy(
         actor,
-        target.position,
-        [tileSize * 0.75, tileSize * 0.5],
-        navigation,
-        (point) =>
-            distance(point, target.position) > tileSize / 4 &&
-            !navigation.isSolidTile(navigation.worldToTile(point)) &&
-            navigation.hasLineOfSight(point, target.position) &&
-            isInZones(
-                target,
-                buildAttackZones(
-                    actor,
-                    tileSize,
-                    point,
-                    resolveFacing(
-                        {
-                            x: target.position.x - point.x,
-                            y: target.position.y - point.y,
-                        },
-                        actor.facing
-                    )
+        characters.filter(
+            (other) => other.archetype === 'skeleton' && other !== target
+        )
+    ).filter((point) => distance(point, target.position) < radius)
+    if (target.archetype === 'skeleton') {
+        occupied.push(target.position)
+    }
+    // Undefined delegates to normal pursuit. An empty path waits for a vacant spot.
+    return occupied.length === 0
+        ? undefined
+        : (pathNearAttack(actor, target, navigation, occupied) ?? [])
+}
+
+function pathNearAttack(
+    actor: GameCharacter,
+    target: Pick<GameCharacter, 'position'>,
+    navigation: NavigationService,
+    occupied: readonly Vector2[]
+): Vector2[] | undefined {
+    const tileSize = navigation.grid.tileWidth
+    const radii = [tileSize * 0.75, tileSize * 0.5]
+    if (occupied.length > 0) {
+        radii.unshift(characterClearance + 1, characterClearance)
+    }
+    const canAttackFrom = (point: Vector2) =>
+        distance(point, target.position) > tileSize / 4 &&
+        clearOfPeers(point, occupied) &&
+        !navigation.isSolidTile(navigation.worldToTile(point)) &&
+        navigation.hasLineOfSight(point, target.position) &&
+        isInZones(
+            target,
+            buildAttackZones(
+                actor,
+                tileSize,
+                point,
+                resolveFacing(
+                    {
+                        x: target.position.x - point.x,
+                        y: target.position.y - point.y,
+                    },
+                    actor.facing
                 )
             )
+        )
+    return pathToStandingPlace(
+        actor,
+        target.position,
+        radii,
+        navigation,
+        canAttackFrom,
+        occupied
     )
-    // Sharing a tile is valid when there is no reachable place beside the target.
-    return path ?? findActorPath(navigation, actor, target.position)
 }
 
 function pathToStandingPlace(
@@ -136,10 +189,15 @@ function pathToStandingPlace(
     center: Vector2,
     radii: readonly number[],
     navigation: NavigationService,
-    canStand: (point: Vector2) => boolean
+    canStand: (point: Vector2) => boolean,
+    occupied: readonly Vector2[] = []
 ): Vector2[] | undefined {
     const candidates = radii.flatMap((radius) =>
-        standingDirections.map((direction) => offset(center, direction, radius))
+        radius === 0
+            ? [center]
+            : standingDirections.map((direction) =>
+                  offset(center, direction, radius)
+              )
     )
     candidates.sort(
         (a, b) => distance(actor.position, a) - distance(actor.position, b)
@@ -148,15 +206,48 @@ function pathToStandingPlace(
     if (destination !== undefined) {
         candidates.unshift(destination)
     }
+    const tryCandidates = (occupied: readonly Vector2[]) =>
+        firstStandingPath(actor, candidates, navigation, occupied, canStand)
+    return (
+        tryCandidates(occupied) ??
+        (occupied.length > 0 ? tryCandidates([]) : undefined)
+    )
+}
+
+function firstStandingPath(
+    actor: GameCharacter,
+    candidates: readonly Vector2[],
+    navigation: NavigationService,
+    occupied: readonly Vector2[],
+    canStand: (point: Vector2) => boolean
+): Vector2[] | undefined {
     for (const point of candidates) {
-        if (insideTravelEdges(point, navigation) && canStand(point)) {
-            const path = findActorPath(navigation, actor, point)
-            if (path.length > 0) {
-                return path
-            }
+        if (!insideTravelEdges(point, navigation) || !canStand(point)) {
+            continue
+        }
+        const end = navigation.worldToTile(point)
+        const path = findActorPath(
+            navigation,
+            actor,
+            point,
+            actor.position,
+            occupied.length === 0
+                ? undefined
+                : (tile) =>
+                      (tile.x === end.x && tile.y === end.y) ||
+                      clearOfPeers(navigation.tileToWorld(tile), occupied)
+        )
+        if (path.length > 0) {
+            return path
         }
     }
     return undefined
+}
+
+function clearOfPeers(point: Vector2, occupied: readonly Vector2[]): boolean {
+    return occupied.every(
+        (other) => distance(point, other) + spacingEpsilon >= characterClearance
+    )
 }
 
 /** A short direct step through ordinary terrain collision. */

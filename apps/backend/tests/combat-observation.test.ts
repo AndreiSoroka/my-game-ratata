@@ -16,6 +16,27 @@ import {
 
 afterEach(() => vi.restoreAllMocks())
 
+it('projects Ash healing affordability only to the owner without revealing exact HP', () => {
+    const { observer, target, view } = observationFixture()
+    observer.abilities.known.add('pray_grave')
+    const own = (hp: number) => {
+        observer.hp = hp
+        return observeCharacterCombat(observer.snapshot(1000), observer, view)
+    }
+    const atFloor = own(1)
+    const aboveFloor = own(1.2)
+    expect(atFloor.health).toEqual(aboveFloor.health)
+    expect(atFloor.health.kind).toBe('percent')
+    expect(atFloor.resourceChecks?.ashHealHpAvailable).toBe(false)
+    expect(aboveFloor.resourceChecks?.ashHealHpAvailable).toBe(true)
+    expect(
+        observeCharacterCombat(observer.snapshot(1000), observer, {
+            ...view,
+            observer: target,
+        })
+    ).not.toHaveProperty('resourceChecks')
+})
+
 describe('observer combat information', () => {
     it('projects private segments and foreign percentages without retaining numeric fields', () => {
         const { observer, target, view } = observationFixture()

@@ -7,7 +7,7 @@ const cases = [
     ['prayer', 'Шанс лечения'],
     ['prayer_road', 'Шанс восстановления энергии'],
     ['prayer_lantern', 'Шанс восстановления маны'],
-    ['prayer_grave', 'Шанс лечения нежити'],
+    ['prayer_grave', 'Шанс обычного лечения нежити'],
 ] as const
 const moods = [
     { mood: 'benevolent', chance: '80%' },

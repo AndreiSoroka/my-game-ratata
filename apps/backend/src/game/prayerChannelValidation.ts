@@ -6,7 +6,7 @@ import type { GameCharacter } from './character'
 import { canObserveRoomCharacter } from './characterSight'
 import { prayerAuraEffects } from './prayerAuras'
 import { cancelPrayerCast } from './prayerCancellation'
-import { validPrayerIntent } from './prayerContext'
+import { ashPrayerLacksHealth, validPrayerIntent } from './prayerContext'
 export type ActivePrayerCast = Extract<
     PrayerCast,
     { mode: 'prayer' | 'purify_grave' }
@@ -69,7 +69,10 @@ function channelTargetAvailable(
         return true
     }
     if (cast.plan === undefined) {
-        return validPrayerIntent(actor, cast.intent, context, cast.abilityId)
+        return (
+            validPrayerIntent(actor, cast.intent, context, cast.abilityId) &&
+            !ashPrayerLacksHealth(actor, cast.intent, context, cast.abilityId)
+        )
     }
     const primary = cast.plan.targets[0]
     if (primary === undefined) {

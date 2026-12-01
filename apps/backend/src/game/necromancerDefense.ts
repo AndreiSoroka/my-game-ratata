@@ -1,6 +1,7 @@
 import type { Vector2 } from '@my-game-ratata/contracts'
 import { ABILITY_DEFINITIONS } from '@my-game-ratata/contracts'
 
+import { canOfferAshHealingHp } from './ashHealing'
 import {
     ashAssaultTarget,
     ashBoundSkeletons,
@@ -243,6 +244,7 @@ export function aidWoundedSkeleton(
 ): boolean {
     if (
         actor.mana < ABILITY_DEFINITIONS.pray_grave.mana ||
+        !canOfferAshHealingHp(actor) ||
         (actor.abilities.availableAt.pray_grave ?? 0) > now
     ) {
         return false

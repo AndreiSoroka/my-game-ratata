@@ -3,6 +3,7 @@ import {
     resolveResurrectionParameters,
 } from '@my-game-ratata/contracts'
 
+import { ashSkeletonHealingText } from './constellationAshStars'
 import type { resolveConstellationBonuses } from './constellationBonuses'
 import {
     appendLearnedEffect,
@@ -32,6 +33,13 @@ export function appendAshPrayer(
     learned: ReadonlySet<string>
 ): void {
     const ash = resolveAshParameters(learned)
+    effects.push(
+        ashSkeletonHealingText(ash.skeletonHealTier),
+        effectRow(
+            'Молитва расходует ману. Исцеление скелета тратит здоровье только за восстановленные HP и оставляет вам хотя бы 1 HP.',
+            'The prayer costs mana. Healing a skeleton spends health only for the HP restored and leaves you with at least 1 HP.'
+        )
+    )
     if (learned.has('prayer_grave.revive')) {
         effects.push(
             effectRow(
@@ -43,16 +51,16 @@ export function appendAshPrayer(
     if (ash.healPower > 1) {
         effects.push(
             effectRow(
-                `Лечение усилено на ${percent(ash.healPower - 1)}%.`,
-                `Healing increases by ${englishPercent(ash.healPower - 1)}%.`
+                `Обычное лечение усилено на ${percent(ash.healPower - 1)}%.`,
+                `Ordinary healing increases by ${englishPercent(ash.healPower - 1)}%.`
             )
         )
     }
     if (ash.healChanceBonus > 0) {
         effects.push(
             effectRow(
-                `Шанс исцеления выше на ${percent(ash.healChanceBonus)} п.п.`,
-                `Healing chance increases by ${englishPercent(ash.healChanceBonus)} percentage points.`
+                `Шанс обычного исцеления выше на ${percent(ash.healChanceBonus)} п.п.`,
+                `The chance of ordinary healing increases by ${englishPercent(ash.healChanceBonus)} percentage points.`
             )
         )
     }

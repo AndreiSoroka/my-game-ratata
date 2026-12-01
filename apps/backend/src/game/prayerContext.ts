@@ -8,6 +8,7 @@ import {
 
 import type { AbilityContext } from './abilityContext'
 import { knowsAbility } from './abilityState'
+import { ashHealNeedsHp } from './ashHealing'
 import { ashSummoner } from './ashSkeletonState'
 import type { GameCharacter } from './character'
 import { canObserveRoomCharacter } from './characterSight'
@@ -246,6 +247,19 @@ export function prayerGiftTargets(
             prayerTargetNearby(actor, target, context, abilityId) &&
             prayerResourceMissing(actor, target, abilityId) >= 1
     )
+}
+
+export function ashPrayerLacksHealth(
+    actor: GameCharacter,
+    intent: PrayerIntent,
+    context: AbilityContext,
+    abilityId: PrayerActionId
+): boolean {
+    if (abilityId !== 'pray_grave' || intent.mode !== 'restore') {
+        return false
+    }
+    const target = prayerRecipient(actor, intent.targetId, context)
+    return target !== undefined && ashHealNeedsHp(actor, target, abilityId)
 }
 
 function validHarmPrayer(
