@@ -107,7 +107,9 @@ describe('shared furnace', () => {
             f.stock(f.player.inventory, 'scrap', 'iron_ore', 'brushwood')
         ).toEqual([1, 1, 30])
     })
+})
 
+describe('furnace equipment salvage', () => {
     it('melts only the exact, unequipped, unreserved metal item and permits a broken sword', () => {
         const f = setup()
         const target = createItemInstance('old_sword')
@@ -156,6 +158,26 @@ describe('shared furnace', () => {
         f.advance(FURNACE_DURATION_MS)
         expect(f.stock(f.player.inventory, 'scrap')).toEqual([1])
     })
+
+    it.each(['old_sword', 'simple_sword'] as const)(
+        'melts an intact %s with five logs and one brushwood',
+        (itemId) => {
+            const f = setup()
+            const sword = createItemInstance(itemId)
+            f.player.inventory.push(sword)
+            add(f.player.inventory, { wood: 5, brushwood: 1 })
+
+            const start = startCommand('sword', {
+                kind: 'item',
+                instanceId: sword.instanceId,
+            })
+            expect(f.send(f.player, start).accepted).toBe(true)
+            expect(f.player.inventory).toEqual([])
+
+            f.advance(FURNACE_DURATION_MS)
+            expect(f.stock(f.player.inventory, 'scrap')).toEqual([1])
+        }
+    )
 })
 
 describe('furnace attendance and public iron', () => {

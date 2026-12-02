@@ -4,7 +4,9 @@ import {
     getWorldLocationDefinition,
     interactionApproachPoints,
     ironMineLocation,
+    itemDurability,
     type Vector2,
+    type WorldChestSnapshot,
     type WorldDirection,
     type WorldObjectBounds,
     type WorldObjectSnapshot,
@@ -28,6 +30,40 @@ const seed = process.env['GAME_WORLD_SEED'] ?? 'fortifications-browser-2026'
 const furnaceId = `${CENTER_LOCATION_ID}:furnace:smithy`
 
 test.use({ actionTimeout: 10_000 })
+
+test('smelts a usable sword with logs and brushwood without crypto.randomUUID', async ({
+    page,
+}) => {
+    test.setTimeout(240_000)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await disableRandomUuid(page)
+    const initial = captureInitialSnapshot(page)
+    await joinSocial(page, 'Переплавщик')
+    await collapseTestControls(page)
+
+    await takeSimpleSword(page, initial()!.chests)
+    await collectBarrelWood(page, 5)
+    await expect.poll(() => materialCount(page, 'wood')).toBe(5)
+    await gatherStarterMaterial(page, initial()!.adventure!.resourceNodes, 'brushwood', 1)
+    await expect.poll(() => materialCount(page, 'simple_sword')).toBe(1)
+    const sword = await page.evaluate(() =>
+        window
+            .__ratataTest!.getState()
+            .player!.inventory.find(({ itemId }) => itemId === 'simple_sword')
+    )
+    expect(sword).toBeDefined()
+    expect(itemDurability(sword!)).toBeGreaterThan(0)
+    const brushwood = await materialCount(page, 'brushwood')
+
+    await approachFurnace(page)
+    await startSmelt(page, sword!.instanceId)
+    await expect.poll(async () => (await furnace(page))?.furnace?.status).toBe('working')
+    await expect.poll(() => materialCount(page, 'simple_sword')).toBe(0)
+    await expect.poll(() => materialCount(page, 'wood')).toBe(0)
+    await expect.poll(() => materialCount(page, 'brushwood')).toBe(brushwood - 1)
+    await expect.poll(() => materialCount(page, 'scrap'), { timeout: 40_000 }).toBe(1)
+    await expect.poll(async () => (await furnace(page))?.furnace?.status).toBe('idle')
+})
 
 test('buys the first pickaxe, mines ore and shares the furnace result through F', async ({
     page,
@@ -66,6 +102,7 @@ test('buys the first pickaxe, mines ore and shares the furnace result through F'
     const other = await browser.newPage({ viewport: { width: 1280, height: 800 } })
     try {
         await test.step('Leave the second batch for another player to collect', async () => {
+            await disableRandomUuid(other)
             await joinSocial(other, 'Подмастерье')
             await collapseTestControls(other)
             await startSmelt(page)
@@ -111,6 +148,50 @@ test('buys the first pickaxe, mines ore and shares the furnace result through F'
         await other.close()
     }
 })
+
+async function disableRandomUuid(page: Page): Promise<void> {
+    await page.addInitScript(() => {
+        Object.defineProperty(Crypto.prototype, 'randomUUID', {
+            configurable: true,
+            value: undefined,
+        })
+    })
+}
+
+async function takeSimpleSword(page: Page, chests: readonly WorldChestSnapshot[]): Promise<void> {
+    for (const chest of chests.filter(
+        ({ id, itemCount }) => /^chest_forest_[2-5]$/u.test(id) && itemCount > 0
+    )) {
+        const found = await page.evaluate(async ({ id, position }) => {
+            const api = window.__ratataTest!
+            const reached = await api.navigate(position, { tolerance: 20, timeoutMs: 20_000 })
+            if (reached.status !== 'arrived') return false
+            const opened = await api.act(
+                { type: 'open_chest', chestId: id },
+                { until: { type: 'chest', chestId: id } }
+            )
+            if (opened.status !== 'condition_met') return false
+            const sword = api
+                .getState()
+                .snapshot?.chest?.items.find(({ itemId }) => itemId === 'simple_sword')
+            const taken =
+                sword &&
+                (
+                    await api.act(
+                        { type: 'take_chest_item', chestId: id, itemInstanceId: sword.instanceId },
+                        { until: { type: 'inventory', itemId: 'simple_sword', atLeast: 1 } }
+                    )
+                ).status === 'condition_met'
+            await api.act(
+                { type: 'close_chest', chestId: id },
+                { until: { type: 'chest', chestId: null } }
+            )
+            return Boolean(taken)
+        }, chest)
+        if (found) return
+    }
+    expect(await materialCount(page, 'simple_sword'), 'A forest chest provides a sword').toBe(1)
+}
 
 async function equip(page: Page, itemId: 'pickaxe' | 'stone_axe'): Promise<void> {
     await page.evaluate((id) => {
@@ -180,46 +261,59 @@ async function chopTree(page: Page, nodeId: string, carried: number): Promise<vo
                 )
             },
             { tick: harvest.tick, goal, nodeId },
-            { timeout: 60_000 }
+            // Repeat chopping can pause for energy recovery between several logs.
+            { timeout: 120_000 }
         )
     } finally {
         await page.evaluate(() => window.__ratataTest!.stop())
     }
 }
 
-async function collectBarrelWood(page: Page): Promise<void> {
-    const barrels = new WorldMaps({ seed })
-        .navigation(CENTER_LOCATION_ID)
-        .grid.containers?.filter(({ contents }) => contents.some(({ itemId }) => itemId === 'wood'))
+async function collectBarrelWood(page: Page, count = 6): Promise<void> {
+    const navigation = new WorldMaps({ seed }).navigation(CENTER_LOCATION_ID)
+    const barrels = navigation.grid.containers?.filter(({ contents }) =>
+        contents.some(({ itemId }) => itemId === 'wood')
+    )
     for (const barrel of barrels ?? []) {
-        if ((await materialCount(page, 'wood')) >= 6) break
-        if (!(await approachBounds(page, barrel.bounds))) continue
-        await page.evaluate(async (chestId) => {
-            const api = window.__ratataTest!
-            const opened = await api.act(
-                { type: 'open_chest', chestId },
-                { until: { type: 'chest', chestId } }
-            )
-            if (opened.status !== 'condition_met') return
-            const state = api.getState().snapshot!
-            const wood = state.chest?.items.find(({ itemId }) => itemId === 'wood')
-            if (wood) {
-                await api.act(
-                    { type: 'take_chest_item', chestId, itemInstanceId: wood.instanceId },
-                    {
-                        until: {
-                            type: 'inventory',
-                            itemId: 'wood',
-                            atLeast: state.adventure!.materials.wood + 1,
-                        },
+        if ((await materialCount(page, 'wood')) >= count) break
+        const position = await page.evaluate(() => window.__ratataTest!.getState().player!.position)
+        const approaches = interactionApproachPoints(position, [barrel.bounds], 8).filter(
+            (point) => navigation.findPathWorld(position, point, true).length > 0
+        )
+        await page.evaluate(
+            async ({ chestId, approaches }) => {
+                const api = window.__ratataTest!
+                for (const point of approaches) {
+                    const reached = await api.navigate(point, { tolerance: 4, timeoutMs: 25_000 })
+                    if (reached.status !== 'arrived') continue
+                    const opened = await api.act(
+                        { type: 'open_chest', chestId },
+                        { until: { type: 'chest', chestId }, timeoutMs: 1000 }
+                    )
+                    if (opened.status !== 'condition_met') continue
+                    const state = api.getState().snapshot!
+                    const wood = state.chest?.items.find(({ itemId }) => itemId === 'wood')
+                    if (wood) {
+                        await api.act(
+                            { type: 'take_chest_item', chestId, itemInstanceId: wood.instanceId },
+                            {
+                                until: {
+                                    type: 'inventory',
+                                    itemId: 'wood',
+                                    atLeast: state.adventure!.materials.wood + 1,
+                                },
+                            }
+                        )
                     }
-                )
-            }
-            await api.act(
-                { type: 'close_chest', chestId },
-                { until: { type: 'chest', chestId: null } }
-            )
-        }, barrel.id)
+                    await api.act(
+                        { type: 'close_chest', chestId },
+                        { until: { type: 'chest', chestId: null } }
+                    )
+                    break
+                }
+            },
+            { chestId: barrel.id, approaches }
+        )
     }
 }
 
@@ -268,15 +362,20 @@ async function travel(page: Page, direction: WorldDirection): Promise<void> {
 }
 
 async function useByKey(page: Page, key: string): Promise<void> {
+    await selectByKey(page, key)
+    await page.keyboard.press('KeyF')
+}
+
+async function selectByKey(page: Page, key: string, explicit = false): Promise<void> {
     await page.bringToFront()
     await page.locator('canvas[data-game-canvas=true]').focus()
     const hotbar = page.locator('.hotbar')
+    const attribute = explicit ? 'data-selected-target-key' : 'data-focused-target-key'
     for (let count = 0; count < 20; count += 1) {
-        if ((await hotbar.getAttribute('data-focused-target-key')) === key) break
+        if ((await hotbar.getAttribute(attribute)) === key) break
         await page.keyboard.press('Tab')
     }
-    await expect(hotbar).toHaveAttribute('data-focused-target-key', key)
-    await page.keyboard.press('KeyF')
+    await expect(hotbar).toHaveAttribute(attribute, key)
 }
 
 async function furnace(page: Page): Promise<WorldObjectSnapshot | undefined> {
@@ -309,10 +408,57 @@ async function approachFurnace(page: Page): Promise<void> {
     await expect.poll(async () => (await furnace(page))?.id).toBe(furnaceId)
 }
 
-async function startSmelt(page: Page): Promise<void> {
-    await useByKey(page, `world:${furnaceId}`)
+async function startSmelt(page: Page, swordInstanceId?: string): Promise<void> {
+    await selectByKey(page, `world:${furnaceId}`, swordInstanceId !== undefined)
+    if (swordInstanceId !== undefined) await expectFurnaceLabel(page)
+    await page.keyboard.press('KeyF')
     const panel = page.getByRole('dialog', { name: 'Печь' })
     await expect(panel).toBeVisible()
-    await expect(panel.getByRole('combobox', { name: 'Сырьё' })).toHaveValue('iron_ore')
+    const material = panel.getByRole('combobox', { name: 'Сырьё' })
+    if (swordInstanceId !== undefined) {
+        await material.selectOption(swordInstanceId)
+        await panel.getByRole('combobox', { name: 'Топливо' }).selectOption('wood')
+    }
+    await expect(material).toHaveValue(swordInstanceId ?? 'iron_ore')
     await panel.getByRole('button', { name: 'Начать плавку' }).click()
+}
+
+async function expectFurnaceLabel(page: Page): Promise<void> {
+    await expect
+        .poll(() => page.evaluate(() => window.__ratataGameDebug?.displayedTargetName?.()))
+        .toBe('Печь')
+    const bounds = (await furnace(page))!.bounds
+    const { frame, whitePixels } = await page.evaluate(async ({ x, y, width, height }) => {
+        const debug = window.__ratataGameDebug!
+        // The chimney is one footprint height above the interaction rectangle.
+        const from = debug.worldToPage!({ x, y: y - 2 * height })!
+        const to = debug.worldToPage!({ x: x + width, y: y - height })!
+        const canvas = document.querySelector('canvas[data-game-canvas=true]')!
+        const viewport = canvas.getBoundingClientRect()
+        const frame = (await debug.captureFrame!())!
+        const image = new Image()
+        image.src = frame
+        await image.decode()
+        const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+        ctx.drawImage(image, 0, 0)
+        const scaleX = image.width / viewport.width
+        const scaleY = image.height / viewport.height
+        const { data } = ctx.getImageData(
+            (from.x - viewport.left - scrollX) * scaleX,
+            (from.y - viewport.top - scrollY) * scaleY,
+            (to.x - from.x) * scaleX,
+            (to.y - from.y) * scaleY
+        )
+        let whitePixels = 0
+        for (let index = 0; index < data.length; index += 4) {
+            if (data[index]! >= 240 && data[index + 1]! >= 240 && data[index + 2]! >= 240)
+                whitePixels += 1
+        }
+        return { frame, whitePixels }
+    }, bounds)
+    await test.info().attach('selected furnace', {
+        body: Buffer.from(frame.split(',')[1]!, 'base64'),
+        contentType: 'image/png',
+    })
+    expect(whitePixels, 'White label pixels above the furnace chimney').toBeGreaterThan(10)
 }

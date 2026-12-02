@@ -79,7 +79,8 @@ export class SceneActors {
             engine,
             characterVisible,
             this.characterPosition,
-            (id) => this.worldActors.cartPosition(id)
+            (id) => this.worldActors.cartPosition(id),
+            (id) => this.interactionObjects.nameAnchor(id)
         )
         this.routeWaypoints = new RouteWaypointViews(engine)
         this.buildingViews = new BuildingViews(engine)

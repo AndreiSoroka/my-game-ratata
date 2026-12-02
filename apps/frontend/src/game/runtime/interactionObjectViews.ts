@@ -55,6 +55,10 @@ export class InteractionObjectViews {
         this.bells.receive(event)
     }
 
+    public nameAnchor(id: string): Vector2 | undefined {
+        return this.furnaces.nameAnchor(id)
+    }
+
     public dispose(): void {
         this.bells.clear()
         this.doors.clear()

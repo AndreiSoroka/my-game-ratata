@@ -1,7 +1,8 @@
-import type { WorldObjectSnapshot } from '@my-game-ratata/contracts'
+import type { Vector2, WorldObjectSnapshot } from '@my-game-ratata/contracts'
 import { Actor, Canvas, type Engine, vec } from 'excalibur'
 
 type FurnaceStatus = NonNullable<WorldObjectSnapshot['furnace']>['status']
+const furnaceGraphicSize = 32
 
 export class FurnaceViews {
     private readonly actors = new Map<string, { actor: Actor; status: FurnaceStatus }>()
@@ -24,11 +25,11 @@ export class FurnaceViews {
             const actor =
                 existing?.actor ??
                 new Actor({
-                    pos: vec(bounds.x, bounds.y + bounds.height - 32),
+                    pos: vec(bounds.x, bounds.y + bounds.height - furnaceGraphicSize),
                     z: bounds.y + bounds.height - 2,
                     anchor: vec(0, 0),
-                    width: 32,
-                    height: 32,
+                    width: furnaceGraphicSize,
+                    height: furnaceGraphicSize,
                 })
             actor.graphics.use(this.graphics[furnace.status])
             if (!existing) this.engine.add(actor)
@@ -41,6 +42,11 @@ export class FurnaceViews {
         }
     }
 
+    public nameAnchor(id: string): Vector2 | undefined {
+        const actor = this.actors.get(id)?.actor
+        if (actor) return { x: actor.pos.x + furnaceGraphicSize / 2, y: actor.pos.y }
+    }
+
     public clear(): void {
         for (const { actor } of this.actors.values()) actor.kill()
         this.actors.clear()
@@ -49,8 +55,8 @@ export class FurnaceViews {
 
 function furnaceGraphic(status: FurnaceStatus): Canvas {
     return new Canvas({
-        width: 32,
-        height: 32,
+        width: furnaceGraphicSize,
+        height: furnaceGraphicSize,
         cache: true,
         smoothing: false,
         draw(ctx) {

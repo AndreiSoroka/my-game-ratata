@@ -4,9 +4,11 @@ import { Actor, Canvas, type Engine, vec } from 'excalibur'
 import { characterTargetBounds } from './characterPresentationGeometry'
 import { createWorldNameLabel } from './characterViewBundle'
 import { contourShapeKey, interactionContour } from './interactionContour'
+import { dungeonDarknessDepth } from './sceneDungeonLighting'
 
 const characterKeyPrefix = 'character:'
 const chestKeyPrefix = 'chest:'
+const worldKeyPrefix = 'world:'
 
 export interface TargetHighlight {
     key: string
@@ -31,7 +33,9 @@ export class InteractionTargetViews {
         engine: Engine,
         private readonly characterVisible: (id: string) => boolean = () => true,
         private readonly characterPosition: (id: string) => Vector2 | undefined = () => undefined,
-        private readonly cartPosition: (id: string) => Vector2 | undefined = () => undefined
+        private readonly cartPosition: (id: string) => Vector2 | undefined = () => undefined,
+        private readonly worldObjectNameAnchor: (id: string) => Vector2 | undefined = () =>
+            undefined
     ) {
         this.name.graphics.anchor = vec(0.5, 1)
         this.clear()
@@ -74,7 +78,7 @@ export class InteractionTargetViews {
         )
         this.ground.z = target.position.y - 1
         this.frame.graphics.isVisible = this.ground.graphics.isVisible = true
-        this.placeName(target.name, bounds)
+        this.placeName(target, bounds)
     }
 
     private displayedTarget(target: TargetHighlight): TargetHighlight {
@@ -106,16 +110,21 @@ export class InteractionTargetViews {
         this.frame.z = bounds.y + bounds.height + 3
         this.frame.graphics.isVisible = true
         this.ground.graphics.isVisible = false
-        this.placeName(target.name, bounds)
+        this.placeName(target, bounds)
         return true
     }
 
-    private placeName(text: string | undefined, bounds: WorldObjectBounds): void {
+    private placeName(target: TargetHighlight, bounds: WorldObjectBounds): void {
+        const { key, name: text } = target
         this.name.graphics.isVisible = Boolean(text)
         if (!text) return
         if (this.name.text !== text) this.name.text = text
-        this.name.pos = vec(bounds.x + bounds.width / 2, bounds.y - 8)
-        this.name.z = this.frame.z + 1
+        const anchor = key.startsWith(worldKeyPrefix)
+            ? this.worldObjectNameAnchor(key.slice(worldKeyPrefix.length))
+            : undefined
+        this.name.pos = vec(anchor?.x ?? bounds.x + bounds.width / 2, (anchor?.y ?? bounds.y) - 8)
+        // Keep labels anchored to object art above nearby sprites and below dungeon lighting.
+        this.name.z = anchor ? dungeonDarknessDepth - 1 : this.frame.z + 1
     }
 
     public clear(): void {

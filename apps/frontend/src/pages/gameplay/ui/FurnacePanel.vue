@@ -14,6 +14,7 @@ import {
 import { computed, ref } from 'vue'
 
 import { itemName, tGame } from '@/shared/lib/i18n'
+import { createRandomId } from '@/shared/lib/random-id'
 import { UiButton, UiSelect } from '@/shared/ui/common'
 
 import AutomationWindow from './AutomationWindow.vue'
@@ -62,24 +63,24 @@ function hasFuel(option: FurnaceFuel): boolean {
 
 function start(): void {
     if (!canStart.value || props.object.furnace?.status !== 'idle') return
-    emit('close')
     emit('command', {
         type: 'furnace_start',
         furnaceId: props.object.id,
-        requestId: crypto.randomUUID(),
+        requestId: createRandomId(),
         input: input.value === ore ? { kind: 'ore' } : { kind: 'item', instanceId: input.value },
         fuel: fuel.value,
     })
+    emit('close')
 }
 
 function collect(): void {
     if (!canCollect.value || props.object.furnace?.status !== 'ready') return
-    emit('close')
     emit('command', {
         type: 'furnace_collect',
         furnaceId: props.object.id,
-        requestId: crypto.randomUUID(),
+        requestId: createRandomId(),
     })
+    emit('close')
 }
 </script>
 

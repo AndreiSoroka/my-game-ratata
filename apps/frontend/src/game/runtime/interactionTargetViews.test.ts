@@ -1,7 +1,8 @@
-import type { Vector2 } from '@my-game-ratata/contracts'
+import type { Vector2, WorldObjectSnapshot } from '@my-game-ratata/contracts'
 import type { Engine } from 'excalibur'
 import { describe, expect, it, vi } from 'vitest'
 
+import { FurnaceViews } from './furnaceViews'
 import { InteractionTargetViews, type TargetHighlight } from './interactionTargetViews'
 
 interface Graphic {
@@ -26,6 +27,12 @@ vi.mock('excalibur', () => ({
     Actor: class {
         public graphics = { isVisible: true, use: vi.fn<(graphic: Graphic) => void>() }
         public kill = vi.fn<() => void>()
+        public pos: Vector2
+        public z: number
+        public constructor(options: { pos?: Vector2; z?: number } = {}) {
+            this.pos = options.pos ?? { x: 0, y: 0 }
+            this.z = options.z ?? 0
+        }
     },
     Canvas: class {
         public constructor(public options: Graphic['options']) {}
@@ -34,7 +41,8 @@ vi.mock('excalibur', () => ({
 }))
 function setup(
     positionFor?: (id: string) => Vector2 | undefined,
-    cartPosition?: (id: string) => Vector2 | undefined
+    cartPosition?: (id: string) => Vector2 | undefined,
+    worldObjectNameAnchor?: (id: string) => Vector2 | undefined
 ) {
     const actors: ViewActor[] = []
     const view = new InteractionTargetViews(
@@ -43,7 +51,8 @@ function setup(
         } as unknown as Engine,
         () => true,
         positionFor,
-        cartPosition
+        cartPosition,
+        worldObjectNameAnchor
     )
     return { view, ground: actors[0]!, frame: actors[1]!, name: actors[2]! }
 }
@@ -164,6 +173,31 @@ describe('exact selected interaction target presentation', () => {
         expect(context.fill).toHaveBeenCalledOnce()
         expect(context.fillStyle).toBe('#ffd97922')
     })
+})
+
+it('places the furnace name above its sprite without moving the footprint marker', () => {
+    const actors: ViewActor[] = []
+    const furnaces = new FurnaceViews({
+        add: (actor: ViewActor) => actors.push(actor),
+    } as unknown as Engine)
+    const { view, frame, name } = setup(undefined, undefined, (id) => furnaces.nameAnchor(id))
+    const furnace: WorldObjectSnapshot = {
+        id: 'smithy-furnace',
+        kind: 'furnace',
+        name: 'Печь',
+        position: { x: 316, y: 408 },
+        bounds: { x: 300, y: 400, width: 32, height: 16 },
+        depleted: false,
+        furnace: { status: 'idle' },
+    }
+    view.set({ ...furnace, key: `world:${furnace.id}`, kind: 'object' })
+    furnaces.update([furnace])
+    view.reposition()
+    const sprite = actors[0]!
+    expect(frame.pos).toEqual({ x: 297, y: 397 })
+    expect(name.text).toBe('Печь')
+    expect(name.pos).toEqual({ x: 316, y: sprite.pos.y - 8 })
+    expect(name.z).toBeGreaterThan(sprite.z)
 })
 
 it('tracks the rendered pose between snapshots with no selection or geometry replacement', () => {

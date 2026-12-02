@@ -50,7 +50,7 @@ export async function buyStarterTool(
         tool === 'pickaxe'
             ? ([
                   ['fiber', 8],
-                  ['brushwood', alsoBuyAxe ? 15 : 9],
+                  ['brushwood', alsoBuyAxe ? 18 : 9],
               ] as const)
             : ([['fiber', 8]] as const)
     for (const [itemId, quantity] of financing)
