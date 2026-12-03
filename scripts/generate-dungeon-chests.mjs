@@ -13,8 +13,16 @@ import {
 import { tiledProperty } from './generate-dungeon-encounters.mjs'
 import { passageBounds } from './generate-dungeon-features.mjs'
 
+const dungeonChestClearance = 3
+
 /** Place the ordinary loot chests. Starting contents are generated separately. */
-export function generateChestSpawns(grid, occupied, passages, hazardCells) {
+export function generateChestSpawns(
+    grid,
+    occupied,
+    passages,
+    hazardCells,
+    dungeon = false
+) {
     const large = grid.width >= 64 && grid.height >= 64
     const tiles = large
         ? [
@@ -27,6 +35,7 @@ export function generateChestSpawns(grid, occupied, passages, hazardCells) {
         : [{ x: 6, y: 4 }]
     const passageClearance = reservePassageApproaches(grid, passages)
     const reserved = [...occupied]
+    const chestTiles = dungeon ? [] : undefined
     const spawns = []
     const isCellClear = (cell) =>
         grid.solid[cell] !== true &&
@@ -38,12 +47,18 @@ export function generateChestSpawns(grid, occupied, passages, hazardCells) {
             const bounds = containerBounds(tileToWorld(grid, candidate))
             return (
                 cellsInBounds(grid, bounds).every(isCellClear) &&
+                !chestTiles?.some(
+                    ({ x, y }) =>
+                        Math.abs(x - candidate.x) <= dungeonChestClearance &&
+                        Math.abs(y - candidate.y) <= dungeonChestClearance
+                ) &&
                 !reserved.some((area) => overlaps(area, bounds)) &&
                 walkableNeighbors(grid, candidate).length > 0
             )
         })
         if (tile === undefined) continue
         const position = tileToWorld(grid, tile)
+        chestTiles?.push(tile)
         reserved.push(containerBounds(position))
         spawns.push({
             id: `chest_forest_${index + 1}`,
@@ -132,7 +147,7 @@ export function dungeonChestSpawns(id, map, { collapses, spikes }) {
             hazardCells.add(y * width + x)
         }
     }
-    return generateChestSpawns(grid, occupied, passages, hazardCells).map(
+    return generateChestSpawns(grid, occupied, passages, hazardCells, true).map(
         ({ id, position }) => ({ id, position })
     )
 }

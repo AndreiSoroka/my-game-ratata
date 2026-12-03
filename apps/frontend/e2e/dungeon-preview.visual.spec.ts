@@ -175,6 +175,17 @@ test('shows mixed floor sizes with backend budgets and encounter locations', asy
             expect(floorSpikes.length + floorCollapses.length).toBe(report.placedTraps)
             const chests = runtimeChestMarkers(id, map, dungeonEncounters.hazardCells(id))
             expect(chests.length).toBeGreaterThan(0)
+            const distances = chests.flatMap(({ x, y }, index) =>
+                chests
+                    .slice(index + 1)
+                    .map((other) =>
+                        Math.max(
+                            Math.abs(x - other.x) / map.tilewidth,
+                            Math.abs(y - other.y) / map.tileheight
+                        )
+                    )
+            )
+            expect(Math.min(...distances), 'Minimum chest spacing in tiles').toBeGreaterThan(3)
             await expect(page.getByRole('listitem').filter({ hasText: 'Сундуки' })).toHaveText(
                 `Сундуки ${chests.length}`
             )

@@ -21,6 +21,7 @@ import { WorldMaps } from '../src/game/worldMaps'
 
 it.each([
     { seed: 'dungeon-9', profile: 'standard', caveId: 'dungeon-small' },
+    { seed: 'dungeon-832', profile: 'standard', caveId: 'dungeon-small' },
     { seed: 'dungeon-832', profile: 'standard', caveId: 'dungeon-medium-1' },
     {
         seed: 'ratata-debug',
@@ -28,7 +29,7 @@ it.each([
         caveId: DEBUG_PROCEDURAL_CAVE_ID,
     },
 ] as const)(
-    'matches the live initial chests on every $caveId floor',
+    'matches the live initial chests on every $caveId floor for $seed',
     ({ seed, profile, caveId }) => {
         const dungeons =
             profile === 'debug'
@@ -51,13 +52,32 @@ it.each([
         const features = generateDungeonFloorFeatures(floors, seed)
 
         for (const { id, map } of floors) {
-            const { inventory } = world.get(id)
+            const { inventory, navigation } = world.get(id)
             const live = inventory
                 .snapshotChests(0)
                 .map(({ id: chestId, position }) => ({ id: chestId, position }))
             const preview = dungeonChestSpawns(id, map, features)
             expect(preview, id).toEqual(live)
             expect(preview.length, id).toBeGreaterThan(0)
+            const fixed = (maps.secretDefinitions(id) ?? []).flatMap(
+                ({ reward }) => (reward === undefined ? [] : [reward.chest])
+            )
+            for (const [index, chest] of live.entries()) {
+                const tile = navigation.worldToTile(chest.position)
+                for (const position of [
+                    ...fixed,
+                    ...live.slice(index + 1).map((other) => other.position),
+                ]) {
+                    const other = navigation.worldToTile(position)
+                    expect(
+                        Math.max(
+                            Math.abs(tile.x - other.x),
+                            Math.abs(tile.y - other.y)
+                        ),
+                        `${id}:${chest.id}`
+                    ).toBeGreaterThan(3)
+                }
+            }
         }
     }
 )

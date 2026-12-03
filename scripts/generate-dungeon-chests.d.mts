@@ -12,7 +12,8 @@ export function generateChestSpawns(
     grid: TileGrid,
     occupied: readonly WorldObjectBounds[],
     passages: readonly { trigger: WorldObjectBounds; arrival: Vector2 }[],
-    hazardCells?: ReadonlySet<number>
+    hazardCells?: ReadonlySet<number>,
+    dungeon?: boolean
 ): (ChestSpawn & { rich: boolean })[]
 
 export function dungeonChestSpawns(

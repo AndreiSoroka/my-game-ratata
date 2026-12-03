@@ -43,7 +43,8 @@ export function createWorldChests(
         navigation.grid,
         occupied,
         passages,
-        navigation.grid.dungeonHazardCells
+        navigation.grid.dungeonHazardCells,
+        dungeon
     )
     for (const { id, position, rich } of spawns) {
         chests.set(id, {
