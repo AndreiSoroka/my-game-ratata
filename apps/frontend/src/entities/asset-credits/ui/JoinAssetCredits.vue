@@ -46,7 +46,7 @@ import mysticWoodsLogo from './assets/mystic-woods.png'
             <img :src="kenneyBadge" :alt="tGame('game.join.kenneyCredit')" width="64" height="64" />
         </a>
         <a
-            href="https://github.com/AndreiSoroka/my-game-ratata"
+            href="https://github.com/AndreiSoroka/ratata-ai"
             target="_blank"
             rel="noopener noreferrer"
             referrerpolicy="no-referrer"
