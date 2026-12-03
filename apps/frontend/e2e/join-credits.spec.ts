@@ -4,7 +4,7 @@ const sources = [
     { name: 'Excalibur.js', url: 'https://excaliburjs.com/' },
     { name: 'Mystic Woods', url: 'https://game-endeavor.itch.io/mystic-woods' },
     { name: 'Kenney', url: 'https://kenney.nl/' },
-    { name: 'GitHub', url: 'https://github.com/AndreiSoroka/my-game-ratata' },
+    { name: 'GitHub', url: 'https://github.com/AndreiSoroka/ratata-ai' },
 ]
 const creditOrigins = new Set(sources.map(({ url }) => new URL(url).origin))
 const creditsName = 'Ссылки проекта'
