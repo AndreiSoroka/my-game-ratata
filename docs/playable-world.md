@@ -489,6 +489,9 @@ Signs point to an open training yard with a practice dummy, Savva's refuge,
 Zlata's herb garden, the Bell, the merchants and five cave entrances. The eastern
 side has four ponds and a small grove with both trunk widths, apple trees and pines.
 The southwest storage area has a chest and all five furniture containers for testing transfers.
+South of the herb garden, the experience stones grant exactly enough XP for the next
+level in their respective constellations. Approach a stone and click it, or select it
+with Tab and press F. Each stone can be used repeatedly.
 The debug-only Mega Merchant sells every inventory item for zero gold, including
 bones and the three slime hearts for Mira's Bell delivery. Whisper to Mira to
 accept and turn in «Сердца для колокола памяти». The regular shop opens after

@@ -42,6 +42,8 @@ export interface MasteryPractice {
 export interface CharacterProgression {
     constellations: CharacterConstellations
     masteries: Record<ConstellationId, MasteryPractice>
+    /** Debug awards to paths outside this character's species are owner-visible only. */
+    debugAwardedMasteries?: Set<ConstellationId>
     /** Original Artisan experience belongs to wood until the first tracked award. */
     artisanPractice?: Record<ArtisanBranch, bigint>
     gatheredHerbs: Set<HerbKind>
@@ -161,6 +163,20 @@ export function awardMasteryExperience(
     return applyMasteryAwards(actor, [{ id, micros }], options)
 }
 
+/** Levels outside the character's species have no discoveries or practice. */
+export function awardDebugMasteryLevelOnly(
+    actor: GameCharacter,
+    id: ConstellationId,
+    micros: bigint
+): GameEventPayload[] {
+    if (micros <= 0n || !canReceiveMastery(actor, undefined)) {
+        return []
+    }
+    const awarded = (actor.progression.debugAwardedMasteries ??= new Set())
+    awarded.add(id)
+    return advanceMasteryLevel(actor, id, micros)
+}
+
 function applyMasteryAwards(
     actor: GameCharacter,
     awards: readonly ResolvedMasteryAward[],
@@ -246,22 +262,28 @@ function applyMasteryAward(
         mastery.highestLevel ?? 0,
         mastery.level
     )
-    mastery.experience += micros
     state.evidence[id] = (state.evidence[id] ?? 0) + 1
     if (id === 'blade' || id === 'life' || id === 'shadow' || id === 'theft') {
         state.opened.add(`${id}.root`)
     }
+    const events = advanceMasteryLevel(actor, id, micros)
+    if (id !== 'artisan' && id !== 'slime') {
+        state.credits[id] += Math.max(0, mastery.level - previousHighestLevel)
+    }
+    return events
+}
+
+function advanceMasteryLevel(
+    actor: GameCharacter,
+    id: ConstellationId,
+    micros: bigint
+): GameEventPayload[] {
+    const mastery = actor.progression.masteries[id]
+    mastery.experience += micros
     const events: GameEventPayload[] = []
     while (mastery.experience >= masteryThreshold(mastery.level)) {
         mastery.experience -= masteryThreshold(mastery.level)
         mastery.level += 1
-        if (
-            id !== 'artisan' &&
-            id !== 'slime' &&
-            mastery.level > previousHighestLevel
-        ) {
-            state.credits[id] += 1
-        }
         events.push({
             actorId: actor.id,
             kind: 'skill_up',

@@ -1,3 +1,4 @@
+import { constellationIds } from '../contracts/src/development.ts'
 import { GENERATED_NPC_NAMES } from '../contracts/src/npcNames.ts'
 import {
     DEBUG_COMBAT_CAVE_ID,
@@ -76,6 +77,7 @@ export function generateDebugSurface(definition, dungeons, regionName) {
         terrain[at(11, y)] = pavingGid
         terrain[at(12, y)] = pavingGid
     }
+    for (let x = 13; x <= 22; x++) terrain[at(x, 24)] = pavingGid
 
     const entrances = dungeons.map((dungeon, index) => {
         const x = 4 + index * 8
@@ -139,6 +141,12 @@ export function generateDebugSurface(definition, dungeons, regionName) {
             10,
             29,
         ],
+        [
+            'mastery',
+            mapObjectContent('debugMastery.name', 'debugMastery.text'),
+            13,
+            24,
+        ],
     ]
     const signObjects = signs.map(([id, content, x, y], index) => {
         objects[at(x, y)] = signGid
@@ -197,6 +205,7 @@ export function generateDebugSurface(definition, dungeons, regionName) {
                 ...signObjects,
                 ...storage.interactions,
                 ...ponds,
+                ...masteryStones(),
                 bounds(
                     2051,
                     mapMessageText(bellText.nameKey),
@@ -281,6 +290,24 @@ export function generateDebugSurface(definition, dungeons, regionName) {
         type: 'map',
         width,
     }
+}
+
+function masteryStones() {
+    return constellationIds.map((id, index) =>
+        bounds(
+            2100 + index,
+            id,
+            'mastery_stone',
+            14 + (index % 5) * 2,
+            25 + Math.floor(index / 5) * 2,
+            1,
+            1,
+            [
+                property('interactionId', `debug:mastery:${id}`),
+                property('constellationId', id),
+            ]
+        )
+    )
 }
 
 function stampDebugStorage(context) {

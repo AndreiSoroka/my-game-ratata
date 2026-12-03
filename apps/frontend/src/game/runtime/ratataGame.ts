@@ -4,6 +4,7 @@ import {
     type MapSummary,
     type ProjectilePath,
     type Vector2,
+    WORLD_OBJECT_INTERACTION_RANGE,
     type WorldObjectBounds,
     type WorldSnapshot,
 } from '@my-game-ratata/contracts'
@@ -18,7 +19,7 @@ import type { TargetHighlight } from './interactionTargetViews'
 import type { MotionTiming } from './ownerMotionLead'
 import { PlantingPreview } from './plantingPreview'
 import type { PrayerPreviewHighlight } from './prayerPreviewPresentation'
-import { projectCharacter, projectPosition } from './runtimeCharacterTargets'
+import { projectCharacter, projectPosition, worldToPage } from './runtimeCharacterTargets'
 import { RuntimeChatInput } from './runtimeChatInput'
 import { updateRuntimeDebug } from './runtimeDebug'
 import { isLocalDeath, runtimeEventFeedback, shouldPresentWorldEvent } from './runtimeEventFeedback'
@@ -60,6 +61,12 @@ export class RatataGame {
         canSelect: (key) => this.canSelectTarget(key),
         chat: this.chat,
         plant: (point) => this.planting.pick(point),
+        masteryStoneReachable: (object) =>
+            this.isInteractionVisible(
+                object.position,
+                object.bounds,
+                WORLD_OBJECT_INTERACTION_RANGE
+            ),
         resourceVisible: (node) => this.isInteractionVisible(node.position, node.bounds, Infinity),
         options: this.options,
         send: this.send,
@@ -168,6 +175,9 @@ export class RatataGame {
 
     public readonly projectPosition = (position: Vector2) =>
         projectPosition(this.view?.engine, this.view?.canvas, position)
+
+    public readonly worldToPage = (position: Vector2) =>
+        this.isMapReady ? worldToPage(this.view?.engine, position) : undefined
 
     public setCombatTarget(target: TargetHighlight | undefined): void {
         this.view?.sceneActors?.setCombatTarget(this.isMapReady ? target : undefined)

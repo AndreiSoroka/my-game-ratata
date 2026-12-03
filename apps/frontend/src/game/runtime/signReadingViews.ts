@@ -5,9 +5,9 @@ import { tLocalized } from '@/shared/lib/i18n'
 
 import type { MapVisibility } from './mapVisibility'
 import { dungeonDarknessDepth } from './sceneDungeonLighting'
-import { nearestReadableSign } from './signReading'
+import { nearestWorldLabel } from './signReading'
 
-/** One nearby reading hint, never a permanent map label or an automatic dialogue. */
+/** One nearby world label for signs and mastery stones. */
 export class SignReadingViews {
     private readonly label: Actor
     private displayedText = ''
@@ -30,17 +30,17 @@ export class SignReadingViews {
         player: CharacterSnapshot | undefined,
         isPositionVisible: (position: Vector2) => boolean
     ): void {
-        const sign = nearestReadableSign(objects, player, this.map, isPositionVisible)
-        if (!sign) {
+        const object = nearestWorldLabel(objects, player, this.map, isPositionVisible)
+        if (!object) {
             this.clear()
             return
         }
-        const text = tLocalized(sign.nameMessage, sign.name)
+        const text = tLocalized(object.nameMessage, object.name)
         if (this.displayedText !== text) {
             this.label.graphics.use(readingGraphic(text))
             this.displayedText = text
         }
-        this.label.pos = vec(sign.position.x, sign.bounds.y - 4)
+        this.label.pos = vec(object.position.x, object.bounds.y - 4)
         this.label.graphics.isVisible = true
     }
 

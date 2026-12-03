@@ -28,6 +28,7 @@ export interface AdventureServiceOptions {
     resourceNodes?: AdventureResourceNode[]
     worldObjects?: WorldObjectDefinition[]
     debugMerchant?: boolean
+    debugMasteryStones?: boolean
 }
 
 export function createAdventureEnvironment(
@@ -49,7 +50,8 @@ export function createAdventureEnvironment(
             options.openContainer,
             cities,
             options.navigationForLocation,
-            options.waterRandom
+            options.waterRandom,
+            options.debugMasteryStones
         ),
     ]
 }

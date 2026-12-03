@@ -12,11 +12,13 @@ import type { PlayerAdventure } from './adventureState'
 import type { AdventureActionResult } from './adventureTrading'
 import type { GameCharacter } from './character'
 import type { CityWorldState } from './cityWorldState'
+import { useDebugMasteryStone } from './debugMasteryStone'
 import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
 import { nextSpeechId } from './speechReceipts'
 import { parkCart } from './worldCart'
 import { loadWorldObjects, type WorldObjectDefinition } from './worldObjectData'
+import { worldObjectCenter } from './worldObjectGeometry'
 import {
     canInteractWithWorldObject as canInteract,
     isWallFixture,
@@ -39,7 +41,8 @@ export class WorldObjects {
         private readonly navigationForLocation?: (
             id: string
         ) => NavigationService,
-        private readonly waterRandom: () => number = Math.random
+        private readonly waterRandom: () => number = Math.random,
+        private readonly debugMasteryStones = false
     ) {}
 
     public forgetActor(actorId: string): void {
@@ -51,13 +54,14 @@ export class WorldObjects {
         id: string,
         now: number
     ): AdventureActionResult | undefined {
-        if (
-            !this.inLocation(actor.locationId).some(
-                (object) => object.id === id && isStorageKind(object.kind)
-            )
-        ) {
-            return undefined
-        }
+        return this.inLocation(actor.locationId).some(
+            (object) => object.id === id && isStorageKind(object.kind)
+        )
+            ? this.openStorage(actor, id, now)
+            : undefined
+    }
+
+    private openStorage(actor: GameCharacter, id: string, now: number) {
         return (
             this.openContainer?.(actor, id, now) ?? {
                 accepted: false,
@@ -103,12 +107,7 @@ export class WorldObjects {
                           wallMounted: true as const,
                           position: wallFixtureApproach(object.bounds),
                       }
-                    : {
-                          position: {
-                              x: object.bounds.x + object.bounds.width / 2,
-                              y: object.bounds.y + object.bounds.height / 2,
-                          },
-                      }),
+                    : { position: worldObjectCenter(object.bounds) }),
                 depleted: this.takenTorches.has(object.id),
                 ...(object.doorState === undefined
                     ? {}
@@ -123,6 +122,9 @@ export class WorldObjects {
                 ...(object.kind === 'furnace'
                     ? { furnace: furnaceStatus(object.id) }
                     : {}),
+                ...(object.masteryStone === undefined
+                    ? {}
+                    : { masteryStone: { ...object.masteryStone } }),
             }))
     }
 
@@ -160,7 +162,7 @@ export class WorldObjects {
             (candidate) => candidate.id === objectId
         )
         if (object !== undefined && isStorageKind(object.kind)) {
-            return this.open(actor, object.id, now)?.events ?? []
+            return this.openStorage(actor, object.id, now).events
         }
         if (
             !canInteract(actor, object, navigation, now) ||
@@ -169,20 +171,30 @@ export class WorldObjects {
             setAuthoredNotice(state, 'world.outOfReach')
             return []
         }
-        if (object.kind === 'sign' || object.kind === 'quest_board') {
-            parkCart(actor)
-            readWorldObject(actor, state, object)
-            return []
+        switch (object.kind) {
+            case 'sign':
+            case 'quest_board':
+                parkCart(actor)
+                readWorldObject(actor, state, object)
+                return []
+            case 'bell':
+                return this.ringBell(actor, state, object)
+            case 'wall_torch':
+                return takeWallTorch(actor, state, object.id, this.takenTorches)
+            case 'mastery_stone':
+                return object.masteryStone === undefined
+                    ? []
+                    : useDebugMasteryStone(
+                          actor,
+                          state,
+                          object.masteryStone.constellationId,
+                          now
+                      )
+            case 'water':
+                return this.drink(actor, state, object, now)
+            default:
+                return []
         }
-        if (object.kind === 'bell') {
-            return this.ringBell(actor, state, object)
-        }
-        if (object.kind === 'wall_torch') {
-            return takeWallTorch(actor, state, object.id, this.takenTorches)
-        }
-        return object.kind === 'water'
-            ? this.drink(actor, state, object, now)
-            : []
     }
 
     private bellSnapshot(
@@ -226,10 +238,7 @@ export class WorldObjects {
             this.cities?.activate(
                 object.locationId,
                 actor.id,
-                {
-                    x: object.bounds.x + object.bounds.width / 2,
-                    y: object.bounds.y + object.bounds.height / 2,
-                },
+                worldObjectCenter(object.bounds),
                 object.bounds
             ) ?? []
         if (events[0]?.text === undefined) {
@@ -256,10 +265,11 @@ export class WorldObjects {
     }
 
     private inLocation(locationId: string): WorldObjectDefinition[] {
-        return (
-            this.definitions?.filter(
-                (object) => object.locationId === locationId
-            ) ?? loadWorldObjects(locationId)
+        const objects = this.definitions ?? loadWorldObjects(locationId)
+        return objects.filter(
+            (object) =>
+                object.locationId === locationId &&
+                (this.debugMasteryStones || object.kind !== 'mastery_stone')
         )
     }
 }

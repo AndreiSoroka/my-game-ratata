@@ -27,6 +27,9 @@ export function snapshotProgression(
     const factors = captureMasteryFactors(actor)
     const deity = snapshotDeity(actor, now)
     const resurrectionUnlocked = canUseResurrection(actor)
+    const debugMasteries = includePrivate
+        ? actor.progression.debugAwardedMasteries
+        : undefined
     if (
         includePrivate &&
         deity.id === 'hearth' &&
@@ -49,7 +52,8 @@ export function snapshotProgression(
         masteries: constellationIds
             .filter(
                 (id) =>
-                    constellationPathAvailable(id, actor.archetype) &&
+                    (constellationPathAvailable(id, actor.archetype) ||
+                        debugMasteries?.has(id) === true) &&
                     (id !== 'artisan' || hasStar(actor, ARTISAN_STARS.root))
             )
             .map((id) => {

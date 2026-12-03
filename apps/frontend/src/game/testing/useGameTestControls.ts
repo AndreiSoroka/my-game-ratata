@@ -39,6 +39,7 @@ export function useGameTestControls(state: TestControls) {
         new URLSearchParams(window.location.search).get('test') === '1'
             ? installTestInterface({
                   getState: () => testState.value,
+                  worldToPage: (point) => state.game.value?.worldToPage(point),
                   observation: {
                       getBuildings: () => state.game.value?.getBuildings() ?? [],
                       isCharacterVisible: (id) => state.game.value?.isCharacterVisible(id) ?? false,

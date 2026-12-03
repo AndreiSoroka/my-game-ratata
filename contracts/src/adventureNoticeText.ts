@@ -104,6 +104,10 @@ export const adventureNoticeLines = {
         'Подойди ближе к предмету: через стену взаимодействовать нельзя.',
         'Move closer. You cannot interact through a wall.',
     ],
+    'world.debugMasteryAdvanced': [
+        '{name}: +{experience} XP, уровень {level}.',
+        '{name}: +{experience} XP, level {level}.',
+    ],
     'world.bellUnavailable': [
         'Этот колокол сейчас недоступен.',
         'This bell is currently unavailable.',

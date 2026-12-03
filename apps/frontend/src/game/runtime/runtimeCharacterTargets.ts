@@ -62,6 +62,12 @@ function presentationOnScreen(
 ): boolean {
     return right.x >= 0 && left.x <= anchor.width && lower.y >= 0 && anchor.y <= anchor.height
 }
+
+export function worldToPage(engine: Engine | undefined, point: Vector2): Vector2 | undefined {
+    const pagePoint = engine?.screen.worldToPageCoordinates(vec(point.x, point.y))
+    return pagePoint === undefined ? undefined : { x: pagePoint.x, y: pagePoint.y }
+}
+
 export function projectPosition(
     engine: Engine | undefined,
     canvas: HTMLCanvasElement | undefined,

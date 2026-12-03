@@ -1,4 +1,9 @@
-import type { AdventureResourceNode, ClientMessage, WorldSnapshot } from '@my-game-ratata/contracts'
+import type {
+    AdventureResourceNode,
+    ClientMessage,
+    WorldObjectSnapshot,
+    WorldSnapshot,
+} from '@my-game-ratata/contracts'
 import { PointerButton, type PointerEvent } from 'excalibur'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -65,6 +70,52 @@ describe('click route modifiers', () => {
             dialog.remove()
         }
     })
+})
+
+it('uses the clicked mastery stone only when within reach and preserves modified movement', () => {
+    const stone: WorldObjectSnapshot = {
+        id: 'debug:mastery:blade',
+        kind: 'mastery_stone',
+        masteryStone: { constellationId: 'blade', color: '#edaa78' },
+        position: { x: 100, y: 150 },
+        bounds: { x: 92, y: 142, width: 16, height: 16 },
+        depleted: false,
+    }
+    const context = {
+        ...setup(),
+        snapshot: {
+            ...worldFixture([characterFixture('hero')]),
+            adventure: {
+                ...adventureFixture(),
+                worldObjects: [
+                    {
+                        ...stone,
+                        id: 'debug:mastery:magic',
+                        position: { x: 132, y: 150 },
+                        bounds: { x: 124, y: 142, width: 16, height: 16 },
+                    },
+                    stone,
+                ],
+            },
+        },
+        masteryStoneReachable: vi.fn<(object: WorldObjectSnapshot) => boolean>(() => true),
+    }
+    handleRuntimePointer(pointer(), context)
+    expect(context.send).toHaveBeenCalledExactlyOnceWith({
+        type: 'world_interact',
+        objectId: stone.id,
+    })
+
+    handleRuntimePointer(pointer(true), context)
+    expect(context.send).toHaveBeenLastCalledWith({
+        type: 'move_to',
+        target: stone.position,
+        append: true,
+    })
+
+    context.masteryStoneReachable.mockReturnValue(false)
+    handleRuntimePointer(pointer(), context)
+    expect(context.send).toHaveBeenLastCalledWith({ type: 'move_to', target: stone.position })
 })
 
 it('starts only the clicked visible source, clears stumps separately, and leaves saplings for their menu', () => {

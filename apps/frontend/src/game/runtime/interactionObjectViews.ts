@@ -11,6 +11,7 @@ import { DoorViews } from './doorViews'
 import { FurnaceViews } from './furnaceViews'
 import type { DungeonDoorArt } from './mapDungeonArt'
 import type { MapVisibility } from './mapVisibility'
+import { MasteryStoneViews } from './masteryStoneViews'
 import { SignReadingViews } from './signReadingViews'
 
 /** Scene-owned visuals for objects that players can interact with. */
@@ -18,12 +19,14 @@ export class InteractionObjectViews {
     private readonly bells: BellViews
     private readonly doors: DoorViews
     private readonly furnaces: FurnaceViews
+    private readonly masteryStones: MasteryStoneViews
     private readonly signs: SignReadingViews
 
     public constructor(engine: Engine, images: BellImages) {
         this.bells = new BellViews(engine, images)
         this.doors = new DoorViews(engine)
         this.furnaces = new FurnaceViews(engine)
+        this.masteryStones = new MasteryStoneViews(engine)
         this.signs = new SignReadingViews(engine)
     }
 
@@ -35,6 +38,7 @@ export class InteractionObjectViews {
         this.bells.clear()
         this.doors.setMap(facadeDoorIds, dungeonDoorArt)
         this.furnaces.clear()
+        this.masteryStones.clear()
         this.signs.setMap(map)
     }
 
@@ -48,6 +52,7 @@ export class InteractionObjectViews {
         this.bells.updateSnapshot(snapshot, (bell) => visible(bell.position))
         this.doors.update(objects, approachVisible)
         this.furnaces.update(objects)
+        this.masteryStones.update(objects, visible)
         this.signs.update(objects, player, visible)
     }
 
@@ -63,6 +68,7 @@ export class InteractionObjectViews {
         this.bells.clear()
         this.doors.clear()
         this.furnaces.clear()
+        this.masteryStones.clear()
         this.signs.dispose()
     }
 }

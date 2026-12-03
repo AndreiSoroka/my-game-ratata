@@ -130,7 +130,13 @@ function createRoomAdventure(
     const adventure = new AdventureService({
         ...adventureWorldOptions(world),
         ...worldMaps?.adventureData(),
-        ...(debugWorld ? { debugMerchant: true, herbRegrowMs: 10_000 } : {}),
+        ...(debugWorld
+            ? {
+                  debugMasteryStones: true,
+                  debugMerchant: true,
+                  herbRegrowMs: 10_000,
+              }
+            : {}),
         now: room.gameplayNow,
     })
     registerRoomSlimeFeeding(room, life)

@@ -42,6 +42,7 @@ export interface RatataTestApi {
     act: (command: TestCommand, options?: AgentActionOptions) => Promise<AgentWaitResult>
     waitFor: (condition: AgentCondition, options?: AgentWaitOptions) => Promise<AgentWaitResult>
     getState: () => RatataTestState
+    worldToPage: (point: Vector2) => Vector2 | undefined
     inventory: (open?: boolean) => void
     join: (nickname: string, heroClass?: HeroClass) => Promise<void>
     moveFor: (axis: Vector2, milliseconds: number) => Promise<void>
@@ -52,6 +53,7 @@ export interface RatataTestApi {
 interface TestInterfaceOptions {
     observation?: ObservationOptions
     getState: () => RatataTestState
+    worldToPage?: RatataTestApi['worldToPage']
     inventory: (open?: boolean) => void
     join: (nickname: string, heroClass?: HeroClass) => Promise<void>
     send: (command: TestCommand) => void
@@ -111,6 +113,7 @@ class TestDriver {
         this.waiter = createAgentWaiter({ getState: options.getState, observe })
         this.api = {
             getState: () => JSON.parse(JSON.stringify(options.getState())) as RatataTestState,
+            worldToPage: (point) => options.worldToPage?.(point),
             observe,
             inventory: (open) => {
                 this.ensureActive()

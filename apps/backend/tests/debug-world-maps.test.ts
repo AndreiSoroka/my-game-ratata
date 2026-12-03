@@ -4,6 +4,7 @@ import {
     ASH_RITE_RULES,
     CENTER_LOCATION_ID,
     CHEST_CAPACITY,
+    constellationIds,
     DEBUG_COMBAT_CAVE_ID,
     DEBUG_MERCHANT_ID,
     DEBUG_PROCEDURAL_CAVE_ID,
@@ -15,6 +16,7 @@ import {
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { debugDungeonSpike } from '../../../scripts/generate-debug-dungeons.mjs'
+import { createAdventureState } from '../src/game/adventureState'
 import { ashBoundSkeletons } from '../src/game/ashSkeletonState'
 import { GameCharacter } from '../src/game/character'
 import { GameRoom } from '../src/game/room'
@@ -22,6 +24,7 @@ import { SAVVA_ID } from '../src/game/savvaTerritory'
 import { playerSpawn } from '../src/game/spawns'
 import { WorldLocations } from '../src/game/worldLocations'
 import { WorldMaps } from '../src/game/worldMaps'
+import { WorldObjects } from '../src/game/worldObjects'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -206,6 +209,72 @@ it('keeps the training dummy, herbs and services reachable', () => {
             position
         )
     }
+})
+
+it('places one reachable experience stone for each constellation', () => {
+    const { maps, navigation } = fixture()
+    const objects = maps.adventureData().worldObjects ?? []
+    const stones = objects.filter(({ kind }) => kind === 'mastery_stone')
+    expect(stones.map((stone) => stone.masteryStone?.constellationId)).toEqual(
+        constellationIds
+    )
+    const start = playerSpawn(navigation, 1)
+    for (const stone of stones) {
+        const { bounds, masteryStone } = stone
+        assert(masteryStone !== undefined)
+        const id = masteryStone.constellationId
+        expect(stone).toMatchObject({
+            id: `debug:mastery:${id}`,
+            locationId: CENTER_LOCATION_ID,
+            nameMessage: { key: `game.mastery.${id}` },
+        })
+        expect(masteryStone.color).toMatch(/^#[a-f0-9]{6}$/u)
+        const position = {
+            x: bounds.x + bounds.width / 2,
+            y: bounds.y + bounds.height / 2,
+        }
+        expect(navigation.findPathWorld(start, position).at(-1)).toEqual(
+            position
+        )
+    }
+})
+
+it('uses experience stones only in the debug profile and within reach', () => {
+    const { maps, navigation } = fixture()
+    const definitions = maps.adventureData().worldObjects ?? []
+    const normal = new WorldObjects(definitions)
+    const debug = new WorldObjects(
+        definitions,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        true
+    )
+    const id = 'debug:mastery:blade'
+    const stone = debug
+        .snapshot(CENTER_LOCATION_ID)
+        .find((object) => object.id === id)
+    assert(stone !== undefined)
+    expect(
+        normal.snapshot(CENTER_LOCATION_ID).some((object) => object.id === id)
+    ).toBe(false)
+    const actor = new GameCharacter({
+        id: 'tester',
+        nickname: 'Tester',
+        archetype: 'human',
+        controllerKind: 'network_player',
+        spawnPosition: playerSpawn(navigation, 1),
+    })
+    const state = createAdventureState()
+    const now = 10_000
+    expect(debug.interact(actor, state, id, navigation, now)).toEqual([])
+    actor.position = { ...stone.position }
+    expect(normal.interact(actor, state, id, navigation, now)).toEqual([])
+    expect(actor.progression.masteries.blade.level).toBe(0)
+    expect(debug.interact(actor, state, id, navigation, now)).toMatchObject([
+        { actorId: actor.id, kind: 'skill_up', amount: 1 },
+    ])
 })
 
 it('spawns the training dummy and test NPCs without free-roaming hostiles', () => {

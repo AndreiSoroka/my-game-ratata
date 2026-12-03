@@ -11,10 +11,12 @@ import {
     worldMapMessage,
     type WorldObjectBounds,
     type WorldObjectKind,
+    type WorldObjectSnapshot,
     worldSignMessages,
     worldSignPresentation,
 } from '@my-game-ratata/contracts'
 
+import { constellationPaths } from './constellationCatalog'
 import { readAuthoredContainer } from './containerData'
 import { resolveMapRoot } from './mapFiles'
 import { readInteractionAreas } from './worldObjectGeometry'
@@ -32,6 +34,7 @@ export interface WorldObjectDefinition {
     pondLife?: true
     waterSource?: WaterSource
     doorState?: DoorState
+    masteryStone?: WorldObjectSnapshot['masteryStone']
 }
 
 export interface AuthoredDoor {
@@ -125,6 +128,23 @@ export function readWorldObjects(
     })
 }
 
+function readMasteryStone(object: MapObject, locationId: string) {
+    const path = propertyValue(object, 'constellationId')
+    const constellation = constellationPaths.find(({ id }) => id === path)
+    if (constellation === undefined) {
+        throw new Error(`Invalid mastery stone in ${locationId}`)
+    }
+    return {
+        name: constellation.name,
+        nameMessage: { key: `game.mastery.${constellation.id}` },
+        text: '',
+        masteryStone: {
+            constellationId: constellation.id,
+            color: constellation.color,
+        },
+    }
+}
+
 function readWaterSource(
     object: MapObject,
     locationId: string,
@@ -148,6 +168,9 @@ function readWaterSource(
 }
 
 function readWorldObjectText(object: MapObject, locationId: string) {
+    if (object.type === 'mastery_stone') {
+        return readMasteryStone(object, locationId)
+    }
     const name = object.name ?? ''
     const text =
         object.type === 'door' ||
@@ -204,7 +227,8 @@ function isWorldObjectKind(type: string): type is WorldObjectKind {
         type === 'bell' ||
         type === 'quest_board' ||
         type === 'door' ||
-        type === 'furnace'
+        type === 'furnace' ||
+        type === 'mastery_stone'
     )
 }
 

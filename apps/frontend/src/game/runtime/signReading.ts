@@ -1,8 +1,13 @@
-import type { CharacterSnapshot, Vector2, WorldObjectSnapshot } from '@my-game-ratata/contracts'
+import {
+    type CharacterSnapshot,
+    type Vector2,
+    WORLD_OBJECT_INTERACTION_RANGE,
+    type WorldObjectSnapshot,
+} from '@my-game-ratata/contracts'
 
 import { mapHasLineOfSight, type MapVisibility } from './mapVisibility'
 
-export function nearestReadableSign(
+export function nearestWorldLabel(
     objects: WorldObjectSnapshot[],
     player: Pick<CharacterSnapshot, 'alive' | 'facing' | 'position' | 'tags'> | undefined,
     map: MapVisibility | undefined,
@@ -12,15 +17,16 @@ export function nearestReadableSign(
     return objects
         .filter(
             (object) =>
-                object.kind === 'sign' &&
+                (object.kind === 'sign' || object.kind === 'mastery_stone') &&
                 (standsOnSign(player.position, object) || facesSign(player, object.position)) &&
                 isPositionVisible(object.position) &&
                 readableFrom(object, player.position, map)
         )
         .sort(
             (first, second) =>
+                Number(first.kind !== 'sign') - Number(second.kind !== 'sign') ||
                 distance(first.position, player.position) -
-                distance(second.position, player.position)
+                    distance(second.position, player.position)
         )[0]
 }
 
@@ -61,7 +67,9 @@ function readableFrom(sign: WorldObjectSnapshot, player: Vector2, map: MapVisibi
         { x: x + width + 1, y: vertical },
     ]
     return edges.some(
-        (edge) => distance(player, edge) <= 48 && mapHasLineOfSight(map, player, edge)
+        (edge) =>
+            distance(player, edge) <= WORLD_OBJECT_INTERACTION_RANGE &&
+            mapHasLineOfSight(map, player, edge)
     )
 }
 

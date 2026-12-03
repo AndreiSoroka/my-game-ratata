@@ -1,7 +1,17 @@
 import type {
+    Vector2,
     WorldObjectBounds,
     WorldObjectKind,
 } from '@my-game-ratata/contracts'
+
+export function worldObjectCenter({
+    x,
+    y,
+    width,
+    height,
+}: WorldObjectBounds): Vector2 {
+    return { x: x + width / 2, y: y + height / 2 }
+}
 
 export function readInteractionAreas(
     value: unknown,

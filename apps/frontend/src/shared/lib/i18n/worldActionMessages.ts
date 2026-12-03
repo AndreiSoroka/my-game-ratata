@@ -26,6 +26,7 @@ export const worldActionMessages = {
     knockDoor: ['Постучать в дверь', 'Knock on door'],
     openDoor: ['Открыть дверь', 'Open door'],
     takeWallTorch: ['Снять факел', 'Take torch'],
+    gainMasteryLevel: ['Повысить уровень', 'Gain a level'],
     abilityOnCooldown: ['Умение восстанавливается', 'Ability on cooldown'],
     aimingShot: [
         '{ability} · {energy} EN · прицеливание {seconds} с',

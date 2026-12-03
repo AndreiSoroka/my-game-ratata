@@ -2,7 +2,7 @@ import type { CharacterSnapshot, WorldObjectSnapshot } from '@my-game-ratata/con
 import { describe, expect, it } from 'vitest'
 
 import { mapHasLineOfSight, type MapVisibility, readMapVisibility } from './mapVisibility'
-import { nearestReadableSign } from './signReading'
+import { nearestWorldLabel } from './signReading'
 
 function map(): MapVisibility {
     const result = {
@@ -35,30 +35,38 @@ const reader = (x = 64): Pick<CharacterSnapshot, 'alive' | 'facing' | 'position'
 describe('proximity-only sign reading', () => {
     it('reads the physical sign exterior at48px and hides it one step farther away', () => {
         const object = sign()
-        expect(nearestReadableSign([object], reader(47), map(), () => true)).toBe(object)
-        expect(nearestReadableSign([object], reader(46.9), map(), () => true)).toBeUndefined()
+        expect(nearestWorldLabel([object], reader(47), map(), () => true)).toBe(object)
+        expect(nearestWorldLabel([object], reader(46.9), map(), () => true)).toBeUndefined()
     })
     it('does not read through a wall or a roof hiding the sign', () => {
         const solid = map()
         solid.solid[6 * 12 + 5] = true
-        expect(nearestReadableSign([sign()], reader(), solid, () => true)).toBeUndefined()
-        expect(nearestReadableSign([sign()], reader(), map(), () => false)).toBeUndefined()
+        expect(nearestWorldLabel([sign()], reader(), solid, () => true)).toBeUndefined()
+        expect(nearestWorldLabel([sign()], reader(), map(), () => false)).toBeUndefined()
     })
     it('chooses one closest sign while keeping barrels and other object labels out of the reading hint', () => {
         const near = sign('near')
         const far = sign('far', 112)
         const barrel = { ...sign('barrel', 64), kind: 'barrel' as const }
-        expect(nearestReadableSign([far, barrel, near], reader(), map(), () => true)).toBe(near)
+        expect(nearestWorldLabel([far, barrel, near], reader(), map(), () => true)).toBe(near)
+    })
+    it('shows the stone name while giving a readable sign priority', () => {
+        const stone = { ...sign('debug:mastery:blade', 80), kind: 'mastery_stone' as const }
+        const instructions = sign('debug:sign:mastery')
+        expect(nearestWorldLabel([stone], reader(), map(), () => true)).toBe(stone)
+        expect(nearestWorldLabel([stone, instructions], reader(), map(), () => true)).toBe(
+            instructions
+        )
     })
     it('clears the reading for death, disconnection, missing identity or unloaded map', () => {
         expect(
-            nearestReadableSign([sign()], { ...reader(), alive: false }, map(), () => true)
+            nearestWorldLabel([sign()], { ...reader(), alive: false }, map(), () => true)
         ).toBeUndefined()
         expect(
-            nearestReadableSign([sign()], { ...reader(), tags: ['offline'] }, map(), () => true)
+            nearestWorldLabel([sign()], { ...reader(), tags: ['offline'] }, map(), () => true)
         ).toBeUndefined()
-        expect(nearestReadableSign([sign()], undefined, map(), () => true)).toBeUndefined()
-        expect(nearestReadableSign([sign()], reader(), undefined, () => true)).toBeUndefined()
+        expect(nearestWorldLabel([sign()], undefined, map(), () => true)).toBeUndefined()
+        expect(nearestWorldLabel([sign()], reader(), undefined, () => true)).toBeUndefined()
     })
 })
 
@@ -73,16 +81,16 @@ describe('sign reading follows the character gaze', () => {
         ({ facing, position, away }) => {
             const object = sign()
             const player = { ...reader(), position, facing }
-            expect(nearestReadableSign([object], player, map(), () => true)).toBe(object)
+            expect(nearestWorldLabel([object], player, map(), () => true)).toBe(object)
             player.facing = away
-            expect(nearestReadableSign([object], player, map(), () => true)).toBeUndefined()
+            expect(nearestWorldLabel([object], player, map(), () => true)).toBeUndefined()
         }
     )
     it('includes a diagonal ahead with a pixel of tolerance but excludes sideways and rear signs', () => {
         const object = sign()
         for (const y of [72, 71.5]) {
             const player = { ...reader(72), position: { x: 72, y } }
-            expect(nearestReadableSign([object], player, map(), () => true)).toBe(object)
+            expect(nearestWorldLabel([object], player, map(), () => true)).toBe(object)
         }
         for (const position of [
             { x: 72, y: 70 },
@@ -90,7 +98,7 @@ describe('sign reading follows the character gaze', () => {
             { x: 120, y: 64 },
         ]) {
             const player = { ...reader(), position }
-            expect(nearestReadableSign([object], player, map(), () => true)).toBeUndefined()
+            expect(nearestWorldLabel([object], player, map(), () => true)).toBeUndefined()
         }
     })
     it('reads from the sign footprint in every direction, including its edge and tiny position jitter', () => {
@@ -106,44 +114,42 @@ describe('sign reading follows the character gaze', () => {
                 { x: 116, y: 104 },
             ]) {
                 const player = { ...reader(), facing, position }
-                expect(nearestReadableSign([sign()], player, clearMap, () => true)).toBeDefined()
+                expect(nearestWorldLabel([sign()], player, clearMap, () => true)).toBeDefined()
             }
         }
     })
     it('requires facing again just outside the overlap margin', () => {
         const object = sign()
         const player = { ...reader(), facing: 'down' as const, position: { x: 104, y: 116.1 } }
-        expect(nearestReadableSign([object], player, map(), () => true)).toBeUndefined()
-        expect(nearestReadableSign([object], { ...player, facing: 'up' }, map(), () => true)).toBe(
+        expect(nearestWorldLabel([object], player, map(), () => true)).toBeUndefined()
+        expect(nearestWorldLabel([object], { ...player, facing: 'up' }, map(), () => true)).toBe(
             object
         )
     })
     it('keeps life, roof and wall visibility checks when standing on the sign', () => {
         const object = sign()
         const player = { ...reader(), facing: 'down' as const, position: { x: 104, y: 116 } }
-        expect(nearestReadableSign([object], player, map(), () => true)).toBe(object)
-        expect(nearestReadableSign([object], player, map(), () => false)).toBeUndefined()
+        expect(nearestWorldLabel([object], player, map(), () => true)).toBe(object)
+        expect(nearestWorldLabel([object], player, map(), () => false)).toBeUndefined()
         expect(
-            nearestReadableSign([object], { ...player, alive: false }, map(), () => true)
+            nearestWorldLabel([object], { ...player, alive: false }, map(), () => true)
         ).toBeUndefined()
         expect(
-            nearestReadableSign([object], { ...player, tags: ['offline'] }, map(), () => true)
+            nearestWorldLabel([object], { ...player, tags: ['offline'] }, map(), () => true)
         ).toBeUndefined()
         const enclosed = map()
         enclosed.solid.fill(true)
-        expect(nearestReadableSign([object], player, enclosed, () => true)).toBeUndefined()
+        expect(nearestWorldLabel([object], player, enclosed, () => true)).toBeUndefined()
     })
     it('prefers the sign under the reader over another sign farther ahead', () => {
         const underfoot = sign('underfoot', 64)
         const ahead = sign('ahead')
-        expect(nearestReadableSign([ahead, underfoot], reader(80), map(), () => true)).toBe(
-            underfoot
-        )
+        expect(nearestWorldLabel([ahead, underfoot], reader(80), map(), () => true)).toBe(underfoot)
     })
     it('ignores a closer sign behind the reader and selects the visible sign ahead', () => {
         const ahead = sign('ahead')
         const behind = sign('behind', 56)
-        expect(nearestReadableSign([behind, ahead], reader(80), map(), () => true)).toBe(ahead)
+        expect(nearestWorldLabel([behind, ahead], reader(80), map(), () => true)).toBe(ahead)
     })
 })
 

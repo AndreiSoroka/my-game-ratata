@@ -1,6 +1,7 @@
-import type { WorldSnapshot } from '@my-game-ratata/contracts'
-import { type Engine, vec } from 'excalibur'
+import type { Vector2, WorldSnapshot } from '@my-game-ratata/contracts'
+import type { Engine } from 'excalibur'
 
+import { worldToPage } from './runtimeCharacterTargets'
 import type { SceneActors } from './sceneActors'
 
 export function updateRuntimeDebug(
@@ -48,9 +49,6 @@ export function updateRuntimeDebug(
                   displayedTargetName: () => view?.sceneActors.displayedTargetName(),
               }
             : {}),
-        worldToPage: (point) => {
-            const pagePoint = engine?.screen.worldToPageCoordinates(vec(point.x, point.y))
-            return pagePoint === undefined ? undefined : { x: pagePoint.x, y: pagePoint.y }
-        },
+        worldToPage: (point: Vector2) => worldToPage(engine, point),
     }
 }

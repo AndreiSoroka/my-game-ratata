@@ -1,4 +1,5 @@
 import type { StorageKind } from './chests'
+import type { ConstellationId } from './development'
 import type { FurnaceSnapshot } from './furnace'
 import type { Vector2 } from './index'
 import type { LocalizedMessage } from './locales'
@@ -14,11 +15,13 @@ export type WorldObjectKind =
     | 'quest_board'
     | 'door'
     | 'furnace'
+    | 'mastery_stone'
 export type WaterSource = 'pond' | 'clean' | 'spring'
 export type DoorState = 'open' | 'closed' | 'locked'
 export type DoorAction = 'open' | 'close' | 'knock'
 
 export const DOOR_INTERACTION_RANGE = 48
+export const WORLD_OBJECT_INTERACTION_RANGE = 48
 
 export interface WorldObjectBounds {
     x: number
@@ -31,6 +34,7 @@ export interface WorldObjectSnapshot {
     bell?: { state: import('./cityState').CityBellState; activationId?: string }
     door?: { state: DoorState }
     furnace?: FurnaceSnapshot
+    masteryStone?: { constellationId: ConstellationId; color: string }
     id: string
     kind: WorldObjectKind
     name?: string

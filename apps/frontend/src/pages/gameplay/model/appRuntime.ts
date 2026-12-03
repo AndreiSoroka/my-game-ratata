@@ -72,20 +72,32 @@ function createNoticeObserver(options: Pick<AppRuntimeOptions, 'game' | 'notices
             noticeSession = session
             options.notices.reset()
         }
-        options.notices.observe('adventure', snapshot.adventure)
+        const adventure = snapshot.adventure
+        const masteryStoneUsed =
+            adventure?.noticeMessage?.key === 'authored.world.debugMasteryAdvanced'
+        if (!masteryStoneUsed) options.notices.observe('adventure', adventure)
         options.notices.observe('party', snapshot.party)
-        const exchange = snapshot.social?.exchange
-        if (exchange?.status === 'completed' && exchange.receiptId) {
-            options.notices.observeReceipt('exchange', exchange.receiptId, () =>
-                tGame('game.chat.exchangeCompleted')
-            )
-        }
+        observeCompletedExchange(snapshot, options.notices)
         const outcome = outcomes.observe(snapshot, playerId)
         if (outcome?.constellationNotice) {
             const { noticeId, render } = outcome.constellationNotice
             options.notices.observeReceipt('constellations', noticeId, render)
         }
+        // A stone can also discover a star in the same snapshot. Show the XP from the click.
+        if (masteryStoneUsed) options.notices.observe('adventure', adventure)
         if (outcome?.sound) options.game.value?.playUiSound(outcome.sound)
+    }
+}
+
+function observeCompletedExchange(
+    snapshot: WorldSnapshot,
+    notices: AppRuntimeOptions['notices']
+): void {
+    const exchange = snapshot.social?.exchange
+    if (exchange?.status === 'completed' && exchange.receiptId) {
+        notices.observeReceipt('exchange', exchange.receiptId, () =>
+            tGame('game.chat.exchangeCompleted')
+        )
     }
 }
 

@@ -2,6 +2,8 @@ import type {
     AdventureResourceNode,
     ClientMessage,
     Vector2,
+    WorldObjectBounds,
+    WorldObjectSnapshot,
     WorldSnapshot,
 } from '@my-game-ratata/contracts'
 import {
@@ -21,6 +23,7 @@ interface PointerContext {
     playerId: string | undefined
     visible: (id: string) => boolean
     characterPosition?: (id: string) => Vector2 | undefined
+    masteryStoneReachable?: (object: WorldObjectSnapshot) => boolean
     resourceVisible?: (node: AdventureResourceNode) => boolean
     plant: (point: Vector2) => boolean
     select: (id: string) => void
@@ -29,7 +32,7 @@ interface PointerContext {
 
 interface RuntimePointerSource extends Pick<
     PointerContext,
-    'snapshot' | 'playerId' | 'characterPosition'
+    'snapshot' | 'playerId' | 'characterPosition' | 'masteryStoneReachable'
 > {
     engine: Engine | undefined
     mapReady: boolean
@@ -52,6 +55,7 @@ export function createRuntimePointerHandlers(read: () => RuntimePointerSource) {
                 playerId: source.playerId,
                 visible: (id) => source.canSelect(`character:${id}`),
                 characterPosition: source.characterPosition,
+                masteryStoneReachable: source.masteryStoneReachable,
                 resourceVisible: (node) =>
                     source.canSelect(`resource:${node.id}`) && source.resourceVisible(node),
                 plant: source.plant,
@@ -126,6 +130,11 @@ export function handleRuntimePointer(event: PointerEvent, context: PointerContex
         context.select(id)
         return
     }
+    const stone = clickedMasteryStone(event, target, context)
+    if (stone) {
+        context.send({ type: 'world_interact', objectId: stone.id })
+        return
+    }
     const resource = context.snapshot?.adventure?.resourceNodes.find((node) => {
         if (!harvestable(node)) return false
         if (!(context.resourceVisible?.(node) ?? false)) return false
@@ -135,12 +144,7 @@ export function handleRuntimePointer(event: PointerEvent, context: PointerContex
             width: 16,
             height: 16,
         }
-        return (
-            target.x >= bounds.x &&
-            target.x <= bounds.x + bounds.width &&
-            target.y >= bounds.y &&
-            target.y <= bounds.y + bounds.height
-        )
+        return containsPosition(bounds, target)
     })
     if (resource) {
         context.send({
@@ -155,6 +159,28 @@ export function handleRuntimePointer(event: PointerEvent, context: PointerContex
     }
     const append = event.nativeEvent instanceof MouseEvent && event.nativeEvent.shiftKey
     context.send({ type: 'move_to', target, ...(append ? { append: true } : {}) })
+}
+
+function clickedMasteryStone(event: PointerEvent, target: Vector2, context: PointerContext) {
+    if (event.button !== PointerButton.Left && event.pointerType !== PointerType.Touch) return
+    if (event.nativeEvent instanceof MouseEvent && !isUnmodifiedPrimaryClick(event.nativeEvent))
+        return
+    return context.snapshot?.adventure?.worldObjects?.find(
+        (object) =>
+            object.kind === 'mastery_stone' &&
+            !object.depleted &&
+            containsPosition(object.bounds, target) &&
+            context.masteryStoneReachable?.(object)
+    )
+}
+
+function containsPosition(bounds: WorldObjectBounds, { x, y }: Vector2): boolean {
+    return (
+        x >= bounds.x &&
+        x <= bounds.x + bounds.width &&
+        y >= bounds.y &&
+        y <= bounds.y + bounds.height
+    )
 }
 
 function harvestable(node: AdventureResourceNode): boolean {

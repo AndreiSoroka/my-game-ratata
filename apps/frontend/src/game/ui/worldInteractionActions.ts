@@ -7,6 +7,7 @@ import {
     isStorageKind,
     type StorageKind,
     type Vector2,
+    WORLD_OBJECT_INTERACTION_RANGE,
     type WorldObjectSnapshot,
     type WorldSnapshot,
 } from '@my-game-ratata/contracts'
@@ -34,7 +35,7 @@ export function worldInteractionTargets(snapshot: WorldSnapshot, player: Charact
             bounds: object.wallMounted ? undefined : object.bounds,
             interactionAreas: object.interactionAreas,
             door: object.door,
-            range: object.kind === 'door' ? DOOR_INTERACTION_RANGE : 48,
+            range: object.kind === 'door' ? DOOR_INTERACTION_RANGE : WORLD_OBJECT_INTERACTION_RANGE,
             actions: worldInteractionActions(
                 { ...snapshot, adventure: { ...snapshot.adventure!, worldObjects: [object] } },
                 player
@@ -68,7 +69,7 @@ export function worldInteractionActions(
                           Math.hypot(point.x - player.position.x, point.y - player.position.y) <=
                               DOOR_INTERACTION_RANGE && isVisible(point)
                   )
-                : distance(target) <= 48 && isVisible(target.position))
+                : distance(target) <= WORLD_OBJECT_INTERACTION_RANGE && isVisible(target.position))
     )
     const labels = {
         sign: tGame('game.world.read'),
@@ -77,6 +78,7 @@ export function worldInteractionActions(
         bell: tGame('game.world.awaken'),
         quest_board: tGame('game.quests.readBoard'),
         furnace: tGame('game.world.furnaceOpen'),
+        mastery_stone: tGame('game.world.gainMasteryLevel'),
     }
     return nearestByKind(objects, (target) => target.kind, distance).map((target) => {
         if (target.kind === 'door') {
@@ -90,11 +92,11 @@ export function worldInteractionActions(
         return {
             id: `world:${target.id}`,
             label:
-                target.kind === 'quest_board'
-                    ? labels.quest_board
-                    : target.kind === 'wall_torch'
-                      ? labels.wall_torch
-                      : `${labels[target.kind]}: ${tLocalized(target.nameMessage, target.name)}`,
+                target.kind === 'quest_board' ||
+                target.kind === 'wall_torch' ||
+                target.kind === 'mastery_stone'
+                    ? labels[target.kind]
+                    : `${labels[target.kind]}: ${tLocalized(target.nameMessage, target.name)}`,
             command: { type: 'world_interact', objectId: target.id },
         }
     })

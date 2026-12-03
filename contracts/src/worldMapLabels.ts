@@ -63,8 +63,8 @@ export const worldMapLabels = {
     'furnace.name': ['Печь', 'Furnace'],
     'debugOrientation.name': ['Полигон', 'Proving Grounds'],
     'debugOrientation.text': [
-        'Север: пещеры, торговцы и Колокол. Запад: тренировочная площадка и Савва. Восток: травы и водоёмы. Юго-восток: роща. Юго-запад: хранилища.',
-        'North: caves, merchants, and the Bell. West: training yard and Savva. East: herbs and ponds. Southeast: grove. Southwest: storage.',
+        'Север: пещеры, торговцы и Колокол. Запад: тренировочная площадка и Савва. Восток: травы и водоёмы. Юг: камни опыта. Юго-восток: роща. Юго-запад: хранилища.',
+        'North: caves, merchants, and the Bell. West: training yard and Savva. East: herbs and ponds. South: experience stones. Southeast: grove. Southwest: storage.',
     ],
     'debugCombat.name': ['Тренировочная площадка', 'Training Yard'],
     'debugCombat.text': [
@@ -85,6 +85,11 @@ export const worldMapLabels = {
     'debugStorage.text': [
         'Вдоль дорожки стоят сундук, кувшин, кадка, комод, бочка и ящик. В кувшине почти нет места, а ящик пуст.',
         'The path leads past a chest, jar, tub, dresser, barrel, and crate. The jar is nearly full and the crate is empty.',
+    ],
+    'debugMastery.name': ['Камни опыта', 'Experience Stones'],
+    'debugMastery.text': [
+        'Подойди к камню и нажми на него или выбери его клавишей Tab и нажми F. Камень даст опыт до следующего уровня своего созвездия. Используй его повторно для следующих уровней.',
+        'Approach a stone and click it, or select it with Tab and press F. It gives enough experience for the next level of its constellation. Use it again for more levels.',
     ],
     'debugBell.text': [
         'Колокол памяти на полигоне.',
