@@ -39,6 +39,21 @@
     gap: 6px;
 }
 
+.dungeon-preview__budget {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    margin: 0;
+}
+
+.dungeon-preview__budget dt {
+    color: #c4b8a7;
+}
+
+.dungeon-preview__budget dd {
+    margin: 2px 0 0;
+}
+
 .dungeon-preview__swatch {
     display: inline-block;
     width: 12px;

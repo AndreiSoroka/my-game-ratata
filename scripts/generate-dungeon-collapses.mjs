@@ -1,9 +1,8 @@
 import {
-    dungeonProfileBudgets,
-    readDungeonProfile,
+    readDungeonFloorPointPlan,
     seededRoll,
-    walkDistances,
-} from './generate-dungeons.mjs'
+} from './generate-dungeon-encounters.mjs'
+import { walkDistances } from './generate-dungeons.mjs'
 
 // Original 0x72 Dungeon atlas: row 9, column 6.
 export const dungeonHoleGid = 2048 + 9 * 32 + 6
@@ -256,15 +255,9 @@ export function generateDungeonCollapses(floors, seed, debugFixtures) {
     const result = []
     for (const upper of layouts) {
         const fixture = debugFixtures?.[upper.id]
-        const profile = readDungeonProfile(upper.map)
         const count = debugFixtures
             ? Number(fixture !== undefined)
-            : profile === undefined
-              ? 0
-              : dungeonProfileBudgets(
-                    profile,
-                    property(upper.map, 'dungeonSize')
-                ).collapses
+            : (readDungeonFloorPointPlan(upper.map, seed)?.targetCollapses ?? 0)
         if (count === 0) continue
         if (!upper.down) continue
         const lower = byId.get(property(upper.down, 'destinationLocationId'))

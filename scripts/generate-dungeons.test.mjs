@@ -41,6 +41,12 @@ import {
     generateDungeonRegion,
     readDungeonProfile,
 } from './generate-dungeons.mjs'
+import {
+    dungeonFloorPointPlan,
+    dungeonFloorPointReport,
+    readDungeonFloorPointPlan,
+} from './generate-dungeon-encounters.mjs'
+import { generateDungeonFloorFeatures } from './generate-dungeon-features.mjs'
 import { generateCity, generateWorldMap } from './generate-map.mjs'
 
 const layer = (map, name) => map.layers.find((entry) => entry.name === name)
@@ -131,6 +137,104 @@ test('seeded floors can repeat encounter profiles while preferring a switch', ()
     assert.ok(repeats > 0 && switches >= 4 * repeats)
 })
 
+test('depth changes skeleton demand and integer trap yield at the designed boundaries', () => {
+    const depths = [1, 2, 3, 4, 5, 6]
+    const plans = depths.map((floor) =>
+        dungeonFloorPointPlan('mixed', 'large', floor, 2)
+    )
+    assert.deepEqual(
+        plans.map(({ skeletons }) => skeletons),
+        [7, 7, 8, 8, 9, 9]
+    )
+    assert.deepEqual(
+        plans.map(({ mobPoints }) => mobPoints),
+        [9, 9, 10, 10, 11, 11]
+    )
+    assert.deepEqual(
+        plans.map(({ trapYieldPercent }) => trapYieldPercent),
+        [100, 115, 130, 145, 160, 160]
+    )
+    assert.deepEqual(
+        plans.map(({ targetTraps }) => targetTraps),
+        [8, 10, 11, 12, 13, 13]
+    )
+    assert.deepEqual(
+        plans.map(({ targetCollapses }) => targetCollapses),
+        [2, 3, 3, 3, 3, 3]
+    )
+    assert.equal(
+        dungeonFloorPointPlan('skeletons', 'small', 4).targetCollapses,
+        2
+    )
+})
+
+test('point reports charge only successful placements at the minimum integer spend', () => {
+    const plan = dungeonFloorPointPlan('mixed', 'medium', 3, 1)
+    assert.equal(plan.mobPoints, 7)
+    assert.equal(plan.trapPoints, 5)
+    assert.equal(plan.targetTraps, 7)
+    assert.deepEqual(dungeonFloorPointReport(plan, 0, 0), {
+        mobPoints: 7,
+        spentMobPoints: 0,
+        unusedMobPoints: 7,
+        trapPoints: 5,
+        spentTrapPoints: 0,
+        unusedTrapPoints: 5,
+        targetTraps: 7,
+        placedTraps: 0,
+        bonusPoints: 12,
+        trapYieldPercent: 130,
+    })
+    for (const [actual, spent, unspent] of [
+        [1, 1, 4],
+        [6, 4, 1],
+        [7, 5, 0],
+    ]) {
+        const report = dungeonFloorPointReport(plan, 7, actual)
+        assert.equal(report.spentMobPoints, 7)
+        assert.equal(report.spentTrapPoints, spent)
+        assert.equal(report.unusedTrapPoints, unspent)
+        assert.equal(report.bonusPoints, unspent)
+    }
+})
+
+test('the deepest floor spends the collapse share on spike attempts', () => {
+    const seed = 'ratata-debug'
+    const dungeon = debugDungeonDefinitions(CENTER_LOCATION_ID).find(
+        ({ id }) => id === DEBUG_PROCEDURAL_CAVE_ID
+    )
+    const floors = generateDungeonFloors(dungeon).map((floor) => ({
+        id: floor.id,
+        map: generateDungeonMap(floor, seed, REGION_NAME),
+    }))
+    const { id, map } = floors.at(-1)
+    const plan = readDungeonFloorPointPlan(map, seed)
+    assert.ok(plan.targetCollapses > 0)
+    const features = generateDungeonFloorFeatures(floors, seed)
+    assert.ok(features.collapses.every(({ locationId }) => locationId !== id))
+    assert.equal(features.spikes.get(id).length, plan.targetTraps)
+    assert.equal(features.pointReports.get(id).spentTrapPoints, plan.trapPoints)
+})
+
+test('authored dungeon fixtures do not use procedural point accounts', () => {
+    const seed = 'fixed-points'
+    const dungeons = debugDungeonDefinitions(CENTER_LOCATION_ID).filter(
+        ({ id }) => id !== DEBUG_PROCEDURAL_CAVE_ID
+    )
+    const floors = dungeons.flatMap(generateDungeonFloors).map((floor) => ({
+        id: floor.id,
+        map: generateDebugDungeonMap(floor, seed, REGION_NAME),
+    }))
+    const spawns = (map) => layer(map, 'Dungeon spawns').objects
+    const authored = floors.map(({ map }) => spawns(map).slice())
+    const features = generateDungeonFloorFeatures(floors, seed, true)
+    assert.equal(features.pointReports.size, 0)
+    assert.deepEqual(
+        floors.map(({ map }) => spawns(map)),
+        authored
+    )
+})
+
 test('the unchanged surface placement leads to one to five floors with independent connected room layouts', () => {
     const quantities = new Set()
     const locations = new Set()
@@ -177,7 +281,6 @@ test('the unchanged surface placement leads to one to five floors with independe
             const maps = floors.map((floor) => {
                 const map = generateDungeonMap(floor, seed, REGION_NAME)
                 counts[floor.size].add(checkOrdinaryFloor(map, floor))
-                zombieCounts[floor.size].add(checkFatZombieSpawns(map, floor))
                 checkWallTorchMounts(map)
                 for (const feature of checkArchitecture(map))
                     architecture.add(feature)
@@ -196,6 +299,23 @@ test('the unchanged surface placement leads to one to five floors with independe
                 return map
             })
             checkLinks(definition, maps)
+            const initialSpawns = maps.map((map) =>
+                layer(map, 'Dungeon spawns').objects.slice()
+            )
+            const placed = generateDungeonFloorFeatures(
+                maps.map((map, floor) => ({ id: floors[floor].id, map })),
+                seed
+            )
+            for (const [index, floor] of floors.entries()) {
+                const map = maps[index]
+                const initial = initialSpawns[index]
+                const spawned = layer(map, 'Dungeon spawns').objects
+                assert.deepEqual(spawned.slice(0, initial.length), initial)
+                if (floor.floor === 1) assert.deepEqual(spawned, initial)
+                else assert.ok(initial.length <= 1)
+                zombieCounts[floor.size].add(checkFatZombieSpawns(map, floor))
+                checkEncounterPlacements(map, floor, placed, seed)
+            }
         }
     }
     assert.deepEqual([...quantities].sort(), [2, 3, 4])
@@ -438,7 +558,7 @@ function checkOrdinaryFloor(map, floor) {
     assert.equal(property(map, 'dungeonFloorCount'), floor.floorCount)
     const profile = readDungeonProfile(map)
     assert.ok(profile)
-    assert.equal(property(map, 'generationVersion'), 4)
+    assert.equal(property(map, 'generationVersion'), 5)
     const passages = layer(map, 'Dungeon passages').objects
     const [first] = passages
     const reachable = connectedFloor(
@@ -537,10 +657,12 @@ function checkFatZombieSpawns(map, floor) {
                 : 0)
     )
     const rooms = layer(map, 'Dungeon rooms').objects
-    const stairs = layer(map, 'Dungeon passages').objects.map((passage) => ({
-        x: property(passage, 'arrivalX'),
-        y: property(passage, 'arrivalY'),
-    }))
+    const stairs = layer(map, 'Dungeon passages')
+        .objects.filter((passage) => property(passage, 'alternate') !== true)
+        .map((passage) => ({
+            x: property(passage, 'arrivalX'),
+            y: property(passage, 'arrivalY'),
+        }))
     const secretDoor = layer(map, 'Dungeon secrets')?.objects[0]
     const collision = layer(map, 'Collision').data
     const occupiedRooms = new Set()
@@ -569,19 +691,79 @@ function checkFatZombieSpawns(map, floor) {
     return zombies.length
 }
 
-test('second floors can have fat zombies, with no fallback into a cramped room', () => {
+function checkEncounterPlacements(map, floor, features, seed) {
+    const plan = readDungeonFloorPointPlan(map, seed)
+    const spawns = layer(map, 'Dungeon spawns').objects
+    const collisions = layer(map, 'Collision').data
+    const skeletons = spawns.filter(({ type }) => type === 'skeleton')
+    assert.ok(skeletons.length <= plan.skeletons)
+    assert.ok(spawns.length - skeletons.length <= plan.fatZombies)
+    const ids = map.layers.flatMap(({ objects = [] }) =>
+        objects.map(({ id }) => id)
+    )
+    assert.equal(new Set(ids).size, ids.length)
+    assert.ok(Math.max(...ids) < map.nextobjectid)
+    const plates = features.spikes.get(floor.id)
+    const holes = features.collapses.filter(
+        ({ locationId }) => locationId === floor.id
+    )
+    const landings = features.collapses.filter(
+        ({ destinationLocationId }) => destinationLocationId === floor.id
+    )
+    const passages = layer(map, 'Dungeon passages').objects
+    const unavailable = new Set([
+        ...plates.map(({ index }) => index),
+        ...holes.map(({ cell }) => cell),
+        ...landings.map(({ destination: { x, y } }) => cellAt(map, x, y)),
+        ...passages.map(({ x, y }) => cellAt(map, x, y)),
+        ...passages.map((passage) =>
+            cellAt(
+                map,
+                property(passage, 'arrivalX'),
+                property(passage, 'arrivalY')
+            )
+        ),
+    ])
+    for (const [index, spawn] of spawns.entries()) {
+        const cell = cellAt(map, spawn.x, spawn.y)
+        assert.equal(collisions[cell], 0)
+        assert.ok(!unavailable.has(cell))
+        assert.ok(
+            spawns
+                .slice(0, index)
+                .every(({ x, y }) => Math.hypot(spawn.x - x, spawn.y - y) > 32)
+        )
+    }
+    const trapCount = plates.length + holes.length
+    assert.ok(trapCount <= plan.targetTraps)
+    if (floor.floor === floor.floorCount) assert.equal(holes.length, 0)
+    assert.deepEqual(
+        features.pointReports.get(floor.id),
+        dungeonFloorPointReport(plan, spawns.length, trapCount)
+    )
+}
+
+test('second floors fund fat zombies using the seeded extra quota even when placement exhausts', () => {
     for (const [seed, expected] of [
         ['dungeon-9', 1],
-        ['population-sweep-36', 0],
+        ['population-exhausted-80', 0],
     ]) {
         const [dungeon] = generateDungeonRegion(
             seed,
             WORLD_LOCATION_DEFINITIONS
         )
-        const floor = generateDungeonFloors(dungeon)[1]
-        const map = generateDungeonMap(floor, seed, REGION_NAME)
+        const floors = generateDungeonFloors(dungeon)
+        const maps = floors.map((floor) => ({
+            id: floor.id,
+            map: generateDungeonMap(floor, seed, REGION_NAME),
+        }))
+        const floor = floors[1]
+        const { map } = maps[1]
+        assert.equal(layer(map, 'Dungeon spawns').objects.length, 1)
+        const { pointReports } = generateDungeonFloorFeatures(maps, seed)
         assert.equal(readDungeonProfile(map), 'mixed')
         assert.equal(checkFatZombieSpawns(map, floor), expected)
+        assert.equal(pointReports.get(floor.id).mobPoints, 4)
     }
 })
 
@@ -1371,10 +1553,7 @@ test('collapsing floors keep exact stair offsets, use ordinary rooms and preserv
             multipleOnOneFloor ||= holes.length > 1
             assert.ok(
                 holes.length <=
-                    dungeonProfileBudgets(
-                        readDungeonProfile(map),
-                        property(map, 'dungeonSize')
-                    ).collapses
+                    readDungeonFloorPointPlan(map, seed).targetCollapses
             )
         }
         for (const trap of traps) {

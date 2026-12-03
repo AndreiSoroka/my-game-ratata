@@ -97,8 +97,13 @@ via corridors.
 The world seed assigns each floor an encounter profile. Skeleton floors
 have many skeletons and a few traps, trap floors have many spikes and weak
 tiles with a few skeletons, and mixed floors have a share of both. The
-generator favors changes in profile between floors. The Game / Dungeons
-overview in Storybook marks the generated enemy and trap positions.
+generator favors changes in profile between floors. Each profile gives the
+floor separate budgets for monsters and traps. Each regular monster spends one
+point, and trap points yield 15 percentage points more placements per floor
+after the first, up to 160% on the fifth floor. Unused points can open extra
+starting constellation stars for the regular monsters on that floor. The
+Game / Dungeons overview in Storybook shows the budgets, the remaining points
+and the generated enemy and trap positions.
 
 Some rooms have a second staircase set into the floor, away from the regular
 stairs. You can enter it from any side. It leads to a separate one-tile ascent
@@ -142,7 +147,7 @@ Each plate has its own cooldown. Generated caves use extra spikes when a
 weak tile would have no safe landing, including on the deepest floor.
 
 In procedurally generated dungeons, fat zombies can appear in spacious rooms on mixed floors from the second floor onward.
-They have ten times a dungeon skeleton's health. Their slow melee hit pushes
+They have 800 base health. Their slow melee hit pushes
 surviving targets away and drains up to 25 extra energy when it moves them.
 Each starts with part of the Heavy Flesh constellation unlocked. A killing
 blow against a living enemy opens one more star. Fat zombies leave a Zombie

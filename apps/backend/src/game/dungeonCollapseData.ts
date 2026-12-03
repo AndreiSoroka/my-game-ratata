@@ -9,6 +9,7 @@ import {
     dungeonHoleGid,
 } from '../../../../scripts/generate-dungeon-collapses.mjs'
 import {
+    type DungeonFloorPointReport,
     type DungeonSpikesDefinition,
     generateDungeonFloorFeatures,
 } from '../../../../scripts/generate-dungeon-features.mjs'
@@ -31,6 +32,7 @@ export type DungeonCollapseLookup = (
 export interface DungeonEncounterLookup {
     profile: (locationId: string) => DungeonEncounterProfile | undefined
     hazardCells: (locationId: string) => ReadonlySet<number> | undefined
+    pointReport: (locationId: string) => DungeonFloorPointReport | undefined
 }
 
 interface DungeonFloor {
@@ -88,6 +90,7 @@ export function buildDungeonFloorMaps(
                 : readDungeonProfile(floor.map)
         },
         hazardCells: (id) => hazards.get(id),
+        pointReport: (id) => proceduralFeatures.pointReports.get(id),
     }
     return {
         floors,

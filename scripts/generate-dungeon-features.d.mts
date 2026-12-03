@@ -10,6 +10,19 @@ export interface DungeonSpikesDefinition {
     surfaceGid: number
 }
 
+export interface DungeonFloorPointReport {
+    readonly mobPoints: number
+    readonly spentMobPoints: number
+    readonly unusedMobPoints: number
+    readonly trapPoints: number
+    readonly spentTrapPoints: number
+    readonly unusedTrapPoints: number
+    readonly targetTraps: number
+    readonly placedTraps: number
+    readonly bonusPoints: number
+    readonly trapYieldPercent: number
+}
+
 export function generateDungeonFloorFeatures(
     floors: readonly { id: string; map: unknown }[],
     seed: string | number,
@@ -17,4 +30,5 @@ export function generateDungeonFloorFeatures(
 ): {
     collapses: DungeonCollapsePlacement[]
     spikes: ReadonlyMap<string, readonly DungeonSpikesDefinition[]>
+    pointReports: ReadonlyMap<string, DungeonFloorPointReport>
 }

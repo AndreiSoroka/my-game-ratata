@@ -1,32 +1,37 @@
 import { interiorSpawnPoints, separated } from './generate-dungeon-spawns.mjs'
 
-const populationLimits = { small: 1, medium: 2, large: 3 }
-
 /** Place at most one fat zombie per ordinary room without touching other spawn streams. */
 export function fatZombieSpawnPoints({
-    floor,
-    size,
+    count,
     rooms,
     clear,
-    skeletons,
+    existing,
+    zombies,
     tileSize,
     roll,
 }) {
-    if (floor < 2) return []
-    const limit = 1 + roll(populationLimits[size])
     const roomsWithSpace = rooms
-        .filter((room) => !room.noSpawns)
+        .filter(
+            ({ x, y, width, height }) =>
+                !zombies.some(
+                    (zombie) =>
+                        zombie.x >= x * tileSize &&
+                        zombie.x < (x + width) * tileSize &&
+                        zombie.y >= y * tileSize &&
+                        zombie.y < (y + height) * tileSize
+                )
+        )
         .map((room) =>
             interiorSpawnPoints(
                 room,
                 tileSize,
                 (point) =>
-                    clear(point) && separated(point, skeletons, tileSize * 2)
+                    clear(point) && separated(point, existing, tileSize * 2)
             )
         )
         .filter((points) => points.length > 0)
     const spawns = []
-    while (spawns.length < limit && roomsWithSpace.length > 0) {
+    while (spawns.length < count && roomsWithSpace.length > 0) {
         const [room] = roomsWithSpace.splice(roll(roomsWithSpace.length), 1)
         const choices = room.filter((point) =>
             separated(point, spawns, tileSize * 2)

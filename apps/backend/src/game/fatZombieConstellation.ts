@@ -57,15 +57,27 @@ export function creditFatZombieKill(
     openNextStar(opened, state.random)
 }
 
-function openNextStar(opened: Set<string>, random: () => number): void {
+export function openFatZombieBonusStar(
+    actor: GameCharacter,
+    random: () => number
+): boolean {
+    return (
+        progress.has(actor) &&
+        openNextStar(actor.progression.constellations.opened, random)
+    )
+}
+
+function openNextStar(opened: Set<string>, random: () => number): boolean {
     const frontier = fatZombieStars.filter(
         ({ id, parents }) =>
             !opened.has(id) && parents.every((parent) => opened.has(parent))
     )
     const selected = frontier[Math.floor(random() * frontier.length)]
-    if (selected !== undefined) {
-        opened.add(selected.id)
+    if (selected === undefined) {
+        return false
     }
+    opened.add(selected.id)
+    return true
 }
 
 export const fatZombieConstellationSize = starCount

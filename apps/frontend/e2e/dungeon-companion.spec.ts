@@ -29,7 +29,8 @@ const dungeon = generateDungeonRegion(seed, WORLD_LOCATION_DEFINITIONS).reduce(
 )
 const floors = generateDungeonFloors(dungeon)
 
-if (seed === 'companion-cave-1999') {
+// The primary stair routes here leave safe paths for both the player and Bran.
+if (seed === 'companion-cave-50001') {
     test('walks through a tower and every floor with Bran and a working viewport', async ({
         page,
     }) => {

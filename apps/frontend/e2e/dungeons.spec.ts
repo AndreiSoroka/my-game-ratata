@@ -211,11 +211,6 @@ if (seed === 'dungeon-9')
         )!
         const [entrance, depth] = generateDungeonFloors(cityDungeon)
         assert(entrance && depth, 'The seeded tower has at least two floors')
-        const authored = generateDungeonMap(depth, seed, REGION_NAME) as DungeonMap
-        const spawns = mapObjects(authored, 'Dungeon spawns').filter(
-            ({ type }) => type === 'fat_zombie'
-        )
-        expect(spawns).toHaveLength(1)
         const zombieId = `mob_fat_zombie_1_${depth.id}_1`
         const contacts = recordZombieDamage(page, zombieId)
 
@@ -226,6 +221,10 @@ if (seed === 'dungeon-9')
             await crossDungeon(page, await currentPassage(page, id))
             await expectViewportFor(page, id)
         }
+        const spawns = mapObjects(await currentMap(page), 'Dungeon spawns').filter(
+            ({ type }) => type === 'fat_zombie'
+        )
+        expect(spawns).toHaveLength(1)
         const { x, y } = spawns[0]!
         await expectZombieShove(page, zombieId, { x, y }, contacts)
     })

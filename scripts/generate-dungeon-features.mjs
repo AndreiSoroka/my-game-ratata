@@ -9,10 +9,12 @@ import {
     generateDungeonCollapses,
 } from './generate-dungeon-collapses.mjs'
 import {
-    dungeonProfileBudgets,
-    readDungeonProfile,
+    dungeonFloorPointReport,
+    readDungeonFloorPointPlan,
     seededRoll,
-} from './generate-dungeons.mjs'
+    tiledProperty as property,
+} from './generate-dungeon-encounters.mjs'
+import { completeDungeonFloorMobs } from './generate-dungeon-mobs.mjs'
 
 /** Finalize stairs and encounter hazards in the same order for play and preview. */
 export function generateDungeonFloorFeatures(floors, seed, fixed = false) {
@@ -29,6 +31,7 @@ export function generateDungeonFloorFeatures(floors, seed, fixed = false) {
     }
 
     const spikes = new Map()
+    const pointReports = new Map()
     for (const { id, map } of floors) {
         if (fixed) {
             if (id !== debugDungeonSpike.locationId) continue
@@ -42,24 +45,45 @@ export function generateDungeonFloorFeatures(floors, seed, fixed = false) {
             spikes.set(id, [{ ...plate, id: `${id}:spikes` }])
             continue
         }
-        const profile = readDungeonProfile(map)
-        const size = property(map, 'dungeonSize')
-        const budget = dungeonProfileBudgets(profile, size)
-        const placed = collapses.filter(
+        const plan = readDungeonFloorPointPlan(map, seed)
+        const floorCollapses = collapses.filter(
             ({ locationId }) => locationId === id
-        ).length
-        const count = budget.spikes + budget.collapses - placed
-        spikes.set(
+        )
+        // A missing collapse leaves one more target for spikes.
+        const plates = selectSpikePlates(
+            map,
+            spikeCandidates(id, map, collapses, true),
+            plan.targetTraps - floorCollapses.length,
+            seededRoll(`${seed}:${id}:spikes`)
+        )
+        spikes.set(id, plates)
+        const hazardCells = new Set(plates.map(({ index }) => index))
+        for (const collapse of collapses) {
+            if (collapse.locationId === id) hazardCells.add(collapse.cell)
+            if (collapse.destinationLocationId === id) {
+                const { x, y } = collapse.destination
+                hazardCells.add(
+                    Math.floor(y / map.tileheight) * map.width +
+                        Math.floor(x / map.tilewidth)
+                )
+            }
+        }
+        const placedMobs = completeDungeonFloorMobs(
+            map,
+            seed,
+            plan,
+            hazardCells
+        )
+        pointReports.set(
             id,
-            selectSpikePlates(
-                map,
-                spikeCandidates(id, map, collapses, true),
-                count,
-                seededRoll(`${seed}:${id}:spikes`)
+            dungeonFloorPointReport(
+                plan,
+                placedMobs,
+                floorCollapses.length + plates.length
             )
         )
     }
-    return { collapses, spikes }
+    return { collapses, spikes, pointReports }
 }
 
 function selectSpikePlates({ tilewidth, tileheight }, choices, count, roll) {
@@ -77,9 +101,6 @@ function selectSpikePlates({ tilewidth, tileheight }, choices, count, roll) {
     }
     return plates
 }
-
-const property = (object, name) =>
-    object.properties?.find((entry) => entry.name === name)?.value
 
 function spikeCandidates(id, map, collapses, requireClearRing) {
     const { width, tilewidth, tileheight } = map

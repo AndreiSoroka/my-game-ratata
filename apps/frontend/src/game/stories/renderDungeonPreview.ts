@@ -10,6 +10,7 @@ import { EngineAssetLoader } from '../runtime/engineRun'
 import { updateObstacleVisibility } from '../runtime/mapVisibility'
 import { SceneMapView } from '../runtime/sceneMapActor'
 import { characterFixture } from '../testing/characterFixture'
+import { createDungeonBudgetReport } from './dungeonPreviewBudget'
 import {
     type DungeonPreviewMap,
     type DungeonPreviewParameters,
@@ -94,14 +95,13 @@ export function renderDungeonPreview(
             addActors: (engine) => {
                 const loaded = mapLoadable.data
                 if (!loaded) throw new Error('Этаж подземелья не загрузился')
-                const { floor, depth, roomCount, profile, markers } = loaded
-                const floorStatus = `Этаж ${floor} из ${depth} · Комнат: ${roomCount}`
-                status.textContent =
-                    !lighting && profile
-                        ? `${floorStatus} · Тип: ${profileLabels[profile]}`
-                        : floorStatus
-                if (!lighting && options.showEncounters)
-                    canvas.before(createDungeonMarkerLegend(markers))
+                const { floor, depth, roomCount, profile, markers, pointReport } = loaded
+                const floorType = !lighting && profile ? ` · Тип: ${profileLabels[profile]}` : ''
+                status.textContent = `Этаж ${floor} из ${depth} · Комнат: ${roomCount}${floorType}`
+                if (!lighting) {
+                    if (options.showEncounters) canvas.before(createDungeonMarkerLegend(markers))
+                    if (pointReport) canvas.before(createDungeonBudgetReport(pointReport))
+                }
                 canvas.dataset.dungeonFloor = String(floor)
                 dispose = attachDungeonPreview(engine, canvas, toolbar, loaded, options, player)
             },

@@ -7,6 +7,7 @@ import {
     type WorldLocationDefinition,
 } from '@my-game-ratata/contracts'
 
+import type { DungeonFloorPointReport } from '../../../../scripts/generate-dungeon-features.mjs'
 import { seededRoll } from '../../../../scripts/generate-dungeons.mjs'
 import type { CorpseWallet } from './corpseWallet'
 import { debugChests } from './debugWorldData'
@@ -25,6 +26,9 @@ export interface LocationState {
     secrets?: DungeonSecrets
     collapses?: readonly DungeonCollapse[]
     spikes?: readonly DungeonSpikes[]
+    dungeonPointReport?: DungeonFloorPointReport & {
+        unassignedBonusPoints: number
+    }
     cryDoorId?: string
 }
 
@@ -40,7 +44,7 @@ export function createLocationState(
     const { id } = definition
     const navigation = navigationForLocation(definition, center, maps)
     const definitions = maps?.secretDefinitions(id)
-    const hazards = createDungeonHazards(maps, id, navigation)
+    const dungeon = createDungeonState(maps, id, navigation)
     const cryDoorId = selectDungeonCryDoor(
         navigation,
         maps?.seed ?? id,
@@ -65,7 +69,7 @@ export function createLocationState(
                       inventory
                   ),
               }),
-        ...hazards,
+        ...dungeon,
         ...(cryDoorId === undefined ? {} : { cryDoorId }),
         navigation,
     }
@@ -94,18 +98,28 @@ function locationInventory(
     )
 }
 
-function createDungeonHazards(
+function createDungeonState(
     maps: WorldMaps | undefined,
     id: string,
     navigation: NavigationService
-): Pick<LocationState, 'collapses' | 'spikes'> {
+): Pick<LocationState, 'collapses' | 'spikes' | 'dungeonPointReport'> {
     const collapses = maps?.collapseDefinitions(id) ?? []
     const spikes = maps?.spikeDefinitions(id) ?? []
-    const hazardCells = maps?.dungeonEncounters.hazardCells(id)
+    const encounters = maps?.dungeonEncounters
+    const hazardCells = encounters?.hazardCells(id)
     if (hazardCells !== undefined) {
         navigation.grid.dungeonHazardCells = hazardCells
     }
+    const points = encounters?.pointReport(id)
     return {
+        ...(points === undefined
+            ? {}
+            : {
+                  dungeonPointReport: {
+                      ...points,
+                      unassignedBonusPoints: points.bonusPoints,
+                  },
+              }),
         ...(collapses.length === 0
             ? {}
             : {

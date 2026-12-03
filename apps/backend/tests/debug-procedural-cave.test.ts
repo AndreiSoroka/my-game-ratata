@@ -11,12 +11,15 @@ import {
 import { expect, it } from 'vitest'
 
 import { debugDungeonDefinitions } from '../../../scripts/generate-debug-dungeons.mjs'
-import { dungeonProfileBudgets } from '../../../scripts/generate-dungeons.mjs'
+import type { GameCharacter } from '../src/game/character'
+import { CompanionService } from '../src/game/companions'
 import { buildDungeonFloorMaps } from '../src/game/dungeonCollapseData'
 import { readTiledMap } from '../src/game/navigationGrid'
 import { findPath } from '../src/game/pathfinding'
+import { spawnRoomCharacters } from '../src/game/roomSpawns'
 import { WorldLocations } from '../src/game/worldLocations'
 import { WorldMaps } from '../src/game/worldMaps'
+import { createLocationEnemies } from '../src/game/worldSpawns'
 
 it('runs the regular cave features and seed-based loot on the fifth debug cave', () => {
     const seed = 'ratata-debug'
@@ -44,10 +47,16 @@ it('runs the regular cave features and seed-based loot on the fifth debug cave',
         expect(debug.spikeDefinitions(id)).toEqual(
             ordinary.spikeDefinitions(id)
         )
+        expect(debug.dungeonEncounters.pointReport(id)).toEqual(
+            ordinary.dungeonEncounters.pointReport(id)
+        )
     }
     expect(debug.collapseDefinitions('dungeon-debug-deep')).toHaveLength(1)
     expect(debug.spikeDefinitions('dungeon-debug-shallow')).toHaveLength(1)
     expect(debug.spikeDefinitions('dungeon-debug-deep')).toHaveLength(0)
+    expect(
+        debug.dungeonEncounters.pointReport('dungeon-debug-deep')
+    ).toBeUndefined()
 
     const maps = new WorldMaps({ profile: 'debug', seed })
     const center = maps.navigation(CENTER_LOCATION_ID)
@@ -59,13 +68,20 @@ it('runs the regular cave features and seed-based loot on the fifth debug cave',
         position: { x: 584, y: 56 },
     })
     for (const { id } of ordinary.floors) {
-        const { inventory, navigation } = world.get(id)
+        const { inventory, navigation, dungeonPointReport } = world.get(id)
         expect(navigation.grid.dungeonSkeletons?.length).toBeGreaterThan(0)
         expect(navigation.grid.doors?.length).toBeGreaterThan(0)
         const asset = maps.asset(maps.epoch, id)
         expect(asset?.body).toBeDefined()
         expect(asset?.body).not.toContain('generationSeed')
         expect(asset?.body).not.toContain('dungeonProfile')
+        expect(asset?.body).not.toContain('bonusPoints')
+        const report = maps.dungeonEncounters.pointReport(id)
+        assert(report !== undefined)
+        expect(dungeonPointReport).toEqual({
+            ...report,
+            unassignedBonusPoints: report.bonusPoints,
+        })
         const loot =
             inventory.containers.ritualChest('chest_forest_1')?.contents
         const restartedLoot = restarted
@@ -79,7 +95,7 @@ it('runs the regular cave features and seed-based loot on the fifth debug cave',
 })
 
 it.each(['ratata-debug', 'dungeon-9', 'deep-spikes-a'])(
-    'fills the profile hazard budget and preserves routes for seed %s',
+    'reports actual encounter spending and preserves routes for seed %s',
     (seed) => {
         const maps = new WorldMaps({ profile: 'debug', seed })
         const world = new WorldLocations(
@@ -96,15 +112,19 @@ it.each(['ratata-debug', 'dungeon-9', 'deep-spikes-a'])(
         const deepest = floors.at(-1)
         assert(deepest !== undefined)
         expect(maps.collapseDefinitions(deepest.id)).toHaveLength(0)
-        for (const { id, dungeonSize } of floors) {
+        for (const { id, floor } of floors) {
             const plates = maps.spikeDefinitions(id)
             const collapses = maps.collapseDefinitions(id)
-            const profile = maps.dungeonEncounters.profile(id)
-            assert(profile !== undefined)
-            const budget = dungeonProfileBudgets(profile, dungeonSize)
-            expect(collapses.length).toBeLessThanOrEqual(budget.collapses)
-            expect(plates).toHaveLength(
-                budget.spikes + budget.collapses - collapses.length
+            const report = maps.dungeonEncounters.pointReport(id)
+            assert(report !== undefined)
+            expect(report.trapYieldPercent).toBe(100 + (floor - 1) * 15)
+            expect(report.placedTraps).toBe(plates.length + collapses.length)
+            expect(report.placedTraps).toBeLessThanOrEqual(report.targetTraps)
+            expect(report.spentTrapPoints + report.unusedTrapPoints).toBe(
+                report.trapPoints
+            )
+            expect(report.bonusPoints).toBe(
+                report.unusedMobPoints + report.unusedTrapPoints
             )
             const { navigation, inventory } = world.get(id)
             const { width, dungeonPassages, doors } = navigation.grid
@@ -136,10 +156,12 @@ it.each(['ratata-debug', 'dungeon-9', 'deep-spikes-a'])(
                 ).toBe(false)
                 expect(reserved.has(index)).toBe(true)
             }
-            for (const position of [
+            const enemies = [
                 ...(navigation.grid.dungeonSkeletons ?? []),
                 ...(navigation.grid.dungeonFatZombies ?? []),
-            ]) {
+            ]
+            expect(enemies).toHaveLength(report.spentMobPoints)
+            for (const position of enemies) {
                 const tile = navigation.worldToTile(position)
                 expect(reserved.has(tile.y * width + tile.x)).toBe(false)
             }
@@ -171,6 +193,50 @@ it.each(['ratata-debug', 'dungeon-9', 'deep-spikes-a'])(
         }
     }
 )
+
+it('spends the cramped floor’s unused points when spawning its only skeleton', () => {
+    const seed = 'wall-stairs-100'
+    const id = 'dungeon-small-floor-2'
+    const maps = new WorldMaps({ seed })
+    const center = maps.navigation(CENTER_LOCATION_ID)
+    const world = new WorldLocations(center, undefined, maps)
+    const floor = world.get(id)
+    const report = floor.dungeonPointReport
+    assert(report !== undefined)
+    expect(report).toMatchObject({
+        mobPoints: 1,
+        spentMobPoints: 1,
+        bonusPoints: 5,
+        unassignedBonusPoints: 5,
+    })
+    const [baseline] = createLocationEnemies(
+        floor.navigation,
+        floor.description,
+        seed
+    )
+    assert(baseline !== undefined)
+    const characters = new Map<string, GameCharacter>()
+    spawnRoomCharacters(
+        world,
+        center,
+        characters,
+        new Map(),
+        new CompanionService(),
+        undefined,
+        undefined,
+        undefined,
+        seed
+    )
+    const enemy = characters.get(baseline.character.id)
+    assert(enemy !== undefined)
+    expect(enemy.progression.constellations.opened.size).toBe(
+        baseline.character.progression.constellations.opened.size + 5
+    )
+    expect(report.unassignedBonusPoints).toBe(0)
+    expect(maps.dungeonEncounters.pointReport(id)).not.toHaveProperty(
+        'unassignedBonusPoints'
+    )
+})
 
 it('gives both sides of the chamber walls the same rails and mirrored joints', () => {
     const maps = new WorldMaps({ profile: 'debug', seed: 'ratata-debug' })

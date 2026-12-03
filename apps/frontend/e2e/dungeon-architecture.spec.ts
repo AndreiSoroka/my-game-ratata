@@ -195,6 +195,40 @@ if (process.env['GAME_WORLD_SEED'] === 'wall-stairs-100')
         expect(await playerPosition(page)).toEqual(stairArrival(downstairs!))
     })
 
+if (process.env['GAME_WORLD_SEED'] === 'wall-stairs-100')
+    test('meets the reinforced skeleton on a cramped trap floor', async ({ page }) => {
+        test.setTimeout(120_000)
+        const upper = 'dungeon-small'
+        const depth = `${upper}-floor-2`
+        const enemyId = `mob_skeleton_1_${depth}_1`
+        await joinSocial(page, 'Dungeon budget explorer')
+        await expectViewportFor(page, CENTER_LOCATION_ID)
+        await cross(page, await currentPassage(page, upper))
+        await expectViewportFor(page, upper)
+        const compact = mapObjects(await currentMap(page), 'Dungeon passages').find(
+            (passage) =>
+                property(passage, 'destinationLocationId') === depth &&
+                property(passage, 'alternate') === true
+        )
+        expect(compact).toBeDefined()
+        await walkTo(page, stairArrival(compact!), 1)
+        await crossDungeon(page, compact!)
+        await expectViewportFor(page, depth)
+
+        const spawns = mapObjects(await currentMap(page), 'Dungeon spawns')
+        expect(spawns.map(({ type }) => type)).toEqual(['skeleton'])
+        await expect
+            .poll(() =>
+                page.evaluate((id) => {
+                    const enemy = window
+                        .__ratataTest!.getState()
+                        .snapshot?.characters.find((character) => character.id === id)
+                    return enemy?.progression?.masteries.find(({ id }) => id === 'blade')?.level
+                }, enemyId)
+            )
+            .toBeGreaterThan(10)
+    })
+
 function stairArrival(passage: Passage): Vector2 {
     const x = property(passage, 'arrivalX')
     const y = property(passage, 'arrivalY')

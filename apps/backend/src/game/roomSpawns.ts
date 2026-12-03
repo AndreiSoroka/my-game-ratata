@@ -8,6 +8,7 @@ import type { GameCharacter } from './character'
 import type { CityWorldState } from './cityWorldState'
 import type { CompanionService } from './companions'
 import type { CharacterController } from './controllers'
+import { grantDungeonEnemyStartingStars } from './dungeonEnemyBonuses'
 import type { NavigationService } from './navigation'
 import { spawnNecromancer } from './necromancerSpawn'
 import {
@@ -86,14 +87,23 @@ function spawnLocationCharacters(
     worldSeed: string | undefined,
     debug: boolean
 ): GraveRegistration[] {
-    const { navigation, description } = location
+    const { navigation, description, dungeonPointReport } = location
     const isCenter = description.id === centerLocationId
     const debugSurface = debug && isCenter
     const enemySeed =
         debug && description.dungeonId !== DEBUG_PROCEDURAL_CAVE_ID
             ? 'debug-world'
-            : worldSeed
+            : (worldSeed ?? 'authored-test-world')
     const enemies = createLocationEnemies(navigation, description, enemySeed)
+    if (dungeonPointReport !== undefined) {
+        dungeonPointReport.unassignedBonusPoints =
+            grantDungeonEnemyStartingStars(
+                enemies,
+                navigation,
+                dungeonPointReport.bonusPoints,
+                enemySeed
+            )
+    }
     const necromancer = spawnNecromancer(location, debugSurface)
     const graves = (navigation.grid.encounters?.graves ?? []).map((source) => ({
         source,

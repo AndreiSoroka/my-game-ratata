@@ -7,7 +7,10 @@ import {
     type WorldObjectSnapshot,
 } from '@my-game-ratata/contracts'
 
-import { generateDungeonFloorFeatures } from '../../../../../scripts/generate-dungeon-features.mjs'
+import {
+    type DungeonFloorPointReport,
+    generateDungeonFloorFeatures,
+} from '../../../../../scripts/generate-dungeon-features.mjs'
 import {
     type DungeonDefinition,
     generateDungeonFloors,
@@ -39,6 +42,7 @@ export interface DungeonPreviewMap {
     depth: number
     profile: ReturnType<typeof readDungeonProfile>
     markers: DungeonPreviewMarker[]
+    pointReport: DungeonFloorPointReport | undefined
 }
 
 export async function loadDungeonPreview(
@@ -60,7 +64,7 @@ export async function loadDungeonPreview(
         id: definition.id,
         map: generateDungeonMap(definition, options.seed, REGION_NAME) as TiledMap,
     }))
-    const { collapses, spikes } = generateDungeonFloorFeatures(floors, options.seed)
+    const { collapses, spikes, pointReports } = generateDungeonFloorFeatures(floors, options.seed)
 
     const { id, map: source } = floors[floor - 1]!
     const asset = URL.createObjectURL(
@@ -75,6 +79,7 @@ export async function loadDungeonPreview(
             depth,
             roomCount: rooms.length,
             profile: readDungeonProfile(source),
+            pointReport: pointReports.get(id),
             markers: [
                 ...spawnMarkers(source),
                 ...(spikes.get(id) ?? []).map(({ position }) => ({
