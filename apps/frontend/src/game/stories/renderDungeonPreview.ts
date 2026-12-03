@@ -31,6 +31,7 @@ const profileLabels = {
     traps: 'Ловушки',
     mixed: 'Смешанный',
 }
+const sizeLabels = { small: 'Малый', medium: 'Средний', large: 'Большой' }
 const viewWidth = 1024
 const viewHeight = 640
 const directions = {
@@ -95,9 +96,9 @@ export function renderDungeonPreview(
             addActors: (engine) => {
                 const loaded = mapLoadable.data
                 if (!loaded) throw new Error('Этаж подземелья не загрузился')
-                const { floor, depth, roomCount, profile, markers, pointReport } = loaded
+                const { floor, depth, floorSize, roomCount, profile, markers, pointReport } = loaded
                 const floorType = !lighting && profile ? ` · Тип: ${profileLabels[profile]}` : ''
-                status.textContent = `Этаж ${floor} из ${depth} · Комнат: ${roomCount}${floorType}`
+                status.textContent = `Этаж ${floor} из ${depth} · Базовый размер: ${sizeLabels[options.size]} · Размер этажа: ${sizeLabels[floorSize]} · Комнат: ${roomCount}${floorType}`
                 if (!lighting) {
                     if (options.showEncounters) canvas.before(createDungeonMarkerLegend(markers))
                     if (pointReport) canvas.before(createDungeonBudgetReport(pointReport))

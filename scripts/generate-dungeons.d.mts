@@ -14,6 +14,7 @@ export interface DungeonDefinition {
 export interface DungeonFloorDefinition extends DungeonDefinition {
     dungeonId: string
     floor: number
+    floorSize: DungeonDefinition['size']
 }
 
 export type DungeonEncounterProfile = 'skeletons' | 'traps' | 'mixed'
@@ -64,6 +65,10 @@ interface FixedDungeonLayout {
 export const towerTileset: { firstgid: number; source: string }
 export const maximumDungeonFloorCount: number
 
+export function minimumDungeonFloorCount(
+    size: DungeonDefinition['size']
+): number
+
 export function dungeonTowerGroundCell(column: number, row: number): boolean
 
 export function seededRoll(seed: string | number): (limit: number) => number
@@ -82,6 +87,10 @@ export function dungeonProfileBudgets(
 export function readDungeonProfile(map: {
     properties?: readonly { name: string; value: unknown }[]
 }): DungeonEncounterProfile | undefined
+
+export function readDungeonFloorSize(map: {
+    properties?: readonly { name: string; value: unknown }[]
+}): DungeonDefinition['size'] | undefined
 
 export function createDungeonTowerPassage(
     definition: DungeonDefinition,
@@ -103,7 +112,8 @@ export function generateDungeonRegion(
 ): DungeonDefinition[]
 
 export function generateDungeonFloors(
-    dungeon: DungeonDefinition
+    dungeon: DungeonDefinition,
+    options?: { seed: string | number }
 ): DungeonFloorDefinition[]
 
 export function generateDungeonMap(

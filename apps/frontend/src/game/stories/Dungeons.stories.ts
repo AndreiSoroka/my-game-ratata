@@ -21,19 +21,23 @@ const meta = {
     argTypes: {
         seed: { control: 'text', description: 'Сид генератора подземелья' },
         size: {
+            name: 'Базовый размер',
             control: 'select',
             options: ['small', 'medium', 'large'],
-            description: 'Размер подземелья',
+            description: 'Базовый размер подземелья влияет на размеры отдельных этажей',
         },
         depth: {
             control: { type: 'number', min: 1, max: 5, step: 1 },
-            description: 'Число этажей',
+            description: 'Число этажей. Для малого базового размера минимум два',
         },
         floor: {
             control: { type: 'number', min: 1, max: 5, step: 1 },
             description: 'Этаж для осмотра',
         },
-        maximumRooms: { control: 'boolean', description: 'Максимум комнат для выбранного размера' },
+        maximumRooms: {
+            control: 'boolean',
+            description: 'Максимум комнат для размера каждого этажа',
+        },
         revealSecrets: { control: 'boolean', description: 'Результат раскрытия тайников' },
         doorsOpen: { control: 'boolean', description: 'Показать двери открытыми' },
         showEncounters: { control: 'boolean', description: 'Показать мобов, ловушки и сундуки' },

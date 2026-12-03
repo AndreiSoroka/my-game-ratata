@@ -15,6 +15,7 @@ import {
     type DungeonDoor,
     dungeonDoors,
     dungeonDoorState,
+    type DungeonMap,
     dungeonPath,
     type Passage,
     passageZone,
@@ -50,13 +51,14 @@ export function generatedDungeonHazards(
 export async function crossDungeonPassage(
     page: Page,
     target: Passage,
-    hazards?: ReadonlySet<number>
+    hazards?: ReadonlySet<number>,
+    loadedMap?: DungeonMap
 ): Promise<void> {
     if (!hazards?.size) {
         await crossDungeon(page, target)
         return
     }
-    const map = await currentMap(page)
+    const map = loadedMap ?? (await currentMap(page))
     const { position, reveals } = await currentDungeonRouteStart(page)
     const zone = passageZone(target)
     const path = dungeonPath(map, position, target, reveals, hazards)

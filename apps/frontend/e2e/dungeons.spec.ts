@@ -41,7 +41,8 @@ if (seed === 'dungeon-832')
     test('changes floors when walking onto either edge of a staircase', async ({ page }) => {
         test.setTimeout(120_000)
         const [entrance, depth] = generateDungeonFloors(
-            dungeons.find(({ surfaceLocationId }) => surfaceLocationId === CENTER_LOCATION_ID)!
+            dungeons.find(({ surfaceLocationId }) => surfaceLocationId === CENTER_LOCATION_ID)!,
+            { seed }
         )
         assert(entrance && depth, 'The seeded tower has at least two floors')
 
@@ -94,7 +95,8 @@ if (seed === 'nested-dungeon-8280')
     }) => {
         test.setTimeout(180_000)
         const first = generateDungeonFloors(
-            dungeons.find(({ surfaceLocationId }) => surfaceLocationId === CENTER_LOCATION_ID)!
+            dungeons.find(({ surfaceLocationId }) => surfaceLocationId === CENTER_LOCATION_ID)!,
+            { seed }
         )[0]!
         const authored = generateDungeonMap(first, seed, REGION_NAME) as DungeonMap
         const secretWalls = mapObjects(authored, 'Dungeon secrets')
@@ -209,7 +211,7 @@ if (seed === 'dungeon-9')
         const cityDungeon = dungeons.find(
             ({ surfaceLocationId }) => surfaceLocationId === CENTER_LOCATION_ID
         )!
-        const [entrance, depth] = generateDungeonFloors(cityDungeon)
+        const [entrance, depth] = generateDungeonFloors(cityDungeon, { seed })
         assert(entrance && depth, 'The seeded tower has at least two floors')
         const zombieId = `mob_fat_zombie_1_${depth.id}_1`
         const contacts = recordZombieDamage(page, zombieId)

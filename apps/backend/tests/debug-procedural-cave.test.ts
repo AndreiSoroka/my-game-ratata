@@ -11,15 +11,21 @@ import {
 import { expect, it } from 'vitest'
 
 import { debugDungeonDefinitions } from '../../../scripts/generate-debug-dungeons.mjs'
+import {
+    dungeonProfileBudgets,
+    readDungeonFloorSize,
+} from '../../../scripts/generate-dungeons.mjs'
 import type { GameCharacter } from '../src/game/character'
 import { CompanionService } from '../src/game/companions'
 import { buildDungeonFloorMaps } from '../src/game/dungeonCollapseData'
 import { readTiledMap } from '../src/game/navigationGrid'
 import { findPath } from '../src/game/pathfinding'
+import { bindDungeonSecretGuards } from '../src/game/roomDungeonSecrets'
 import { spawnRoomCharacters } from '../src/game/roomSpawns'
 import { WorldLocations } from '../src/game/worldLocations'
 import { WorldMaps } from '../src/game/worldMaps'
 import { createLocationEnemies } from '../src/game/worldSpawns'
+import { chestHero } from './chestTestHelpers'
 
 it('runs the regular cave features and seed-based loot on the fifth debug cave', () => {
     const seed = 'ratata-debug'
@@ -93,6 +99,152 @@ it('runs the regular cave features and seed-based loot on the fifth debug cave',
         )
     }
 })
+
+it('uses actual floor capacity for encounters while preserving the cave tier for its skeletons', () => {
+    const seed = 'ratata-debug'
+    const maps = new WorldMaps({ profile: 'debug', seed })
+    const world = new WorldLocations(
+        maps.navigation(CENTER_LOCATION_ID),
+        undefined,
+        maps
+    )
+    const skeletonBonus = [0, 0, 1, 1, 2]
+    const zombieLimits = { small: 1, medium: 2, large: 3 }
+    let smallerFloors = 0
+    for (const { id, floor, dungeonSize } of maps.dungeons) {
+        const { description, navigation, dungeonPointReport } = world.get(id)
+        if (description.dungeonId !== DEBUG_PROCEDURAL_CAVE_ID) {
+            continue
+        }
+        const size = floorSize(maps, id)
+        assert(size !== undefined && dungeonPointReport !== undefined)
+        const profile = maps.dungeonEncounters.profile(id)
+        assert(profile !== undefined)
+        const budgets = dungeonProfileBudgets(profile, size)
+        const skeletons = budgets.skeletons + (skeletonBonus[floor - 1] ?? 0)
+        const extraZombies = profile === 'mixed' && floor >= 2
+        expect(dungeonPointReport.trapPoints).toBe(
+            budgets.spikes + budgets.collapses
+        )
+        expect(dungeonPointReport.mobPoints).toBeGreaterThanOrEqual(
+            skeletons + Number(extraZombies)
+        )
+        expect(dungeonPointReport.mobPoints).toBeLessThanOrEqual(
+            skeletons + (extraZombies ? zombieLimits[size] : 0)
+        )
+        expect(dungeonSize).toBe('large')
+        expect(description.dungeonSize).toBe('large')
+        if (size === dungeonSize) {
+            continue
+        }
+        smallerFloors++
+        const enemies = createLocationEnemies(navigation, description, seed)
+        const ordinarySkeletons = enemies
+            .map(({ character }) => character)
+            .filter(({ archetype }) => archetype === 'skeleton')
+        expect(ordinarySkeletons.length).toBeGreaterThan(0)
+        for (const skeleton of ordinarySkeletons) {
+            expectLargeCaveSkeleton(skeleton)
+        }
+    }
+    expect(smallerFloors).toBeGreaterThan(0)
+})
+
+it('releases all authored guards at the base cave tier on a smaller floor', () => {
+    const maps = new WorldMaps({ profile: 'debug', seed: 'alternate-test' })
+    const world = new WorldLocations(
+        maps.navigation(CENTER_LOCATION_ID),
+        undefined,
+        maps
+    )
+    const guarded = maps.dungeons.find(
+        ({ id, dungeonId, dungeonSize }) =>
+            dungeonId === DEBUG_PROCEDURAL_CAVE_ID &&
+            floorSize(maps, id) !== dungeonSize &&
+            maps
+                .secretDefinitions(id)
+                ?.some(({ reward }) => reward !== undefined) === true
+    )
+    assert(
+        guarded !== undefined,
+        'The fixture includes a smaller guarded floor'
+    )
+    const { secrets } = world.get(guarded.id)
+    assert(secrets !== undefined)
+    const characters = new Map<string, GameCharacter>()
+    bindDungeonSecretGuards(world, {
+        characters,
+        controllers: new Map(),
+        companions: new CompanionService(),
+        now: () => 10_000,
+        onRegistered: () => undefined,
+    })
+    while (secrets.closedWall !== undefined) {
+        expect(secrets.damage(secrets.closedWall.id, 1)).toBe(true)
+    }
+    expect(characters.size).toBe(2)
+    for (const guard of characters.values()) {
+        expect(guard.locationId).toBe(guarded.id)
+        expectLargeCaveSkeleton(guard)
+    }
+})
+
+it('resolves a collapse into the local coordinates of a differently sized floor', () => {
+    const maps = new WorldMaps({ profile: 'debug', seed: 'deep-spikes-a' })
+    const world = new WorldLocations(
+        maps.navigation(CENTER_LOCATION_ID),
+        undefined,
+        maps
+    )
+    const collapse = maps.dungeons
+        .filter(({ dungeonId }) => dungeonId === DEBUG_PROCEDURAL_CAVE_ID)
+        .flatMap(({ id }) => world.get(id).collapses ?? [])
+        .find(
+            ({ definition: { locationId, destinationLocationId } }) =>
+                floorSize(maps, locationId) !==
+                floorSize(maps, destinationLocationId)
+        )
+    assert(collapse !== undefined, 'The fixture includes a mixed-size collapse')
+    const { position, locationId, destination, destinationLocationId } =
+        collapse.definition
+    const traveler = chestHero('Mixed-size fall', position)
+    traveler.locationId = locationId
+    const events = collapse.resolveMovement(traveler, [], false, {
+        world,
+        characters: new Map([[traveler.id, traveler]]),
+        now: 10_000,
+    })
+    expect(events?.some(({ kind }) => kind === 'dungeon_fall')).toBe(true)
+    expect(traveler).toMatchObject({
+        alive: true,
+        locationId: destinationLocationId,
+        position: destination,
+    })
+    const lower = world.get(destinationLocationId).navigation
+    const landing = lower.worldToTile(destination)
+    expect(lower.isSolidTile(landing)).toBe(false)
+    expect(
+        lower.grid.dungeonHazardCells?.has(
+            landing.y * lower.grid.width + landing.x
+        )
+    ).toBe(true)
+})
+
+function floorSize(maps: WorldMaps, id: string) {
+    const asset = maps.asset(maps.epoch, id)
+    assert(asset !== undefined)
+    return readDungeonFloorSize(readTiledMap(JSON.parse(asset.body)))
+}
+
+function expectLargeCaveSkeleton(actor: GameCharacter) {
+    expect(actor.progression.masteries).toMatchObject({
+        undead: { level: 28 },
+        blade: { level: 22 },
+    })
+    expect(actor.progression.constellations.opened).toContain(
+        'undead.shatter_guard'
+    )
+}
 
 it.each(['ratata-debug', 'dungeon-9', 'deep-spikes-a'])(
     'reports actual encounter spending and preserves routes for seed %s',

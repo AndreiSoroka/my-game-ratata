@@ -23,7 +23,7 @@ const markerColors = {
 type MarkerKind = keyof typeof markerColors
 type MarkerPoint = { x: number; y: number; type: MarkerKind }
 
-test('regenerates the dungeon overview when the seed and floor Controls change', async ({
+test('regenerates the dungeon overview when the seed, size and floor Controls change', async ({
     page,
 }, info) => {
     await page.goto('/?path=/story/game-dungeons--default')
@@ -49,6 +49,47 @@ test('regenerates the dungeon overview when the seed and floor Controls change',
     await expect(preview.getByRole('region', { name: 'Бюджет этажа' })).toBeVisible()
     await toggleMarkers.click()
     await expect(legend).toBeVisible()
+    await page.locator('#control-size').selectOption('medium')
+    await expect(preview.getByRole('status')).toContainText('Базовый размер: Средний')
+})
+
+test('clamps a small base dungeon to two floors', async ({ page }) => {
+    const story = '/iframe.html?id=game-dungeons--default&args=depth:1;floor:5'
+    const ready = page.locator('canvas[data-gallery-ready=true]')
+    await page.goto(`${story};size:small`)
+    await expect(ready).toHaveAttribute('data-dungeon-floor', '2')
+    await expect(page.getByRole('status')).toContainText('Этаж 2 из 2 · Базовый размер: Малый')
+    await page.goto(`${story};size:medium`)
+    await expect(ready).toHaveAttribute('data-dungeon-floor', '1')
+    await expect(page.getByRole('status')).toContainText('Этаж 1 из 1 · Базовый размер: Средний')
+})
+
+test('joins the side rail to the brick shoulder beside the wide stairs', async ({ page }, info) => {
+    await page.goto('/iframe.html?id=game-dungeons--default&args=seed:1;size:small;depth:4;floor:5')
+    const ready = page.locator('canvas[data-gallery-ready=true]')
+    await expect(ready).toHaveAttribute('data-dungeon-floor', '4')
+    await expect(page.getByRole('status')).toContainText('Этаж 4 из 4')
+
+    // At overview zoom this point is the lower-east masonry shoulder at tile (28, 49).
+    await ready.click({ position: { x: 673, y: 446 } })
+    await expect(ready).toHaveAttribute('data-dungeon-focus', '28,49')
+    const zoom = page.getByRole('button', { name: 'Приблизить' })
+    await zoom.click()
+    await zoom.click()
+    await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    )
+
+    const screenshot = await ready.screenshot()
+    const { cap, shoulder } = await stairShoulderColors(page, screenshot)
+    expect(cap.maximum).toBeGreaterThan(150)
+    expect(shoulder.maximum).toBeGreaterThan(70)
+    expect(shoulder.maximum).toBeLessThan(140)
+    expect(shoulder.minimum).toBeLessThan(60)
+    await info.attach('wide staircase and brick shoulder', {
+        body: screenshot,
+        contentType: 'image/png',
+    })
 })
 
 test('marks generated encounters and hazards across the three floor types', async ({
@@ -91,21 +132,37 @@ test('marks generated encounters and hazards across the three floor types', asyn
     expect(await hasMarkerColor(page, hidden, [118, 229, 161])).toBe(false)
 })
 
-test('shows generated floor budgets and draws encounters on their generated tiles', async ({
+test('shows mixed floor sizes with backend budgets and encounter locations', async ({
     page,
-}) => {
-    const { floors, collapseDefinitions, spikeDefinitions, dungeonEncounters } =
-        buildPreviewFloors('dungeon-9')
+}, info) => {
+    const seed = 'dungeon-3'
+    const { floors, collapseDefinitions, spikeDefinitions, dungeonEncounters } = buildPreviewFloors(
+        seed,
+        'large',
+        5,
+        false
+    )
+    const sizeLabels = ['Средний', 'Большой', 'Большой', 'Большой', 'Малый']
     const observedKinds = new Set<MarkerKind>()
+    expect(
+        floors[1]!.map.layers.find(({ name }) => name === 'Dungeon rooms')?.objects
+    ).toHaveLength(2)
     for (const [index, { id, map }] of floors.entries()) {
         const floor = index + 1
 
         await test.step(`Check generated placements and accounting on floor ${floor}`, async () => {
             await page.goto(
-                `/iframe.html?id=game-dungeons--default&args=floor:${floor};doorsOpen:!true`
+                `/iframe.html?id=game-dungeons--default&args=seed:${seed};floor:${floor};maximumRooms:!false;doorsOpen:!true`
             )
             const ready = page.locator('canvas[data-gallery-ready=true]')
             await expect(ready).toHaveAttribute('data-dungeon-floor', String(floor))
+            const status = page.getByRole('status')
+            await expect(status).toContainText(
+                `Базовый размер: Большой · Размер этажа: ${sizeLabels[index]}`
+            )
+            const roomCount = map.layers.find(({ name }) => name === 'Dungeon rooms')?.objects
+                ?.length
+            await expect(status).toContainText(`Комнат: ${roomCount}`)
             const report = dungeonEncounters.pointReport(id)!
             const budget = page.getByRole('region', { name: 'Бюджет этажа' })
             await expect(budget.locator('dd')).toHaveText(budgetEntries(report))
@@ -140,6 +197,10 @@ test('shows generated floor budgets and draws encounters on their generated tile
         })
     }
     expect(observedKinds).toEqual(new Set(Object.keys(markerColors)))
+    await info.attach('small floor in a large dungeon', {
+        body: await page.locator('.dungeon-preview').screenshot(),
+        contentType: 'image/png',
+    })
 })
 
 test('marks a secret chest only after revealing its room', async ({ page }) => {
@@ -234,7 +295,12 @@ for (const story of ['default', 'lighting']) {
     })
 }
 
-function buildPreviewFloors(seed: string, size: 'small' | 'large' = 'large', floorCount = 5) {
+function buildPreviewFloors(
+    seed: string,
+    size: 'small' | 'large' = 'large',
+    floorCount = 5,
+    maximumRooms = true
+) {
     return buildDungeonFloorMaps(
         [
             {
@@ -245,7 +311,7 @@ function buildPreviewFloors(seed: string, size: 'small' | 'large' = 'large', flo
                 dangerLevel: 0,
                 towerVariant: 0,
                 floorCount,
-                useMaximumRooms: true,
+                ...(maximumRooms ? { useMaximumRooms: true } : {}),
             },
         ],
         seed,
@@ -363,6 +429,28 @@ async function hasMarkerColor(
             return false
         },
         { source: `data:image/png;base64,${screenshot.toString('base64')}`, rgb }
+    )
+}
+
+async function stairShoulderColors(page: Page, screenshot: Buffer) {
+    return page.evaluate(
+        async (source) => {
+            const image = new Image()
+            image.src = source
+            await image.decode()
+            const sample = document.createElement('canvas')
+            sample.width = image.width
+            sample.height = image.height
+            const context = sample.getContext('2d')!
+            context.drawImage(image, 0, 0)
+            const reds = (y: number, height: number) => {
+                const { data } = context.getImageData(530, y, 14, height)
+                const values = data.filter((_, index) => index % 4 === 0)
+                return { minimum: Math.min(...values), maximum: Math.max(...values) }
+            }
+            return { cap: reds(270, 14), shoulder: reds(301, 55) }
+        },
+        `data:image/png;base64,${screenshot.toString('base64')}`
     )
 }
 

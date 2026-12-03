@@ -49,7 +49,14 @@ export function buildDungeonFloorMaps(
 ) {
     const generateFloor = debug ? generateDebugDungeonMap : generateDungeonMap
     const floors = dungeons
-        .flatMap(generateDungeonFloors)
+        .flatMap((dungeon) =>
+            generateDungeonFloors(
+                dungeon,
+                debug && dungeon.id !== DEBUG_PROCEDURAL_CAVE_ID
+                    ? undefined
+                    : { seed }
+            )
+        )
         .map((definition) => ({
             id: definition.id,
             definition,

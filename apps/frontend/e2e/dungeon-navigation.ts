@@ -27,6 +27,7 @@ export interface DungeonMap {
     tilewidth: number
     tileheight: number
     layers: { name: string; objects?: Passage[]; data?: number[] }[]
+    properties?: Passage['properties']
 }
 
 export type DungeonDoor = Passage & WorldObjectBounds
@@ -52,7 +53,10 @@ export async function expectViewportFor(page: Page, locationId: string): Promise
     )
 }
 
-export async function currentMap(page: Page): Promise<DungeonMap> {
+export async function currentMap(
+    page: Page,
+    defaultBackendPort = process.env['RATATA_DEBUG_CORPSES_ONLY'] === '1' ? '3000' : '3500'
+): Promise<DungeonMap> {
     await page.waitForFunction(() => {
         const state = window.__ratataTest!.getState()
         return state.mapReady && state.location?.map.asset.url
@@ -61,9 +65,7 @@ export async function currentMap(page: Page): Promise<DungeonMap> {
         () => window.__ratataTest!.getState().location!.map.asset.url
     )
     const host = new URL(page.url()).hostname
-    const port =
-        process.env['E2E_BACKEND_PORT'] ??
-        (process.env['RATATA_DEBUG_CORPSES_ONLY'] === '1' ? '3000' : '3500')
+    const port = process.env['E2E_BACKEND_PORT'] ?? defaultBackendPort
     const response = await page.request.get(`http://${host}:${port}${assetPath}`)
     expect(response.ok()).toBe(true)
     return (await response.json()) as DungeonMap

@@ -27,7 +27,7 @@ const seed = process.env['GAME_WORLD_SEED'] ?? 'fortifications-browser-2026'
 const dungeon = generateDungeonRegion(seed, WORLD_LOCATION_DEFINITIONS).reduce(
     (nearest, location) => (location.dangerLevel < nearest.dangerLevel ? location : nearest)
 )
-const floors = generateDungeonFloors(dungeon)
+const floors = generateDungeonFloors(dungeon, { seed })
 
 // The primary stair routes here leave safe paths for both the player and Bran.
 if (seed === 'companion-cave-50001') {

@@ -39,7 +39,10 @@ import {
     generateDungeonFloors,
     generateDungeonMap,
     generateDungeonRegion,
+    minimumDungeonFloorCount,
+    readDungeonFloorSize,
     readDungeonProfile,
+    seededRoll,
 } from './generate-dungeons.mjs'
 import {
     dungeonFloorPointPlan,
@@ -294,6 +297,85 @@ test('procedural rooms usually favor compact layouts but can produce a floor ful
     }
 })
 
+test('procedural floors draw physical sizes independently while retaining their cave tier', () => {
+    const definition = debugDungeonDefinitions(CENTER_LOCATION_ID).find(
+        ({ id }) => id === DEBUG_PROCEDURAL_CAVE_ID
+    )
+    const seed = 'dungeon-3'
+    const sizes = ['medium', 'large', 'large', 'large', 'small']
+    const floors = generateDungeonFloors(definition, { seed })
+    assert.deepEqual(floors, generateDungeonFloors(definition, { seed }))
+    assert.deepEqual(
+        floors.map(({ floorSize }) => floorSize),
+        sizes
+    )
+    const widths = { small: 42, medium: 69, large: 117 }
+    for (const [index, floor] of floors.entries()) {
+        const map = generateDungeonMap(floor, seed, REGION_NAME)
+        const size = sizes[index]
+        assert.equal(floor.size, 'large')
+        assert.equal(property(map, 'dungeonSize'), 'large')
+        assert.equal(property(map, 'dungeonFloorSize'), size)
+        assert.equal(readDungeonFloorSize(map), size)
+        assert.equal(map.width, widths[size])
+        assert.equal(
+            layer(map, 'Dungeon rooms').objects.length,
+            maximumRooms[size]
+        )
+        const baseline = dungeonProfileBudgets(readDungeonProfile(map), size)
+        const plan = readDungeonFloorPointPlan(map, seed)
+        assert.equal(plan.trapPoints, baseline.spikes + baseline.collapses)
+        assert.ok(plan.fatZombies <= maximumFatZombies[size])
+    }
+    assert.equal(
+        readDungeonFloorSize({
+            properties: [{ name: 'dungeonSize', value: 'medium' }],
+        }),
+        'medium'
+    )
+})
+
+test('procedural depth limits and the original size survive the draw', () => {
+    const dungeon = debugDungeonDefinitions(CENTER_LOCATION_ID).at(-1)
+    const seed = 'fallback-floor-size'
+    const cave = { ...dungeon, size: 'small', floorCount: 1 }
+    assert.equal(minimumDungeonFloorCount('small'), 2)
+    assert.deepEqual(
+        generateDungeonFloors(cave, { seed }).map(
+            ({ floorSize, floorCount }) => [floorSize, floorCount]
+        ),
+        [
+            ['small', 2],
+            ['small', 2],
+        ]
+    )
+    assert.equal(generateDungeonFloors(cave).length, 1)
+
+    for (const size of ['medium', 'large']) {
+        assert.equal(minimumDungeonFloorCount(size), 1)
+        const base = { ...dungeon, size, floorCount: 2 }
+        const threshold = size === 'medium' ? 75 : 70
+        let forcedIndex
+        for (let index = 0; index < 100; index++) {
+            const seed = `floor-fallback-${index}`
+            const roll = seededRoll(`${seed}:${base.id}:floor-sizes`)
+            const drawn = [roll(100), roll(100)]
+            if (drawn.some((value) => value < threshold)) continue
+            forcedIndex = roll(2)
+            const floors = generateDungeonFloors(base, { seed })
+            assert.equal(floors[forcedIndex].floorSize, size)
+            assert.notEqual(floors[1 - forcedIndex].floorSize, size)
+            const [onlyFloor] = generateDungeonFloors(
+                { ...base, floorCount: 1 },
+                { seed }
+            )
+            assert.equal(onlyFloor.floorSize, size)
+            break
+        }
+        assert.notEqual(forcedIndex, undefined)
+    }
+})
+
 test('the unchanged surface placement leads to one to five floors with independent connected room layouts', () => {
     const quantities = new Set()
     const locations = new Set()
@@ -306,6 +388,7 @@ test('the unchanged surface placement leads to one to five floors with independe
         large: new Set(),
     }
     const architecture = new Set()
+    const adjacentSizes = new Set()
     const stairDirections = { up: new Set(), down: new Set() }
     const seeds = [
         ...Array.from({ length: 40 }, (_, index) => `dungeon-sweep-${index}`),
@@ -335,11 +418,22 @@ test('the unchanged surface placement leads to one to five floors with independe
             locations.add(definition.surfaceLocationId)
             variants.add(definition.towerVariant)
             depths.add(definition.floorCount)
-            const floors = generateDungeonFloors(definition)
+            const floors = generateDungeonFloors(definition, { seed })
             assert.equal(floors.length, definition.floorCount)
+            assert.ok(
+                floors.length >= minimumDungeonFloorCount(definition.size)
+            )
+            assert.ok(
+                floors.some(({ floorSize }) => floorSize === definition.size)
+            )
+            for (const [index, floor] of floors.slice(1).entries()) {
+                adjacentSizes.add(
+                    `${floors[index].floorSize}:${floor.floorSize}`
+                )
+            }
             const maps = floors.map((floor) => {
                 const map = generateDungeonMap(floor, seed, REGION_NAME)
-                counts[floor.size].add(checkOrdinaryFloor(map, floor))
+                counts[floor.floorSize].add(checkOrdinaryFloor(map, floor))
                 checkWallTorchMounts(map)
                 for (const feature of checkArchitecture(map))
                     architecture.add(feature)
@@ -372,7 +466,9 @@ test('the unchanged surface placement leads to one to five floors with independe
                 assert.deepEqual(spawned.slice(0, initial.length), initial)
                 if (floor.floor === 1) assert.deepEqual(spawned, initial)
                 else assert.ok(initial.length <= 1)
-                zombieCounts[floor.size].add(checkFatZombieSpawns(map, floor))
+                zombieCounts[floor.floorSize].add(
+                    checkFatZombieSpawns(map, floor)
+                )
                 checkEncounterPlacements(map, floor, placed, seed)
             }
         }
@@ -381,6 +477,7 @@ test('the unchanged surface placement leads to one to five floors with independe
     assert.equal(locations.size, WORLD_LOCATION_DEFINITIONS.length)
     assert.deepEqual([...variants].sort(), [0, 1, 2])
     assert.deepEqual([...depths].sort(), [1, 2, 3, 4, 5])
+    assert.equal(adjacentSizes.size, 9)
     for (const sides of Object.values(stairDirections))
         assert.deepEqual([...sides].sort(), ['east', 'north', 'south', 'west'])
     assert.deepEqual([...architecture].sort(), [
@@ -617,7 +714,10 @@ function checkOrdinaryFloor(map, floor) {
     assert.equal(property(map, 'dungeonFloorCount'), floor.floorCount)
     const profile = readDungeonProfile(map)
     assert.ok(profile)
-    assert.equal(property(map, 'generationVersion'), 6)
+    assert.equal(property(map, 'generationVersion'), 7)
+    const size = floor.floorSize
+    assert.equal(property(map, 'dungeonSize'), floor.size)
+    assert.equal(readDungeonFloorSize(map), size)
     const passages = layer(map, 'Dungeon passages').objects
     const [first] = passages
     const reachable = connectedFloor(
@@ -631,10 +731,9 @@ function checkOrdinaryFloor(map, floor) {
     const rooms = layer(map, 'Dungeon rooms').objects
     assert.ok(
         rooms.length >=
-            (profile === 'skeletons' && floor.size === 'small'
+            (profile === 'skeletons' && size === 'small'
                 ? 5
-                : minimumRooms[floor.size]) &&
-            rooms.length <= maximumRooms[floor.size]
+                : minimumRooms[size]) && rooms.length <= maximumRooms[size]
     )
     assert.ok(
         rooms.every(({ width, height }) =>
@@ -675,8 +774,7 @@ function checkOrdinaryFloor(map, floor) {
     )
     assert.ok(
         skeletons.length > 0 &&
-            skeletons.length <=
-                dungeonProfileBudgets(profile, floor.size).skeletons
+            skeletons.length <= dungeonProfileBudgets(profile, size).skeletons
     )
     assert.ok(
         skeletons.every((spawn, index) => {
@@ -704,7 +802,7 @@ function checkFatZombieSpawns(map, floor) {
     assert.ok(
         zombies.length <=
             (floor.floor > 1 && readDungeonProfile(map) === 'mixed'
-                ? maximumFatZombies[floor.size]
+                ? maximumFatZombies[floor.floorSize]
                 : 0)
     )
     const rooms = layer(map, 'Dungeon rooms').objects
@@ -1098,6 +1196,52 @@ test('east and west stair recesses use the same masonry around the open mouth', 
     )
 })
 
+test('exposed rails at a lateral stair facade end at the cap in either direction', () => {
+    const dungeon = debugDungeonDefinitions(CENTER_LOCATION_ID).find(
+        ({ id }) => id === DEBUG_PROCEDURAL_CAVE_ID
+    )
+    for (const [seed, side, expectedX] of [
+        ['1', 'east', 28],
+        ['masonry-stair-cap-5', 'west', 11],
+    ]) {
+        const [, , , floor] = generateDungeonFloors(
+            { ...dungeon, size: 'small', floorCount: 4 },
+            { seed }
+        )
+        const map = generateDungeonMap(floor, seed, REGION_NAME)
+        const [stair] = layer(map, 'Dungeon passages').objects
+        assert.equal(property(stair, 'entrySide'), side)
+        const x = property(stair, 'triggerX') / 16 + Number(side === 'east')
+        const y = property(stair, 'triggerY') / 16 + 2
+        assert.deepEqual([x, y], [expectedX, 49])
+        const cell = y * map.width + x
+        const direction = side === 'east' ? 1 : -1
+        const collision = layer(map, 'Collision').data
+        assert.deepEqual(
+            [
+                cell - map.width,
+                cell + direction,
+                cell,
+                cell - direction,
+                cell + map.width,
+            ].map((index) => collision[index]),
+            [0, 0, 1, 1, 0]
+        )
+        assert.ok(
+            layer(map, 'Exit arch and wall torches').data[cell - map.width] >=
+                3200
+        )
+        const rail = side === 'east' ? masonry.east : masonry.west
+        assert.equal(
+            layer(map, 'Dungeon walls').data[cell],
+            DUNGEON_MASONRY_FIRST_GID +
+                masonry.horizontal +
+                rail +
+                DUNGEON_MASONRY_RAIL_TO_CAP
+        )
+    }
+})
+
 test('a wide ascent joins both rails to the rear masonry', () => {
     const [, definition] = debugDungeonDefinitions(CENTER_LOCATION_ID)
     const [, floor] = generateDungeonFloors(definition)
@@ -1427,12 +1571,15 @@ test('the fifth debug cave uses the ordinary generator at maximum depth and room
         'authored.map.debugProceduralCave.text'
     )
 
-    const floors = generateDungeonFloors(definition)
     const plans = ['ratata-debug', 'ratata-debug-other'].map((seed) => {
+        const floors = generateDungeonFloors(definition, { seed })
         const maps = floors.map((floor) => {
             const map = generateDebugDungeonMap(floor, seed, REGION_NAME)
             assert.deepEqual(map, generateDungeonMap(floor, seed, REGION_NAME))
-            assert.equal(checkOrdinaryFloor(map, floor), 9)
+            assert.equal(
+                checkOrdinaryFloor(map, floor),
+                maximumRooms[floor.floorSize]
+            )
             checkArchitecture(map)
             checkWallTorchMounts(map)
             return map
@@ -1603,10 +1750,11 @@ test('collapsing floors keep exact stair offsets, use ordinary rooms and preserv
     const weights = new Set()
     let checksArchitecture = false
     let multipleOnOneFloor = false
+    let differentMapSizes = false
     for (let index = 0; index < 12; index++) {
         const seed = `collapse-sweep-${index}`
         const floors = generateDungeonRegion(seed, WORLD_LOCATION_DEFINITIONS)
-            .flatMap(generateDungeonFloors)
+            .flatMap((dungeon) => generateDungeonFloors(dungeon, { seed }))
             .map((floor) => ({
                 id: floor.id,
                 map: generateDungeonMap(floor, seed, REGION_NAME),
@@ -1631,6 +1779,7 @@ test('collapsing floors keep exact stair offsets, use ordinary rooms and preserv
             assert.equal(trap.holeGid, 2342)
             const upper = byId.get(trap.locationId)
             const lower = byId.get(trap.destinationLocationId)
+            differentMapSizes ||= upper.width !== lower.width
             const down = layer(upper, 'Dungeon passages').objects.find(
                 (passage) => property(passage, 'direction') === 'down'
             )
@@ -1763,6 +1912,7 @@ test('collapsing floors keep exact stair offsets, use ordinary rooms and preserv
     assert.ok(weights.size > 1)
     assert.ok(checksArchitecture)
     assert.ok(multipleOnOneFloor)
+    assert.ok(differentMapSizes)
 })
 
 test('compact stairs connect independent reciprocal pairs and preserve routes around both', () => {
@@ -1773,7 +1923,7 @@ test('compact stairs connect independent reciprocal pairs and preserve routes ar
         ...Array.from({ length: 10 }, (_, index) => `collapse-sweep-${index}`),
     ]) {
         const floors = generateDungeonRegion(seed, WORLD_LOCATION_DEFINITIONS)
-            .flatMap(generateDungeonFloors)
+            .flatMap((dungeon) => generateDungeonFloors(dungeon, { seed }))
             .map((floor) => ({
                 id: floor.id,
                 map: generateDungeonMap(floor, seed, REGION_NAME),
@@ -2211,7 +2361,7 @@ test('secret walls share the closed wall art and open one connected cluster with
         const floors = generateDungeonRegion(
             seed,
             WORLD_LOCATION_DEFINITIONS
-        ).flatMap(generateDungeonFloors)
+        ).flatMap((dungeon) => generateDungeonFloors(dungeon, { seed }))
         for (const floor of floors) {
             floorCount++
             const map = generateDungeonMap(floor, seed, REGION_NAME)

@@ -1,46 +1,125 @@
 import assert from 'node:assert/strict'
 
-import { CENTER_LOCATION_ID, DEBUG_PROCEDURAL_CAVE_ID } from '@my-game-ratata/contracts'
+import {
+    CENTER_LOCATION_ID,
+    DEBUG_PROCEDURAL_CAVE_ID,
+    type DungeonSize,
+    type ServerMessage,
+    type Vector2,
+} from '@my-game-ratata/contracts'
 import { expect, type Page, test } from '@playwright/test'
 
+import { debugDungeonDefinitions } from '../../../scripts/generate-debug-dungeons.mjs'
+import { generateDungeonFloors, readDungeonFloorSize } from '../../../scripts/generate-dungeons.mjs'
+import { debugTestSeed, defaultDebugTestSeed } from './debug-world-seed'
 import {
     cross,
+    currentDungeonRouteStart,
     type DungeonMap,
+    dungeonPath,
     expectViewportFor,
     mapObjects,
     openDungeonDoorsTo,
     type Passage,
     property,
 } from './dungeon-navigation'
+import { crossDungeonPassage, generatedDungeonHazards } from './dungeon-route'
 import { joinSocial } from './social-helpers'
 
 const floors = [
     DEBUG_PROCEDURAL_CAVE_ID,
     ...[2, 3, 4, 5].map((floor) => `${DEBUG_PROCEDURAL_CAVE_ID}-floor-${floor}`),
 ]
+const maximumRooms = { small: 5, medium: 7, large: 9 }
 
 export async function exerciseGeneratedCave(
     page: Page,
-    readMap: (page: Page) => Promise<DungeonMap>
+    readMap: (page: Page) => Promise<DungeonMap>,
+    depth = floors.length
 ) {
-    await joinSocial(page, 'debug-cave-explorer')
+    const arrivals = recordDungeonArrivals(page)
+    const explorerId = await joinSocial(page, 'debug-cave-explorer')
     await expectViewportFor(page, CENTER_LOCATION_ID)
-    const route = [...floors, ...floors.slice(0, -1).reverse(), CENTER_LOCATION_ID]
-    const visited = new Set<string>()
+    const cave = debugDungeonDefinitions(CENTER_LOCATION_ID).find(
+        ({ id }) => id === DEBUG_PROCEDURAL_CAVE_ID
+    )
+    assert(cave)
+    const definitions = generateDungeonFloors(cave, { seed: debugTestSeed })
+    const sizes = new Map(definitions.map(({ id, floorSize }) => [id, floorSize]))
+    const hazards = generatedDungeonHazards(definitions, debugTestSeed)
+    const destinations = floors.slice(0, depth)
+    const route = [...destinations, ...destinations.slice(0, -1).reverse(), CENTER_LOCATION_ID]
+    const visited = new Map<string, DungeonSize>()
     for (const [leg, destination] of route.entries()) {
         await test.step(`Walk to ${destination}`, async () => {
             const map = await readMap(page)
             const passage = regularPassage(map, destination)
-            if (leg > 0) await openDungeonDoorsTo(page, passage, map)
-            await cross(page, passage, 60_000)
+            const beforeCrossing = arrivals.length
+            const danger = hazards.get(route[leg - 1] ?? CENTER_LOCATION_ID)
+            if (danger?.size && (await routeCrossesHazard(page, map, passage, danger))) {
+                await crossDungeonPassage(page, passage, danger, map)
+            } else {
+                if (leg > 0) await openDungeonDoorsTo(page, passage, map)
+                await cross(page, passage, 60_000)
+            }
             await expectViewportFor(page, destination)
             if (destination !== CENTER_LOCATION_ID) {
-                expect(mapObjects(await readMap(page), 'Dungeon rooms')).toHaveLength(9)
-                visited.add(destination)
+                const arrived = await readMap(page)
+                const size = readDungeonFloorSize(arrived)
+                assert(size !== undefined, 'The map describes its actual floor size')
+                expect(size).toBe(sizes.get(destination))
+                expect(mapObjects(arrived, 'Dungeon rooms')).toHaveLength(maximumRooms[size])
+                const publishedMap = await page.evaluate(
+                    () => window.__ratataTest!.getState().location!.map
+                )
+                expect(publishedMap).toMatchObject({
+                    width: arrived.width,
+                    height: arrived.height,
+                })
+                const returnStair = reciprocalPassage(arrived, passage)
+                // A change of location starts a new server snapshot stream.
+                const arrival = arrivals.slice(beforeCrossing).find(({ id }) => id === destination)
+                expect(arrival?.position).toEqual(stairArrival(returnStair))
+                const previousSize = visited.get(destination)
+                if (previousSize !== undefined) expect(size).toBe(previousSize)
+                visited.set(destination, size)
             }
         })
     }
+    if (debugTestSeed === defaultDebugTestSeed) {
+        expect(new Set(visited.values()).size).toBeGreaterThan(1)
+    }
+    expect(await page.evaluate(() => window.__ratataTest!.getState().player?.id)).toBe(explorerId)
     return visited.size
+}
+
+async function routeCrossesHazard(
+    page: Page,
+    map: DungeonMap,
+    passage: Passage,
+    hazards: ReadonlySet<number>
+) {
+    const { position, reveals } = await currentDungeonRouteStart(page)
+    return dungeonPath(map, position, passage, reveals).some(({ x, y }) =>
+        hazards.has(Math.floor(y / map.tileheight) * map.width + Math.floor(x / map.tilewidth))
+    )
+}
+
+function recordDungeonArrivals(page: Page) {
+    const arrivals: { id: string; position: Vector2 }[] = []
+    page.on('websocket', (socket) => {
+        if (new URL(socket.url()).pathname !== '/ws') return
+        let playerId: string | undefined
+        socket.on('framereceived', ({ payload }) => {
+            const message = JSON.parse(String(payload)) as ServerMessage
+            if (message.type === 'world_init') playerId = message.playerId
+            if (message.type !== 'snapshot' || message.seq !== 0 || !playerId) return
+            const { location, characters } = message.snapshot
+            const player = characters.find(({ id }) => id === playerId)
+            if (location && player) arrivals.push({ id: location.id, position: player.position })
+        })
+    })
+    return arrivals
 }
 
 export async function exerciseGeneratedShortcut(
@@ -86,6 +165,15 @@ function regularPassage(map: DungeonMap, destination: string): Passage {
     return passage
 }
 
+function reciprocalPassage(map: DungeonMap, entry: Passage): Passage {
+    const reciprocal = mapObjects(map, 'Dungeon passages').find(
+        (passage) => property(passage, 'id') === property(entry, 'destinationPassageId')
+    )
+    assert(reciprocal, 'The destination has the entry’s matching stair')
+    expect(property(reciprocal, 'destinationPassageId')).toBe(property(entry, 'id'))
+    return reciprocal
+}
+
 async function useShortcut(
     page: Page,
     readMap: (page: Page) => Promise<DungeonMap>,
@@ -103,14 +191,10 @@ async function useShortcut(
     await cross(page, down, 60_000)
     await expectViewportFor(page, lower)
     const lowerMap = await readMap(page)
-    const up = mapObjects(lowerMap, 'Dungeon passages').find(
-        (passage) => property(passage, 'id') === property(down, 'destinationPassageId')
-    )
-    assert(up, 'The shortcut has its own return stair')
+    const up = reciprocalPassage(lowerMap, down)
     expect(property(up, 'skipsFloor')).toBe(true)
     expect(property(up, 'direction')).toBe('up')
     expect(property(up, 'destinationLocationId')).toBe(upper)
-    expect(property(up, 'destinationPassageId')).toBe(property(down, 'id'))
     await expectLanding(page, up)
 
     await openDungeonDoorsTo(page, up, lowerMap)
@@ -121,5 +205,12 @@ async function useShortcut(
 
 async function expectLanding(page: Page, passage: Passage) {
     const position = await page.evaluate(() => window.__ratataTest!.getState().player!.position)
-    expect(position).toEqual({ x: property(passage, 'arrivalX'), y: property(passage, 'arrivalY') })
+    expect(position).toEqual(stairArrival(passage))
+}
+
+function stairArrival(passage: Passage): Vector2 {
+    const x = property(passage, 'arrivalX')
+    const y = property(passage, 'arrivalY')
+    assert(typeof x === 'number' && typeof y === 'number')
+    return { x, y }
 }

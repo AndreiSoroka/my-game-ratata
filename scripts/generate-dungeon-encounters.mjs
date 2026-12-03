@@ -20,6 +20,7 @@ const encounterBudgets = {
 const trapYieldByFloor = [100, 115, 130, 145, 160]
 const skeletonBonusByFloor = [0, 0, 1, 1, 2]
 const fatZombieLimits = { small: 1, medium: 2, large: 3 }
+const dungeonSizes = ['small', 'medium', 'large']
 
 export function seededRoll(seed) {
     let state = 2166136261
@@ -65,6 +66,13 @@ export function readDungeonProfile(map) {
 export const tiledProperty = (object, name) =>
     object.properties?.find((entry) => entry.name === name)?.value
 
+export function readDungeonFloorSize(map) {
+    const size = tiledProperty(map, 'dungeonFloorSize')
+    if (dungeonSizes.includes(size)) return size
+    const base = tiledProperty(map, 'dungeonSize')
+    return dungeonSizes.includes(base) ? base : undefined
+}
+
 export function dungeonFloorPointPlan(profile, size, floor, fatZombies = 0) {
     const baseline = dungeonProfileBudgets(profile, size)
     const tier = Math.min(floor - 1, trapYieldByFloor.length - 1)
@@ -90,14 +98,14 @@ export function fatZombieRoll(map, seed) {
     const dungeonId = tiledProperty(map, 'dungeonId')
     const floor = tiledProperty(map, 'dungeonFloor')
     const roll = seededRoll(`${seed}:${dungeonId}:${floor}:fat-zombie-spawns`)
-    const quota = 1 + roll(fatZombieLimits[tiledProperty(map, 'dungeonSize')])
+    const quota = 1 + roll(fatZombieLimits[readDungeonFloorSize(map)])
     return { roll, quota }
 }
 
 export function readDungeonFloorPointPlan(map, seed) {
     const profile = readDungeonProfile(map)
     if (profile === undefined) return undefined
-    const size = tiledProperty(map, 'dungeonSize')
+    const size = readDungeonFloorSize(map)
     const floor = tiledProperty(map, 'dungeonFloor')
     const fatZombies =
         profile === 'mixed' && floor >= 2 ? fatZombieRoll(map, seed).quota : 0

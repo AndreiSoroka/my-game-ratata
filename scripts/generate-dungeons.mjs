@@ -42,6 +42,7 @@ import { pavingGid } from './generate-ground.mjs'
 export {
     dungeonEncounterProfile,
     dungeonProfileBudgets,
+    readDungeonFloorSize,
     readDungeonProfile,
     seededRoll,
 } from './generate-dungeon-encounters.mjs'
@@ -129,6 +130,10 @@ const spawnNames = {
     unarmed_skeleton: GENERATED_NPC_NAMES.skeleton[0],
 }
 
+export function minimumDungeonFloorCount(size) {
+    return size === 'small' ? 2 : 1
+}
+
 export function generateDungeonRegion(seed, surfaceLocations) {
     const roll = seededRoll(`dungeons:${seed}`)
     const locations = [...surfaceLocations]
@@ -138,18 +143,18 @@ export function generateDungeonRegion(seed, surfaceLocations) {
         const [surface] = locations.splice(roll(locations.length), 1)
         const dungeonId = `dungeon-${id}`
         const depthRoll = seededRoll(`${seed}:${dungeonId}:depth`)(100)
+        const size = id.startsWith('medium') ? 'medium' : id
+        const depth =
+            1 +
+            floorCountThresholds.findIndex((threshold) => depthRoll < threshold)
         return {
             id: dungeonId,
             name: worldDungeonNames[dungeonId][0],
-            size: id.startsWith('medium') ? 'medium' : id,
+            size,
             surfaceLocationId: surface.id,
             dangerLevel: surface.dangerLevel,
             towerVariant: (firstTowerVariant + index) % 3,
-            floorCount:
-                1 +
-                floorCountThresholds.findIndex(
-                    (threshold) => depthRoll < threshold
-                ),
+            floorCount: Math.max(depth, minimumDungeonFloorCount(size)),
         }
     })
 }
@@ -158,13 +163,40 @@ function dungeonFloorId(dungeonId, floor) {
     return floor === 1 ? dungeonId : `${dungeonId}-floor-${floor}`
 }
 
-export function generateDungeonFloors(dungeon) {
-    return Array.from({ length: dungeon.floorCount }, (_, index) => ({
+/** Seeded expansion is for procedural caves. Authored fixtures keep their declared sizes. */
+export function generateDungeonFloors(dungeon, { seed } = {}) {
+    const floorCount =
+        seed === undefined
+            ? dungeon.floorCount
+            : Math.max(
+                  dungeon.floorCount,
+                  minimumDungeonFloorCount(dungeon.size)
+              )
+    const sizes =
+        seed === undefined
+            ? undefined
+            : seededFloorSizes(dungeon, floorCount, seed)
+    return Array.from({ length: floorCount }, (_, index) => ({
         ...dungeon,
         id: dungeonFloorId(dungeon.id, index + 1),
         dungeonId: dungeon.id,
         floor: index + 1,
+        floorCount,
+        floorSize: sizes?.[index] ?? dungeon.size,
     }))
+}
+
+function seededFloorSizes({ id, size }, floorCount, seed) {
+    const roll = seededRoll(`${seed}:${id}:floor-sizes`)
+    const sizes = Array.from({ length: floorCount }, () => {
+        const value = roll(100)
+        if (size === 'large') {
+            return value < 70 ? 'large' : value < 90 ? 'medium' : 'small'
+        }
+        return size === 'medium' && value >= 75 ? 'small' : size
+    })
+    if (!sizes.includes(size)) sizes[roll(sizes.length)] = size
+    return sizes
 }
 
 const prop = (name, type, value) => ({ name, type, value })
@@ -685,7 +717,8 @@ function wallGids(
     { width, height, solid },
     wallOpenings,
     exit,
-    protectedWalls
+    protectedWalls,
+    lateralStairTreads
 ) {
     const { horizontal, west, east } = DUNGEON_MASONRY
     const [exitInnerLeft, exitInnerRight, exitFacadeLeft, exitFacadeRight] =
@@ -722,8 +755,12 @@ function wallGids(
             if ((dx < 0 ? left : right) || (dy < 0 ? north : south)) continue
             if (open(x + dx, y + dy)) mask |= piece
         }
-        // The rail above a south-facing wall joins its cap even in a shallow alcove.
-        if (south && !north && left !== right)
+        // A lateral stair tread above the facade is a recess, so the rail ends at its cap.
+        if (
+            south &&
+            (!north || lateralStairTreads.has(cell - width)) &&
+            left !== right
+        )
             mask |= DUNGEON_MASONRY_RAIL_TO_CAP
         return mask ? masonryGid + mask : 0
     })
@@ -771,16 +808,18 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
     } = definition
     const stream = `${fixedLayout === undefined ? seed : 'fixed'}:${dungeonId}:${floorNumber}`
     const roll = seededRoll(`${stream}:layout`)
-    const profile = profiles[size]
+    const floorSize =
+        fixedLayout === undefined ? (definition.floorSize ?? size) : size
+    const profile = profiles[floorSize]
     const encounter =
         fixedLayout === undefined
             ? dungeonEncounterProfile(seed, dungeonId, floorNumber)
             : undefined
     const links = floorLinks(definition)
     const minimumRooms =
-        size === 'small' && encounter === 'skeletons'
+        floorSize === 'small' && encounter === 'skeletons'
             ? 5
-            : minimumRoomsBySize[size]
+            : minimumRoomsBySize[floorSize]
     const roomCount = definition.useMaximumRooms
         ? profile.maximumRooms
         : Math.max(
@@ -833,6 +872,11 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
     const [upstairs] = entrances
     // The surface arch occupies the facade and must not expose neighboring wall faces.
     const exit = upstairs.link.surfaceExit ? upstairs.arch : []
+    const lateralStairTreads = new Set(
+        entrances.flatMap(({ entrySide, arch }) =>
+            entrySide === 'east' || entrySide === 'west' ? arch : []
+        )
+    )
     const doorSites = fixedLayout?.doors ?? architecture?.doors ?? []
     const wallOpenings = new Set(exit)
     const protectedWalls = new Set(entrances.flatMap(({ wall }) => wall))
@@ -843,7 +887,7 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
         protectedWalls.add(at(x + 2, y))
     }
     const buildWalls = (layout) =>
-        wallGids(layout, wallOpenings, exit, protectedWalls)
+        wallGids(layout, wallOpenings, exit, protectedWalls, lateralStairTreads)
     const walls = buildWalls(grid)
     const floorVariants = [
         [1, 4],
@@ -1143,9 +1187,10 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
                 ? [
                       prop('generationSeed', 'string', String(seed)),
                       prop('dungeonProfile', 'string', encounter),
+                      prop('dungeonFloorSize', 'string', floorSize),
                   ]
                 : []),
-            prop('generationVersion', 'int', encounter === undefined ? 2 : 6),
+            prop('generationVersion', 'int', encounter === undefined ? 2 : 7),
         ],
         renderorder: 'right-down',
         tiledversion: '1.11.2',

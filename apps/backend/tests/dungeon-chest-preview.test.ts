@@ -42,10 +42,12 @@ it.each([
             undefined,
             maps
         )
-        const floors = generateDungeonFloors(definition).map((floor) => ({
-            id: floor.id,
-            map: generateDungeonMap(floor, seed, REGION_NAME),
-        }))
+        const floors = generateDungeonFloors(definition, { seed }).map(
+            (floor) => ({
+                id: floor.id,
+                map: generateDungeonMap(floor, seed, REGION_NAME),
+            })
+        )
         const features = generateDungeonFloorFeatures(floors, seed)
 
         for (const { id, map } of floors) {

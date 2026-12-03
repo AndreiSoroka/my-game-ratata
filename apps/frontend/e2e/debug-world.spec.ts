@@ -35,6 +35,7 @@ import { exerciseDebugPonds } from './debug-world-ponds'
 import { exerciseDebugStorage } from './debug-world-storage'
 import {
     cross,
+    currentMap,
     type DungeonMap,
     expectViewportFor,
     mapObjects,
@@ -449,6 +450,13 @@ test('explores all five floors of the generated proving-ground cave and returns'
     expect(await exerciseGeneratedCave(page, debugMap)).toBe(5)
 })
 
+test('walks down to a differently sized floor and back through reciprocal stairs', async ({
+    page,
+}) => {
+    test.setTimeout(180_000)
+    expect(await exerciseGeneratedCave(page, debugMap, 2)).toBe(2)
+})
+
 test('descends two floors using a generated shortcut and returns to its own landing', async ({
     page,
 }) => {
@@ -523,11 +531,6 @@ async function expectPitLanding(
         .toBe(1)
 }
 
-async function debugMap(page: Page): Promise<DungeonMap> {
-    const asset = await page.evaluate(() => window.__ratataTest!.getState().location!.map.asset.url)
-    const host = new URL(page.url()).hostname
-    const port = process.env['E2E_BACKEND_PORT'] ?? '3000'
-    const response = await page.request.get(`http://${host}:${port}${asset}`)
-    expect(response.ok()).toBe(true)
-    return (await response.json()) as DungeonMap
+function debugMap(page: Page): Promise<DungeonMap> {
+    return currentMap(page, '3000')
 }

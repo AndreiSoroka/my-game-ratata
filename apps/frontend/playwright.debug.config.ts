@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
+import { debugTestSeed } from './e2e/debug-world-seed'
+
 const host = process.env.RATATA_DEBUG_TEST_HOST ?? '127.0.0.1'
 const corpsesOnly = process.env.RATATA_DEBUG_CORPSES_ONLY === '1'
 
@@ -16,6 +18,7 @@ export default defineConfig({
     },
     webServer: {
         command: 'bun run --cwd ../.. debug:start',
+        env: { GAME_DEBUG_LOOT_SEED: debugTestSeed },
         url: 'http://127.0.0.1:4173',
         reuseExistingServer: false,
     },

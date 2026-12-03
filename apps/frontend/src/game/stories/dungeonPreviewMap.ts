@@ -17,6 +17,8 @@ import {
     generateDungeonFloors,
     generateDungeonMap,
     maximumDungeonFloorCount,
+    minimumDungeonFloorCount,
+    readDungeonFloorSize,
     readDungeonProfile,
 } from '../../../../../scripts/generate-dungeons.mjs'
 import type { TiledLandmark } from '../runtime/mapLandmarks'
@@ -41,6 +43,7 @@ export interface DungeonPreviewMap {
     roomCount: number
     floor: number
     depth: number
+    floorSize: DungeonDefinition['size']
     profile: ReturnType<typeof readDungeonProfile>
     markers: DungeonPreviewMarker[]
     pointReport: DungeonFloorPointReport | undefined
@@ -49,7 +52,10 @@ export interface DungeonPreviewMap {
 export async function loadDungeonPreview(
     options: DungeonPreviewParameters
 ): Promise<DungeonPreviewMap> {
-    const depth = floorNumber(options.depth, maximumDungeonFloorCount)
+    const depth = Math.max(
+        minimumDungeonFloorCount(options.size),
+        floorNumber(options.depth, maximumDungeonFloorCount)
+    )
     const floor = floorNumber(options.floor, depth)
     const definition: DungeonDefinition = {
         id: DEBUG_PROCEDURAL_CAVE_ID,
@@ -61,7 +67,7 @@ export async function loadDungeonPreview(
         floorCount: depth,
         ...(options.maximumRooms ? { useMaximumRooms: true } : {}),
     }
-    const floors = generateDungeonFloors(definition).map((definition) => ({
+    const floors = generateDungeonFloors(definition, { seed: options.seed }).map((definition) => ({
         id: definition.id,
         map: generateDungeonMap(definition, options.seed, REGION_NAME) as TiledMap,
     }))
@@ -78,6 +84,7 @@ export async function loadDungeonPreview(
             map,
             floor,
             depth,
+            floorSize: readDungeonFloorSize(source) ?? options.size,
             roomCount: rooms.length,
             profile: readDungeonProfile(source),
             pointReport: pointReports.get(id),

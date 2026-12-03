@@ -89,23 +89,27 @@ Follow the wind to a stone tower and walk through its open doorway to reach the 
 staircase in the brick arch leads back to that tower. Walk through the open
 edge of a stone staircase to move between floors. The entrance can face any
 of the four directions.
-Each dungeon has one to five floors, with a separate room count and layout on
-each floor. Each world seed places at least one small crypt and one large dungeon,
-with up to two medium dungeons. Rooms range from 3×3 to 30×30 tiles and connect
-via corridors. Compact rooms are most common, followed by standard rooms and
-spacious halls. A few seeded layouts favor halls.
+Procedural dungeons have one to five floors. Small crypts have at least two.
+Each world seed places at least one small crypt and one large dungeon, with up
+to two medium dungeons. A large dungeon can contain medium and small floors,
+and a medium dungeon can contain small floors. The entrance can use a smaller
+layout, and at least one floor matches the dungeon's overall size. Each floor
+has its own room count and layout. Rooms range from 3×3 to 30×30 tiles and
+connect via corridors. Compact rooms are most common, followed by standard
+rooms and spacious halls. A few seeded layouts favor halls.
 
 The world seed assigns each floor an encounter profile. Skeleton floors
 have many skeletons and a few traps, trap floors have many spikes and weak
 tiles with a few skeletons, and mixed floors have a share of both. The
-generator favors changes in profile between floors. Each profile gives the
-floor separate budgets for monsters and traps. Each regular monster spends one
+generator favors changes in profile between floors. The profile and floor size
+set separate budgets for monsters and traps. The overall dungeon size sets the
+strength of skeletons and secret-room guards. Each regular monster spends one
 point, and trap points yield 15 percentage points more placements per floor
 after the first, up to 160% on the fifth floor. Unused points can open extra
 starting constellation stars for the regular monsters on that floor. The
-Game / Dungeons overview in Storybook shows the budgets, the remaining points
-and the generated enemy, trap and chest positions. Enable the secret reveal
-control to include guarded chests hidden behind breakable walls.
+Game / Dungeons overview in Storybook shows both sizes, the budgets, the
+remaining points and the generated enemy, trap and chest positions. Enable the
+secret reveal control to include guarded chests hidden behind breakable walls.
 
 Some rooms have a second staircase set into the floor, away from the regular
 stairs. You can enter it from any side. It leads to a separate one-tile ascent
@@ -513,7 +517,7 @@ The Combat Cave has one floor with four labeled doors. From left to right, the d
 to a sword-wielding skeleton, a fat zombie, a slime and an unarmed skeleton.
 The three fixed exploration caves have signs by their final floors' hidden walls. Attack a
 wall to open the secret and find its guarded chest. The Generated Cave to the right of the
-Combat Cave has five floors with nine rooms each, using the ordinary dungeon generator.
+Combat Cave has five procedural floors with the maximum room count for each floor's size.
 The one-room cave also has a sign beside a concealed spike plate for testing.
 
 Set `GAME_DEBUG_LOOT_SEED` on `bun run debug:start` to reproduce the Generated Cave
