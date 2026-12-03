@@ -60,8 +60,11 @@ export async function currentMap(page: Page): Promise<DungeonMap> {
     const assetPath = await page.evaluate(
         () => window.__ratataTest!.getState().location!.map.asset.url
     )
-    const base = process.env['E2E_BACKEND_PORT'] ?? '3500'
-    const response = await page.request.get(`http://127.0.0.1:${base}${assetPath}`)
+    const host = new URL(page.url()).hostname
+    const port =
+        process.env['E2E_BACKEND_PORT'] ??
+        (process.env['RATATA_DEBUG_CORPSES_ONLY'] === '1' ? '3000' : '3500')
+    const response = await page.request.get(`http://${host}:${port}${assetPath}`)
     expect(response.ok()).toBe(true)
     return (await response.json()) as DungeonMap
 }
@@ -99,6 +102,27 @@ export async function currentPassage(page: Page, destination: string): Promise<P
     return point!
 }
 
+export function playerLocation(page: Page) {
+    return page.evaluate(() => window.__ratataTest!.getState().location?.id)
+}
+
+export async function expectAwayFromThreshold(page: Page, passage: Passage): Promise<void> {
+    const point = await page.evaluate(() => window.__ratataTest!.getState().player!.position)
+    const bounds = passageBounds(passage)
+    if (bounds) {
+        expect(
+            point.x >= bounds.x &&
+                point.x < bounds.x + bounds.width &&
+                point.y >= bounds.y &&
+                point.y < bounds.y + bounds.height
+        ).toBe(false)
+        return
+    }
+    expect(Math.hypot(point.x - passage.x, point.y - passage.y)).toBeGreaterThan(
+        Number(property(passage, 'triggerRadius') ?? 7)
+    )
+}
+
 export async function cross(page: Page, { x, y }: Vector2, timeoutMs = 30_000): Promise<void> {
     const result = await page.evaluate(
         ({ point, timeoutMs }) => window.__ratataTest!.navigate(point, { timeoutMs, tolerance: 1 }),
@@ -113,6 +137,13 @@ export async function crossDungeon(page: Page, target: Vector2): Promise<void> {
     )
     if (underground) await openDungeonDoorsTo(page, target)
     await cross(page, target)
+}
+
+export function currentDungeonRouteStart(page: Page) {
+    return page.evaluate(() => {
+        const { player, snapshot } = window.__ratataTest!.getState()
+        return { position: player!.position, reveals: snapshot?.dungeonReveals ?? [] }
+    })
 }
 
 export function dungeonDoors(map: DungeonMap): DungeonDoor[] {
@@ -131,10 +162,7 @@ export async function openDungeonDoorsTo(
     const doors = dungeonDoors(map)
     if (doors.length === 0) return
 
-    const { position, reveals } = await page.evaluate(() => {
-        const { player, snapshot } = window.__ratataTest!.getState()
-        return { position: player!.position, reveals: snapshot?.dungeonReveals ?? [] }
-    })
+    const { position, reveals } = await currentDungeonRouteStart(page)
     const path = dungeonPath(map, position, target, reveals)
     const opened = new Set<DungeonDoor>()
     for (const [index, cell] of path.entries()) {
@@ -158,7 +186,8 @@ export function dungeonPath(
     map: DungeonMap,
     from: Vector2,
     to: Vector2,
-    reveals: readonly DungeonRevealSnapshot[] = []
+    reveals: readonly DungeonRevealSnapshot[] = [],
+    hazards?: ReadonlySet<number>
 ): Vector2[] {
     const { width, height, tilewidth: tileWidth, tileheight: tileHeight } = map
     const solid = map.layers.find(({ name }) => name === 'Collision')!.data!.map(Boolean)
@@ -167,12 +196,7 @@ export function dungeonPath(
     }
 
     const otherStairs = mapObjects(map, 'Dungeon passages')
-        .map((position): TravelZone => {
-            const triggerBounds = passageBounds(position)
-            return triggerBounds
-                ? { position, triggerBounds }
-                : { position, triggerRadius: Number(property(position, 'triggerRadius') ?? 7) }
-        })
+        .map(passageZone)
         .filter((zone) => !isInsideTravelZone(to, zone))
     const tile = ({ x, y }: Vector2) => ({
         x: Math.floor(x / tileWidth),
@@ -191,6 +215,7 @@ export function dungeonPath(
         tile(from),
         tile(to),
         ({ x, y }) =>
+            !hazards?.has(y * width + x) &&
             otherStairs.every(
                 (zone) =>
                     !travelZoneIntersectsBounds(zone, {
@@ -201,6 +226,13 @@ export function dungeonPath(
                     })
             )
     ).map(({ x, y }) => ({ x: (x + 0.5) * tileWidth, y: (y + 0.5) * tileHeight }))
+}
+
+export function passageZone(position: Passage): TravelZone {
+    const triggerBounds = passageBounds(position)
+    return triggerBounds
+        ? { position, triggerBounds }
+        : { position, triggerRadius: Number(property(position, 'triggerRadius') ?? 7) }
 }
 
 export function dungeonDoorState(page: Page, id: string): Promise<DoorState | undefined> {

@@ -5,7 +5,6 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
-import type { DungeonCollapseDefinition } from './dungeonCollapseData'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
 import {
@@ -31,10 +30,11 @@ export function registerDungeonSpringSlimes(
         return
     }
     const counts = registeredSpringCounts(registration.characters)
-    const collapses = maps.dungeons.flatMap(({ id }) =>
-        maps.collapseDefinitions(id)
-    )
     for (const { id, dungeonId, floor } of maps.dungeons) {
+        const profile = maps.dungeonEncounters.profile(id)
+        if (profile !== undefined && profile !== 'mixed') {
+            continue
+        }
         let count = counts.get(dungeonId) ?? 0
         if (count >= caveCapacity) {
             continue
@@ -45,11 +45,7 @@ export function registerDungeonSpringSlimes(
         if (springs === undefined) {
             continue
         }
-        const reserved = reservedSpawnCells(
-            location,
-            collapses,
-            registration.characters
-        )
+        const reserved = reservedSpawnCells(location, registration.characters)
         for (const { id: sourceId, bounds } of springs) {
             const position = springSlimePosition(
                 navigation,
@@ -90,11 +86,10 @@ function registeredSpringCounts(
 
 function reservedSpawnCells(
     { description, inventory, navigation }: LocationState,
-    collapses: readonly DungeonCollapseDefinition[],
     characters: ReadonlyMap<string, GameCharacter>
 ): Set<number> {
     const { grid } = navigation
-    const result = new Set(grid.dungeonSpikesCells)
+    const result = new Set(grid.dungeonHazardCells)
     const reservePoint = (point: Vector2) =>
         result.add(cellAt(navigation, point))
     const bounds = inventory
@@ -107,14 +102,6 @@ function reservedSpawnCells(
     for (const area of bounds) {
         for (const cell of navigation.cellsInBounds(area)) {
             result.add(cell)
-        }
-    }
-    for (const collapse of collapses) {
-        if (collapse.locationId === description.id) {
-            result.add(collapse.cell)
-        }
-        if (collapse.destinationLocationId === description.id) {
-            reservePoint(collapse.destination)
         }
     }
     for (const actor of characters.values()) {

@@ -34,9 +34,12 @@ import {
     generateDungeonCollapses,
 } from './generate-dungeon-collapses.mjs'
 import {
+    dungeonEncounterProfile,
+    dungeonProfileBudgets,
     generateDungeonFloors,
     generateDungeonMap,
     generateDungeonRegion,
+    readDungeonProfile,
 } from './generate-dungeons.mjs'
 import { generateCity, generateWorldMap } from './generate-map.mjs'
 
@@ -96,8 +99,37 @@ function connectedFloor(map, start, closed = new Set()) {
 }
 
 const maximumRooms = { small: 5, medium: 7, large: 9 }
-const maximumSpawns = { small: 2, medium: 3, large: 4 }
+const minimumRooms = { small: 4, medium: 3, large: 2 }
 const maximumFatZombies = { small: 1, medium: 2, large: 3 }
+
+test('seeded floors can repeat encounter profiles while preferring a switch', () => {
+    const sequence = (seed) =>
+        [1, 2, 3, 4, 5].map((floor) =>
+            dungeonEncounterProfile(seed, DEBUG_PROCEDURAL_CAVE_ID, floor)
+        )
+    assert.deepEqual(sequence('dungeon-9'), [
+        'skeletons',
+        'traps',
+        'mixed',
+        'traps',
+        'mixed',
+    ])
+    let repeats = 0
+    let switches = 0
+    const first = new Set()
+    for (let index = 0; index < 200; index++) {
+        const [start, ...rest] = sequence(`encounter-sweep-${index}`)
+        first.add(start)
+        let previous = start
+        for (const current of rest) {
+            if (previous === current) repeats++
+            else switches++
+            previous = current
+        }
+    }
+    assert.deepEqual([...first].sort(), ['mixed', 'skeletons', 'traps'])
+    assert.ok(repeats > 0 && switches >= 4 * repeats)
+})
 
 test('the unchanged surface placement leads to one to five floors with independent connected room layouts', () => {
     const quantities = new Set()
@@ -181,7 +213,10 @@ test('the unchanged surface placement leads to one to five floors with independe
     for (const [size, range] of Object.entries(counts)) {
         assert.deepEqual(
             [...range].sort(),
-            Array.from({ length: maximumRooms[size] }, (_, i) => i + 1)
+            Array.from(
+                { length: maximumRooms[size] - minimumRooms[size] + 1 },
+                (_, i) => i + minimumRooms[size]
+            )
         )
         assert.deepEqual(
             [...zombieCounts[size]].sort(),
@@ -401,6 +436,9 @@ function checkOrdinaryFloor(map, floor) {
     assert.equal(property(map, 'dungeon'), true)
     assert.equal(property(map, 'dungeonFloor'), floor.floor)
     assert.equal(property(map, 'dungeonFloorCount'), floor.floorCount)
+    const profile = readDungeonProfile(map)
+    assert.ok(profile)
+    assert.equal(property(map, 'generationVersion'), 4)
     const passages = layer(map, 'Dungeon passages').objects
     const [first] = passages
     const reachable = connectedFloor(
@@ -412,7 +450,13 @@ function checkOrdinaryFloor(map, floor) {
         layer(map, 'Collision').data.filter((tile) => tile === 0).length
     )
     const rooms = layer(map, 'Dungeon rooms').objects
-    assert.ok(rooms.length >= 1 && rooms.length <= maximumRooms[floor.size])
+    assert.ok(
+        rooms.length >=
+            (profile === 'skeletons' && floor.size === 'small'
+                ? 5
+                : minimumRooms[floor.size]) &&
+            rooms.length <= maximumRooms[floor.size]
+    )
     assert.ok(
         rooms.every(({ width, height }) =>
             [width, height].every((size) => size >= 3 * 16 && size <= 30 * 16)
@@ -426,7 +470,6 @@ function checkOrdinaryFloor(map, floor) {
             )
         )
     }
-    const landings = new Set()
     for (const passage of passages) {
         checkStair(map, passage, reachable, floor.floor === 1)
         const x = property(passage, 'arrivalX')
@@ -439,7 +482,6 @@ function checkOrdinaryFloor(map, floor) {
                 y < room.y + room.height
         )
         assert.ok(room)
-        landings.add(room)
     }
     const lights = layer(map, 'Dungeon lights').objects
     const safeFromStairs = (point, distance) =>
@@ -460,16 +502,25 @@ function checkOrdinaryFloor(map, floor) {
     const skeletons = layer(map, 'Dungeon spawns').objects.filter(
         ({ type }) => type === 'skeleton'
     )
-    assert.equal(
-        skeletons.length,
-        Math.min(maximumSpawns[floor.size], rooms.length - landings.size)
+    assert.ok(
+        skeletons.length > 0 &&
+            skeletons.length <=
+                dungeonProfileBudgets(profile, floor.size).skeletons
     )
     assert.ok(
-        skeletons.every(
-            (spawn) =>
-                reachable.has(cellAt(map, spawn.x, spawn.y)) &&
-                safeFromStairs(spawn, 6 * 16)
-        )
+        skeletons.every((spawn, index) => {
+            const cell = cellAt(map, spawn.x, spawn.y)
+            return (
+                reachable.has(cell) &&
+                safeFromStairs(spawn, 6 * 16) &&
+                layer(map, 'Exit arch and wall torches').data[cell] === 0 &&
+                skeletons
+                    .slice(0, index)
+                    .every(
+                        ({ x, y }) => Math.hypot(spawn.x - x, spawn.y - y) > 32
+                    )
+            )
+        })
     )
     return rooms.length
 }
@@ -481,7 +532,9 @@ function checkFatZombieSpawns(map, floor) {
     assert.equal(spawns.length, zombies.length + skeletons.length)
     assert.ok(
         zombies.length <=
-            (floor.floor === 1 ? 0 : maximumFatZombies[floor.size])
+            (floor.floor > 1 && readDungeonProfile(map) === 'mixed'
+                ? maximumFatZombies[floor.size]
+                : 0)
     )
     const rooms = layer(map, 'Dungeon rooms').objects
     const stairs = layer(map, 'Dungeon passages').objects.map((passage) => ({
@@ -519,7 +572,7 @@ function checkFatZombieSpawns(map, floor) {
 test('second floors can have fat zombies, with no fallback into a cramped room', () => {
     for (const [seed, expected] of [
         ['dungeon-9', 1],
-        ['dungeon-832', 0],
+        ['population-sweep-36', 0],
     ]) {
         const [dungeon] = generateDungeonRegion(
             seed,
@@ -527,6 +580,7 @@ test('second floors can have fat zombies, with no fallback into a cramped room',
         )
         const floor = generateDungeonFloors(dungeon)[1]
         const map = generateDungeonMap(floor, seed, REGION_NAME)
+        assert.equal(readDungeonProfile(map), 'mixed')
         assert.equal(checkFatZombieSpawns(map, floor), expected)
     }
 })
@@ -1298,6 +1352,7 @@ test('shallow alcoves join both side rails to the horizontal masonry', () => {
 test('collapsing floors keep exact stair offsets, use ordinary rooms and preserve routes', () => {
     const weights = new Set()
     let checksArchitecture = false
+    let multipleOnOneFloor = false
     for (let index = 0; index < 12; index++) {
         const seed = `collapse-sweep-${index}`
         const floors = generateDungeonRegion(seed, WORLD_LOCATION_DEFINITIONS)
@@ -1309,11 +1364,21 @@ test('collapsing floors keep exact stair offsets, use ordinary rooms and preserv
         const byId = new Map(floors.map(({ id, map }) => [id, map]))
         const traps = generateDungeonCollapses(floors, seed)
         assert.deepEqual(traps, generateDungeonCollapses(floors, seed))
-        assert.equal(
-            new Set(traps.map(({ locationId }) => locationId)).size,
-            traps.length
-        )
+        assert.equal(new Set(traps.map(({ id }) => id)).size, traps.length)
+        const opened = new Map()
+        for (const { id, map } of floors) {
+            const holes = traps.filter(({ locationId }) => locationId === id)
+            multipleOnOneFloor ||= holes.length > 1
+            assert.ok(
+                holes.length <=
+                    dungeonProfileBudgets(
+                        readDungeonProfile(map),
+                        property(map, 'dungeonSize')
+                    ).collapses
+            )
+        }
         for (const trap of traps) {
+            assert.equal(trap.id, `${trap.locationId}:collapse:${trap.cell}`)
             weights.add(trap.minimumWeightKg)
             assert.ok(trap.minimumWeightKg >= 55 && trap.minimumWeightKg <= 75)
             assert.equal(trap.holeGid, 2342)
@@ -1414,6 +1479,7 @@ test('collapsing floors keep exact stair offsets, use ordinary rooms and preserv
             )
             const collision = layer(upper, 'Collision').data
             const walkable = collision.filter((tile) => tile === 0).length
+            const previous = opened.get(trap.locationId) ?? new Set()
             const start = cellAt(
                 upper,
                 property(down, 'arrivalX'),
@@ -1425,6 +1491,7 @@ test('collapsing floors keep exact stair offsets, use ordinary rooms and preserv
                     return [first, first + 1]
                 })
             )
+            for (const cell of previous) closed.add(cell)
             const before = connectedFloor(upper, trap.cell, closed)
             const neighbor = [
                 trap.cell - 1,
@@ -1433,8 +1500,13 @@ test('collapsing floors keep exact stair offsets, use ordinary rooms and preserv
                 trap.cell + upper.width,
             ].find((cell) => before.has(cell))
             assert.notEqual(neighbor, undefined)
-            collision[trap.cell] = 1
-            assert.equal(connectedFloor(upper, start).size, walkable - 1)
+            previous.add(trap.cell)
+            opened.set(trap.locationId, previous)
+            closed.add(trap.cell)
+            assert.equal(
+                connectedFloor(upper, start, previous).size,
+                walkable - previous.size
+            )
             assert.equal(
                 connectedFloor(upper, neighbor, closed).size,
                 before.size - 1
@@ -1443,6 +1515,7 @@ test('collapsing floors keep exact stair offsets, use ordinary rooms and preserv
     }
     assert.ok(weights.size > 1)
     assert.ok(checksArchitecture)
+    assert.ok(multipleOnOneFloor)
 })
 
 test('compact stairs connect independent reciprocal pairs and preserve routes around both', () => {
@@ -1521,12 +1594,12 @@ test('compact stairs connect independent reciprocal pairs and preserve routes ar
                     return [first, first + 1]
                 })
             )
-            const collapse = collapses.find(
+            const holes = collapses.filter(
                 ({ locationId }) => locationId === id
             )
             for (const [stairIndex, stair] of compact.entries()) {
                 alternatives++
-                if (collapse) togetherWithCollapse++
+                if (holes.length > 0) togetherWithCollapse++
                 const cell = compactCells[stairIndex]
                 const direction = property(stair, 'direction')
                 const primary = regular.find(
@@ -1611,17 +1684,25 @@ test('compact stairs connect independent reciprocal pairs and preserve routes ar
                     )
                 }
                 for (const fall of collapses) {
-                    if (fall.locationId === id) assert.notEqual(cell, fall.cell)
-                    if (fall.destinationLocationId === id)
-                        assert.notEqual(
-                            cell,
-                            cellAt(map, fall.destination.x, fall.destination.y)
-                        )
+                    const hazard =
+                        fall.locationId === id
+                            ? fall.cell
+                            : fall.destinationLocationId === id
+                              ? cellAt(
+                                    map,
+                                    fall.destination.x,
+                                    fall.destination.y
+                                )
+                              : undefined
+                    assert.ok(hazard !== cell && hazard !== cell + map.width)
                 }
                 for (const doorCells of [new Set(), closed]) {
                     const component = connectedFloor(map, cell, doorCells)
-                    const avoided = new Set([...doorCells, ...compactCells])
-                    if (collapse) avoided.add(collapse.cell)
+                    const avoided = new Set([
+                        ...doorCells,
+                        ...compactCells,
+                        ...holes.map(({ cell }) => cell),
+                    ])
                     assert.equal(
                         connectedFloor(map, cell + map.width, avoided).size,
                         [...component].filter((tile) => !avoided.has(tile))
@@ -1888,16 +1969,15 @@ test('secret walls share the closed wall art and open one connected cluster with
             floorCount++
             const map = generateDungeonMap(floor, seed, REGION_NAME)
             const secrets = layer(map, 'Dungeon secrets')?.objects ?? []
-            if (!secrets.length) continue
-            clusterCount++
-            if (secrets.length === 2) nestedCount++
-            counts.add(checkSecrets(map, secrets))
             if (seed === 'dungeon-832' && floor.id === 'dungeon-small') {
                 assert.equal(floor.surfaceLocationId, CENTER_LOCATION_ID)
                 assert.equal(floor.floorCount, 3)
                 assert.equal(secrets.length, 2)
-                assert.equal(layer(map, 'Dungeon rooms').objects.length, 1)
             }
+            if (!secrets.length) continue
+            clusterCount++
+            if (secrets.length === 2) nestedCount++
+            counts.add(checkSecrets(map, secrets))
         }
     }
     assert.deepEqual([...counts].sort(), [1, 2, 3])

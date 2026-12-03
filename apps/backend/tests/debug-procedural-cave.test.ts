@@ -11,6 +11,7 @@ import {
 import { expect, it } from 'vitest'
 
 import { debugDungeonDefinitions } from '../../../scripts/generate-debug-dungeons.mjs'
+import { dungeonProfileBudgets } from '../../../scripts/generate-dungeons.mjs'
 import { buildDungeonFloorMaps } from '../src/game/dungeonCollapseData'
 import { readTiledMap } from '../src/game/navigationGrid'
 import { findPath } from '../src/game/pathfinding'
@@ -64,6 +65,7 @@ it('runs the regular cave features and seed-based loot on the fifth debug cave',
         const asset = maps.asset(maps.epoch, id)
         expect(asset?.body).toBeDefined()
         expect(asset?.body).not.toContain('generationSeed')
+        expect(asset?.body).not.toContain('dungeonProfile')
         const loot =
             inventory.containers.ritualChest('chest_forest_1')?.contents
         const restartedLoot = restarted
@@ -76,8 +78,8 @@ it('runs the regular cave features and seed-based loot on the fifth debug cave',
     }
 })
 
-it.each(['ratata-debug', 'deep-spikes-a', 'deep-spikes-b'])(
-    'adds another safe spike plate per floor for seed %s',
+it.each(['ratata-debug', 'dungeon-9', 'deep-spikes-a'])(
+    'fills the profile hazard budget and preserves routes for seed %s',
     (seed) => {
         const maps = new WorldMaps({ profile: 'debug', seed })
         const world = new WorldLocations(
@@ -88,43 +90,72 @@ it.each(['ratata-debug', 'deep-spikes-a', 'deep-spikes-b'])(
         const floors = maps.dungeons.filter(
             ({ dungeonId }) => dungeonId === DEBUG_PROCEDURAL_CAVE_ID
         )
-        const counts = floors.map(({ id }) => maps.spikeDefinitions(id).length)
-        expect(counts).toEqual([1, 2, 3, 4, 5])
-        for (const { id } of floors) {
+        expect(
+            floors.some(({ id }) => maps.collapseDefinitions(id).length > 1)
+        ).toBe(true)
+        const deepest = floors.at(-1)
+        assert(deepest !== undefined)
+        expect(maps.collapseDefinitions(deepest.id)).toHaveLength(0)
+        for (const { id, dungeonSize } of floors) {
             const plates = maps.spikeDefinitions(id)
-            const { navigation, inventory } = world.get(id)
-            const { width, dungeonSpikesCells, dungeonPassages, doors } =
-                navigation.grid
-            assert(
-                dungeonSpikesCells !== undefined &&
-                    dungeonPassages !== undefined
+            const collapses = maps.collapseDefinitions(id)
+            const profile = maps.dungeonEncounters.profile(id)
+            assert(profile !== undefined)
+            const budget = dungeonProfileBudgets(profile, dungeonSize)
+            expect(collapses.length).toBeLessThanOrEqual(budget.collapses)
+            expect(plates).toHaveLength(
+                budget.spikes + budget.collapses - collapses.length
             )
-            expect(dungeonSpikesCells.size).toBe(plates.length)
+            const { navigation, inventory } = world.get(id)
+            const { width, dungeonPassages, doors } = navigation.grid
+            const reserved = maps.dungeonEncounters.hazardCells(id)
+            assert(dungeonPassages !== undefined && reserved !== undefined)
             expect(new Set(plates.map(({ id }) => id)).size).toBe(plates.length)
             const asset = maps.asset(maps.epoch, id)
             assert(asset !== undefined)
+            for (const {
+                id: collapseId,
+                cell,
+                destinationLocationId,
+                destination,
+            } of collapses) {
+                expect(asset.body).not.toContain(collapseId)
+                expect(reserved.has(cell)).toBe(true)
+                const lower = world.get(destinationLocationId).navigation
+                const landing = lower.worldToTile(destination)
+                expect(
+                    lower.grid.dungeonHazardCells?.has(
+                        landing.y * lower.grid.width + landing.x
+                    )
+                ).toBe(true)
+            }
             for (const { id: plateId, index, position } of plates) {
                 expect(asset.body).not.toContain(plateId)
                 expect(
                     navigation.isSolidTile(navigation.worldToTile(position))
                 ).toBe(false)
-                expect(dungeonSpikesCells.has(index)).toBe(true)
+                expect(reserved.has(index)).toBe(true)
+            }
+            for (const position of [
+                ...(navigation.grid.dungeonSkeletons ?? []),
+                ...(navigation.grid.dungeonFatZombies ?? []),
+            ]) {
+                const tile = navigation.worldToTile(position)
+                expect(reserved.has(tile.y * width + tile.x)).toBe(false)
             }
             for (const { bounds, position } of inventory.snapshotChests(0)) {
                 const cells = navigation.cellsInBounds(
                     bounds ?? { ...position, width: 1, height: 1 }
                 )
-                expect(
-                    cells.every((cell) => !dungeonSpikesCells.has(cell))
-                ).toBe(true)
+                expect(cells.every((cell) => !reserved.has(cell))).toBe(true)
             }
             for (const { id: doorId } of doors ?? []) {
                 navigation.setDoorState(doorId, 'open')
             }
-            const blocked = new Set(dungeonSpikesCells)
-            for (const { cell } of maps.collapseDefinitions(id)) {
-                blocked.add(cell)
-            }
+            const blocked = new Set([
+                ...plates.map(({ index }) => index),
+                ...collapses.map(({ cell }) => cell),
+            ])
             const [entrance] = dungeonPassages
             assert(entrance !== undefined)
             const start = navigation.worldToTile(entrance.arrival)

@@ -22,85 +22,20 @@ import {
     currentMap,
     currentPassage,
     type DungeonMap,
+    expectAwayFromThreshold,
     expectViewportFor,
     mapObjects,
     openDungeonContainer,
-    type Passage,
+    openDungeonDoorsTo,
     passageBounds,
+    playerLocation,
     property,
 } from './dungeon-navigation'
 import { expectZombieShove, recordZombieDamage } from './fat-zombie-encounter'
 import { walkTo } from './world-navigation'
 
-const branId = 'npc_veteran_1'
 const seed = process.env['GAME_WORLD_SEED'] ?? 'fortifications-browser-2026'
 const dungeons = generateDungeonRegion(seed, WORLD_LOCATION_DEFINITIONS)
-
-test('walks through a tower and every floor with Bran and a working viewport', async ({ page }) => {
-    test.setTimeout(240_000)
-    let branAccepted = false
-    page.on('websocket', (socket) => {
-        if (new URL(socket.url()).pathname !== '/ws') return
-        socket.on('framereceived', ({ payload }) => {
-            const message = JSON.parse(String(payload)) as ServerMessage
-            if (
-                message.type === 'event' &&
-                message.event.kind === 'chat' &&
-                message.event.actorId === branId &&
-                message.event.text === 'Согласен идти вместе.'
-            ) {
-                branAccepted = true
-            }
-        })
-    })
-    await page.goto('/?test=1')
-    await page.waitForFunction(() => Boolean(window.__ratataTest))
-    await page.evaluate(() => window.__ratataTest!.join('Dungeon explorer', 'vanguard'))
-    await expect.poll(() => playerLocation(page)).toBe(CENTER_LOCATION_ID)
-    const playerId = await page.evaluate(() => window.__ratataTest!.getState().player!.id)
-    await inviteBran(page)
-    await expect.poll(() => branAccepted).toBe(true)
-
-    const parents = new Set(dungeons.map((d) => d.surfaceLocationId))
-    const nearest = WORLD_LOCATION_DEFINITIONS.filter((entry) => parents.has(entry.id)).sort(
-        (a, b) => a.dangerLevel - b.dangerLevel
-    )[0]!
-    const city = WORLD_LOCATION_DEFINITIONS.find((entry) => entry.id === CENTER_LOCATION_ID)!
-    for (const [steps, negative, positive] of [
-        [nearest.column - city.column, 'west', 'east'],
-        [nearest.row - city.row, 'north', 'south'],
-    ] as const) {
-        for (let step = 0; step < Math.abs(steps); step++) {
-            const result = await page.evaluate(
-                (direction) => window.__ratataTest!.travel(direction, { timeoutMs: 30_000 }),
-                steps < 0 ? negative : positive
-            )
-            expect(result, result.reason).toMatchObject({ status: 'arrived' })
-        }
-    }
-
-    const dungeon = dungeons.find((d) => d.surfaceLocationId === nearest.id)!
-    const floors = generateDungeonFloors(dungeon)
-    const route = [
-        ...floors.map(({ id }) => id),
-        ...floors
-            .slice(0, -1)
-            .reverse()
-            .map(({ id }) => id),
-    ]
-    for (const destination of route) {
-        const previous = await playerLocation(page)
-        await crossDungeon(page, await currentPassage(page, destination))
-        await expectViewportFor(page, destination)
-        await expectBranInLocation(page, destination)
-        expect(await page.evaluate(() => window.__ratataTest!.observe().exits)).toEqual([])
-        await expectAwayFromThreshold(page, await currentPassage(page, previous!))
-    }
-    await crossDungeon(page, await currentPassage(page, nearest.id))
-    await expectViewportFor(page, nearest.id)
-    await expectBranInLocation(page, nearest.id)
-    expect(await page.evaluate(() => window.__ratataTest!.getState().player!.id)).toBe(playerId)
-})
 
 if (seed === 'dungeon-832')
     test('changes floors when walking onto either edge of a staircase', async ({ page }) => {
@@ -143,6 +78,7 @@ if (seed === 'dungeon-832')
                     axis.y * (bounds.height / 2 + 4) -
                     edge * axis.x * (bounds.height / 2 - 2),
             }
+            await openDungeonDoorsTo(page, approach)
             await walkTo(page, approach, 1)
             await atRest(page, approach)
             expect(await playerLocation(page)).toBe(from)
@@ -152,7 +88,7 @@ if (seed === 'dungeon-832')
         }
     })
 
-if (seed === 'dungeon-832')
+if (seed === 'nested-dungeon-8280')
     test('hears nested walls and preserves the remaining loot after travel and reload', async ({
         page,
     }) => {
@@ -195,7 +131,7 @@ if (seed === 'dungeon-832')
             await page.waitForFunction(
                 () => window.__ratataTest!.getState().player?.cooldowns.attackMsLeft === 0
             )
-            // Spark follows the explorer's facing even with a spring slime nearby.
+            // Spark follows the explorer's facing to open the wall.
             await page.evaluate(() =>
                 window.__ratataTest!.send({ type: 'use_ability', abilityId: 'spark' })
             )
@@ -310,75 +246,6 @@ async function expectLootInBag(page: Page, instanceId: string): Promise<void> {
             )
         )
         .toBe(1)
-}
-
-async function inviteBran(page: Page): Promise<void> {
-    const tavern = await page.waitForFunction(() =>
-        window
-            .__ratataTest!.observe()
-            .targets.find(
-                (target) => target.kind === 'building' && target.name.includes('Три дороги')
-            )
-    )
-    const entrance = await tavern.jsonValue()
-    assert(entrance, 'The tavern has an authored entrance')
-    await walkTo(page, entrance.position, 4)
-    const nearbyBran = await page.waitForFunction(
-        (id) => window.__ratataTest!.observe().targets.find((target) => target.id === id),
-        branId
-    )
-    const target = await nearbyBran.jsonValue()
-    assert(target, 'Bran is visible at the tavern')
-    await walkTo(page, target.position, 18)
-    await page.evaluate(
-        (targetId) =>
-            window.__ratataTest!.send({
-                type: 'chat',
-                targetId,
-                text: 'я хочу отправится в подземелье, пойдем со мной',
-            }),
-        branId
-    )
-}
-
-async function expectBranInLocation(page: Page, locationId: string): Promise<void> {
-    await expect
-        .poll(
-            () =>
-                page.evaluate(
-                    ({ branId, locationId }) => {
-                        const { snapshot } = window.__ratataTest!.getState()
-                        return (
-                            snapshot?.location?.id === locationId &&
-                            snapshot.characters.some((actor) => actor.id === branId && actor.alive)
-                        )
-                    },
-                    { branId, locationId }
-                ),
-            { timeout: 30_000, message: `Bran follows into ${locationId}` }
-        )
-        .toBe(true)
-}
-
-function playerLocation(page: Page) {
-    return page.evaluate(() => window.__ratataTest!.getState().location?.id)
-}
-
-async function expectAwayFromThreshold(page: Page, passage: Passage): Promise<void> {
-    const point = await page.evaluate(() => window.__ratataTest!.getState().player!.position)
-    const bounds = passageBounds(passage)
-    if (bounds) {
-        expect(
-            point.x >= bounds.x &&
-                point.x < bounds.x + bounds.width &&
-                point.y >= bounds.y &&
-                point.y < bounds.y + bounds.height
-        ).toBe(false)
-        return
-    }
-    expect(Math.hypot(point.x - passage.x, point.y - passage.y)).toBeGreaterThan(
-        Number(property(passage, 'triggerRadius') ?? 7)
-    )
 }
 
 async function approachWall(page: Page, wall: Vector2, tileHeight: number): Promise<number> {

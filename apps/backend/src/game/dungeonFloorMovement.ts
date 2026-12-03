@@ -15,23 +15,28 @@ interface DungeonMovementContext {
 interface FloorAction {
     order: number
     resolve: () => void
+    fall?: true
 }
 
 /** Resolve only the source-floor contacts that precede death or successful travel. */
 export function resolveDungeonFloorMovement(
-    { collapse, spikes }: Pick<LocationState, 'collapse' | 'spikes'>,
+    { collapses, spikes }: Pick<LocationState, 'collapses' | 'spikes'>,
     actor: GameCharacter,
     movement: readonly MovementLeg[],
     forced: boolean,
     context: DungeonMovementContext,
     passage?: FloorAction
-): void {
+): boolean {
     const { now, characters, onEvents } = context
     const actions: FloorAction[] = []
-    const fall = collapse?.movementContact(actor, movement)
-    if (collapse !== undefined && fall !== undefined) {
+    for (const collapse of collapses ?? []) {
+        const fall = collapse.movementContact(actor, movement)
+        if (fall === undefined) {
+            continue
+        }
         actions.push({
             order: fall.order,
+            fall: true,
             resolve: () =>
                 onEvents(collapse.resolveContact(actor, fall, forced, context)),
         })
@@ -50,10 +55,16 @@ export function resolveDungeonFloorMovement(
         actions.push(passage)
     }
     const { locationId } = actor
-    for (const { resolve } of actions.sort((a, b) => a.order - b.order)) {
+    for (const { resolve, fall } of actions.sort((a, b) => a.order - b.order)) {
         if (!actor.alive || actor.locationId !== locationId) {
-            return
+            break
         }
         resolve()
+        if (fall) {
+            // A fall can redirect a spring slime to a ledge on this floor.
+            // Subsequent contacts from the original sweep no longer apply.
+            return true
+        }
     }
+    return false
 }

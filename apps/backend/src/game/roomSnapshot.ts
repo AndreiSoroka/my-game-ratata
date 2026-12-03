@@ -185,10 +185,10 @@ function dungeonView(
     WorldSnapshot,
     'dungeonReveals' | 'dungeonDraft' | 'dungeonDraftLevel' | 'dungeonRubble'
 > {
-    const { secrets, collapse, spikes } = location
+    const { secrets, collapses, spikes } = location
     const dungeonReveals = [
         ...(secrets?.snapshot ?? []),
-        collapse?.reveal,
+        ...(collapses?.map(({ reveal }) => reveal) ?? []),
         ...(spikes?.map(({ reveal }) => reveal) ?? []),
     ].filter((reveal) => reveal !== undefined)
     return {
@@ -198,7 +198,7 @@ function dungeonView(
 }
 
 function dungeonSounds(
-    { description, navigation, secrets, collapse }: LocationState,
+    { description, navigation, secrets, collapses = [] }: LocationState,
     observer: GameCharacter | undefined,
     now: number
 ): Pick<WorldSnapshot, 'dungeonDraft' | 'dungeonDraftLevel' | 'dungeonRubble'> {
@@ -211,9 +211,11 @@ function dungeonSounds(
     const draftLevel = Math.max(
         dungeonPassageDraftLevel(navigation.grid, observer.position),
         secrets?.draftAt(observer.position) ?? 0,
-        collapse?.draftAt(observer.position) ?? 0
+        ...collapses.map((collapse) => collapse.draftAt(observer.position))
     )
-    const hearsRubble = collapse?.rubbleAt(observer.position) === true
+    const hearsRubble = collapses.some((collapse) =>
+        collapse.rubbleAt(observer.position)
+    )
     return {
         ...(draftLevel > 0
             ? { dungeonDraft: true, dungeonDraftLevel: draftLevel }

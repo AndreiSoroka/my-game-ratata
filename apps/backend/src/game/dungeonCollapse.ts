@@ -208,7 +208,8 @@ export class DungeonCollapse {
                 },
             ],
         }
-        this.navigation.grid.openDungeonHole = cell
+        const holes = (this.navigation.grid.openDungeonHoles ??= new Set())
+        holes.add(cell)
         const events: GameEventPayload[] = []
         if (entrant !== undefined) {
             events.push(...world.fallThrough(entrant, this.definition, 30, now))

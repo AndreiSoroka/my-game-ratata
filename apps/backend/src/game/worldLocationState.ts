@@ -23,7 +23,7 @@ export interface LocationState {
     inventory: WorldInventory
     navigation: NavigationService
     secrets?: DungeonSecrets
-    collapse?: DungeonCollapse
+    collapses?: readonly DungeonCollapse[]
     spikes?: readonly DungeonSpikes[]
     cryDoorId?: string
 }
@@ -98,18 +98,21 @@ function createDungeonHazards(
     maps: WorldMaps | undefined,
     id: string,
     navigation: NavigationService
-): Pick<LocationState, 'collapse' | 'spikes'> {
-    const collapse = maps?.collapseDefinitions(id)[0]
+): Pick<LocationState, 'collapses' | 'spikes'> {
+    const collapses = maps?.collapseDefinitions(id) ?? []
     const spikes = maps?.spikeDefinitions(id) ?? []
-    if (spikes.length > 0) {
-        navigation.grid.dungeonSpikesCells = new Set(
-            spikes.map(({ index }) => index)
-        )
+    const hazardCells = maps?.dungeonEncounters.hazardCells(id)
+    if (hazardCells !== undefined) {
+        navigation.grid.dungeonHazardCells = hazardCells
     }
     return {
-        ...(collapse === undefined
+        ...(collapses.length === 0
             ? {}
-            : { collapse: new DungeonCollapse(collapse, navigation) }),
+            : {
+                  collapses: collapses.map(
+                      (collapse) => new DungeonCollapse(collapse, navigation)
+                  ),
+              }),
         ...(spikes.length === 0
             ? {}
             : {

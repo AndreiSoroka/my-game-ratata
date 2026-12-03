@@ -126,9 +126,11 @@ it('walks both ways through all floors without replacing the player or regional 
         CENTER_LOCATION_ID,
     ])
     expect(parties.snapshot(player.id).activeJobs[0]?.progress).toBe(1)
-    expect(world.get(floors[2]).navigation.grid.dungeonPassages).toMatchObject([
-        { direction: 'up' },
-    ])
+    const lastFloor = world.get(floors[2]).navigation.grid.dungeonPassages ?? []
+    expect(lastFloor.every(({ direction }) => direction === 'up')).toBe(true)
+    expect(
+        lastFloor.filter(({ alternate }) => alternate !== true)
+    ).toHaveLength(1)
     expect(new Set(floors.map((id) => world.get(id).inventory)).size).toBe(3)
     expect(world.get(floors[0]).description.map.asset.revision).not.toBe(
         world.get(floors[2]).description.map.asset.revision
@@ -446,11 +448,20 @@ function passage(
 
 function smallDungeon(): WorldLocations {
     const maps = new WorldMaps({ seed: 'dungeon-832' })
-    return new WorldLocations(
+    const world = new WorldLocations(
         maps.navigation(CENTER_LOCATION_ID),
         undefined,
         maps
     )
+    for (const id of floors) {
+        const { navigation } = world.get(id)
+        for (const door of navigation.grid.doors ?? []) {
+            if (door.initialState === 'closed') {
+                navigation.setDoorState(door.id, 'open')
+            }
+        }
+    }
+    return world
 }
 
 function walkThrough(

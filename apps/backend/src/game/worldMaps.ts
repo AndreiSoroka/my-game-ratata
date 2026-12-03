@@ -16,6 +16,7 @@ import {
 
 import { debugDungeonDefinitions } from '../../../../scripts/generate-debug-dungeons.mjs'
 import { generateDebugSurface } from '../../../../scripts/generate-debug-map.mjs'
+import type { DungeonSpikesDefinition } from '../../../../scripts/generate-dungeon-features.mjs'
 import {
     type DungeonDefinition,
     type DungeonFloorDefinition,
@@ -36,13 +37,13 @@ import {
 import {
     buildDungeonFloorMaps,
     type DungeonCollapseLookup,
+    type DungeonEncounterLookup,
 } from './dungeonCollapseData'
 import {
     type DungeonSecretDefinition,
     dungeonSecretLayer,
     readDungeonSecrets,
 } from './dungeonSecretData'
-import type { DungeonSpikesDefinition } from './dungeonSpikesData'
 import { readHarvestSources } from './harvestData'
 import { NavigationService, resolveMapRoot } from './navigation'
 import { buildGrid, readTiledMap, type TiledMap } from './navigationGrid'
@@ -99,11 +100,9 @@ export class WorldMaps {
     public readonly spikeDefinitions: (
         locationId: string
     ) => readonly DungeonSpikesDefinition[]
+    public readonly dungeonEncounters: DungeonEncounterLookup
     private readonly entries = new Map<string, Entry>()
-    private readonly secrets = new Map<
-        string,
-        readonly DungeonSecretDefinition[]
-    >()
+    private readonly secrets = new Map<string, DungeonSecretDefinition[]>()
 
     public constructor(options: WorldMapOptions = {}) {
         this.seed = resolveWorldSeed(options.seed)
@@ -124,10 +123,15 @@ export class WorldMaps {
             debugSurface === undefined
                 ? this.addStandardSurface(options)
                 : this.addDebugSurface(debugSurface)
-        const { floors, collapseDefinitions, spikeDefinitions } =
-            buildDungeonFloorMaps(dungeons, this.seed, this.regionName, debug)
+        const {
+            floors,
+            collapseDefinitions,
+            spikeDefinitions,
+            dungeonEncounters,
+        } = buildDungeonFloorMaps(dungeons, this.seed, this.regionName, debug)
         this.collapseDefinitions = collapseDefinitions
         this.spikeDefinitions = spikeDefinitions
+        this.dungeonEncounters = dungeonEncounters
         this.dungeons = floors.map(({ definition, map }) =>
             this.addFloor(definition, map)
         )
@@ -203,21 +207,19 @@ export class WorldMaps {
         if (secrets.length > 0) {
             this.secrets.set(id, secrets)
         }
-        const { properties } = map
         const source = {
             ...map,
             layers: map.layers.filter(
                 ({ name }) => name !== dungeonSecretLayer
             ),
-            ...(properties === undefined
-                ? {}
-                : {
-                      // Publishing the world seed would let players reconstruct unopened rooms.
-                      properties: properties.filter(
-                          ({ name, value }) =>
-                              name !== 'generationSeed' || value !== this.seed
-                      ),
-                  }),
+            // Publishing the world seed would let players reconstruct unopened rooms.
+            ...(map.properties !== undefined && {
+                properties: map.properties.filter(
+                    ({ name, value }) =>
+                        name !== 'dungeonProfile' &&
+                        (name !== 'generationSeed' || value !== this.seed)
+                ),
+            }),
         }
         const body = JSON.stringify(source)
         const revision = createHash('sha256').update(body).digest('hex')
@@ -256,10 +258,8 @@ export class WorldMaps {
     }
 
     public asset(epoch: string, locationId: string): WorldMapAsset | undefined {
-        if (epoch !== this.epoch) {
-            return undefined
-        }
-        const entry = this.entries.get(locationId)
+        const entry =
+            epoch === this.epoch ? this.entries.get(locationId) : undefined
         return entry === undefined
             ? undefined
             : { body: entry.body, revision: entry.revision }

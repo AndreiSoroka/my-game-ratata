@@ -7,19 +7,17 @@ import {
     type WorldObjectSnapshot,
 } from '@my-game-ratata/contracts'
 
-import {
-    addAlternateDungeonStairs,
-    addDungeonShortcutStairs,
-    generateDungeonCollapses,
-} from '../../../../../scripts/generate-dungeon-collapses.mjs'
+import { generateDungeonFloorFeatures } from '../../../../../scripts/generate-dungeon-features.mjs'
 import {
     type DungeonDefinition,
     generateDungeonFloors,
     generateDungeonMap,
     maximumDungeonFloorCount,
+    readDungeonProfile,
 } from '../../../../../scripts/generate-dungeons.mjs'
 import type { TiledLandmark } from '../runtime/mapLandmarks'
 import { loadRenderedTiledMap, type RenderedTiledMap, type TiledMap } from '../runtime/tiledMap'
+import type { DungeonPreviewMarker } from './dungeonPreviewMarkers'
 
 export interface DungeonPreviewParameters {
     seed: string
@@ -39,6 +37,8 @@ export interface DungeonPreviewMap {
     roomCount: number
     floor: number
     depth: number
+    profile: ReturnType<typeof readDungeonProfile>
+    markers: DungeonPreviewMarker[]
 }
 
 export async function loadDungeonPreview(
@@ -60,11 +60,7 @@ export async function loadDungeonPreview(
         id: definition.id,
         map: generateDungeonMap(definition, options.seed, REGION_NAME) as TiledMap,
     }))
-    const collapses = generateDungeonCollapses(floors, options.seed) as Parameters<
-        typeof addAlternateDungeonStairs
-    >[2]
-    addAlternateDungeonStairs(floors, options.seed, collapses)
-    addDungeonShortcutStairs(floors, options.seed, collapses)
+    const { collapses, spikes } = generateDungeonFloorFeatures(floors, options.seed)
 
     const { id, map: source } = floors[floor - 1]!
     const asset = URL.createObjectURL(
@@ -78,6 +74,17 @@ export async function loadDungeonPreview(
             floor,
             depth,
             roomCount: rooms.length,
+            profile: readDungeonProfile(source),
+            markers: [
+                ...spawnMarkers(source),
+                ...(spikes.get(id) ?? []).map(({ position }) => ({
+                    ...position,
+                    kind: 'spikes' as const,
+                })),
+                ...collapses
+                    .filter(({ locationId }) => locationId === id)
+                    .map(({ position }) => ({ ...position, kind: 'collapse' as const })),
+            ],
             entry: previewStart(source, rooms[0]!),
             doors: objects(source, 'World interactions').flatMap((door) =>
                 readDoor(door, options.doorsOpen)
@@ -87,6 +94,12 @@ export async function loadDungeonPreview(
     } finally {
         URL.revokeObjectURL(asset)
     }
+}
+
+function spawnMarkers(map: TiledMap): DungeonPreviewMarker[] {
+    return objects(map, 'Dungeon spawns').flatMap(({ type, x, y }) =>
+        type === 'skeleton' || type === 'fat_zombie' ? [{ kind: type, x, y }] : []
+    )
 }
 
 function floorNumber(value: number, maximum: number): number {

@@ -94,6 +94,12 @@ each floor. Each world seed places at least one small crypt and one large dungeo
 with up to two medium dungeons. Rooms range from 3×3 to 30×30 tiles and connect
 via corridors.
 
+The world seed assigns each floor an encounter profile. Skeleton floors
+have many skeletons and a few traps, trap floors have many spikes and weak
+tiles with a few skeletons, and mixed floors have a share of both. The
+generator favors changes in profile between floors. The Game / Dungeons
+overview in Storybook marks the generated enemy and trap positions.
+
 Some rooms have a second staircase set into the floor, away from the regular
 stairs. You can enter it from any side. It leads to a separate one-tile ascent
 set into the wall of the lower floor. Each route returns to its own landing.
@@ -132,10 +138,10 @@ signs next to the weak tiles.
 Hidden floor spikes leave holes visible once triggered. The first strike
 deals 50 base physical damage and later strikes deal 40. The tile re-arms
 after 30 seconds and strikes again if a character is still standing on it.
-Generated caves place more spike plates on deeper floors, where there is
-room to walk around them. Each plate has its own cooldown.
+Each plate has its own cooldown. Generated caves use extra spikes when a
+weak tile would have no safe landing, including on the deepest floor.
 
-In procedurally generated dungeons, fat zombies can appear in spacious rooms from the second floor onward.
+In procedurally generated dungeons, fat zombies can appear in spacious rooms on mixed floors from the second floor onward.
 They have ten times a dungeon skeleton's health. Their slow melee hit pushes
 surviving targets away and drains up to 25 extra energy when it moves them.
 Each starts with part of the Heavy Flesh constellation unlocked. A killing
@@ -203,7 +209,7 @@ action. Wells and troughs restore up to 65 energy, cave springs 75, bare ponds
 plants carries a 95% poison risk, compared with 10% at a bare pond. Wells are safe
 to drink from. Pond poisoning lasts five minutes and appears in the effect strip.
 Some vegetated ponds have submerged rocks with animated ripples.
-Cave springs can attract up to three slimes across a dungeon. A defeated slime
+Cave springs on mixed floors can attract up to three slimes across a generated dungeon. A defeated slime
 returns after ten minutes. They can follow stairs up to two floors from their
 home floor while staying inside the same dungeon.
 
@@ -506,6 +512,9 @@ The one-room cave also has a sign beside a concealed spike plate for testing.
 Set `GAME_DEBUG_LOOT_SEED` on `bun run debug:start` to reproduce the Generated Cave
 and the additional chest items in the fixed caves. The default is `ratata-debug`.
 After building, run `bun run debug:test` for headless Chromium playthroughs.
+Run `RATATA_DEBUG_CORPSES_ONLY=1 bun run debug:test` separately to verify that the
+Fat Zombie's corpse survives travel and that the zombie returns after a minute
+when its heart is left in the corpse.
 Set `RATATA_DEBUG_TEST_HOST` to the host's LAN IP to exercise that address.
 
 ## Agent test interface

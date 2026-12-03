@@ -1,4 +1,9 @@
-import { seededRoll, walkDistances } from './generate-dungeons.mjs'
+import {
+    dungeonProfileBudgets,
+    readDungeonProfile,
+    seededRoll,
+    walkDistances,
+} from './generate-dungeons.mjs'
 
 // Original 0x72 Dungeon atlas: row 9, column 6.
 export const dungeonHoleGid = 2048 + 9 * 32 + 6
@@ -85,6 +90,7 @@ function layout({ id, map }) {
         reserved,
         closedDoors,
         walkable: solid.filter((value) => value === 0).length,
+        fragileCells: new Set(),
     }
 }
 
@@ -218,7 +224,8 @@ function keepsRoutes(floor, index) {
 
 function candidates(upper, lower) {
     const result = []
-    for (const room of upper.rooms) {
+    const rooms = upper.rooms.slice().sort((a, b) => a.y - b.y || a.x - b.x)
+    for (const room of rooms) {
         for (
             let y = room.y + upper.tileheight / 2;
             y < room.y + room.height;
@@ -249,41 +256,64 @@ export function generateDungeonCollapses(floors, seed, debugFixtures) {
     const result = []
     for (const upper of layouts) {
         const fixture = debugFixtures?.[upper.id]
-        if (debugFixtures && !fixture) continue
+        const profile = readDungeonProfile(upper.map)
+        const count = debugFixtures
+            ? Number(fixture !== undefined)
+            : profile === undefined
+              ? 0
+              : dungeonProfileBudgets(
+                    profile,
+                    property(upper.map, 'dungeonSize')
+                ).collapses
+        if (count === 0) continue
         if (!upper.down) continue
         const lower = byId.get(property(upper.down, 'destinationLocationId'))
         if (!lower || !reciprocal(upper, lower)) {
             throw new Error(`Invalid collapsing floor pair for ${upper.id}`)
         }
         const roll = seededRoll(`${seed}:${upper.id}:${lower.id}:collapse`)
-        const minimumWeightKg = fixture?.minimumWeightKg ?? 55 + roll(21)
         const choices = fixture ? [fixture] : candidates(upper, lower)
-        const start = choices.length === 0 ? 0 : roll(choices.length)
-        const choice = choices
-            .slice(start)
-            .concat(choices.slice(0, start))
-            .find(({ position, destination }) =>
-                validPlacement(upper, lower, position, destination)
-            )
-        if (!choice) {
-            if (fixture)
-                throw new Error(`Invalid debug trap fixture on ${upper.id}`)
-            continue
+        let routable = upper
+        for (let placed = 0; placed < count && choices.length; placed++) {
+            const minimumWeightKg = fixture?.minimumWeightKg ?? 55 + roll(21)
+            const start = roll(choices.length)
+            const choice = choices
+                .slice(start)
+                .concat(choices.slice(0, start))
+                .find(({ position, destination }) =>
+                    validPlacement(
+                        upper,
+                        lower,
+                        position,
+                        destination,
+                        routable
+                    )
+                )
+            if (!choice) {
+                if (fixture)
+                    throw new Error(`Invalid debug trap fixture on ${upper.id}`)
+                break
+            }
+            const { position, destination } = choice
+            const cell = upper.cell(position)
+            choices.splice(choices.indexOf(choice), 1)
+            upper.reserved.add(cell)
+            lower.reserved.add(lower.cell(destination))
+            routable = collapsed(routable, cell)
+            result.push({
+                id: fixture
+                    ? `${upper.id}:collapse`
+                    : `${upper.id}:collapse:${cell}`,
+                locationId: upper.id,
+                cell,
+                position,
+                destinationLocationId: lower.id,
+                destination,
+                minimumWeightKg,
+                holeGid: dungeonHoleGid,
+                surfaceGid: upper.surfaces[cell],
+            })
         }
-        const { position, destination } = choice
-        const cell = upper.cell(position)
-        lower.reserved.add(lower.cell(destination))
-        result.push({
-            id: `${upper.id}:collapse`,
-            locationId: upper.id,
-            cell,
-            position,
-            destinationLocationId: lower.id,
-            destination,
-            minimumWeightKg,
-            holeGid: dungeonHoleGid,
-            surfaceGid: upper.surfaces[cell],
-        })
     }
     if (debugFixtures && result.length !== Object.keys(debugFixtures).length) {
         throw new Error('Unmatched debug collapsing floor fixture')
@@ -379,7 +409,7 @@ function stairLayouts(floors, collapses) {
         const upper = layouts.get(collapse.locationId)
         const lower = layouts.get(collapse.destinationLocationId)
         upper?.reserved.add(collapse.cell)
-        if (upper) upper.fragileCell = collapse.cell
+        upper?.fragileCells.add(collapse.cell)
         if (lower) lower.reserved.add(lower.cell(collapse.destination))
     }
     return layouts
@@ -462,10 +492,12 @@ function ascentClearance(floor, point) {
 }
 
 function withoutFragileFloorAndStairs(floor) {
-    const blocked = floor.passages
-        .filter((passage) => property(passage, 'alternate') === true)
-        .map(floor.cell)
-    if (floor.fragileCell !== undefined) blocked.push(floor.fragileCell)
+    const blocked = [
+        ...floor.fragileCells,
+        ...floor.passages
+            .filter((passage) => property(passage, 'alternate') === true)
+            .map(floor.cell),
+    ]
     return blocked.reduce(collapsed, floor)
 }
 
@@ -597,13 +629,13 @@ function stampAlternateStair(floor, { x, y }, target, direction, kind) {
     }
 }
 
-function validPlacement(upper, lower, position, destination) {
+function validPlacement(upper, lower, position, destination, routable) {
     const aligned = destinationOf(position, upper, lower)
     return (
         aligned.x === destination.x &&
         aligned.y === destination.y &&
         isOrdinaryFloor(upper, position) &&
         isOrdinaryFloor(lower, destination) &&
-        keepsRoutes(upper, upper.cell(position))
+        keepsRoutes(routable, upper.cell(position))
     )
 }

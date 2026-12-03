@@ -16,6 +16,14 @@ export interface DungeonFloorDefinition extends DungeonDefinition {
     floor: number
 }
 
+export type DungeonEncounterProfile = 'skeletons' | 'traps' | 'mixed'
+
+export interface DungeonProfileBudgets {
+    readonly skeletons: number
+    readonly spikes: number
+    readonly collapses: number
+}
+
 interface DungeonTilePoint {
     x: number
     y: number
@@ -59,6 +67,21 @@ export const maximumDungeonFloorCount: number
 export function dungeonTowerGroundCell(column: number, row: number): boolean
 
 export function seededRoll(seed: string | number): (limit: number) => number
+
+export function dungeonEncounterProfile(
+    seed: string | number,
+    dungeonId: string,
+    floorNumber: number
+): DungeonEncounterProfile
+
+export function dungeonProfileBudgets(
+    profile: DungeonEncounterProfile,
+    size: DungeonDefinition['size']
+): DungeonProfileBudgets
+
+export function readDungeonProfile(map: {
+    properties?: readonly { name: string; value: unknown }[]
+}): DungeonEncounterProfile | undefined
 
 export function createDungeonTowerPassage(
     definition: DungeonDefinition,

@@ -8,6 +8,7 @@ interface DungeonFight {
     spawn: Vector2
     width: number
     collision: number[]
+    retreatPoints: Vector2[]
 }
 
 export function recordDungeonDeaths(page: Page): DeathReceipt[] {
@@ -61,11 +62,7 @@ export async function defeatDungeonMonster(
     return party[nearest]!
 }
 
-export async function coverDungeonLoot(party: readonly Page[], fight: DungeonFight): Promise<void> {
-    await Promise.all(party.map((page) => page.evaluate(dungeonCombatFrame, fight)))
-}
-
-function dungeonCombatFrame({ id, spawn, collision, width }: DungeonFight) {
+function dungeonCombatFrame({ id, spawn, collision, width, retreatPoints }: DungeonFight) {
     const game = window.__ratataTest!
     const { player, snapshot } = game.getState()
     if (!player || !snapshot) return { health: 0, defeated: false, range: Infinity }
@@ -108,13 +105,7 @@ function dungeonCombatFrame({ id, spawn, collision, width }: DungeonFight) {
     }
 
     function retreat(player: CharacterSnapshot, threat: CharacterSnapshot) {
-        // The retreat ends before the stair landing at x144/y776.
-        const points = [
-            { x: 168, y: 712 },
-            { x: 168, y: 568 },
-            { x: 376, y: 648 },
-        ]
-        const destination = points
+        const destination = retreatPoints
             .filter((point) => distance(player.position, point) >= 48)
             .sort((a, b) => {
                 const score = (point: Vector2) =>

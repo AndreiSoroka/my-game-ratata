@@ -21,6 +21,10 @@ import {
     secretReserveRows,
 } from './generate-dungeons-secrets.mjs'
 import {
+    dungeonSpawnClearance,
+    skeletonSpawnPoints,
+} from './generate-dungeon-spawns.mjs'
+import {
     naturalWideStair,
     wideStairGid,
     wideStairShape,
@@ -100,6 +104,25 @@ const profiles = {
     },
 }
 const dungeonTypes = ['small', 'large', 'medium-1', 'medium-2']
+const encounterProfiles = ['skeletons', 'traps', 'mixed']
+const minimumRoomsBySize = { small: 4, medium: 3, large: 2 }
+const encounterBudgets = {
+    skeletons: {
+        small: { skeletons: 6, spikes: 1, collapses: 1 },
+        medium: { skeletons: 10, spikes: 1, collapses: 1 },
+        large: { skeletons: 14, spikes: 2, collapses: 1 },
+    },
+    traps: {
+        small: { skeletons: 1, spikes: 6, collapses: 2 },
+        medium: { skeletons: 1, spikes: 10, collapses: 3 },
+        large: { skeletons: 2, spikes: 14, collapses: 4 },
+    },
+    mixed: {
+        small: { skeletons: 3, spikes: 2, collapses: 1 },
+        medium: { skeletons: 5, spikes: 4, collapses: 1 },
+        large: { skeletons: 7, spikes: 6, collapses: 2 },
+    },
+}
 const floorCountThresholds = [30, 55, 80, 92, 100]
 export const maximumDungeonFloorCount = floorCountThresholds.length
 const spawnNames = {
@@ -118,6 +141,36 @@ export function seededRoll(seed) {
         state = (Math.imul(state, 1664525) + 1013904223) >>> 0
         return Math.floor((state / 4294967296) * limit)
     }
+}
+
+export function dungeonEncounterProfile(seed, dungeonId, floorNumber) {
+    const roll = seededRoll(`${seed}:${dungeonId}:floor-profiles`)
+    let previous = encounterProfiles[roll(encounterProfiles.length)]
+    const seen = new Set([previous])
+    for (let floor = 2; floor <= floorNumber; floor++) {
+        const weights = encounterProfiles.map((type) =>
+            type === previous ? 1 : seen.has(type) ? 3 : 6
+        )
+        let selection = roll(weights.reduce((sum, weight) => sum + weight, 0))
+        const index = weights.findIndex((weight) => {
+            selection -= weight
+            return selection < 0
+        })
+        previous = encounterProfiles[index]
+        seen.add(previous)
+    }
+    return previous
+}
+
+export function dungeonProfileBudgets(profile, size) {
+    return encounterBudgets[profile][size]
+}
+
+export function readDungeonProfile(map) {
+    const value = map.properties?.find(
+        ({ name }) => name === 'dungeonProfile'
+    )?.value
+    return encounterProfiles.includes(value) ? value : undefined
 }
 
 export function generateDungeonRegion(seed, surfaceLocations) {
@@ -722,6 +775,38 @@ function wallGids(
     })
 }
 
+function fixedDungeonSpawnTiles(layout, distantRooms, entrances, size) {
+    if (layout.spawns !== undefined) return layout.spawns
+    const guardRooms = distantRooms.filter(
+        (room) =>
+            !room.noSpawns &&
+            !entrances.some((entrance) => entrance.room === room)
+    )
+    const spawnCount = Math.min(
+        guardRooms.length,
+        size === 'large' ? 4 : size === 'medium' ? 3 : 2
+    )
+    const spawnRooms = guardRooms.slice(0, 1)
+    while (spawnRooms.length < spawnCount) {
+        const options = guardRooms.filter((room) => !spawnRooms.includes(room))
+        const separation = (room) =>
+            Math.min(
+                ...[
+                    ...entrances.map((entrance) => entrance.room),
+                    ...spawnRooms,
+                ].map((other) => roomDistance(room, other))
+            )
+        spawnRooms.push(
+            options.sort((a, b) => separation(b) - separation(a))[0]
+        )
+    }
+    return spawnRooms.map(({ centerX, centerY }) => ({
+        x: centerX,
+        y: centerY,
+        type: 'skeleton',
+    }))
+}
+
 export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
     const {
         id,
@@ -733,10 +818,21 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
     const stream = `${fixedLayout === undefined ? seed : 'fixed'}:${dungeonId}:${floorNumber}`
     const roll = seededRoll(`${stream}:layout`)
     const profile = profiles[size]
+    const encounter =
+        fixedLayout === undefined
+            ? dungeonEncounterProfile(seed, dungeonId, floorNumber)
+            : undefined
     const links = floorLinks(definition)
+    const minimumRooms =
+        size === 'small' && encounter === 'skeletons'
+            ? 5
+            : minimumRoomsBySize[size]
     const roomCount = definition.useMaximumRooms
         ? profile.maximumRooms
-        : 1 + seededRoll(`${stream}:rooms`)(profile.maximumRooms)
+        : Math.max(
+              minimumRooms,
+              1 + seededRoll(`${stream}:rooms`)(profile.maximumRooms)
+          )
     const rooms =
         fixedLayout?.rooms ??
         createRooms(profile, roll, size, roomCount, links.length > 1)
@@ -830,39 +926,6 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
             furnishings[cell] = tiles[index]
         }
     }
-    const guardRooms = distantRooms.filter(
-        (room) =>
-            !room.noSpawns &&
-            !entrances.some((entrance) => entrance.room === room)
-    )
-    const spawnCount = Math.min(
-        guardRooms.length,
-        size === 'large' ? 4 : size === 'medium' ? 3 : 2
-    )
-    const spawnRooms = guardRooms.slice(0, 1)
-    while (spawnRooms.length < spawnCount) {
-        const options = guardRooms.filter((room) => !spawnRooms.includes(room))
-        const separation = (room) =>
-            Math.min(
-                ...[
-                    ...entrances.map((entrance) => entrance.room),
-                    ...spawnRooms,
-                ].map((other) => roomDistance(room, other))
-            )
-        spawnRooms.push(
-            options.sort((a, b) => separation(b) - separation(a))[0]
-        )
-    }
-    const spawnTiles =
-        fixedLayout?.spawns ??
-        spawnRooms.map(({ centerX, centerY }) => ({
-            x: centerX,
-            y: centerY,
-            type: 'skeleton',
-        }))
-    const spawns = spawnTiles.map(({ x, y, type }, index) =>
-        point(35 + index, spawnNames[type], type, tileCenter(x), tileCenter(y))
-    )
     const surfaces = solid.map((blocked) => (blocked ? 0 : stoneSurface))
     const passages = entrances.map(
         ({ link, x, y, arrivalX, arrivalY, arch, entrySide }, index) =>
@@ -989,27 +1052,56 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
                       ? [{ x: tileCenter(spring.x), y: tileCenter(spring.y) }]
                       : []),
               ],
-              spawns,
               locationId: id,
           })
         : []
+    const clearance = dungeonSpawnClearance({
+        entrances: entrances.map(({ arrivalX, arrivalY }) => ({
+            x: tileCenter(arrivalX),
+            y: tileCenter(arrivalY),
+        })),
+        secretEntry: secrets[0],
+        grid,
+        floor,
+        furnishings,
+        columns,
+        doors,
+        tileSize,
+    })
+    const spawns =
+        encounter === undefined
+            ? fixedDungeonSpawnTiles(
+                  fixedLayout,
+                  distantRooms,
+                  entrances,
+                  size
+              ).map(({ x, y, type }) => ({
+                  x: tileCenter(x),
+                  y: tileCenter(y),
+                  type,
+              }))
+            : skeletonSpawnPoints({
+                  rooms,
+                  clear: clearance,
+                  count: dungeonProfileBudgets(encounter, size).skeletons,
+                  tileSize,
+                  roll: seededRoll(`${stream}:skeleton-spawns`),
+              }).map((position) => ({ ...position, type: 'skeleton' }))
     const fatZombiePositions =
-        fixedLayout === undefined
+        encounter === 'mixed'
             ? fatZombieSpawnPoints({
                   floor: floorNumber,
                   size,
                   rooms,
-                  grid,
-                  passages: entrances.map(({ arrivalX, arrivalY }) => ({
-                      x: tileCenter(arrivalX),
-                      y: tileCenter(arrivalY),
-                  })),
+                  clear: clearance,
                   skeletons: spawns,
-                  secretEntry: secrets[0],
                   tileSize,
                   roll: seededRoll(`${stream}:fat-zombie-spawns`),
               })
             : []
+    const spawnObjects = spawns.map(({ x, y, type }, index) =>
+        point(35 + index, spawnNames[type], type, x, y)
+    )
     const fatZombies = fatZombiePositions.map(({ x, y }, index) =>
         point(70 + index, spawnNames.fat_zombie, 'fat_zombie', x, y)
     )
@@ -1070,7 +1162,7 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
                     height: room.height * tileSize,
                 }))
             ),
-            objectLayer(9, 'Dungeon spawns', [...spawns, ...fatZombies]),
+            objectLayer(9, 'Dungeon spawns', [...spawnObjects, ...fatZombies]),
             ...(secrets.length === 0
                 ? []
                 : [objectLayer(10, 'Dungeon secrets', secrets)]),
@@ -1120,10 +1212,13 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
             prop('dungeonFloor', 'int', floorNumber),
             prop('dungeonFloorCount', 'int', floorCount),
             prop('dangerLevel', 'int', definition.dangerLevel),
-            ...(fixedLayout === undefined
-                ? [prop('generationSeed', 'string', String(seed))]
+            ...(encounter !== undefined
+                ? [
+                      prop('generationSeed', 'string', String(seed)),
+                      prop('dungeonProfile', 'string', encounter),
+                  ]
                 : []),
-            prop('generationVersion', 'int', fixedLayout === undefined ? 3 : 2),
+            prop('generationVersion', 'int', encounter === undefined ? 2 : 4),
         ],
         renderorder: 'right-down',
         tiledversion: '1.11.2',

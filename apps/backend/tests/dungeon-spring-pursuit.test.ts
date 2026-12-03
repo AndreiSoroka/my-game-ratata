@@ -100,17 +100,21 @@ it('keeps slimes underground and out of a third floor when forced into a cave-in
     ).toBe(true)
     expect(f.slime.locationId).toBe(floorId(3))
     const hp = f.slime.hp
-    const hole = f.world
-        .get(f.slime.locationId)
-        .navigation.worldToTile(f.slime.position)
+    const { navigation } = f.world.get(f.slime.locationId)
+    const hole = navigation.worldToTile(f.slime.position)
+    const nearbyHole = { x: hole.x + 1, y: hole.y }
+    navigation.grid.openDungeonHoles = new Set([
+        hole.y * navigation.grid.width + hole.x,
+        nearbyHole.y * navigation.grid.width + nearbyHole.x,
+    ])
     expect(
         f.caveIn(floorId(4)).some(({ kind }) => kind === 'dungeon_fall')
     ).toBe(true)
     expect(f.slime.locationId).toBe(floorId(3))
     expect(f.slime.hp).toBeLessThan(hp)
-    expect(
-        f.world.get(f.slime.locationId).navigation.worldToTile(f.slime.position)
-    ).not.toEqual(hole)
+    const ledge = navigation.worldToTile(f.slime.position)
+    expect(ledge).not.toEqual(hole)
+    expect(ledge).not.toEqual(nearbyHole)
 })
 
 function fixtureWorld() {

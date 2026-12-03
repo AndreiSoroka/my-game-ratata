@@ -5,6 +5,7 @@ import type { DungeonPassage } from './dungeonMapData'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
 import { npcModelRole } from './npcRoster'
+import { isOpenDungeonHole } from './pathfinding'
 import {
     canSpringSlimeTakeStair,
     recordSpringSlimeStairArrival,
@@ -89,6 +90,9 @@ export function dungeonFallLedge(
     return current.x === tile.x && current.y === tile.y
         ? navigation
               .walkableNeighbors(tile)
+              .filter(
+                  (neighbor) => !isOpenDungeonHole(navigation.grid, neighbor)
+              )
               .map((neighbor) => navigation.tileToWorld(neighbor))
               .sort((a, b) => distance(a, position) - distance(b, position))[0]
         : undefined

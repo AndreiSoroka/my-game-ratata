@@ -28,7 +28,7 @@ afterEach(() => {
     vi.unstubAllGlobals()
 })
 
-it('allocates at most three stable spring identities across a cave and leaves their drinking and passage tiles free', () => {
+it('allocates stable spring identities only on mixed floors and keeps their drinking and passage tiles free', () => {
     const maps = new WorldMaps({ seed: 'dungeon-832' })
     const world = new WorldLocations(
         maps.navigation(CENTER_LOCATION_ID),
@@ -52,17 +52,21 @@ it('allocates at most three stable spring identities across a cave and leaves th
             ({ id }) => world.get(id).navigation.grid.dungeonSprings ?? []
         )
     ).toHaveLength(4)
-    expect(
-        spawned.filter(
-            ({ dungeonSpringHome }) => dungeonSpringHome?.dungeonId === deep
-        )
-    ).toHaveLength(3)
+    expect(spawned.length).toBeGreaterThan(0)
+    for (const { dungeonId } of maps.dungeons) {
+        expect(
+            spawned.filter(
+                ({ dungeonSpringHome }) =>
+                    dungeonSpringHome?.dungeonId === dungeonId
+            ).length
+        ).toBeLessThanOrEqual(3)
+    }
 
     for (const actor of spawned) {
         const { dungeonSpringHome: home, locationId, position } = actor
         assert(home !== undefined)
-        const { navigation, inventory, collapse } = world.get(locationId)
-        const { dungeonSprings, dungeonPassages, dungeonSpikesCells, width } =
+        const { navigation, inventory } = world.get(locationId)
+        const { dungeonSprings, dungeonPassages, dungeonHazardCells, width } =
             navigation.grid
         const spring = dungeonSprings?.find(({ id }) => id === home.sourceId)
         assert(spring !== undefined)
@@ -74,11 +78,11 @@ it('allocates at most three stable spring identities across a cave and leaves th
             alive: true,
         })
         expect(navigation.isSolidTile(tile)).toBe(false)
-        expect(dungeonSpikesCells?.has(tile.y * width + tile.x)).not.toBe(true)
+        expect(maps.dungeonEncounters.profile(locationId)).toBe('mixed')
+        expect(dungeonHazardCells?.has(tile.y * width + tile.x)).not.toBe(true)
         expect(
             distance(position, wallFixtureApproach(spring.bounds))
         ).toBeGreaterThanOrEqual(48)
-        expect(position).not.toEqual(collapse?.definition.position)
         expect(
             dungeonPassages?.some((passage) =>
                 isInsideDungeonPassage(position, passage)

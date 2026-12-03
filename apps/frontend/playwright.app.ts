@@ -34,7 +34,12 @@ export function createAppPlaywrightConfig(
         testMatch: graveOnly ? '**/grave-interaction.spec.ts' : '**/*.spec.ts',
         testIgnore: graveOnly
             ? '**/*.visual.spec.ts'
-            : ['**/*.visual.spec.ts', '**/grave-interaction.spec.ts', '**/debug-world*.spec.ts'],
+            : [
+                  '**/*.visual.spec.ts',
+                  '**/grave-interaction.spec.ts',
+                  '**/debug-world*.spec.ts',
+                  '**/dungeon-corpses.spec.ts',
+              ],
         ...(options.graveViewport === undefined
             ? {}
             : { grep: new RegExp(`\\(${options.graveViewport}\\)$`) }),

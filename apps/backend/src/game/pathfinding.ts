@@ -38,7 +38,11 @@ export function isOpenDungeonHole(
     { x, y }: TileCoordinate
 ): boolean {
     return (
-        x >= 0 && x < grid.width && grid.openDungeonHole === y * grid.width + x
+        x >= 0 &&
+        x < grid.width &&
+        y >= 0 &&
+        y < grid.height &&
+        grid.openDungeonHoles?.has(y * grid.width + x) === true
     )
 }
 
@@ -60,11 +64,12 @@ export function findPath(
     end: TileCoordinate,
     canVisit?: (tile: TileCoordinate) => boolean
 ): TileCoordinate[] {
-    const bypassHole =
-        grid.openDungeonHole !== undefined && !isOpenDungeonHole(grid, end)
+    const holes = grid.openDungeonHoles
     const blocked = (tile: TileCoordinate) =>
         isBlocked(grid, tile) ||
-        (bypassHole && isOpenDungeonHole(grid, tile)) ||
+        (holes !== undefined &&
+            holes.has(tile.y * grid.width + tile.x) &&
+            (tile.x !== end.x || tile.y !== end.y)) ||
         canVisit?.(tile) === false
     if (blocked(end)) {
         return []

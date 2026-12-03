@@ -38,7 +38,7 @@ export function createWorldChests(
     const passageClearance = chestPassageClearanceCells(navigation)
     const isCellClear = (cell: number) =>
         navigation.grid.solid[cell] !== true &&
-        navigation.grid.dungeonSpikesCells?.has(cell) !== true &&
+        navigation.grid.dungeonHazardCells?.has(cell) !== true &&
         !passageClearance.has(cell)
     const large = navigation.grid.width >= 64 && navigation.grid.height >= 64
     const tiles = large

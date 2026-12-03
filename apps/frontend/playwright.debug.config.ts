@@ -1,13 +1,14 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const host = process.env.RATATA_DEBUG_TEST_HOST ?? '127.0.0.1'
+const corpsesOnly = process.env.RATATA_DEBUG_CORPSES_ONLY === '1'
 
 export default defineConfig({
     testDir: './e2e',
-    testMatch: '**/debug-world*.spec.ts',
+    testMatch: corpsesOnly ? '**/dungeon-corpses.spec.ts' : '**/debug-world*.spec.ts',
     timeout: 120_000,
     workers: 1,
-    outputDir: 'test-results/debug-world',
+    outputDir: corpsesOnly ? 'test-results/debug-corpses' : 'test-results/debug-world',
     use: {
         ...devices['Desktop Chrome'],
         baseURL: `http://${host}:4173`,

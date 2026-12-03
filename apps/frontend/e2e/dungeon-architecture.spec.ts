@@ -147,8 +147,8 @@ if (process.env['GAME_WORLD_SEED'] === 'wall-stairs-100')
             alternateStairGid
         )
 
-        // This seed has a spike plate on the straight approach to the compact descent.
-        await walkTo(page, { x: 552, y: 808 }, 1)
+        // Approach from the landing so navigation avoids the compact stair's trigger until crossing.
+        await walkTo(page, stairArrival(alternate!), 1)
         await crossDungeon(page, alternate!)
         await expectViewportFor(page, depth)
         const arrived = await page.evaluate(() => {
@@ -180,32 +180,28 @@ if (process.env['GAME_WORLD_SEED'] === 'wall-stairs-100')
         expect(arrived).toEqual({
             id,
             health,
-            position: {
-                x: property(compactAscent!, 'arrivalX'),
-                y: property(compactAscent!, 'arrivalY'),
-            },
+            position: stairArrival(compactAscent!),
         })
 
         await crossDungeon(page, compactAscent!)
         await expectViewportFor(page, upper)
-        expect(await playerPosition(page)).toEqual({
-            x: property(alternate!, 'arrivalX'),
-            y: property(alternate!, 'arrivalY'),
-        })
+        expect(await playerPosition(page)).toEqual(stairArrival(alternate!))
         await crossDungeon(page, downstairs!)
         await expectViewportFor(page, depth)
         expect(await playerPosition(page)).not.toEqual(arrived.position)
-        expect(await playerPosition(page)).toEqual({
-            x: property(upstairs!, 'arrivalX'),
-            y: property(upstairs!, 'arrivalY'),
-        })
+        expect(await playerPosition(page)).toEqual(stairArrival(upstairs!))
         await crossDungeon(page, upstairs!)
         await expectViewportFor(page, upper)
-        expect(await playerPosition(page)).toEqual({
-            x: property(downstairs!, 'arrivalX'),
-            y: property(downstairs!, 'arrivalY'),
-        })
+        expect(await playerPosition(page)).toEqual(stairArrival(downstairs!))
     })
+
+function stairArrival(passage: Passage): Vector2 {
+    const x = property(passage, 'arrivalX')
+    const y = property(passage, 'arrivalY')
+    if (typeof x !== 'number' || typeof y !== 'number')
+        throw new Error('The stair must define a numeric arrival point')
+    return { x, y }
+}
 
 function isChamberDoor(door: DungeonDoor, chamber: DungeonDoor): boolean {
     return (

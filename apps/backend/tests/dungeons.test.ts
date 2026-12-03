@@ -256,7 +256,8 @@ it('casts a two-way city portal underground and lets a pursuing skeleton cross',
     const room = new GameRoom(maps.navigation(CENTER_LOCATION_ID), {
         worldMaps: maps,
     })
-    const dungeonId = 'dungeon-small'
+    const caveId = 'dungeon-small'
+    const dungeonId = `${caveId}-floor-2`
     const now = 10_000
     try {
         const { actor } = joinChestRoom(room, 'Dungeon traveller')
@@ -264,14 +265,14 @@ it('casts a two-way city portal underground and lets a pursuing skeleton cross',
         const skeletons = snapshots.filter(
             ({ archetype }) => archetype === 'skeleton'
         )
-        expect(skeletons).toHaveLength(2)
+        expect(skeletons.length).toBeGreaterThan(0)
         const first = skeletons[0]
         const spring = snapshots.find(({ archetype }) => archetype === 'slime')
         assert(first !== undefined && spring !== undefined)
         const skeleton = room.getCharacter(first.id)
         const slime = room.getCharacter(spring.id)
         assert(skeleton !== undefined && slime !== undefined)
-        expect(slime.dungeonSpringHome?.dungeonId).toBe(dungeonId)
+        expect(slime.dungeonSpringHome?.dungeonId).toBe(caveId)
         const navigation = maps.navigation(dungeonId)
         actor.locationId = dungeonId
         const [neighbor] = navigation.walkableNeighbors(
@@ -311,7 +312,7 @@ it('casts a two-way city portal underground and lets a pursuing skeleton cross',
                 dungeonId,
                 (id) => maps.navigation(id).grid.dungeonPassages
             )
-        ).toBe(dungeonId)
+        ).toBe(caveId)
         expect(
             room.portalPassageFor(actor, source.id, now + PORTAL_LIFETIME_MS)
         ).toBeUndefined()

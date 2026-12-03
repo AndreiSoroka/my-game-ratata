@@ -15,14 +15,21 @@ import {
     type DungeonPreviewParameters,
     loadDungeonPreview,
 } from './dungeonPreviewMap'
+import { addDungeonMarkers, createDungeonMarkerLegend } from './dungeonPreviewMarkers'
 import { renderExcaliburPreview } from './excaliburPreview'
 import { createCanvas, createSheet } from './renderExcaliburStory'
 
 export interface DungeonPreviewOptions extends DungeonPreviewParameters {
+    showEncounters: boolean
     portableLight: NonNullable<CharacterSnapshot['lightSource']> | 'none'
     wallLights: boolean
 }
 
+const profileLabels = {
+    skeletons: 'Скелеты',
+    traps: 'Ловушки',
+    mixed: 'Смешанный',
+}
 const viewWidth = 1024
 const viewHeight = 640
 const directions = {
@@ -65,7 +72,7 @@ export function renderDungeonPreview(
             : 'Клик приближает участок карты. Стрелки или WASD перемещают камеру.'
         const toolbar = document.createElement('div')
         toolbar.className = 'dungeon-preview__toolbar'
-        panel.append(toolbar, canvas, status, help)
+        panel.append(status, toolbar, canvas, help)
         const mapLoadable: Loadable<DungeonPreviewMap | undefined> = {
             data: undefined,
             get isLoaded() {
@@ -87,8 +94,14 @@ export function renderDungeonPreview(
             addActors: (engine) => {
                 const loaded = mapLoadable.data
                 if (!loaded) throw new Error('Этаж подземелья не загрузился')
-                const { floor, depth, roomCount } = loaded
-                status.textContent = `Этаж ${floor} из ${depth} · Комнат: ${roomCount}`
+                const { floor, depth, roomCount, profile, markers } = loaded
+                const floorStatus = `Этаж ${floor} из ${depth} · Комнат: ${roomCount}`
+                status.textContent =
+                    !lighting && profile
+                        ? `${floorStatus} · Тип: ${profileLabels[profile]}`
+                        : floorStatus
+                if (!lighting && options.showEncounters)
+                    canvas.before(createDungeonMarkerLegend(markers))
                 canvas.dataset.dungeonFloor = String(floor)
                 dispose = attachDungeonPreview(engine, canvas, toolbar, loaded, options, player)
             },
@@ -101,7 +114,7 @@ function attachDungeonPreview(
     engine: Engine,
     canvas: HTMLCanvasElement,
     toolbar: HTMLElement,
-    { map, entry, doors, reveals }: DungeonPreviewMap,
+    { map, entry, doors, reveals, markers }: DungeonPreviewMap,
     options: DungeonPreviewOptions,
     player?: ImageSource
 ): () => void {
@@ -125,6 +138,10 @@ function attachDungeonPreview(
     doorViews.update(doors, () => true)
     if (updateObstacleVisibility(visibility, [], undefined, doors)) scene.refreshDungeonOcclusion()
     const refreshPlayer = player ? attachObserver(engine, scene, observer, player) : undefined
+    const removeMarkers =
+        !lighting && options.showEncounters
+            ? addDungeonMarkers(engine, markers, map.worldHeight + 1)
+            : undefined
     const fixtures = engine.on('preupdate', () => scene.syncDungeonFixtures(engine.clock.now()))
     const move = (point: Vector2, facing: CharacterSnapshot['facing'] = observer.facing) => {
         const x = Math.floor(point.x / visibility.tileWidth)
@@ -154,6 +171,7 @@ function attachDungeonPreview(
         lighting ? move : undefined
     )
     return () => {
+        removeMarkers?.()
         disconnect()
         fixtures.close()
         scene.dispose()

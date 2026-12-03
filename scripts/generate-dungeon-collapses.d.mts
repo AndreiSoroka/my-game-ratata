@@ -8,18 +8,20 @@ export const dungeonHoleGid: number
 export const alternateStairGid: number
 export const alternateAscentGid: number
 
-interface DungeonCollapsePlacement {
+export interface DungeonCollapsePlacement extends DebugDungeonCollapseFixture {
+    id: string
     locationId: string
     cell: number
     destinationLocationId: string
-    destination: DebugDungeonCollapseFixture['destination']
+    holeGid: number
+    surfaceGid: number
 }
 
 export function generateDungeonCollapses(
     floors: readonly { id: string; map: unknown }[],
     seed: string | number,
     debugFixtures?: Readonly<Record<string, DebugDungeonCollapseFixture>>
-): unknown[]
+): DungeonCollapsePlacement[]
 
 export function addAlternateDungeonStairs(
     floors: readonly { id: string; map: unknown }[],

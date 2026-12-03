@@ -24,10 +24,44 @@
     cursor: pointer;
 }
 
+.dungeon-preview__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.dungeon-preview__legend li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.dungeon-preview__swatch {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+}
+
+.dungeon-preview__swatch[data-shape='circle'] {
+    border-radius: 50%;
+}
+
+.dungeon-preview__swatch[data-shape='diamond'] {
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.dungeon-preview__swatch[data-shape='triangle'] {
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
 .dungeon-preview canvas {
     display: block;
     width: 100%;
-    height: auto;
+    /* Excalibur fixes the inline height; the preview scales both axes together. */
+    height: auto !important;
     max-width: 1024px;
     image-rendering: pixelated;
 }

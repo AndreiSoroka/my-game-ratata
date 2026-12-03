@@ -11,6 +11,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { GameCharacter } from '../src/game/character'
 import { attemptAttack, resolvePendingAttackHit } from '../src/game/combat'
 import { resolveFatZombieMeleeHit } from '../src/game/combatHitDisplacement'
+import { DungeonCollapse } from '../src/game/dungeonCollapse'
+import { resolveDungeonFloorMovement } from '../src/game/dungeonFloorMovement'
 import { createItemInstance } from '../src/game/inventory'
 import { GameRoom } from '../src/game/room'
 import { resolveRouteDestination } from '../src/game/routeDestination'
@@ -44,7 +46,8 @@ function fixture(floor = deep) {
         undefined,
         maps
     )
-    const { collapse: authoredCollapse, navigation } = world.get(floor)
+    const { collapses, navigation } = world.get(floor)
+    const [authoredCollapse] = collapses ?? []
     assert(authoredCollapse !== undefined)
     const collapse = authoredCollapse
     const { position, destination, destinationLocationId } = collapse.definition
@@ -247,6 +250,119 @@ it('routes around an open pit and still accepts a click directly into it', () =>
     expect(
         resolveRouteDestination(f.approach, f.position, f.navigation)?.path
     ).toEqual([f.position])
+})
+
+function secondCollapseDefinition(
+    definition: DungeonCollapse['definition']
+): DungeonCollapse['definition'] {
+    return {
+        ...definition,
+        id: 'later-collapse',
+        cell: definition.cell + 3,
+        position: { x: definition.position.x + 48, y: definition.position.y },
+        destination: {
+            x: definition.destination.x + 48,
+            y: definition.destination.y,
+        },
+    }
+}
+
+it('resolves only the first crossed pit and keeps two opened cells independently routable', () => {
+    const f = fixture()
+    const { definition } = f.collapse
+    const second = secondCollapseDefinition(definition)
+    const otherPosition = second.position
+    const other = new DungeonCollapse(second, f.navigation)
+    const from = { x: f.position.x - 32, y: f.position.y }
+    const to = { x: otherPosition.x + 32, y: otherPosition.y }
+    const actor = f.create('human', 'walker', to)
+    const fallThrough = vi.fn(() => [])
+    const passage = vi.fn()
+    const fell = resolveDungeonFloorMovement(
+        { collapses: [other, f.collapse] },
+        actor,
+        [{ from, to }],
+        false,
+        {
+            characters: f.characters,
+            world: { fallThrough },
+            onEvents: () => undefined,
+            now,
+        },
+        { order: 0.9, resolve: passage }
+    )
+    expect(fell).toBe(true)
+    expect(fallThrough).toHaveBeenCalledExactlyOnceWith(
+        actor,
+        definition,
+        30,
+        now
+    )
+    expect(passage).not.toHaveBeenCalled()
+    expect(f.collapse.reveal?.id).toBe(definition.id)
+    expect(other.reveal).toBeUndefined()
+
+    actor.position = otherPosition
+    other.resolveMovement(actor, [], false, { ...f, now })
+    expect(actor.position).toEqual(other.definition.destination)
+    expect(other.reveal?.id).toBe(other.definition.id)
+    expect(f.navigation.grid.openDungeonHoles).toEqual(
+        new Set([definition.cell, other.definition.cell])
+    )
+
+    const across = resolveRouteDestination(from, to, f.navigation)
+    expect(across?.destination).toEqual(to)
+    expect(across?.path).not.toContainEqual(f.position)
+    expect(across?.path).not.toContainEqual(otherPosition)
+    const aimed = resolveRouteDestination(to, f.position, f.navigation)
+    expect(aimed?.path.at(-1)).toEqual(f.position)
+    expect(aimed?.path).not.toContainEqual(otherPosition)
+})
+
+it('projects both opened pits on the source floor without sharing room state', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(now)
+    vi.stubGlobal('Bun', { env: {} })
+    const { maps, collapse } = fixture()
+    const first = collapse.definition
+    const second = secondCollapseDefinition(first)
+    const lookup = maps.collapseDefinitions
+    const definitions = vi
+        .spyOn(maps, 'collapseDefinitions')
+        .mockImplementation((id) =>
+            id === deep ? [first, second] : lookup(id)
+        )
+    const makeRoom = () =>
+        new GameRoom(maps.navigation(CENTER_LOCATION_ID), { worldMaps: maps })
+    const room = makeRoom()
+    const separateRoom = makeRoom()
+    try {
+        const readers = [first, second].map((definition, index) => {
+            const { actor } = joinChestRoom(room, `Pit walker ${String(index)}`)
+            actor.locationId = deep
+            actor.position = { ...definition.position }
+            return actor
+        })
+        expect(room.snapshot(now, deep).dungeonReveals).toBeUndefined()
+        room.start()
+        vi.advanceTimersByTime(150)
+        expect(readers.map(({ position }) => position)).toEqual([
+            first.destination,
+            second.destination,
+        ])
+        const at = room.gameplayNow()
+        expect(
+            room.snapshot(at, deep).dungeonReveals?.map(({ id }) => id)
+        ).toEqual([first.id, second.id])
+        expect(
+            room.snapshot(at, first.destinationLocationId).dungeonReveals
+        ).toBeUndefined()
+        expect(separateRoom.snapshot(at, deep).dungeonReveals).toBeUndefined()
+    } finally {
+        room.stop()
+        separateRoom.stop()
+        definitions.mockRestore()
+    }
 })
 
 it('keeps the warning private and plays the fall for the victim and nearby listeners', () => {

@@ -3,12 +3,12 @@ import type {
     GameEventPayload,
 } from '@my-game-ratata/contracts'
 
+import type { DungeonSpikesDefinition } from '../../../../scripts/generate-dungeon-features.mjs'
 import { resolveCharacterDamage } from './abilityDamage'
 import type { GameCharacter } from './character'
 import { resolveRespawnDelayMs } from './characterDamage'
 import { available } from './crimeRules'
 import { dungeonHazardContact } from './dungeonHazardContact'
-import type { DungeonSpikesDefinition } from './dungeonSpikesData'
 import type { MovementLeg } from './movement'
 import type { NavigationService } from './navigation'
 import { isInsideTravelZone, type TravelZone } from './travelZone'

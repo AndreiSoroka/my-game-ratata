@@ -14,6 +14,7 @@ const meta = {
         maximumRooms: true,
         revealSecrets: false,
         doorsOpen: false,
+        showEncounters: true,
         portableLight: 'lantern',
         wallLights: true,
     },
@@ -35,6 +36,7 @@ const meta = {
         maximumRooms: { control: 'boolean', description: 'Максимум комнат для выбранного размера' },
         revealSecrets: { control: 'boolean', description: 'Результат раскрытия тайников' },
         doorsOpen: { control: 'boolean', description: 'Показать двери открытыми' },
+        showEncounters: { control: 'boolean', description: 'Показать точки появления и ловушки' },
         portableLight: {
             control: 'select',
             options: ['lantern', 'torch', 'none'],
@@ -49,6 +51,7 @@ type Story = StoryObj<DungeonPreviewOptions>
 
 export const Default: Story = {
     name: 'Этаж подземелья',
+    args: { seed: 'dungeon-9' },
     render: (args, context) => renderDungeonPreview(context.canvasElement, args, 'overview'),
     parameters: { controls: { exclude: ['portableLight', 'wallLights'] } },
 }
@@ -56,4 +59,5 @@ export const Default: Story = {
 export const Lighting: Story = {
     name: 'Освещение подземелья',
     render: (args, context) => renderDungeonPreview(context.canvasElement, args, 'lighting'),
+    parameters: { controls: { exclude: ['showEncounters'] } },
 }

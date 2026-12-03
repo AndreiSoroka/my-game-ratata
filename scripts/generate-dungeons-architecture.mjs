@@ -237,7 +237,6 @@ export function addDungeonColumns({
     architecture,
     surfaces,
     points,
-    spawns,
     locationId,
 }) {
     const { at, solid } = grid
@@ -254,12 +253,6 @@ export function addDungeonColumns({
         for (let dy = -1; dy <= 1; dy++)
             for (let dx = -1; dx <= 2; dx++) reserved.add(at(x + dx, y + dy))
     }
-    const spawnCells = new Set(
-        spawns.map(({ x, y }) =>
-            at(Math.floor(x / tileSize), Math.floor(y / tileSize))
-        )
-    )
-
     const halls = rooms
         .slice()
         .sort((a, b) => b.width * b.height - a.width * a.height)
@@ -291,9 +284,8 @@ export function addDungeonColumns({
             }
             const bases = new Set(columns.map((x) => at(x, y)))
             if (
-                [...bases].some((cell) => spawnCells.has(cell)) ||
                 reachableCount(walkDistances(grid, [stairs[0]], bases)) !==
-                    openCount - count
+                openCount - count
             )
                 continue
             for (const base of bases) {

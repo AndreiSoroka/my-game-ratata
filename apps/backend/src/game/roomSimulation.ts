@@ -185,7 +185,7 @@ function resolveWorldAttack(
         return
     }
     const location = world.get(character.locationId)
-    const { collapse, spikes } = location
+    const { collapses, spikes } = location
     const targets = [...characters.values()].filter(
         (target) =>
             target.locationId === character.locationId &&
@@ -196,11 +196,23 @@ function resolveWorldAttack(
         graves: context.life.graveRules,
         secrets: location.secrets,
         hitFragileFloor:
-            collapse === undefined
+            collapses === undefined
                 ? undefined
-                : (geometry) => collapse.strike(character, geometry, context),
+                : (geometry) => {
+                      for (const collapse of collapses) {
+                          const events = collapse.strike(
+                              character,
+                              geometry,
+                              context
+                          )
+                          if (events !== undefined) {
+                              return events
+                          }
+                      }
+                      return undefined
+                  },
         onShove:
-            collapse === undefined && spikes === undefined
+            collapses === undefined && spikes === undefined
                 ? undefined
                 : (target, movement) => {
                       const events: GameEventPayload[] = []

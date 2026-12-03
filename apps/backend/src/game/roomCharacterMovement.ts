@@ -39,10 +39,10 @@ export function advanceWorldCharacter(
     const intent = characterMovementIntent(character, now, deltaMs)
     const before = { ...character.position }
     const location = world.get(character.locationId)
-    const { collapse, navigation, spikes } = location
+    const { collapses, navigation, spikes } = location
     const travelSteps = stairMovementSteps(navigation)
     const hazardSteps: MovementLeg[] | undefined =
-        collapse === undefined && spikes === undefined ? undefined : []
+        collapses === undefined && spikes === undefined ? undefined : []
     let involuntary = false
     const idleDestination = yielding.has(character.id)
         ? idleSideStep(
@@ -127,7 +127,7 @@ function finishMovementTravel(
             ? undefined
             : { order: legIndex + crossing.fraction, resolve: travel }
     const locationId = character.locationId
-    resolveDungeonFloorMovement(
+    const fell = resolveDungeonFloorMovement(
         location,
         character,
         hazardSteps,
@@ -136,6 +136,7 @@ function finishMovementTravel(
         passage
     )
     if (
+        !fell &&
         passage === undefined &&
         character.alive &&
         character.locationId === locationId
