@@ -47,3 +47,12 @@ The map itself is still loaded once per location. HTTPS is not required for thes
 optimizations.
 
 See the [playable world guide](docs/playable-world.md) for controls and gameplay. Run `bun run check` to verify the project.
+
+## License
+
+This project is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+See [NOTICE](NOTICE) for the copyright notice. For commercial licensing, contact
+[Andrei Soroka](https://github.com/AndreiSoroka).
+
+Third-party assets and dependencies are governed by their respective licenses.
+See the [asset credits](docs/asset-credits.md) for included assets.
