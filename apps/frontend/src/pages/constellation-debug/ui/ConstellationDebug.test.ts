@@ -6,7 +6,7 @@ import ConstellationDebug from './ConstellationDebug.vue'
 
 afterEach(() => {
     window.history.replaceState(null, '', '/')
-    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
 })
 
 it('shows the full catalogue without a character and keeps selected details when search changes', async () => {
@@ -72,21 +72,20 @@ it('loads and updates replayable class/seed URL without navigating away', async 
     expect(new URL(window.location.href).searchParams.get('class')).toBe('vanguard')
     view.unmount()
 })
-it('filters paths and uses cryptographic seeds for a new map', async () => {
-    const random = vi
-        .spyOn(window.crypto, 'randomUUID')
-        .mockReturnValue('00000000-0000-4000-8000-000000000001')
+it('filters paths and generates a new map when randomUUID is unavailable', async () => {
+    const getRandomValues = vi.fn<(bytes: Uint8Array) => Uint8Array>((bytes) => {
+        bytes.fill(0xab)
+        return bytes
+    })
+    vi.stubGlobal('crypto', { getRandomValues })
     const view = mount(ConstellationDebug, { props: { syncUrl: false } })
     await view.get('[data-testid="debug-path"]').setValue('prayer_grave')
     const stars = view.findAll('[data-star-id]').map((node) => node.attributes('data-star-id'))
     expect(stars).toHaveLength(47)
     expect(stars.every((id) => id?.startsWith('prayer_grave.'))).toBe(true)
     await view.get('[data-testid="debug-regenerate"]').trigger('click')
-    expect(random).toHaveBeenCalledOnce()
-    expect(view.get('[data-testid="debug-seed"]').element).toHaveProperty(
-        'value',
-        '00000000-0000-4000-8000-000000000001'
-    )
+    expect(getRandomValues).toHaveBeenCalledOnce()
+    expect(view.get('[data-testid="debug-seed"]').element).toHaveProperty('value', 'ab'.repeat(16))
     view.unmount()
 })
 

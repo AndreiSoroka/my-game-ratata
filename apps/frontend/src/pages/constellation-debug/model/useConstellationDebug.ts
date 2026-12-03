@@ -6,6 +6,7 @@ import type {
 import { computed, ref } from 'vue'
 
 import { gameLocale, masteryName, tLocalized } from '@/shared/lib/i18n'
+import { createRandomId } from '@/shared/lib/random-id'
 
 import { buildConstellationDebugSnapshot } from './constellationDebugData'
 import {
@@ -84,7 +85,7 @@ export function useConstellationDebug(options: ConstellationDebugOptions) {
         applySeed,
         changeClass: (heroClass: HeroClass) =>
             apply({ heroClass, seed: draftSeed.value.trim().slice(0, 128) || settings.value.seed }),
-        newMap: () => apply({ ...settings.value, seed: window.crypto.randomUUID() }),
+        newMap: () => apply({ ...settings.value, seed: createRandomId() }),
     }
 }
 function initialSettings(options: ConstellationDebugOptions): ConstellationDebugSettings {
