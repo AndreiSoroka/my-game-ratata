@@ -1,6 +1,6 @@
-# Ash Border
+# Ratata AI
 
-Ash Border is a browser-based multiplayer RPG prototype set in the Lands of Novogorod. Explore 25 locations, gather and craft supplies, trade with townsfolk, and take on quests alone or with a party.
+Ratata AI is a browser-based multiplayer RPG prototype set in the Lands of Novogorod. Explore 25 locations, gather and craft supplies, trade with townsfolk, and take on quests alone or with a party.
 
 ## Run locally
 
