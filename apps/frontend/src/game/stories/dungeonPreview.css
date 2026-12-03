@@ -72,6 +72,19 @@
     clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
+.dungeon-preview__swatch[data-shape='chest'] {
+    height: 10px;
+    border-radius: 4px 4px 1px 1px;
+    background-image: linear-gradient(#1b1819, #1b1819), linear-gradient(#1b1819, #1b1819);
+    background-position:
+        center,
+        center 4px;
+    background-size:
+        2px 4px,
+        100% 1px;
+    background-repeat: no-repeat;
+}
+
 .dungeon-preview canvas {
     display: block;
     width: 100%;

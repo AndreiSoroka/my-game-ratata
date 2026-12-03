@@ -4,9 +4,9 @@ import {
     FARM_SUPPLY_CHESTS,
 } from '@my-game-ratata/contracts'
 
+import { generateChestSpawns } from '../../../../scripts/generate-dungeon-chests.mjs'
 import { createItemInstance } from './inventory'
 import type { NavigationService } from './navigation'
-import { overlaps } from './resourcePlacement'
 import { travelZoneBounds } from './travelZone'
 import { initialCartStorage } from './worldCart'
 import type { WorldChest } from './worldChest'
@@ -35,42 +35,19 @@ export function createWorldChests(
         occupied
     )
     occupied.push(...cartAreas)
-    const passageClearance = chestPassageClearanceCells(navigation)
-    const isCellClear = (cell: number) =>
-        navigation.grid.solid[cell] !== true &&
-        navigation.grid.dungeonHazardCells?.has(cell) !== true &&
-        !passageClearance.has(cell)
-    const large = navigation.grid.width >= 64 && navigation.grid.height >= 64
-    const tiles = large
-        ? [
-              { x: 50, y: 43 },
-              { x: 20, y: 20 },
-              { x: 74, y: 20 },
-              { x: 20, y: 60 },
-              { x: 74, y: 60 },
-          ]
-        : [{ x: 6, y: 4 }]
-    for (const [index, preferred] of tiles.entries()) {
-        const tile = navigation.findWalkableTileNear(preferred, (candidate) => {
-            const bounds = containerBounds(navigation.tileToWorld(candidate))
-            return (
-                navigation.cellsInBounds(bounds).every(isCellClear) &&
-                !occupied.some((area) => overlaps(area, bounds)) &&
-                navigation.walkableNeighbors(candidate).length > 0
-            )
-        })
-        if (tile === undefined) {
-            continue
-        }
-        const id = `chest_forest_${String(index + 1)}`
-        const position = navigation.tileToWorld(tile)
-        occupied.push(containerBounds(position))
+    const passages = (navigation.grid.dungeonPassages ?? []).map((passage) => ({
+        trigger: travelZoneBounds(passage),
+        arrival: passage.arrival,
+    }))
+    const spawns = generateChestSpawns(
+        navigation.grid,
+        occupied,
+        passages,
+        navigation.grid.dungeonHazardCells
+    )
+    for (const { id, position, rich } of spawns) {
         chests.set(id, {
-            contents: generateChestContents(
-                large && index === 0,
-                random,
-                dungeon
-            ),
+            contents: generateChestContents(rich, random, dungeon),
             id,
             opened: false,
             position,
@@ -112,34 +89,4 @@ export function addAuthoredChests(
             opened: false,
         })
     }
-}
-
-function chestPassageClearanceCells(
-    navigation: NavigationService
-): Set<number> {
-    const { dungeonPassages = [], tileWidth, tileHeight } = navigation.grid
-    const marginX = 3 * tileWidth
-    const marginY = 3 * tileHeight
-    return new Set(
-        dungeonPassages.flatMap((passage) => {
-            const trigger = travelZoneBounds(passage)
-            const landing = navigation.worldToTile(passage.arrival)
-            const landingX = landing.x * tileWidth
-            const landingY = landing.y * tileHeight
-            const left = Math.min(trigger.x, landingX) - marginX
-            const right =
-                Math.max(trigger.x + trigger.width, landingX + tileWidth) +
-                marginX
-            const top = Math.min(trigger.y, landingY) - marginY
-            const bottom =
-                Math.max(trigger.y + trigger.height, landingY + tileHeight) +
-                marginY
-            return navigation.cellsInBounds({
-                x: left,
-                y: top,
-                width: right - left,
-                height: bottom - top,
-            })
-        })
-    )
 }

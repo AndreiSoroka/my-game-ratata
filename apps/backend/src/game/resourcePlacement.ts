@@ -5,8 +5,11 @@ import type {
 } from '@my-game-ratata/contracts'
 import { interactionApproachPoints } from '@my-game-ratata/contracts'
 
+import { overlaps } from '../../../../contracts/src/mapTilePlacement'
 import type { GameCharacter } from './character'
 import type { NavigationService } from './navigation'
+
+export { overlaps } from '../../../../contracts/src/mapTilePlacement'
 
 export function containsPoint(
     bounds: WorldObjectBounds,
@@ -17,15 +20,6 @@ export function containsPoint(
         point.x < bounds.x + bounds.width &&
         point.y >= bounds.y &&
         point.y < bounds.y + bounds.height
-    )
-}
-
-export function overlaps(a: WorldObjectBounds, b: WorldObjectBounds): boolean {
-    return (
-        a.x < b.x + b.width &&
-        a.x + a.width > b.x &&
-        a.y < b.y + b.height &&
-        a.y + a.height > b.y
     )
 }
 

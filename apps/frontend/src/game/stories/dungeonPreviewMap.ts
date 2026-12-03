@@ -7,6 +7,7 @@ import {
     type WorldObjectSnapshot,
 } from '@my-game-ratata/contracts'
 
+import { dungeonChestSpawns } from '../../../../../scripts/generate-dungeon-chests.mjs'
 import {
     type DungeonFloorPointReport,
     generateDungeonFloorFeatures,
@@ -82,6 +83,11 @@ export async function loadDungeonPreview(
             pointReport: pointReports.get(id),
             markers: [
                 ...spawnMarkers(source),
+                ...dungeonChestSpawns(id, source, { collapses, spikes }).map(({ position }) => ({
+                    ...position,
+                    kind: 'chest' as const,
+                })),
+                ...(options.revealSecrets ? secretChestMarkers(source) : []),
                 ...(spikes.get(id) ?? []).map(({ position }) => ({
                     ...position,
                     kind: 'spikes' as const,
@@ -105,6 +111,15 @@ function spawnMarkers(map: TiledMap): DungeonPreviewMarker[] {
     return objects(map, 'Dungeon spawns').flatMap(({ type, x, y }) =>
         type === 'skeleton' || type === 'fat_zombie' ? [{ kind: type, x, y }] : []
     )
+}
+
+function secretChestMarkers(map: TiledMap): DungeonPreviewMarker[] {
+    return objects(map, 'Dungeon secrets').flatMap((secret) => {
+        const chest = property(secret, 'chest')
+        if (typeof chest !== 'string') return []
+        const { x, y } = JSON.parse(chest) as Vector2
+        return [{ kind: 'chest', x, y }]
+    })
 }
 
 function floorNumber(value: number, maximum: number): number {

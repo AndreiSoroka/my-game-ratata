@@ -203,11 +203,12 @@ it('spends the cramped floor’s unused points when spawning its only skeleton',
     const floor = world.get(id)
     const report = floor.dungeonPointReport
     assert(report !== undefined)
+    const bonusPoints = 6
     expect(report).toMatchObject({
         mobPoints: 1,
         spentMobPoints: 1,
-        bonusPoints: 5,
-        unassignedBonusPoints: 5,
+        bonusPoints,
+        unassignedBonusPoints: bonusPoints,
     })
     const [baseline] = createLocationEnemies(
         floor.navigation,
@@ -230,7 +231,7 @@ it('spends the cramped floor’s unused points when spawning its only skeleton',
     const enemy = characters.get(baseline.character.id)
     assert(enemy !== undefined)
     expect(enemy.progression.constellations.opened.size).toBe(
-        baseline.character.progression.constellations.opened.size + 5
+        baseline.character.progression.constellations.opened.size + bonusPoints
     )
     expect(report.unassignedBonusPoints).toBe(0)
     expect(maps.dungeonEncounters.pointReport(id)).not.toHaveProperty(

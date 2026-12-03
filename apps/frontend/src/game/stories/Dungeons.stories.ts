@@ -36,7 +36,7 @@ const meta = {
         maximumRooms: { control: 'boolean', description: 'Максимум комнат для выбранного размера' },
         revealSecrets: { control: 'boolean', description: 'Результат раскрытия тайников' },
         doorsOpen: { control: 'boolean', description: 'Показать двери открытыми' },
-        showEncounters: { control: 'boolean', description: 'Показать точки появления и ловушки' },
+        showEncounters: { control: 'boolean', description: 'Показать мобов, ловушки и сундуки' },
         portableLight: {
             control: 'select',
             options: ['lantern', 'torch', 'none'],

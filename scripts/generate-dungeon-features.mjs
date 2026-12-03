@@ -230,7 +230,7 @@ function reservedSpikeCells(id, map, objects, collapses) {
     return reserved
 }
 
-function passageBounds(passage) {
+export function passageBounds(passage) {
     const width = property(passage, 'triggerWidth')
     if (width !== undefined) {
         return {

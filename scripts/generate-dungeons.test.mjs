@@ -235,6 +235,65 @@ test('authored dungeon fixtures do not use procedural point accounts', () => {
     )
 })
 
+test('procedural rooms usually favor compact layouts but can produce a floor full of halls', () => {
+    const definition = debugDungeonDefinitions(CENTER_LOCATION_ID).find(
+        ({ id }) => id === DEBUG_PROCEDURAL_CAVE_ID
+    )
+    const sizes = {
+        small: [
+            [3, 5],
+            [6, 7],
+            [8, 9],
+        ],
+        medium: [
+            [5, 8],
+            [9, 11],
+            [12, 15],
+        ],
+        large: [
+            [8, 12],
+            [13, 19],
+            [20, 30],
+        ],
+    }
+    const samples = 160
+    for (const [size, bands] of Object.entries(sizes)) {
+        const [floor] = generateDungeonFloors({
+            ...definition,
+            size,
+            floorCount: 1,
+        })
+        const counts = [0, 0, 0]
+        let manyHalls = 0
+        let noHalls = 0
+        for (let index = 0; index < samples; index++) {
+            const map = generateDungeonMap(
+                floor,
+                `room-sizes-${index}`,
+                REGION_NAME
+            )
+            const rooms = layer(map, 'Dungeon rooms').objects
+            const bySize = [0, 0, 0]
+            assert.equal(rooms.length, maximumRooms[size])
+            for (const { width, height } of rooms) {
+                const band = bands.findIndex(([minimum, maximum]) =>
+                    [width / 16, height / 16].every(
+                        (side) => side >= minimum && side <= maximum
+                    )
+                )
+                assert.notEqual(band, -1)
+                bySize[band]++
+                counts[band]++
+            }
+            if (bySize[2] > rooms.length / 2) manyHalls++
+            if (bySize[2] === 0) noHalls++
+        }
+        assert.ok(counts[0] > counts[1] && counts[1] > counts[2], size)
+        assert.ok(noHalls > 0, size)
+        assert.ok(manyHalls > 0 && manyHalls < samples / 10, size)
+    }
+})
+
 test('the unchanged surface placement leads to one to five floors with independent connected room layouts', () => {
     const quantities = new Set()
     const locations = new Set()
@@ -558,7 +617,7 @@ function checkOrdinaryFloor(map, floor) {
     assert.equal(property(map, 'dungeonFloorCount'), floor.floorCount)
     const profile = readDungeonProfile(map)
     assert.ok(profile)
-    assert.equal(property(map, 'generationVersion'), 5)
+    assert.equal(property(map, 'generationVersion'), 6)
     const passages = layer(map, 'Dungeon passages').objects
     const [first] = passages
     const reachable = connectedFloor(
@@ -582,14 +641,6 @@ function checkOrdinaryFloor(map, floor) {
             [width, height].every((size) => size >= 3 * 16 && size <= 30 * 16)
         )
     )
-    if (rooms.length > 1 && floor.size !== 'medium') {
-        const extreme = (floor.size === 'small' ? 3 : 30) * 16
-        assert.ok(
-            rooms.some(
-                ({ width, height }) => width === extreme && height === extreme
-            )
-        )
-    }
     for (const passage of passages) {
         checkStair(map, passage, reachable, floor.floor === 1)
         const x = property(passage, 'arrivalX')
@@ -746,7 +797,7 @@ function checkEncounterPlacements(map, floor, features, seed) {
 test('second floors fund fat zombies using the seeded extra quota even when placement exhausts', () => {
     for (const [seed, expected] of [
         ['dungeon-9', 1],
-        ['population-exhausted-80', 0],
+        ['room-sizes-257', 0],
     ]) {
         const [dungeon] = generateDungeonRegion(
             seed,
@@ -1000,12 +1051,15 @@ test('east and west stair recesses use the same masonry around the open mouth', 
     const definition = debugDungeonDefinitions(CENTER_LOCATION_ID).find(
         ({ id }) => id === DEBUG_PROCEDURAL_CAVE_ID
     )
-    const [, westFloor, eastFloor] = generateDungeonFloors(definition)
-    const layersForStair = (floor, side) => {
-        const map = generateDebugDungeonMap(floor, 'ratata-debug', REGION_NAME)
+    const [, eastFloor, westFloor] = generateDungeonFloors(definition)
+    const layersForStair = (floor, seed, side, direction) => {
+        const map = generateDebugDungeonMap(floor, seed, REGION_NAME)
         const passage = layer(map, 'Dungeon passages').objects.find(
-            (passage) => property(passage, 'entrySide') === side
+            (passage) =>
+                property(passage, 'entrySide') === side &&
+                property(passage, 'direction') === direction
         )
+        assert.ok(passage)
         const left = property(passage, 'triggerX')
         const top = property(passage, 'triggerY')
         const row = (name, offset) => {
@@ -1015,12 +1069,12 @@ test('east and west stair recesses use the same masonry around the open mouth', 
         return { row, map, passage }
     }
 
-    const east = layersForStair(eastFloor, 'east')
+    const east = layersForStair(eastFloor, 'masonry-layout-1', 'east', 'up')
     assert.deepEqual(east.row('Collision', 1), [1, 0, 0, 0])
     assert.deepEqual(east.row('Collision', 2), [1, 1, 1, 0])
     assert.deepEqual(east.row('Collision', 3), [0, 0, 0, 0])
 
-    const west = layersForStair(westFloor, 'west')
+    const west = layersForStair(westFloor, 'masonry-layout-0', 'west', 'down')
     assert.deepEqual(west.row('Collision', 1), [0, 0, 0, 1])
     assert.deepEqual(west.row('Collision', 2), [0, 1, 1, 1])
     for (const { map, passage } of [east, west]) {
@@ -1423,11 +1477,12 @@ test('a surface exit continues the corridor rail beside its recessed row', () =>
         size: 'small',
         floorCount: 3,
     })
-    const map = generateDebugDungeonMap(floor, '1', REGION_NAME)
+    const map = generateDebugDungeonMap(floor, 'masonry-layout-3', REGION_NAME)
     const walls = layer(map, 'Dungeon walls').data
     const collision = layer(map, 'Collision').data
     const furnishings = layer(map, 'Exit arch and wall torches').data
-    const left = 45 * map.width + 32
+    const [exit] = layer(map, 'Dungeon passages').objects
+    const left = cellAt(map, exit.x - 8, exit.y - 16)
     const right = left + 1
     assert.deepEqual(furnishings.slice(left, right + 1), [3157, 3158])
     assert.deepEqual(collision.slice(left - 1, right + 2), [1, 0, 0, 0])
@@ -1444,27 +1499,32 @@ test('ordinary corridor corners join the masonry in both directions', () => {
         ({ id }) => id === DEBUG_PROCEDURAL_CAVE_ID
     )
     const [floor] = generateDungeonFloors(definition)
-    const generated = generateDebugDungeonMap(
-        floor,
-        'ratata-debug',
-        REGION_NAME
-    )
-    const alcove = generateDungeonMap(
-        { ...floor, floorCount: 1 },
-        'ratata-debug',
-        REGION_NAME,
-        {
-            width: 24,
-            height: 22,
-            rooms: [
-                { x: 4, y: 7, width: 14, height: 6, centerX: 11, centerY: 10 },
-            ],
-            corridors: [{ x: 7, y: 13, width: 1, height: 1 }],
-        }
-    )
+    const build = (corridorHeight) =>
+        generateDungeonMap(
+            { ...floor, floorCount: 1 },
+            'ratata-debug',
+            REGION_NAME,
+            {
+                width: 24,
+                height: 22,
+                rooms: [
+                    {
+                        x: 4,
+                        y: 7,
+                        width: 14,
+                        height: 6,
+                        centerX: 11,
+                        centerY: 10,
+                    },
+                ],
+                corridors: [{ x: 7, y: 13, width: 1, height: corridorHeight }],
+            }
+        )
+    const corridor = build(3)
+    const alcove = build(1)
     for (const [map, x, y, outside, continues] of [
-        [generated, 78, 43, -1, true],
-        [generated, 75, 43, 1, true],
+        [corridor, 6, 13, -1, true],
+        [corridor, 8, 13, 1, true],
         [alcove, 6, 13, -1, false],
         [alcove, 8, 13, 1, false],
     ]) {
@@ -1498,21 +1558,29 @@ test('shallow alcoves join both side rails to the horizontal masonry', () => {
     const definition = debugDungeonDefinitions(CENTER_LOCATION_ID).find(
         ({ id }) => id === DEBUG_PROCEDURAL_CAVE_ID
     )
-    const [floor] = generateDungeonFloors({
-        ...definition,
-        size: 'small',
-        floorCount: 3,
+    const [floor] = generateDungeonFloors({ ...definition, floorCount: 1 })
+    const map = generateDungeonMap(floor, 'masonry-alcoves', REGION_NAME, {
+        width: 32,
+        height: 24,
+        rooms: [
+            { x: 5, y: 5, width: 6, height: 6, centerX: 8, centerY: 8 },
+            { x: 5, y: 14, width: 22, height: 3, centerX: 16, centerY: 15 },
+        ],
+        corridors: [
+            { x: 7, y: 11, width: 3, height: 3 },
+            { x: 12, y: 13, width: 4, height: 1 },
+            { x: 12, y: 17, width: 4, height: 1 },
+        ],
     })
-    const map = generateDungeonMap(floor, '1', REGION_NAME)
     const walls = layer(map, 'Dungeon walls').data
     const collision = layer(map, 'Collision').data
 
     for (const [x, inside, rail, northReturn, southReturn] of [
-        [18, 1, masonry.east, masonry.southEast, masonry.northEast],
-        [23, -1, masonry.west, masonry.southWest, masonry.northWest],
+        [11, 1, masonry.east, masonry.southEast, masonry.northEast],
+        [16, -1, masonry.west, masonry.southWest, masonry.northWest],
     ]) {
-        const upper = 49 * map.width + x
-        const lower = 53 * map.width + x
+        const upper = 13 * map.width + x
+        const lower = 17 * map.width + x
         const shoulder = DUNGEON_MASONRY_FIRST_GID + masonry.horizontal + rail
 
         assertWallFaces(map, upper, masonry.horizontal | rail)

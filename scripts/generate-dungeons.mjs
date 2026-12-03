@@ -86,8 +86,11 @@ const profiles = {
         rows: 2,
         cellWidth: 12,
         cellHeight: 13,
-        minimum: 3,
-        maximum: 9,
+        roomSides: [
+            [3, 5],
+            [6, 7],
+            [8, 9],
+        ],
         maximumRooms: 5,
     },
     medium: {
@@ -95,8 +98,11 @@ const profiles = {
         rows: 3,
         cellWidth: 21,
         cellHeight: 19,
-        minimum: 5,
-        maximum: 15,
+        roomSides: [
+            [5, 8],
+            [9, 11],
+            [12, 15],
+        ],
         maximumRooms: 7,
     },
     large: {
@@ -104,8 +110,11 @@ const profiles = {
         rows: 3,
         cellWidth: 37,
         cellHeight: 35,
-        minimum: 8,
-        maximum: 30,
+        roomSides: [
+            [8, 12],
+            [13, 19],
+            [20, 30],
+        ],
         maximumRooms: 9,
     },
 }
@@ -363,38 +372,36 @@ export function createDungeonTowerPassage(definition, x, y, id) {
     )
 }
 
-function createRooms(profile, roll, size, totalRooms, needsSecondLanding) {
-    const { columns, rows, cellWidth, cellHeight, minimum, maximum } = profile
+function createRooms(profile, roll, sizeRoll, totalRooms, needsSecondLanding) {
+    const { columns, rows, cellWidth, cellHeight, roomSides } = profile
     const slots = Array.from({ length: columns * rows }, (_, index) => index)
     const entrySlot = slots.splice(columns * (rows - 1) + roll(columns), 1)[0]
     const selected = [entrySlot]
     while (selected.length < totalRooms)
         selected.push(slots.splice(roll(slots.length), 1)[0])
-    if (size === 'large') {
-        const topSlot = selected.findIndex((slot) => slot < columns)
-        if (topSlot > 1)
-            [selected[1], selected[topSlot]] = [selected[topSlot], selected[1]]
-    }
+    // A small fraction of floors may favor halls while ordinary floors favor compact rooms.
+    const spacious = sizeRoll(100) < 5
+    const compactThreshold = spacious ? 25 : 60
+    const standardThreshold = spacious ? 50 : 90
     return selected.map((slot, index) => {
-        const widthRoll = minimum + roll(maximum - minimum + 1)
-        const heightRoll = minimum + roll(maximum - minimum + 1)
+        const category = sizeRoll(100)
+        const [minimum, maximum] =
+            roomSides[
+                category < compactThreshold
+                    ? 0
+                    : category < standardThreshold
+                      ? 1
+                      : 2
+            ]
         const landing = index === 0 || (index === 2 && needsSecondLanding)
-        const width =
-            index === 1 && size === 'large'
-                ? 30
-                : index === 1 && size === 'small'
-                  ? 3
-                  : landing
-                    ? Math.max(5, widthRoll)
-                    : widthRoll
-        const height =
-            index === 1 && size === 'large'
-                ? 30
-                : index === 1 && size === 'small'
-                  ? 3
-                  : landing
-                    ? Math.max(5, heightRoll)
-                    : heightRoll
+        const width = Math.max(
+            landing ? 5 : minimum,
+            minimum + roll(maximum - minimum + 1)
+        )
+        const height = Math.max(
+            landing ? 5 : minimum,
+            minimum + roll(maximum - minimum + 1)
+        )
         const x = 5 + (slot % columns) * cellWidth + roll(cellWidth - width - 3)
         const y =
             secretReserveRows +
@@ -782,7 +789,13 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
           )
     const rooms =
         fixedLayout?.rooms ??
-        createRooms(profile, roll, size, roomCount, links.length > 1)
+        createRooms(
+            profile,
+            roll,
+            seededRoll(`${stream}:room-sizes`),
+            roomCount,
+            links.length > 1
+        )
     const width = fixedLayout?.width ?? profile.columns * profile.cellWidth + 6
     const height =
         fixedLayout?.height ??
@@ -1132,7 +1145,7 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
                       prop('dungeonProfile', 'string', encounter),
                   ]
                 : []),
-            prop('generationVersion', 'int', encounter === undefined ? 2 : 5),
+            prop('generationVersion', 'int', encounter === undefined ? 2 : 6),
         ],
         renderorder: 'right-down',
         tiledversion: '1.11.2',

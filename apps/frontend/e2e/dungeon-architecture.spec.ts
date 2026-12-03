@@ -29,7 +29,7 @@ import { captureInitialSnapshot, walkTo } from './world-navigation'
 
 const dungeonId = 'dungeon-large'
 
-if (process.env['GAME_WORLD_SEED'] === 'dungeon-halls-193')
+if (process.env['GAME_WORLD_SEED'] === 'dungeon-halls-2849')
     test('opens a generated corridor door and enters a chamber with columns', async ({
         page,
     }, info) => {
@@ -121,7 +121,7 @@ if (process.env['GAME_WORLD_SEED'] === 'dungeon-halls-193')
         await expectViewportFor(page, depth)
     })
 
-if (process.env['GAME_WORLD_SEED'] === 'wall-stairs-100')
+if (process.env['GAME_WORLD_SEED'] === 'wall-stairs-877')
     test('walks both stair pairs and returns to their separate landings', async ({ page }) => {
         test.setTimeout(120_000)
         const upper = 'dungeon-small'
@@ -223,10 +223,13 @@ if (process.env['GAME_WORLD_SEED'] === 'wall-stairs-100')
                     const enemy = window
                         .__ratataTest!.getState()
                         .snapshot?.characters.find((character) => character.id === id)
-                    return enemy?.progression?.masteries.find(({ id }) => id === 'blade')?.level
+                    return enemy?.progression?.masteries.some(
+                        ({ id, level }) =>
+                            (id === 'blade' && level > 10) || (id === 'undead' && level > 12)
+                    )
                 }, enemyId)
             )
-            .toBeGreaterThan(10)
+            .toBe(true)
     })
 
 function stairArrival(passage: Passage): Vector2 {

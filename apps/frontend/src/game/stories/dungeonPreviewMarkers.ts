@@ -6,6 +6,7 @@ const markerStyles = {
     fat_zombie: { label: 'Зомби', color: '#cc94ff', shape: 'diamond' },
     spikes: { label: 'Шипы', color: '#ffc34c', shape: 'triangle' },
     collapse: { label: 'Обвалы', color: '#ff6267', shape: 'square' },
+    chest: { label: 'Сундуки', color: '#76e5a1', shape: 'chest' },
 } as const
 
 type MarkerKind = keyof typeof markerStyles
@@ -77,6 +78,9 @@ function createMarkerGraphic({ color, shape }: MarkerStyle): Canvas {
                 case 'square':
                     context.rect(2, 2, 12, 12)
                     break
+                case 'chest':
+                    context.roundRect(1, 3, 14, 11, [4, 4, 1, 1])
+                    break
             }
             context.closePath()
             context.lineJoin = 'round'
@@ -85,6 +89,11 @@ function createMarkerGraphic({ color, shape }: MarkerStyle): Canvas {
             context.fillStyle = color
             context.fill()
             context.stroke()
+            if (shape === 'chest') {
+                context.fillStyle = context.strokeStyle
+                context.fillRect(1, 7, 14, 1)
+                context.fillRect(7, 6, 2, 4)
+            }
         },
     })
 }

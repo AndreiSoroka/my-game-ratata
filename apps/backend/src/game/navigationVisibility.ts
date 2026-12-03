@@ -1,14 +1,16 @@
-import type { Vector2, WorldObjectBounds } from '@my-game-ratata/contracts'
+import type { Vector2 } from '@my-game-ratata/contracts'
 
+import {
+    isSolidTile,
+    tileInBounds,
+} from '../../../../contracts/src/mapTilePlacement'
 import type { MapGrid, TileCoordinate } from './navigation'
 import type { NavigationDoors } from './navigationDoors'
 
-export function isSolidTile(grid: MapGrid, tile: TileCoordinate): boolean {
-    return (
-        !inBounds(grid, tile) ||
-        grid.solid[tile.y * grid.width + tile.x] === true
-    )
-}
+export {
+    cellsInBounds,
+    isSolidTile,
+} from '../../../../contracts/src/mapTilePlacement'
 
 export function visibleLineFraction(
     grid: MapGrid,
@@ -38,7 +40,7 @@ export function passesSpeech(
     obstacles: ReadonlySet<number>,
     doors: NavigationDoors
 ): boolean {
-    if (!inBounds(grid, tile)) {
+    if (!tileInBounds(grid, tile)) {
         return false
     }
     const index = tile.y * grid.width + tile.x
@@ -48,32 +50,4 @@ export function passesSpeech(
         !obstacles.has(index) &&
         (door === undefined || door.state === 'open')
     )
-}
-
-function inBounds(grid: MapGrid, { x, y }: TileCoordinate): boolean {
-    return x >= 0 && x < grid.width && y >= 0 && y < grid.height
-}
-
-export function cellsInBounds(
-    grid: Pick<MapGrid, 'tileWidth' | 'tileHeight' | 'width' | 'height'>,
-    bounds: WorldObjectBounds
-): number[] {
-    const cells: number[] = []
-    const { tileWidth, tileHeight, width, height } = grid
-    for (
-        let y = Math.floor(bounds.y / tileHeight);
-        y < Math.ceil((bounds.y + bounds.height) / tileHeight);
-        y++
-    ) {
-        for (
-            let x = Math.floor(bounds.x / tileWidth);
-            x < Math.ceil((bounds.x + bounds.width) / tileWidth);
-            x++
-        ) {
-            if (x >= 0 && y >= 0 && x < width && y < height) {
-                cells.push(y * width + x)
-            }
-        }
-    }
-    return cells
 }

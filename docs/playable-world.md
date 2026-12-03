@@ -92,7 +92,8 @@ of the four directions.
 Each dungeon has one to five floors, with a separate room count and layout on
 each floor. Each world seed places at least one small crypt and one large dungeon,
 with up to two medium dungeons. Rooms range from 3×3 to 30×30 tiles and connect
-via corridors.
+via corridors. Compact rooms are most common, followed by standard rooms and
+spacious halls. A few seeded layouts favor halls.
 
 The world seed assigns each floor an encounter profile. Skeleton floors
 have many skeletons and a few traps, trap floors have many spikes and weak
@@ -103,7 +104,8 @@ point, and trap points yield 15 percentage points more placements per floor
 after the first, up to 160% on the fifth floor. Unused points can open extra
 starting constellation stars for the regular monsters on that floor. The
 Game / Dungeons overview in Storybook shows the budgets, the remaining points
-and the generated enemy and trap positions.
+and the generated enemy, trap and chest positions. Enable the secret reveal
+control to include guarded chests hidden behind breakable walls.
 
 Some rooms have a second staircase set into the floor, away from the regular
 stairs. You can enter it from any side. It leads to a separate one-tile ascent

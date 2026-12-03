@@ -8,6 +8,12 @@ import type {
     WorldObjectBounds,
 } from '@my-game-ratata/contracts'
 
+import {
+    findWalkableTileNear,
+    tileToWorld,
+    walkableNeighbors,
+    worldToTile,
+} from '../../../../contracts/src/mapTilePlacement'
 import type { DungeonPassage } from './dungeonMapData'
 import type { DungeonSpawnData } from './dungeonSpawnData'
 import type { AuthoredEncounters } from './encounterData'
@@ -143,17 +149,11 @@ export class NavigationService {
     }
 
     public worldToTile(point: Vector2): TileCoordinate {
-        return {
-            x: Math.floor(point.x / this.grid.tileWidth),
-            y: Math.floor(point.y / this.grid.tileHeight),
-        }
+        return worldToTile(this.grid, point)
     }
 
     public tileToWorld(tile: TileCoordinate): Vector2 {
-        return {
-            x: tile.x * this.grid.tileWidth + this.grid.tileWidth / 2,
-            y: tile.y * this.grid.tileHeight + this.grid.tileHeight / 2,
-        }
+        return tileToWorld(this.grid, tile)
     }
 
     public isSolidTile(tile: TileCoordinate): boolean {
@@ -162,26 +162,9 @@ export class NavigationService {
 
     public findWalkableTileNear(
         preferred: TileCoordinate,
-        accepts: (tile: TileCoordinate) => boolean = () => true
+        accepts?: (tile: TileCoordinate) => boolean
     ): TileCoordinate | undefined {
-        const origin = this.worldToTile(
-            this.clampWorld(this.tileToWorld(preferred))
-        )
-        const limit = Math.max(this.grid.width, this.grid.height)
-        for (let radius = 0; radius < limit; radius += 1) {
-            for (let dy = -radius; dy <= radius; dy += 1) {
-                for (let dx = -radius; dx <= radius; dx += 1) {
-                    if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) {
-                        continue
-                    }
-                    const tile = { x: origin.x + dx, y: origin.y + dy }
-                    if (!this.isSolidTile(tile) && accepts(tile)) {
-                        return tile
-                    }
-                }
-            }
-        }
-        return undefined
+        return findWalkableTileNear(this.grid, preferred, accepts)
     }
 
     public findPathWorld(
@@ -298,12 +281,7 @@ export class NavigationService {
     }
 
     public walkableNeighbors(tile: TileCoordinate): TileCoordinate[] {
-        return [
-            { x: tile.x + 1, y: tile.y },
-            { x: tile.x - 1, y: tile.y },
-            { x: tile.x, y: tile.y + 1 },
-            { x: tile.x, y: tile.y - 1 },
-        ].filter((candidate) => !this.isSolidTile(candidate))
+        return walkableNeighbors(this.grid, tile)
     }
 
     private cutsCorner(from: Vector2, to: Vector2): boolean {

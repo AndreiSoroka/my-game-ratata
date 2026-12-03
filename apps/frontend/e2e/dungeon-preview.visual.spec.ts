@@ -1,19 +1,24 @@
 import {
     CENTER_LOCATION_ID,
     DEBUG_PROCEDURAL_CAVE_ID,
+    type DungeonRevealCell,
     REGION_NAME,
 } from '@my-game-ratata/contracts'
 import { expect, type Page, test } from '@playwright/test'
 
-import { generateDungeonFloorFeatures } from '../../../scripts/generate-dungeon-features.mjs'
-import { generateDungeonFloors, generateDungeonMap } from '../../../scripts/generate-dungeons.mjs'
-import type { DungeonMap } from './dungeon-navigation'
+import type { DungeonFloorPointReport } from '../../../scripts/generate-dungeon-features.mjs'
+import { buildDungeonFloorMaps } from '../../backend/src/game/dungeonCollapseData'
+import { readDungeonSecrets } from '../../backend/src/game/dungeonSecretData'
+import { NavigationService } from '../../backend/src/game/navigation'
+import { buildGrid, type TiledMap } from '../../backend/src/game/navigationGrid'
+import { createWorldChests } from '../../backend/src/game/worldChestPlacement'
 
 const markerColors = {
     skeleton: [83, 181, 255],
     fat_zombie: [204, 148, 255],
     spikes: [255, 195, 76],
     collapse: [255, 98, 103],
+    chest: [118, 229, 161],
 } as const
 type MarkerKind = keyof typeof markerColors
 type MarkerPoint = { x: number; y: number; type: MarkerKind }
@@ -83,26 +88,14 @@ test('marks generated encounters and hazards across the three floor types', asyn
     await expect(legend).toHaveCount(0)
     const hidden = await ready.screenshot()
     expect(await hasMarkerColor(page, hidden, [83, 181, 255])).toBe(false)
+    expect(await hasMarkerColor(page, hidden, [118, 229, 161])).toBe(false)
 })
 
 test('shows generated floor budgets and draws encounters on their generated tiles', async ({
     page,
 }) => {
-    const seed = 'dungeon-9'
-    const floors = generateDungeonFloors({
-        id: DEBUG_PROCEDURAL_CAVE_ID,
-        name: 'Сгенерированное подземелье',
-        size: 'large',
-        surfaceLocationId: CENTER_LOCATION_ID,
-        dangerLevel: 0,
-        towerVariant: 0,
-        floorCount: 5,
-        useMaximumRooms: true,
-    }).map((definition) => ({
-        id: definition.id,
-        map: generateDungeonMap(definition, seed, REGION_NAME) as DungeonMap,
-    }))
-    const { collapses, spikes, pointReports } = generateDungeonFloorFeatures(floors, seed)
+    const { floors, collapseDefinitions, spikeDefinitions, dungeonEncounters } =
+        buildPreviewFloors('dungeon-9')
     const observedKinds = new Set<MarkerKind>()
     for (const [index, { id, map }] of floors.entries()) {
         const floor = index + 1
@@ -113,21 +106,21 @@ test('shows generated floor budgets and draws encounters on their generated tile
             )
             const ready = page.locator('canvas[data-gallery-ready=true]')
             await expect(ready).toHaveAttribute('data-dungeon-floor', String(floor))
-            const report = pointReports.get(id)!
+            const report = dungeonEncounters.pointReport(id)!
             const budget = page.getByRole('region', { name: 'Бюджет этажа' })
-            await expect(budget.locator('dd')).toHaveText([
-                `${report.spentMobPoints} из ${report.mobPoints} оч., остаток ${report.unusedMobPoints}`,
-                `${report.spentTrapPoints} из ${report.trapPoints} оч., остаток ${report.unusedTrapPoints}`,
-                `${report.placedTraps} из ${report.targetTraps}`,
-                `${100 + index * 15}%`,
-                `${report.bonusPoints} оч.`,
-            ])
+            await expect(budget.locator('dd')).toHaveText(budgetEntries(report))
+            expect(report.trapYieldPercent).toBe(100 + index * 15)
             expect(report.spentMobPoints + report.unusedMobPoints).toBe(report.mobPoints)
             expect(report.spentTrapPoints + report.unusedTrapPoints).toBe(report.trapPoints)
             expect(report.bonusPoints).toBe(report.unusedMobPoints + report.unusedTrapPoints)
-            const floorSpikes = spikes.get(id) ?? []
-            const floorCollapses = collapses.filter(({ locationId }) => locationId === id)
+            const floorSpikes = spikeDefinitions(id)
+            const floorCollapses = collapseDefinitions(id)
             expect(floorSpikes.length + floorCollapses.length).toBe(report.placedTraps)
+            const chests = runtimeChestMarkers(id, map, dungeonEncounters.hazardCells(id))
+            expect(chests.length).toBeGreaterThan(0)
+            await expect(page.getByRole('listitem').filter({ hasText: 'Сундуки' })).toHaveText(
+                `Сундуки ${chests.length}`
+            )
             const markers: MarkerPoint[] = [
                 ...(
                     map.layers.find(({ name }) => name === 'Dungeon spawns')?.objects ?? []
@@ -139,6 +132,7 @@ test('shows generated floor budgets and draws encounters on their generated tile
                     ...position,
                     type: 'collapse' as const,
                 })),
+                ...chests,
             ]
             for (const { type } of markers) observedKinds.add(type)
             const probes = overviewMarkerProbes(map, markers)
@@ -148,26 +142,52 @@ test('shows generated floor budgets and draws encounters on their generated tile
     expect(observedKinds).toEqual(new Set(Object.keys(markerColors)))
 })
 
+test('marks a secret chest only after revealing its room', async ({ page }) => {
+    const seed = 'dungeon-9'
+    const { floors, dungeonEncounters } = buildPreviewFloors(seed)
+    const floor = floors.find(({ id, map }) => readDungeonSecrets(map, id).length > 0)!
+    const { id, map, definition } = floor
+    const secrets = readDungeonSecrets(map, id)
+    const chest = { ...secrets.at(-1)!.reward!.chest, type: 'chest' as const }
+    const regular = runtimeChestMarkers(id, map, dungeonEncounters.hazardCells(id))
+    const story = `/iframe.html?id=game-dungeons--default&args=seed:${seed};floor:${definition.floor};doorsOpen:!true`
+    const ready = page.locator('canvas[data-gallery-ready=true]')
+    const legend = page.getByRole('listitem').filter({ hasText: 'Сундуки' })
+
+    await page.goto(story)
+    await expect(ready).toBeVisible()
+    await expect(legend).toHaveText(`Сундуки ${regular.length}`)
+
+    await page.goto(`${story};revealSecrets:!true`)
+    await expect(ready).toBeVisible()
+    await expect(legend).toHaveText(`Сундуки ${regular.length + 1}`)
+    const probes = overviewMarkerProbes(
+        map,
+        [...regular, chest],
+        secrets.flatMap(({ cells }) => cells)
+    )
+    expect(await missingMarkerPixels(page, await ready.screenshot(), probes)).toEqual([])
+})
+
 test('shows unspent trap points and the bonus on a narrow small-dungeon preview', async ({
     page,
 }, info) => {
+    const { floors, dungeonEncounters } = buildPreviewFloors('dungeon-9', 'small')
+    const report = dungeonEncounters.pointReport(floors[1]!.id)!
+    expect(report.unusedTrapPoints).toBeGreaterThan(0)
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/iframe.html?id=game-dungeons--default&args=size:small;floor:2')
     const ready = page.locator('canvas[data-gallery-ready=true]')
     const legend = page.getByRole('list', { name: 'Обозначения на карте' })
     await expect(ready).toBeVisible()
-    await expect(legend.getByRole('listitem')).toHaveCount(4)
+    await expect(legend.getByRole('listitem')).toHaveCount(5)
     const budget = page.getByRole('region', { name: 'Бюджет этажа' })
-    await expect(budget.locator('dd')).toHaveText([
-        '1 из 1 оч., остаток 0',
-        '6 из 8 оч., остаток 2',
-        '7 из 10',
-        '115%',
-        '2 оч.',
-    ])
+    await expect(budget.locator('dd')).toHaveText(budgetEntries(report))
     const canvasBounds = (await ready.boundingBox())!
     expect(canvasBounds.width / canvasBounds.height).toBeCloseTo(1024 / 640)
-    expect(await hasMarkerColor(page, await ready.screenshot(), [83, 181, 255])).toBe(true)
+    const canvas = await ready.screenshot()
+    expect(await hasMarkerColor(page, canvas, [83, 181, 255])).toBe(true)
+    expect(await hasMarkerColor(page, canvas, [118, 229, 161])).toBe(true)
     const screenshot = await page.locator('.dungeon-preview').screenshot()
     await info.attach('small dungeon overview', { body: screenshot, contentType: 'image/png' })
 })
@@ -214,10 +234,57 @@ for (const story of ['default', 'lighting']) {
     })
 }
 
-function overviewMarkerProbes(map: DungeonMap, markers: readonly MarkerPoint[]) {
+function buildPreviewFloors(seed: string, size: 'small' | 'large' = 'large', floorCount = 5) {
+    return buildDungeonFloorMaps(
+        [
+            {
+                id: DEBUG_PROCEDURAL_CAVE_ID,
+                name: 'Сгенерированное подземелье',
+                size,
+                surfaceLocationId: CENTER_LOCATION_ID,
+                dangerLevel: 0,
+                towerVariant: 0,
+                floorCount,
+                useMaximumRooms: true,
+            },
+        ],
+        seed,
+        REGION_NAME,
+        false
+    )
+}
+
+function runtimeChestMarkers(id: string, map: TiledMap, hazardCells?: ReadonlySet<number>) {
+    const grid = buildGrid(id, map)
+    if (hazardCells !== undefined) grid.dungeonHazardCells = hazardCells
+    const navigation = new NavigationService(grid)
+    return [...createWorldChests(navigation, id, () => 0, true).values()].map(({ position }) => ({
+        ...position,
+        type: 'chest' as const,
+    }))
+}
+
+function budgetEntries(report: DungeonFloorPointReport): string[] {
+    return [
+        `${report.spentMobPoints} из ${report.mobPoints} оч., остаток ${report.unusedMobPoints}`,
+        `${report.spentTrapPoints} из ${report.trapPoints} оч., остаток ${report.unusedTrapPoints}`,
+        `${report.placedTraps} из ${report.targetTraps}`,
+        `${report.trapYieldPercent}%`,
+        `${report.bonusPoints} оч.`,
+    ]
+}
+
+function overviewMarkerProbes(
+    map: TiledMap,
+    markers: readonly MarkerPoint[],
+    reveals: readonly DungeonRevealCell[] = []
+) {
     const { width, tilewidth, tileheight } = map
     const collision = map.layers.find(({ name }) => name === 'Collision')!.data!
-    const free = collision.flatMap((gid, index) => (gid === 0 ? [index] : []))
+    const revealedCollision = new Map(reveals.map(({ index, solid }) => [index, solid]))
+    const free = collision.flatMap((gid, index) =>
+        (revealedCollision.get(index) ?? gid !== 0) ? [] : [index]
+    )
     const columns = free.map((index) => index % width)
     const rows = free.map((index) => Math.floor(index / width))
     const left = Math.min(...columns)

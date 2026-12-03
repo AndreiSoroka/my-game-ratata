@@ -1,34 +1,37 @@
 import { writeFile } from 'node:fs/promises'
 
-import {
-    CENTER_LOCATION_ID,
-    DEBUG_PROCEDURAL_CAVE_ID,
-    REGION_NAME,
-} from '@my-game-ratata/contracts'
+import { CENTER_LOCATION_ID, REGION_NAME } from '@my-game-ratata/contracts'
 import { expect, test } from '@playwright/test'
 
-import {
-    debugDungeonDefinitions,
-    generateDebugDungeonMap,
-} from '../../../../scripts/generate-debug-dungeons.mjs'
+import { debugDungeonDefinitions } from '../../../../scripts/generate-debug-dungeons.mjs'
 import {
     generateDungeonFloors,
     generateDungeonMap,
 } from '../../../../scripts/generate-dungeons.mjs'
+import type { TiledMap } from '../../../backend/src/game/navigationGrid'
 import type {} from './harness'
 
 test('lights both faces of an interior room partition from its walkable sides', async ({
     page,
 }, info) => {
-    const cave = debugDungeonDefinitions(CENTER_LOCATION_ID).find(
-        ({ id }) => id === DEBUG_PROCEDURAL_CAVE_ID
-    )!
-    const floors = generateDungeonFloors(cave)
-    for (const [file, floor] of [
-        ['debug-partition.json', floors[0]!],
-        ['debug-partition-north.json', floors[2]!],
+    const [floor] = generateDungeonFloors(debugDungeonDefinitions(CENTER_LOCATION_ID)[0]!)
+    for (const [file, x] of [
+        ['debug-partition.json', 79],
+        ['debug-partition-north.json', 45],
     ] as const) {
-        const map = generateDebugDungeonMap(floor, 'ratata-debug', REGION_NAME)
+        // Carve the floor around and inside a one-tile partition with a southern door.
+        const map = generateDungeonMap(floor!, 'wall-partition', REGION_NAME, {
+            width: 116,
+            height: 72,
+            rooms: [{ x, y: 34, width: 30, height: 10, centerX: x + 15, centerY: 39 }],
+            corridors: [
+                { x, y: 44, width: 8, height: 9 },
+                { x: x + 22, y: 44, width: 8, height: 9 },
+                { x: x + 9, y: 45, width: 12, height: 7 },
+                { x: x + 14, y: 52, width: 2, height: 1 },
+                { x, y: 53, width: 30, height: 11 },
+            ],
+        }) as TiledMap
         await page.route(`**/game/map/${file}`, (route) =>
             route.fulfill({
                 json: {

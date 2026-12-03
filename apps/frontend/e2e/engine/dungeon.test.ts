@@ -90,16 +90,28 @@ test('joins lateral wide stairs to the masonry and lights their shared wall from
         ({ id }) => id === DEBUG_PROCEDURAL_CAVE_ID
     )!
     const floors = generateDungeonFloors(cave)
-    const views: SideStairView[] = [
-        { asset: 'debug-east-stair.json', x: 816, y: 1824, entry: 'east' },
-        { asset: 'debug-east-stair.json', x: 816, y: 1824, entry: 'east', below: true },
-        { asset: 'debug-west-stair.json', x: 1712, y: 768, entry: 'west' },
-    ]
-    for (const [asset, floor] of [
-        ['debug-west-stair.json', floors[1]!],
-        ['debug-east-stair.json', floors[2]!],
+    const views: SideStairView[] = []
+    for (const [entry, direction, floor, seed] of [
+        ['east', 'up', floors[1]!, 'masonry-layout-1'],
+        ['west', 'down', floors[2]!, 'masonry-layout-0'],
     ] as const) {
-        const map = generateDebugDungeonMap(floor, 'ratata-debug', REGION_NAME)
+        const asset = `debug-${entry}-stair.json`
+        const map = generateDebugDungeonMap(floor, seed, REGION_NAME) as TiledMap
+        const passage = map.layers
+            .find(({ name }) => name === 'Dungeon passages')
+            ?.objects?.find(
+                ({ properties }) =>
+                    properties?.some(
+                        ({ name, value }) => name === 'entrySide' && value === entry
+                    ) &&
+                    properties.some(
+                        ({ name, value }) => name === 'direction' && value === direction
+                    )
+            )
+        expect(passage, `the fixture has a ${entry} stair`).toBeDefined()
+        const x = Number(passage!.properties?.find(({ name }) => name === 'triggerX')?.value)
+        const y = Number(passage!.properties?.find(({ name }) => name === 'triggerY')?.value)
+        views.push({ asset, x, y, entry })
         await page.route(`**/game/map/${asset}`, (route) =>
             route.fulfill({
                 json: {
@@ -111,7 +123,7 @@ test('joins lateral wide stairs to the masonry and lights their shared wall from
     }
     const result = await page.evaluate(
         (views) => window.engineHarness.dungeonSideStairs(views),
-        views
+        [views[0]!, { ...views[0]!, below: true }, views[1]!]
     )
     expect(result).toMatchObject(webgl2)
     for (const [index, name] of ['east-stair', 'east-stair-from-below', 'west-stair'].entries()) {
@@ -142,16 +154,16 @@ test('lights the full brick courses at mirrored room and corridor junctions', as
         ({ id }) => id === DEBUG_PROCEDURAL_CAVE_ID
     )!
     const [floor] = generateDungeonFloors(cave)
-    const procedural = generateDebugDungeonMap(floor!, 'ratata-debug', REGION_NAME)
-    const deadEnd = generateDungeonMap({ ...floor!, floorCount: 1 }, 'ratata-debug', REGION_NAME, {
-        width: 24,
-        height: 22,
-        rooms: [{ x: 4, y: 7, width: 14, height: 6, centerX: 11, centerY: 10 }],
-        corridors: [{ x: 7, y: 13, width: 1, height: 1 }],
-    })
+    const junctionMap = (length: number) =>
+        generateDungeonMap({ ...floor!, floorCount: 1 }, 'wall-junction', REGION_NAME, {
+            width: 24,
+            height: 22,
+            rooms: [{ x: 4, y: 7, width: 14, height: 6, centerX: 11, centerY: 10 }],
+            corridors: [{ x: 7, y: 13, width: 1, height: length }],
+        }) as TiledMap
     for (const [asset, map] of [
-        ['debug-junction-rails.json', procedural],
-        ['debug-junction-ends.json', deadEnd],
+        ['debug-junction-rails.json', junctionMap(4)],
+        ['debug-junction-ends.json', junctionMap(1)],
     ] as const) {
         await page.route(`**/game/map/${asset}`, (route) =>
             route.fulfill({
@@ -163,12 +175,12 @@ test('lights the full brick courses at mirrored room and corridor junctions', as
         )
     }
     const views: WallJunctionView[] = [
-        { asset: 'debug-junction-rails.json', column: 81, row: 119, side: 'east', continues: true },
-        { asset: 'debug-junction-rails.json', column: 75, row: 43, side: 'west', continues: true },
+        { asset: 'debug-junction-rails.json', column: 6, row: 13, side: 'east', continues: true },
+        { asset: 'debug-junction-rails.json', column: 8, row: 13, side: 'west', continues: true },
         {
             asset: 'debug-junction-rails.json',
-            column: 65,
-            row: 119,
+            column: 8,
+            row: 13,
             side: 'west',
             continues: true,
             approachX: 16,
@@ -199,8 +211,17 @@ test('joins the exit rail and reveals just the narrow strip below the visible wa
     const cave = debugDungeonDefinitions(CENTER_LOCATION_ID).find(
         ({ id }) => id === DEBUG_PROCEDURAL_CAVE_ID
     )!
-    const [floor] = generateDungeonFloors({ ...cave, size: 'small', floorCount: 3 })
-    const map = generateDebugDungeonMap(floor!, '1', REGION_NAME)
+    const [floor] = generateDungeonFloors({ ...cave, size: 'small', floorCount: 1 })
+    const map = generateDungeonMap(floor!, 'wall-edge', REGION_NAME, {
+        width: 42,
+        height: 60,
+        rooms: [{ x: 32, y: 47, width: 5, height: 7, centerX: 34, centerY: 50 }],
+        corridors: [
+            { x: 33, y: 41, width: 3, height: 3 },
+            { x: 34, y: 44, width: 2, height: 3 },
+            { x: 26, y: 50, width: 11, height: 3 },
+        ],
+    }) as TiledMap
     await page.route('**/game/map/debug-masonry-edges.json', (route) =>
         route.fulfill({
             json: { ...map, layers: map.layers.filter(({ name }) => name !== 'Dungeon lights') },
