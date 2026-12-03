@@ -1,4 +1,4 @@
-# Ash Border: playing and operating the prototype
+# Ratata AI: playing and operating the prototype
 
 This document covers controls, windows, visual feedback and local operation. The
 [world knowledge corpus](../knowledge/README.md) contains the canonical short
