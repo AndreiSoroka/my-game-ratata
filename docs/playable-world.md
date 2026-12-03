@@ -136,9 +136,12 @@ wall. Two skeletons guard a shared chest in the last room. Opened passages,
 remaining loot and permanent defeats persist for the world session, including
 when you leave a floor or refresh the browser.
 
-Some rooms have a concealed weak tile. Within three tiles, the stone crackle
-is louder as you walk past and quieter while you stand. Walls block the crackle.
-While you can hear it, the cave wind plays at one third of its usual volume.
+Rooms and corridors can contain traps. Spike plates leave room to walk around
+them. A corridor can have a concealed weak tile if the passage stays open
+around the pit and there is a safe landing one floor down. Within three tiles,
+the stone crackle is louder as you walk past and quieter while you stand.
+Walls block the crackle. While you can hear it, the cave wind plays at one
+third of its usual volume.
 A heavy enough creature breaks the tile by stepping onto it. An untargeted
 melee strike can also break the tile directly ahead. The pit stays open for the world session and drops
 creatures onto the corresponding spot one floor down. An unexpected or forced

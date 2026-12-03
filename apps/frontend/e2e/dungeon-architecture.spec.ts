@@ -195,7 +195,7 @@ if (process.env['GAME_WORLD_SEED'] === 'wall-stairs-877')
         expect(await playerPosition(page)).toEqual(stairArrival(downstairs!))
     })
 
-if (process.env['GAME_WORLD_SEED'] === 'wall-stairs-100')
+if (process.env['GAME_WORLD_SEED'] === 'wall-stairs-932')
     test('meets the reinforced skeleton on a cramped trap floor', async ({ page }) => {
         test.setTimeout(120_000)
         const upper = 'dungeon-small'

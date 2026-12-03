@@ -40,11 +40,7 @@ export async function exerciseGeneratedCave(
     const arrivals = recordDungeonArrivals(page)
     const explorerId = await joinSocial(page, 'debug-cave-explorer')
     await expectViewportFor(page, CENTER_LOCATION_ID)
-    const cave = debugDungeonDefinitions(CENTER_LOCATION_ID).find(
-        ({ id }) => id === DEBUG_PROCEDURAL_CAVE_ID
-    )
-    assert(cave)
-    const definitions = generateDungeonFloors(cave, { seed: debugTestSeed })
+    const definitions = generatedCaveFloors()
     const sizes = new Map(definitions.map(({ id, floorSize }) => [id, floorSize]))
     const hazards = generatedDungeonHazards(definitions, debugTestSeed)
     const destinations = floors.slice(0, depth)
@@ -55,12 +51,11 @@ export async function exerciseGeneratedCave(
             const map = await readMap(page)
             const passage = regularPassage(map, destination)
             const beforeCrossing = arrivals.length
-            const danger = hazards.get(route[leg - 1] ?? CENTER_LOCATION_ID)
-            if (danger?.size && (await routeCrossesHazard(page, map, passage, danger))) {
-                await crossDungeonPassage(page, passage, danger, map)
-            } else {
-                if (leg > 0) await openDungeonDoorsTo(page, passage, map)
+            const previous = route[leg - 1]
+            if (previous === undefined) {
                 await cross(page, passage, 60_000)
+            } else {
+                await crossGeneratedPassage(page, map, passage, hazards.get(previous))
             }
             await expectViewportFor(page, destination)
             if (destination !== CENTER_LOCATION_ID) {
@@ -91,6 +86,28 @@ export async function exerciseGeneratedCave(
     }
     expect(await page.evaluate(() => window.__ratataTest!.getState().player?.id)).toBe(explorerId)
     return visited.size
+}
+
+function generatedCaveFloors() {
+    const cave = debugDungeonDefinitions(CENTER_LOCATION_ID).find(
+        ({ id }) => id === DEBUG_PROCEDURAL_CAVE_ID
+    )
+    assert(cave)
+    return generateDungeonFloors(cave, { seed: debugTestSeed })
+}
+
+async function crossGeneratedPassage(
+    page: Page,
+    map: DungeonMap,
+    passage: Passage,
+    danger: ReadonlySet<number> | undefined
+) {
+    if (danger?.size && (await routeCrossesHazard(page, map, passage, danger))) {
+        await crossDungeonPassage(page, passage, danger, map)
+    } else {
+        await openDungeonDoorsTo(page, passage, map)
+        await cross(page, passage, 60_000)
+    }
 }
 
 async function routeCrossesHazard(
@@ -128,6 +145,7 @@ export async function exerciseGeneratedShortcut(
 ) {
     await joinSocial(page, 'debug-stair-shortcut')
     const first = floors[0]!
+    const hazards = generatedDungeonHazards(generatedCaveFloors(), debugTestSeed)
     await expectViewportFor(page, CENTER_LOCATION_ID)
     await cross(page, regularPassage(await readMap(page), first))
     await expectViewportFor(page, first)
@@ -142,13 +160,12 @@ export async function exerciseGeneratedShortcut(
         if (down) {
             const lower = floors[index + 2]!
             expect(property(down, 'destinationLocationId')).toBe(lower)
-            await useShortcut(page, readMap, map, down, upper, lower)
+            await useShortcut(page, readMap, map, down, upper, lower, hazards)
             return page.evaluate(() => window.__ratataTest!.getState().location?.floor)
         }
         const next = floors[index + 1]!
         const primary = regularPassage(map, next)
-        await openDungeonDoorsTo(page, primary, map)
-        await cross(page, primary, 60_000)
+        await crossGeneratedPassage(page, map, primary, hazards.get(upper))
         await expectViewportFor(page, next)
     }
 
@@ -180,15 +197,15 @@ async function useShortcut(
     map: DungeonMap,
     down: Passage,
     upper: string,
-    lower: string
+    lower: string,
+    hazards: ReadonlyMap<string, ReadonlySet<number>>
 ) {
     expect(
         mapObjects(map, 'Dungeon passages').filter(
             (passage) => property(passage, 'direction') === 'down'
         )
     ).toHaveLength(3)
-    await openDungeonDoorsTo(page, down, map)
-    await cross(page, down, 60_000)
+    await crossGeneratedPassage(page, map, down, hazards.get(upper))
     await expectViewportFor(page, lower)
     const lowerMap = await readMap(page)
     const up = reciprocalPassage(lowerMap, down)
@@ -197,8 +214,7 @@ async function useShortcut(
     expect(property(up, 'destinationLocationId')).toBe(upper)
     await expectLanding(page, up)
 
-    await openDungeonDoorsTo(page, up, lowerMap)
-    await cross(page, up)
+    await crossGeneratedPassage(page, lowerMap, up, hazards.get(lower))
     await expectViewportFor(page, upper)
     await expectLanding(page, down)
 }

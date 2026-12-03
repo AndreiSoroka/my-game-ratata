@@ -37,7 +37,7 @@ export function generateDungeonFloorFeatures(floors, seed, fixed = false) {
             if (id !== debugDungeonSpike.locationId) continue
             const index =
                 debugDungeonSpike.tileY * map.width + debugDungeonSpike.tileX
-            const plate = spikeCandidates(id, map, collapses, false).find(
+            const plate = spikeCandidates(id, map, collapses, false).rooms.find(
                 (choice) => choice.index === index
             )
             if (plate === undefined)
@@ -86,23 +86,35 @@ export function generateDungeonFloorFeatures(floors, seed, fixed = false) {
     return { collapses, spikes, pointReports }
 }
 
-function selectSpikePlates({ tilewidth, tileheight }, choices, count, roll) {
+function selectSpikePlates(
+    { tilewidth, tileheight },
+    { rooms, corridors },
+    count,
+    roll
+) {
     const plates = []
-    let remaining = choices
-    while (plates.length < count && remaining.length > 0) {
-        const plate = remaining[roll(remaining.length)]
+    // Keep most plates in rooms and use part of the same budget in corridors.
+    const corridorTarget = count > 1 ? Math.max(1, Math.floor(count / 4)) : 0
+    while (plates.length < count) {
+        const [preferred, alternate] =
+            plates.length < count - corridorTarget
+                ? [rooms, corridors]
+                : [corridors, rooms]
+        const choices = preferred.length > 0 ? preferred : alternate
+        if (choices.length === 0) break
+        const plate = choices[roll(choices.length)]
         plates.push(plate)
         // Keep the walkable ring around each plate free of other plates.
-        remaining = remaining.filter(
-            ({ position }) =>
-                Math.abs(position.x - plate.position.x) >= 3 * tilewidth ||
-                Math.abs(position.y - plate.position.y) >= 3 * tileheight
-        )
+        const outsideClearance = ({ position }) =>
+            Math.abs(position.x - plate.position.x) >= 3 * tilewidth ||
+            Math.abs(position.y - plate.position.y) >= 3 * tileheight
+        rooms = rooms.filter(outsideClearance)
+        corridors = corridors.filter(outsideClearance)
     }
     return plates
 }
 
-function spikeCandidates(id, map, collapses, requireClearRing) {
+function spikeCandidates(id, map, collapses, procedural) {
     const { width, tilewidth, tileheight } = map
     const layers = new Map(map.layers.map((layer) => [layer.name, layer]))
     const objects = (name) => layers.get(name)?.objects ?? []
@@ -129,42 +141,43 @@ function spikeCandidates(id, map, collapses, requireClearRing) {
         width,
         width + 1,
     ]
-    return stone.flatMap((floorGid, index) => {
+    const candidates = { rooms: [], corridors: [] }
+    for (const [index, floorGid] of stone.entries()) {
         const surfaceGid = footsteps[index]
+        const column = index % width
         if (
             floorGid <= 0 ||
             !(surfaceGid > 0) ||
             !ordinaryFloor(index) ||
-            (requireClearRing &&
-                !ring.every((offset) => ordinaryFloor(index + offset)))
+            (procedural &&
+                (column === 0 ||
+                    column === width - 1 ||
+                    !ring.every((offset) => ordinaryFloor(index + offset))))
         ) {
-            return []
+            continue
         }
-        const x = (index % width) * tilewidth
+        const x = column * tilewidth
         const y = Math.floor(index / width) * tileheight
         const position = { x: x + tilewidth / 2, y: y + tileheight / 2 }
-        if (
-            !rooms.some(
-                (room) =>
-                    position.x >= room.x &&
-                    position.x < room.x + room.width &&
-                    position.y >= room.y &&
-                    position.y < room.y + room.height
-            )
-        ) {
-            return []
-        }
-        return [
-            {
-                id: `${id}:spikes:${index}`,
-                locationId: id,
-                index,
-                position,
-                bounds: { x, y, width: tilewidth, height: tileheight },
-                surfaceGid,
-            },
-        ]
-    })
+        const inRoom = rooms.some(
+            (room) =>
+                position.x >= room.x &&
+                position.x < room.x + room.width &&
+                position.y >= room.y &&
+                position.y < room.y + room.height
+        )
+        if (!procedural && !inRoom) continue
+        const pool = inRoom ? candidates.rooms : candidates.corridors
+        pool.push({
+            id: `${id}:spikes:${index}`,
+            locationId: id,
+            index,
+            position,
+            bounds: { x, y, width: tilewidth, height: tileheight },
+            surfaceGid,
+        })
+    }
+    return candidates
 }
 
 function reservedSpikeCells(id, map, objects, collapses) {

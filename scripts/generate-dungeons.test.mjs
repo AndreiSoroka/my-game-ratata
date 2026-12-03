@@ -219,6 +219,64 @@ test('the deepest floor spends the collapse share on spike attempts', () => {
     assert.equal(features.pointReports.get(id).spentTrapPoints, plan.trapPoints)
 })
 
+test('places spikes in rooms and corridors without cutting routes between stairs', () => {
+    const seed = 'dungeon-3'
+    const dungeon = debugDungeonDefinitions(CENTER_LOCATION_ID).find(
+        ({ id }) => id === DEBUG_PROCEDURAL_CAVE_ID
+    )
+    const build = () => {
+        const floors = generateDungeonFloors(dungeon, { seed }).map(
+            (floor) => ({
+                id: floor.id,
+                map: generateDungeonMap(floor, seed, REGION_NAME),
+            })
+        )
+        return { floors, features: generateDungeonFloorFeatures(floors, seed) }
+    }
+    const { floors, features } = build()
+    assert.deepEqual(features, build().features)
+
+    const { id, map } = floors[3]
+    const rooms = layer(map, 'Dungeon rooms').objects
+    const plates = features.spikes.get(id)
+    const corridorPlates = plates.filter(
+        ({ position: { x, y } }) =>
+            !rooms.some(
+                (room) =>
+                    x >= room.x &&
+                    x < room.x + room.width &&
+                    y >= room.y &&
+                    y < room.y + room.height
+            )
+    )
+    assert.ok(
+        corridorPlates.length > 0 && corridorPlates.length < plates.length
+    )
+
+    const blocked = new Set(plates.map(({ index }) => index))
+    for (const collapse of features.collapses) {
+        if (collapse.locationId === id) blocked.add(collapse.cell)
+    }
+    const passages = layer(map, 'Dungeon passages').objects
+    const landings = passages.map((passage) =>
+        cellAt(
+            map,
+            property(passage, 'arrivalX'),
+            property(passage, 'arrivalY')
+        )
+    )
+    assert.ok(landings.length > 1)
+    const reachable = connectedFloor(map, landings[0], blocked)
+    for (const cell of landings) {
+        assert.ok(!blocked.has(cell) && reachable.has(cell))
+    }
+    assert.ok(
+        layer(map, 'Collision').data.every(
+            (solid, cell) => solid || blocked.has(cell) || reachable.has(cell)
+        )
+    )
+})
+
 test('authored dungeon fixtures do not use procedural point accounts', () => {
     const seed = 'fixed-points'
     const dungeons = debugDungeonDefinitions(CENTER_LOCATION_ID).filter(
@@ -1746,11 +1804,48 @@ test('shallow alcoves join both side rails to the horizontal masonry', () => {
     }
 })
 
-test('collapsing floors keep exact stair offsets, use ordinary rooms and preserve routes', () => {
+function roomContains(room, x, y) {
+    return (
+        x >= room.x &&
+        x < room.x + room.width &&
+        y >= room.y &&
+        y < room.y + room.height
+    )
+}
+
+function hasCollapseCorridorBypass(map, rooms, { x, y }) {
+    const stone = layer(map, 'Stone floor').data
+    const collision = layer(map, 'Collision').data
+    const corridor = (px, py) => {
+        if (px < 0 || py < 0 || px >= map.width * 16 || py >= map.height * 16)
+            return false
+        const index = cellAt(map, px, py)
+        return (
+            collision[index] === 0 &&
+            stone[index] > 0 &&
+            rooms.every((room) => !roomContains(room, px, py))
+        )
+    }
+    const offsets = [-32, -16, 0, 16, 32]
+    const inner = offsets.slice(1, -1)
+    return (
+        (offsets.every((dx) => corridor(x + dx, y)) &&
+            [-16, 16].some((dy) =>
+                inner.every((dx) => corridor(x + dx, y + dy))
+            )) ||
+        (offsets.every((dy) => corridor(x, y + dy)) &&
+            [-16, 16].some((dx) =>
+                inner.every((dy) => corridor(x + dx, y + dy))
+            ))
+    )
+}
+
+test('collapses use rooms and bypassable corridors, land in rooms and preserve routes', () => {
     const weights = new Set()
     let checksArchitecture = false
     let multipleOnOneFloor = false
     let differentMapSizes = false
+    let corridorAndRoomOnSameFloor = false
     for (let index = 0; index < 12; index++) {
         const seed = `collapse-sweep-${index}`
         const floors = generateDungeonRegion(seed, WORLD_LOCATION_DEFINITIONS)
@@ -1766,6 +1861,13 @@ test('collapsing floors keep exact stair offsets, use ordinary rooms and preserv
         const opened = new Map()
         for (const { id, map } of floors) {
             const holes = traps.filter(({ locationId }) => locationId === id)
+            const rooms = layer(map, 'Dungeon rooms').objects
+            const corridorHoles = holes.filter(({ position: { x, y } }) =>
+                rooms.every((room) => !roomContains(room, x, y))
+            )
+            corridorAndRoomOnSameFloor ||=
+                corridorHoles.length === 1 && holes.length > 1
+            assert.ok(corridorHoles.length <= 1)
             multipleOnOneFloor ||= holes.length > 1
             assert.ok(
                 holes.length <=
@@ -1838,6 +1940,13 @@ test('collapsing floors keep exact stair offsets, use ordinary rooms and preserv
                             )
                     )
                 )
+                if (
+                    map === upper &&
+                    rooms.every((room) => !roomContains(room, point.x, point.y))
+                ) {
+                    assert.ok(hasCollapseCorridorBypass(map, rooms, point))
+                    continue
+                }
                 const sides = [-16, 16]
                 const hasRoomSquare = sides.some((dx) =>
                     sides.some((dy) =>
@@ -1852,10 +1961,7 @@ test('collapsing floors keep exact stair offsets, use ordinary rooms and preserv
                                 const y = point.y + oy
                                 const cell = cellAt(map, x, y)
                                 return (
-                                    x >= room.x &&
-                                    x < room.x + room.width &&
-                                    y >= room.y &&
-                                    y < room.y + room.height &&
+                                    roomContains(room, x, y) &&
                                     collision[cell] === 0 &&
                                     stone[cell] > 0
                                 )
@@ -1913,6 +2019,7 @@ test('collapsing floors keep exact stair offsets, use ordinary rooms and preserv
     assert.ok(checksArchitecture)
     assert.ok(multipleOnOneFloor)
     assert.ok(differentMapSizes)
+    assert.ok(corridorAndRoomOnSameFloor)
 })
 
 test('compact stairs connect independent reciprocal pairs and preserve routes around both', () => {

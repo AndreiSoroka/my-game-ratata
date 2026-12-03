@@ -214,6 +214,46 @@ test('shows mixed floor sizes with backend budgets and encounter locations', asy
     })
 })
 
+test('marks corridor spikes and collapses at their server positions', async ({ page }, info) => {
+    const seed = 'dungeon-9'
+    const floor = 3
+    const { floors, spikeDefinitions, collapseDefinitions } = buildPreviewFloors(seed)
+    const { id, map } = floors[floor - 1]!
+    const rooms = map.layers.find(({ name }) => name === 'Dungeon rooms')!.objects!
+    const corridorTraps: MarkerPoint[] = [
+        ...spikeDefinitions(id).map(({ position }) => ({ ...position, type: 'spikes' as const })),
+        ...collapseDefinitions(id).map(({ position }) => ({
+            ...position,
+            type: 'collapse' as const,
+        })),
+    ].filter(
+        ({ x, y }) =>
+            !rooms.some(
+                (room) =>
+                    x >= room.x &&
+                    x < room.x + room.width &&
+                    y >= room.y &&
+                    y < room.y + room.height
+            )
+    )
+    expect(new Set(corridorTraps.map(({ type }) => type))).toEqual(new Set(['spikes', 'collapse']))
+    const probes = overviewMarkerProbes(map, corridorTraps)
+    const overview = `/iframe.html?id=game-dungeons--default&args=seed:${seed};floor:${floor};doorsOpen:!true`
+    const ready = page.locator('canvas[data-gallery-ready=true]')
+    await page.goto(overview)
+    await expect(ready).toHaveAttribute('data-dungeon-floor', String(floor))
+    const screenshot = await ready.screenshot()
+    expect(await missingMarkerPixels(page, screenshot, probes)).toEqual([])
+    await info.attach('corridor traps', { body: screenshot, contentType: 'image/png' })
+
+    await page.goto(`${overview};showEncounters:!false`)
+    await expect(ready).toHaveAttribute('data-dungeon-floor', String(floor))
+    const hidden = await ready.screenshot()
+    expect(await missingMarkerPixels(page, hidden, probes)).toEqual(
+        probes.map(({ label }) => label)
+    )
+})
+
 test('marks a secret chest only after revealing its room', async ({ page }) => {
     const seed = 'dungeon-9'
     const { floors, dungeonEncounters } = buildPreviewFloors(seed)

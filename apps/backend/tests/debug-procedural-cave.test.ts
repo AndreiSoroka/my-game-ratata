@@ -355,11 +355,12 @@ it('spends the cramped floor’s unused points when spawning its only skeleton',
     const floor = world.get(id)
     const report = floor.dungeonPointReport
     assert(report !== undefined)
-    const bonusPoints = 6
+    const { bonusPoints, unusedTrapPoints } = report
+    expect(unusedTrapPoints).toBeGreaterThan(0)
+    expect(bonusPoints).toBe(unusedTrapPoints)
     expect(report).toMatchObject({
         mobPoints: 1,
         spentMobPoints: 1,
-        bonusPoints,
         unassignedBonusPoints: bonusPoints,
     })
     const [baseline] = createLocationEnemies(

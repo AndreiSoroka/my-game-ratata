@@ -112,15 +112,25 @@ function contains({ x, y, width, height }, point) {
 
 function isOrdinaryFloor(floor, point) {
     const room = floor.rooms.find((room) => contains(room, point))
-    if (!room) return false
+    return (
+        room !== undefined &&
+        clearCollapseTile(floor, point) &&
+        hasRoomSquare(floor, room, point)
+    )
+}
+
+function clearCollapseTile(floor, point) {
     const index = floor.cell(point)
     return (
+        point.x >= 0 &&
+        point.y >= 0 &&
+        point.x < floor.width * floor.tilewidth &&
+        point.y < floor.height * floor.tileheight &&
         floor.solid[index] === 0 &&
         floor.stone[index] > 0 &&
         floor.surfaces[index] > 0 &&
         floor.furnishing[index] === 0 &&
         !floor.reserved.has(index) &&
-        hasRoomSquare(floor, room, point) &&
         floor.passages.every(
             (passage) =>
                 Math.hypot(
@@ -130,6 +140,30 @@ function isOrdinaryFloor(floor, point) {
                 2 * floor.tilewidth
         )
     )
+}
+
+function hasCorridorBypass(floor, { x, y }) {
+    const { tilewidth, tileheight } = floor
+    const inCorridor = (point) =>
+        clearCollapseTile(floor, point) &&
+        !floor.rooms.some((room) => contains(room, point))
+    for (const [dx, dy] of [
+        [tilewidth, 0],
+        [0, tileheight],
+    ]) {
+        const offset = (along, side = 0) => ({
+            x: x + along * dx + side * (dy ? tilewidth : 0),
+            y: y + along * dy + side * (dx ? tileheight : 0),
+        })
+        if (
+            [-2, -1, 0, 1, 2].every((along) => inCorridor(offset(along))) &&
+            [-1, 1].some((side) =>
+                [-1, 0, 1].every((along) => inCorridor(offset(along, side)))
+            )
+        )
+            return true
+    }
+    return false
 }
 
 function hasRoomSquare(floor, room, { x, y }) {
@@ -248,6 +282,79 @@ function candidates(upper, lower) {
     return result
 }
 
+function corridorCandidates(upper, lower) {
+    const result = []
+    const { width, tilewidth, tileheight } = upper
+    for (const [index, gid] of upper.stone.entries()) {
+        if (gid === 0 || upper.solid[index] !== 0) continue
+        const position = {
+            x: ((index % width) + 0.5) * tilewidth,
+            y: (Math.floor(index / width) + 0.5) * tileheight,
+        }
+        if (upper.rooms.some((room) => contains(room, position))) continue
+        const destination = destinationOf(position, upper, lower)
+        if (
+            isOrdinaryFloor(lower, destination) &&
+            hasCorridorBypass(upper, position)
+        )
+            result.push({ position, destination })
+    }
+    return result
+}
+
+function findPlacement(choices, roll, upper, lower, routable, corridor) {
+    if (choices.length === 0) return undefined
+    const start = roll(choices.length)
+    return choices
+        .slice(start)
+        .concat(choices.slice(0, start))
+        .find(({ position, destination }) =>
+            validPlacement(
+                upper,
+                lower,
+                position,
+                destination,
+                routable,
+                corridor
+            )
+        )
+}
+
+function collapsePicker(upper, lower, seed, count, fixture) {
+    const stream = `${seed}:${upper.id}:${lower.id}:collapse`
+    const roll = seededRoll(stream)
+    const corridorRoll = seededRoll(`${stream}:corridor`)
+    const rooms = fixture ? [fixture] : candidates(upper, lower)
+    const corridors = fixture ? [] : corridorCandidates(upper, lower)
+    const pickCorridor = (routable) => {
+        const site = findPlacement(
+            corridors,
+            corridorRoll,
+            upper,
+            lower,
+            routable,
+            true
+        )
+        if (site === undefined) return undefined
+        corridors.length = 0
+        return { ...site, minimumWeightKg: 55 + corridorRoll(21) }
+    }
+    return (placed, routable) => {
+        const prioritizeCorridor = placed === 0 && count > 1
+        if (prioritizeCorridor) {
+            const corridor = pickCorridor(routable)
+            if (corridor !== undefined) return corridor
+        }
+        const minimumWeightKg = fixture?.minimumWeightKg ?? 55 + roll(21)
+        const room = findPlacement(rooms, roll, upper, lower, routable, false)
+        if (room !== undefined) {
+            rooms.splice(rooms.indexOf(room), 1)
+            return { ...room, minimumWeightKg }
+        }
+        return prioritizeCorridor ? undefined : pickCorridor(routable)
+    }
+}
+
 /** Match complete floor layouts by their reciprocal stairs before publishing maps. */
 export function generateDungeonCollapses(floors, seed, debugFixtures) {
     const layouts = floors.map(layout)
@@ -264,32 +371,17 @@ export function generateDungeonCollapses(floors, seed, debugFixtures) {
         if (!lower || !reciprocal(upper, lower)) {
             throw new Error(`Invalid collapsing floor pair for ${upper.id}`)
         }
-        const roll = seededRoll(`${seed}:${upper.id}:${lower.id}:collapse`)
-        const choices = fixture ? [fixture] : candidates(upper, lower)
+        const pick = collapsePicker(upper, lower, seed, count, fixture)
         let routable = upper
-        for (let placed = 0; placed < count && choices.length; placed++) {
-            const minimumWeightKg = fixture?.minimumWeightKg ?? 55 + roll(21)
-            const start = roll(choices.length)
-            const choice = choices
-                .slice(start)
-                .concat(choices.slice(0, start))
-                .find(({ position, destination }) =>
-                    validPlacement(
-                        upper,
-                        lower,
-                        position,
-                        destination,
-                        routable
-                    )
-                )
+        for (let placed = 0; placed < count; placed++) {
+            const choice = pick(placed, routable)
             if (!choice) {
                 if (fixture)
                     throw new Error(`Invalid debug trap fixture on ${upper.id}`)
                 break
             }
-            const { position, destination } = choice
+            const { position, destination, minimumWeightKg } = choice
             const cell = upper.cell(position)
-            choices.splice(choices.indexOf(choice), 1)
             upper.reserved.add(cell)
             lower.reserved.add(lower.cell(destination))
             routable = collapsed(routable, cell)
@@ -622,12 +714,21 @@ function stampAlternateStair(floor, { x, y }, target, direction, kind) {
     }
 }
 
-function validPlacement(upper, lower, position, destination, routable) {
+function validPlacement(
+    upper,
+    lower,
+    position,
+    destination,
+    routable,
+    corridor
+) {
     const aligned = destinationOf(position, upper, lower)
     return (
         aligned.x === destination.x &&
         aligned.y === destination.y &&
-        isOrdinaryFloor(upper, position) &&
+        (corridor
+            ? hasCorridorBypass(routable, position)
+            : isOrdinaryFloor(upper, position)) &&
         isOrdinaryFloor(lower, destination) &&
         keepsRoutes(routable, upper.cell(position))
     )
