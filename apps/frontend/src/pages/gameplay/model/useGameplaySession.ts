@@ -1,4 +1,4 @@
-import type { HeroClass, WorldSnapshot } from '@my-game-ratata/contracts'
+import type { CharacterArchetype, HeroClass, WorldSnapshot } from '@my-game-ratata/contracts'
 import { type Ref, ref } from 'vue'
 
 import { heroClassTheme } from '@/entities/character-window'
@@ -24,18 +24,27 @@ import { useChestSession } from './useChestSession'
 import { useInventoryUi } from './useInventoryUi'
 import { useLifeChoice } from './useLifeChoice'
 
-export function useGameplaySession(isStarted: Ref<boolean>, canEnterWorld: () => Promise<boolean>) {
+export function useGameplaySession(
+    isStarted: Ref<boolean>,
+    canEnterWorld: () => Promise<boolean>,
+    debugCharacterSelection: () => boolean
+) {
     const state = useGameplayState(isStarted)
-    const { game, snapshot, localCharacter, heroName, heroClass } = state
+    const { game, localCharacter, heroName, heroClass, archetype } = state
     const { joinGame, pauseEntry, retireCharacter } = useCharacterEntry({
         heroName,
         canEnterWorld,
+        selectedCharacter: () => ({ archetype: archetype.value, heroClass: heroClass.value }),
+        debugCharacterSelection,
         started: () => isStarted.value,
         activate: (entry) =>
             startAppRuntime({
                 ...state,
                 ...entry,
-                heroClass: heroClass.value,
+                onJoinAccepted: (player) => {
+                    archetype.value = player.archetype
+                    entry.onJoinAccepted()
+                },
                 container: () => state.gameHost.value,
                 gameplay: () => state.gameplay.value,
                 characterApproach,
@@ -47,7 +56,9 @@ export function useGameplaySession(isStarted: Ref<boolean>, canEnterWorld: () =>
                 ...windows,
             }),
     })
-    const { inventory, windows } = useGameplayWindows(state, () => leaveSession('nickname'))
+    const { inventory, windows, characterApproach } = useGameplayWindows(state, () =>
+        leaveSession('nickname')
+    )
     const life = useLifeChoice({
         character: () => localCharacter.value,
         connected: () => state.status.value === 'Connected',
@@ -67,17 +78,6 @@ export function useGameplaySession(isStarted: Ref<boolean>, canEnterWorld: () =>
         ...windows,
         testInterface: test.testInterface,
     })
-    const characterApproach = useCharacterApproach({
-        game,
-        snapshot,
-        player: () => localCharacter.value,
-        selectedId: () => state.gameplay.value?.selectedId,
-        blocked: () => windows.worldInputBlocked.value || inventory.planting.value,
-        select: (id) => state.gameplay.value?.select(id) ?? false,
-        canOpen: (id) => state.interaction.value?.canOpenFor(`character:${id}`) ?? false,
-        open: windows.openNearbyMenu,
-    })
-
     function retireLocalCharacter(): void {
         const nickname = localCharacter.value?.nickname
         if (nickname !== undefined) retireCharacter(nickname)
@@ -102,7 +102,6 @@ export function useGameplaySession(isStarted: Ref<boolean>, canEnterWorld: () =>
         prepareAutomationWindow: windows.prepareAutomationWindow,
         canSelectTarget,
         isPositionVisible,
-        selectTarget: (key: string) => state.gameplay.value?.selectKey(key) ?? false,
         leaveSession,
         joinGame,
     }
@@ -118,7 +117,17 @@ function useGameplayWindows(state: ReturnType<typeof useGameplayState>, leave: (
         toggleInventory: inventory.toggleInventory,
         leave,
     })
-    return { inventory, windows }
+    const characterApproach = useCharacterApproach({
+        game: state.game,
+        snapshot: state.snapshot,
+        player: () => state.localCharacter.value,
+        selectedId: () => state.gameplay.value?.selectedId,
+        blocked: () => windows.worldInputBlocked.value || inventory.planting.value,
+        select: (id) => state.gameplay.value?.select(id) ?? false,
+        canOpen: (id) => state.interaction.value?.canOpenFor(`character:${id}`) ?? false,
+        open: windows.openNearbyMenu,
+    })
+    return { inventory, windows, characterApproach }
 }
 
 function useGameplayState(isStarted: Ref<boolean>) {
@@ -127,6 +136,8 @@ function useGameplayState(isStarted: Ref<boolean>) {
     const localPlayerId = ref<string>()
     const notice = ref('')
     const errorMessage = ref('')
+    const archetype = ref<CharacterArchetype>('human')
+    const gameplay = ref<InstanceType<typeof GameplayOverlay>>()
     const { nickname, ...heroName } = useHeroName(undefined, () => (errorMessage.value = ''))
     const { localCharacter, visibleCharacters } = useCharacterViews(snapshot, game, localPlayerId)
     provideDarkPanelTheme(() => heroClassTheme(localCharacter.value?.heroClass))
@@ -142,12 +153,18 @@ function useGameplayState(isStarted: Ref<boolean>) {
         visibleCharacters,
         isStarted,
         heroClass: ref<HeroClass>('vanguard'),
+        archetype,
+        setArchetype: (value: CharacterArchetype) => {
+            archetype.value = value
+            errorMessage.value = ''
+        },
         defeated: ref(false),
         isJoining: ref(false),
         status: ref('Ready'),
         graphicsRecovery: ref<GraphicsRecoveryState>(),
         gameHost: ref<HTMLElement>(),
-        gameplay: ref<InstanceType<typeof GameplayOverlay>>(),
+        gameplay,
+        selectTarget: (key: string) => gameplay.value?.selectKey(key) ?? false,
         interaction: ref<InstanceType<typeof NearbyInteraction>>(),
         gameWindows: ref<InstanceType<typeof GameWindows>>(),
         notices: createTransientNotices((text) => (notice.value = text)),

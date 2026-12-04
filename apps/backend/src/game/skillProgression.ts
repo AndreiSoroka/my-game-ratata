@@ -223,13 +223,19 @@ export function canReceiveMastery(
     receiptId: string | undefined
 ): boolean {
     return (
-        actor.alive &&
         actor.archetype !== 'fat_zombie' &&
-        actor.trainingTarget === undefined &&
-        !actor.tags.has('offline') &&
-        !actor.tags.has('state.retired') &&
+        canPractice(actor) &&
         (receiptId === undefined ||
             !actor.progression.rewardReceipts.has(receiptId))
+    )
+}
+
+export function canPractice(actor: GameCharacter): boolean {
+    return (
+        actor.alive &&
+        actor.trainingTarget === undefined &&
+        !actor.tags.has('offline') &&
+        !actor.tags.has('state.retired')
     )
 }
 function sumMasteryAwards(

@@ -1,4 +1,11 @@
-export type CharacterArchetype = 'human' | 'skeleton' | 'slime' | 'fat_zombie'
+export const characterArchetypes = [
+    'human',
+    'slime',
+    'skeleton',
+    'fat_zombie',
+] as const
+
+export type CharacterArchetype = (typeof characterArchetypes)[number]
 
 /** D&D 5e creature categories; behavior and allegiances are independent data. */
 export const creatureTypes = [
@@ -55,3 +62,11 @@ export function isCreatureType(value: unknown): value is CreatureType {
 /** A rules-defined group for these patrons, not a universal biological property. */
 export const livingCreatureTypes: readonly CreatureType[] =
     creatureTypes.filter((type) => type !== 'undead' && type !== 'construct')
+
+export const SLIME_FEEDING_RANGE = 48
+
+export interface SlimeEatClientMessage {
+    type: 'slime_eat'
+    targetKind: 'herb' | 'corpse'
+    targetId: string
+}

@@ -13,11 +13,11 @@ import {
     createRoomScenarioService,
     createScenarioRequester,
 } from './roomScenarios'
+import { registerRoomSlimeFeeding } from './roomSlimeFeeding'
 import { createRoomSnapshotter } from './roomSnapshot'
 import { RoomSocial } from './roomSocial'
 import { createRoomTheftRequester } from './roomTheft'
 import { createRoomParties } from './roomWorkerRequests'
-import { registerRoomSlimeFeeding } from './slimeFeeding'
 import type { TheftService } from './theft'
 import type { WorldLocations } from './worldLocations'
 import type { WorldMaps } from './worldMaps'
@@ -58,9 +58,8 @@ export function createRoomServices(options: Options): RoomServices {
         ai,
         world,
         tick,
-        worldMaps,
     } = options
-    const debugWorld = worldMaps?.profile === 'debug'
+    const debugWorld = room.profile === 'debug'
     const adventure = createRoomAdventure(options, debugWorld)
     const scenarios = createRoomScenarioService(
         room,
@@ -115,7 +114,7 @@ export function createRoomServices(options: Options): RoomServices {
                 world: world(),
                 life,
                 social,
-                scriptedStory: debugWorld,
+                debugWorld,
                 magicEffects: room.magicEffectsFor,
             }),
             room

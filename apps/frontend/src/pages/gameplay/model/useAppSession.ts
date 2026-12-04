@@ -52,7 +52,14 @@ export function useAppSession(options: AppSessionOptions) {
         resetGameSession()
         options.defeated.value = false
         options.errorMessage.value = ''
-        void nextTick(() => document.getElementById(focusId)?.focus())
+        void nextTick(() => {
+            const target =
+                document.getElementById(focusId) ??
+                (focusId === 'hero-class'
+                    ? document.getElementById('character-archetype')
+                    : undefined)
+            target?.focus()
+        })
     }
     onBeforeUnmount(() => {
         options.notices.reset()

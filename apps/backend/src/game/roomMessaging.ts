@@ -47,6 +47,8 @@ export function sendObservedEvent(
 }
 
 const errorTextKeys = {
+    archetype_mismatch: 'error.archetypeMismatch',
+    debug_character_unavailable: 'error.debugCharacterUnavailable',
     invalid_message: 'error.invalidMessage',
     name_taken: 'error.nameTaken',
     not_joined: 'error.notJoined',

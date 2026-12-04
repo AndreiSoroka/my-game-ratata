@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ClientMessage, HeroClass } from '@my-game-ratata/contracts'
+import type { CharacterArchetype, ClientMessage, HeroClass } from '@my-game-ratata/contracts'
 import { provide, ref } from 'vue'
 
 import { tGame } from '@/shared/lib/i18n'
@@ -20,7 +20,10 @@ import NearbyInteraction from './NearbyInteraction.vue'
 import TestControlPanel from './TestControlPanel.vue'
 import TreePlanting from './TreePlanting.vue'
 
-const props = defineProps<{ canEnterWorld: () => Promise<boolean> }>()
+const props = defineProps<{
+    canEnterWorld: () => Promise<boolean>
+    debugCharacterSelection?: boolean
+}>()
 const nearbyTargetKey = ref<string>()
 provide(marketWindowContext, { shopOpen: ref(false), whisperPartnerId: ref<string>() })
 const isStarted = defineModel<boolean>('started', { default: false })
@@ -28,11 +31,13 @@ defineSlots<{
     start(props: {
         nickname: string
         heroClass: HeroClass
+        archetype: CharacterArchetype
         joining: boolean
         errorMessage: string
         join: () => Promise<void>
         setNickname: (value: string) => void
         setHeroClass: (value: HeroClass) => void
+        setArchetype: (value: CharacterArchetype) => void
         editNickname: () => void
         regenerateName: () => void
     }): unknown
@@ -47,6 +52,8 @@ const {
     nickname,
     heroName,
     heroClass,
+    archetype,
+    setArchetype,
     defeated,
     gameHost,
     game,
@@ -79,7 +86,11 @@ const {
     isPositionVisible,
     leaveSession,
     joinGame,
-} = useGameplaySession(isStarted, () => props.canEnterWorld())
+} = useGameplaySession(
+    isStarted,
+    () => props.canEnterWorld(),
+    () => props.debugCharacterSelection === true
+)
 
 function interact(command: ClientMessage): void {
     if (
@@ -102,11 +113,13 @@ function interact(command: ClientMessage): void {
             name="start"
             :nickname="nickname"
             :hero-class="heroClass"
+            :archetype="archetype"
             :joining="isJoining"
             :error-message="errorMessage"
             :join="joinGame"
             :set-nickname="(value) => (nickname = value)"
             :set-hero-class="(value) => (heroClass = value)"
+            :set-archetype="setArchetype"
             :edit-nickname="heroName.edited"
             :regenerate-name="heroName.regenerate"
         />

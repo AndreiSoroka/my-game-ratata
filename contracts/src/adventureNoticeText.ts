@@ -108,6 +108,14 @@ export const adventureNoticeLines = {
         '{name}: +{experience} XP, уровень {level}.',
         '{name}: +{experience} XP, level {level}.',
     ],
+    'world.debugFatZombieStarOpened': [
+        'Мёртвая туша: открыта новая звезда.',
+        'Heavy Flesh: a new star is unlocked.',
+    ],
+    'world.debugFatZombieComplete': [
+        'Все звёзды Мёртвой туши открыты.',
+        'All Heavy Flesh stars are unlocked.',
+    ],
     'world.bellUnavailable': [
         'Этот колокол сейчас недоступен.',
         'This bell is currently unavailable.',

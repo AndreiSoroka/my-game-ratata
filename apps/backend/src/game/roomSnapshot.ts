@@ -18,6 +18,7 @@ import { createSnapshot } from './queries'
 import type { GameRoom } from './room'
 import type { RoomLife } from './roomLife'
 import { charactersInLocation } from './roomQueries'
+import { snapshotPlayerSlimeMealChests } from './roomSlimeFeeding'
 import { projectRoomCharacter } from './roomSnapshotCharacter'
 import type { RoomSocial } from './roomSocial'
 import { serverEpoch } from './serverEpoch'
@@ -34,7 +35,7 @@ export interface SnapshotContext {
     tick: number
     world: WorldLocations
     life?: RoomLife
-    scriptedStory?: boolean
+    debugWorld?: boolean
     magicEffects?: (locationId: string, now: number) => MagicEffectSnapshot[]
 }
 
@@ -89,7 +90,13 @@ export function roomSnapshot(
                     observer !== undefined && knowsHerbalism(observer)
                 )
             ),
-        location.inventory.snapshotChests(now, observer),
+        snapshotPlayerSlimeMealChests(
+            context.debugWorld,
+            observer,
+            location,
+            context.life,
+            now
+        ),
         context.tick,
         now,
         location.navigation,

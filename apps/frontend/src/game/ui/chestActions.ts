@@ -5,6 +5,7 @@ import {
     CHEST_INTERACTION_RANGE,
     chestInteractionDistance,
     isStorageKind,
+    SLIME_FEEDING_RANGE,
     type Vector2,
     type WorldChestSnapshot,
     type WorldSnapshot,
@@ -15,6 +16,7 @@ import { tGame } from '@/shared/lib/i18n'
 
 import { ashChestActions } from './ashActions'
 import { corpseSharesGrave } from './graveInteractions'
+import { interactionDistance } from './interactionTargets'
 import type { InteractionAction, InteractionTarget } from './nearbyInteractionActions'
 
 const storageOpenLabels = {
@@ -31,36 +33,46 @@ export function chestActions(
     isVisible: (position: Vector2) => boolean = () => true
 ): InteractionAction[] {
     if (!player.alive) return []
-    const chest = snapshot.chests
+    const candidate = snapshot.chests
         .filter((item) => isVisible(item.position))
         .map((item) => ({
             item,
             distance: chestInteractionDistance(player.position, item.position, item.bounds),
+            canEat:
+                player.canStartSlimeMeal &&
+                item.edible &&
+                interactionDistance(player, item) <= SLIME_FEEDING_RANGE,
         }))
-        .filter((candidate) => candidate.distance <= CHEST_INTERACTION_RANGE)
-        .sort((a, b) => a.distance - b.distance)[0]?.item
-    const ownerName = chest?.kind === 'corpse' ? containerOwnerName(chest) : undefined
-    return chest
-        ? [
-              ...(!chest.ashOnly
-                  ? [
-                        {
-                            id: `chest:${chest.id}`,
-                            label:
-                                chest.kind === 'corpse'
-                                    ? ownerName === undefined
-                                        ? tGame('game.world.searchUnnamedBody')
-                                        : tGame('game.world.searchBody', { name: ownerName })
-                                    : isStorageKind(chest.kind)
-                                      ? tGame(storageOpenLabels[chest.kind])
-                                      : tGame('game.world.openChest'),
-                            command: { type: 'open_chest' as const, chestId: chest.id },
-                        },
-                    ]
-                  : []),
-              ...ashChestActions(player, chest),
-          ]
-        : []
+        .filter(({ distance, canEat }) => distance <= CHEST_INTERACTION_RANGE || canEat)
+        .sort((a, b) => a.distance - b.distance)[0]
+    if (!candidate) return []
+    const { item: chest, canEat, distance } = candidate
+    const actions: InteractionAction[] = []
+    if (canEat) {
+        actions.push({
+            id: `slime-eat:${chest.id}`,
+            label: tGame('game.world.devourCorpse'),
+            danger: true,
+            command: { type: 'slime_eat', targetKind: 'corpse', targetId: chest.id },
+        })
+    }
+    if (distance > CHEST_INTERACTION_RANGE) return actions
+    if (!chest.ashOnly && !chest.mealOnly) {
+        const ownerName = chest.kind === 'corpse' ? containerOwnerName(chest) : undefined
+        actions.push({
+            id: `chest:${chest.id}`,
+            label:
+                chest.kind === 'corpse'
+                    ? ownerName === undefined
+                        ? tGame('game.world.searchUnnamedBody')
+                        : tGame('game.world.searchBody', { name: ownerName })
+                    : isStorageKind(chest.kind)
+                      ? tGame(storageOpenLabels[chest.kind])
+                      : tGame('game.world.openChest'),
+            command: { type: 'open_chest', chestId: chest.id },
+        })
+    }
+    return [...actions, ...ashChestActions(player, chest)]
 }
 
 function cartActions(player: CharacterSnapshot, cart: WorldChestSnapshot): InteractionAction[] {
@@ -115,7 +127,10 @@ export function chestTargets(
             key: `chest:${chest.id}`,
             name: containerLabel(chest),
             position: chest.position,
-            range: CHEST_INTERACTION_RANGE,
+            range:
+                chest.edible && player.canStartSlimeMeal
+                    ? SLIME_FEEDING_RANGE
+                    : CHEST_INTERACTION_RANGE,
             bounds: chest.bounds ?? {
                 x: chest.position.x - CHEST_FOOTPRINT_SIZE / 2,
                 y: chest.position.y - CHEST_FOOTPRINT_SIZE / 2,

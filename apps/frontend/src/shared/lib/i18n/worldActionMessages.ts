@@ -3,6 +3,8 @@ import { containerLabels, farmPlotNameTemplate } from '@my-game-ratata/contracts
 export const worldActionMessages = {
     ...containerLabels,
     searchUnnamedBody: ['Обыскать тело', 'Search body'],
+    eatWildHerb: ['Съесть траву', 'Eat herb'],
+    devourCorpse: ['Поглотить тело', 'Devour body'],
     namedFarmPlot: farmPlotNameTemplate,
     gatherHealingHerb: ['лечебные травы', 'medicinal herbs'],
     gatherPoisonousHerb: ['ядовитую траву', 'poisonous herbs'],
@@ -27,6 +29,7 @@ export const worldActionMessages = {
     openDoor: ['Открыть дверь', 'Open door'],
     takeWallTorch: ['Снять факел', 'Take torch'],
     gainMasteryLevel: ['Повысить уровень', 'Gain a level'],
+    openMasteryStar: ['Открыть звезду', 'Unlock a star'],
     abilityOnCooldown: ['Умение восстанавливается', 'Ability on cooldown'],
     aimingShot: [
         '{ability} · {energy} EN · прицеливание {seconds} с',

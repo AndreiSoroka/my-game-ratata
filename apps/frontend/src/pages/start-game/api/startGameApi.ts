@@ -9,11 +9,13 @@ import { resolveBackendHttpUrl } from '@/shared/api'
 const requestTimeoutMs = 5_000
 const loopbackHosts = ['localhost', '127.0.0.1', '[::1]']
 
-export async function getGameReadiness(signal: AbortSignal): Promise<GameReadiness['state']> {
+export async function getGameReadiness(signal: AbortSignal): Promise<GameReadiness> {
     const response = await request(resolveBackendHttpUrl('/ready'), signal)
     if (!response.ok && response.status !== 503) throw new Error('Invalid readiness response')
-    const { state } = await readJson(response)
-    if (state === 'ready' || state === 'checking' || state === 'ai_unavailable') return state
+    const { state, debugCharacterSelection } = await readJson(response)
+    if (state === 'ready' || state === 'checking' || state === 'ai_unavailable') {
+        return debugCharacterSelection === true ? { state, debugCharacterSelection } : { state }
+    }
     throw new Error('Invalid readiness state')
 }
 

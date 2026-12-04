@@ -4,7 +4,7 @@ import type {
     FarmPlotSnapshot,
     WorldSnapshot,
 } from '@my-game-ratata/contracts'
-import { FARM_SOW_ENERGY, FARM_SOW_SEEDS } from '@my-game-ratata/contracts'
+import { FARM_SOW_ENERGY, FARM_SOW_SEEDS, SLIME_FEEDING_RANGE } from '@my-game-ratata/contracts'
 
 import { itemStackLabel } from '@/entities/items'
 import { tGame } from '@/shared/lib/i18n'
@@ -22,11 +22,25 @@ export function resourceActions(
                 node.phase !== 'removed' &&
                 node.phase !== 'depleted' &&
                 (node.remaining > 0 || node.phase === 'stump' || node.phase === 'growing') &&
-                interactionDistance(player, node) <= 48
+                interactionDistance(player, node) <= SLIME_FEEDING_RANGE
         ),
         (node) => `${node.herbKind ?? node.kind}:${node.phase ?? 'ready'}`,
         (node) => interactionDistance(player, node)
-    ).flatMap((node) => forestResourceActions(node, snapshot.serverTime))
+    ).flatMap((node) =>
+        player.canStartSlimeMeal && node.kind === 'herbs'
+            ? [
+                  {
+                      id: `slime-eat:${node.id}`,
+                      label: tGame('game.world.eatWildHerb'),
+                      command: slimeEatHerbCommand(node.id),
+                  },
+              ]
+            : forestResourceActions(node, snapshot.serverTime)
+    )
+}
+
+export function slimeEatHerbCommand(targetId: string): InteractionAction['command'] {
+    return { type: 'slime_eat', targetKind: 'herb', targetId }
 }
 export function forestResourceActions(
     node: AdventureResourceNode,

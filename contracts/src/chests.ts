@@ -127,6 +127,10 @@ export interface WorldChestSnapshot {
     raisable?: true
     /** The corpse has only ritual remains. Ordinary loot has already been taken. */
     ashOnly?: true
+    /** The observing slime can choose this body as a meal. */
+    edible?: true
+    /** An edible body without a separate loot or ritual container. */
+    mealOnly?: true
     id: string
     itemCount: number
     position: Vector2

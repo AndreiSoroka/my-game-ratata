@@ -49,6 +49,7 @@ function containerTargets(
     const result: ScenarioVisibleTarget[] = []
     const locationId = snapshot.location?.id
     for (const chest of snapshot.chests) {
+        if (chest.mealOnly) continue
         if (chest.kind === 'cart') {
             if (visible(chest.position, chest.bounds)) {
                 result.push({

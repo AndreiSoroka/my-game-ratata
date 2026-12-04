@@ -41,7 +41,8 @@ export function parseExtraCommand(
     record: Record<string, unknown>
 ): ParseResult {
     const type = record['type']
-    const service = parseAdventureServiceCommand(record)
+    const service =
+        parseSlimeMealCommand(record) ?? parseAdventureServiceCommand(record)
     if (service !== undefined) {
         return service
     }
@@ -63,6 +64,20 @@ export function parseExtraCommand(
         return parseDialogueChoice(choiceId, record['rewardMode'])
     }
     return parseResourceCommand(record)
+}
+
+function parseSlimeMealCommand(
+    record: Record<string, unknown>
+): ParseResult | undefined {
+    const { type, targetId, targetKind } = record
+    if (type !== 'slime_eat') {
+        return undefined
+    }
+    return validId(targetId) &&
+        (targetKind === 'herb' || targetKind === 'corpse') &&
+        Object.keys(record).length === 3
+        ? { message: { type, targetId, targetKind } }
+        : { error: 'Invalid slime meal target.' }
 }
 
 function parseAdventureServiceCommand(record: Record<string, unknown>) {

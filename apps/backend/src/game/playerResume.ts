@@ -17,7 +17,7 @@ interface ResolvedJoin {
 }
 
 interface RejectedJoin {
-    code: 'name_taken' | 'resume_invalid' | 'resume_busy'
+    code: 'archetype_mismatch' | 'name_taken' | 'resume_invalid' | 'resume_busy'
 }
 
 export function resolveJoin(
@@ -54,7 +54,21 @@ export function resolveJoin(
     ) {
         return { code: 'name_taken' }
     }
+    if (changesArchetype(message.archetype, existingCharacter)) {
+        return { code: 'archetype_mismatch' }
+    }
     return { nicknameKey, savedToken, existingCharacter }
+}
+
+function changesArchetype(
+    requested: JoinClientMessage['archetype'],
+    actor: GameCharacter | undefined
+): boolean {
+    return (
+        requested !== undefined &&
+        actor !== undefined &&
+        requested !== actor.archetype
+    )
 }
 
 function checkResume(

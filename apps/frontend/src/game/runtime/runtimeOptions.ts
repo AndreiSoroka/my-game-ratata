@@ -1,4 +1,5 @@
 import type {
+    CharacterArchetype,
     ClientMessage,
     GameEventPayload,
     HeroClass,
@@ -16,6 +17,7 @@ export interface RatataGameOptions {
     requestResumeToken?: boolean
     resumeToken?: string
     heroClass?: HeroClass
+    archetype?: CharacterArchetype
     onCharacterClick?: (id: string) => void
     onCharacterDoubleClick?: (id: string) => void
     onCommand?: (message: ClientMessage) => void

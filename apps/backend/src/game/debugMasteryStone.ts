@@ -11,11 +11,12 @@ import {
 import type { PlayerAdventure } from './adventureState'
 import type { GameCharacter } from './character'
 import { constellationPathAvailable } from './constellationNodes'
-import { setNotice } from './notices'
+import { openFatZombieBonusStar } from './fatZombieConstellation'
+import { setAuthoredNotice, setNotice } from './notices'
 import {
     awardDebugMasteryLevelOnly,
     awardMasteryExperience,
-    canReceiveMastery,
+    canPractice,
 } from './skillProgression'
 
 export function useDebugMasteryStone(
@@ -28,8 +29,19 @@ export function useDebugMasteryStone(
         !actor.connected ||
         actor.controllerKind !== 'network_player' ||
         actor.soul.controlSource !== 'human' ||
-        !canReceiveMastery(actor, undefined)
+        !canPractice(actor)
     ) {
+        return []
+    }
+    if (actor.archetype === 'fat_zombie') {
+        if (id === 'fat_zombie') {
+            setAuthoredNotice(
+                state,
+                openFatZombieBonusStar(actor)
+                    ? 'world.debugFatZombieStarOpened'
+                    : 'world.debugFatZombieComplete'
+            )
+        }
         return []
     }
     const mastery = actor.progression.masteries[id]

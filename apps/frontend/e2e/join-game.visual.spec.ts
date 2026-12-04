@@ -43,6 +43,27 @@ test('credit badges appear together in the composed start screen', async ({ page
     await expect(credits).toHaveScreenshot('join-credit-badges.png')
 })
 
+for (const width of [1280, 390]) {
+    test(`proving grounds character selection at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 844 })
+        await page.goto('/iframe.html?id=game-joingamepanel--proving-grounds&viewMode=story')
+        const form = page.locator('.join-panel')
+        const archetype = form.getByRole('combobox', { name: 'Вид персонажа' })
+
+        await expect(archetype).toHaveValue('slime')
+        await expect(form.locator('.class-choices')).toBeHidden()
+        await expect(form.getByRole('button', { name: 'Войти', exact: true })).toBeEnabled()
+        await archetype.focus()
+        await expect(archetype).toBeFocused()
+        await expectUiFits(form, width)
+        await readyUiStory(page)
+        await expect(form).toHaveScreenshot(`join-proving-grounds-${width}.png`)
+
+        await archetype.selectOption('human')
+        await expect(form.locator('.class-choices')).toBeVisible()
+    })
+}
+
 for (const width of [1280, 390, 320]) {
     const themes = (width === 1280 ? [heroThemeCases[1]] : heroThemeCases).map((theme) => ({
         ...theme,

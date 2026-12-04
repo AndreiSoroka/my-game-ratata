@@ -1,15 +1,16 @@
 import {
     type GameEventPayload,
     type HerbKind,
+    SLIME_FEEDING_RANGE,
+    type SlimeEatClientMessage,
     type Vector2,
     WILDERNESS_AGGRO_POLICY,
 } from '@my-game-ratata/contracts'
 
-import { resourceInteractionRange } from './adventureResources'
 import type { GameCharacter } from './character'
+import { cancelCharacterControl } from './characterControl'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
-import type { GameRoom } from './room'
 import type { RoomLife } from './roomLife'
 import { canPerformSkillAction } from './skillProgression'
 import type { SlimeHerbs } from './slimeHerbs'
@@ -34,30 +35,6 @@ interface Meal {
 }
 
 const meals = new WeakMap<GameCharacter, Meal>()
-const roomFeeding = new WeakMap<GameRoom, SlimeFeeding>()
-
-export function registerRoomSlimeFeeding(room: GameRoom, life: RoomLife): void {
-    roomFeeding.set(
-        room,
-        new SlimeFeeding(
-            () => room.adventureForWorkers().slimeHerbs,
-            life,
-            room.navigationFor,
-            (actor, now) =>
-                room.findVisibleTarget(
-                    actor,
-                    actor.id === 'npc_magic_slime_1'
-                        ? 240
-                        : WILDERNESS_AGGRO_POLICY.sightRadius,
-                    now
-                ) !== undefined
-        )
-    )
-}
-
-export function slimeFeedingFor(room: GameRoom): SlimeFeeding | undefined {
-    return roomFeeding.get(room)
-}
 
 export function snapshotSlimeFeeding(actor: GameCharacter, now: number) {
     const meal = meals.get(actor)
@@ -112,6 +89,28 @@ export class SlimeFeeding {
         }
     }
 
+    public choose(
+        actor: GameCharacter,
+        { targetKind, targetId }: SlimeEatClientMessage,
+        now: number
+    ): boolean {
+        if (
+            actor.archetype !== 'slime' ||
+            meals.has(actor) ||
+            !canPerformSkillAction(actor, now) ||
+            this.threatened(actor, now)
+        ) {
+            return false
+        }
+        const target = this.target(actor, targetKind, targetId, now)
+        if (target === undefined || !this.canReach(actor, target)) {
+            return false
+        }
+        cancelCharacterControl(actor)
+        this.begin(actor, target, now)
+        return true
+    }
+
     public seek(
         actor: GameCharacter,
         now: number,
@@ -146,8 +145,7 @@ export class SlimeFeeding {
         const nav = this.navigationFor(actor)
         for (const food of this.candidates(actor, nav, now, corpsesOnly)) {
             if (
-                distance(actor.position, food.position) <=
-                resourceInteractionRange
+                distance(actor.position, food.position) <= SLIME_FEEDING_RANGE
             ) {
                 this.begin(actor, food, now)
                 return true
@@ -184,17 +182,8 @@ export class SlimeFeeding {
             return []
         }
         const { target } = meal
-        const nav = this.navigationFor(actor)
-        const available =
-            target.kind === 'corpse'
-                ? this.life.slimeCorpse(actor, target.id)
-                : this.herbs().get(actor.locationId, target.id, now)
-        if (
-            available === undefined ||
-            distance(actor.position, available.position) >
-                resourceInteractionRange ||
-            !nav.hasLineOfSight(actor.position, available.position)
-        ) {
+        const available = this.target(actor, target.kind, target.id, now)
+        if (available === undefined || !this.canReach(actor, available)) {
             this.interrupt(actor)
             return []
         }
@@ -205,10 +194,39 @@ export class SlimeFeeding {
         if (target.kind === 'corpse') {
             return this.life.eatSlimeCorpse(actor, target.id, now) ?? []
         }
-        const kind = this.herbs().eat(actor, target.id, nav, now)
+        const kind = this.herbs().eat(
+            actor,
+            target.id,
+            this.navigationFor(actor),
+            now
+        )
         return kind === undefined
             ? []
             : creditSlimeHerb(actor, kind, meal.receipt, now)
+    }
+
+    private target(
+        actor: GameCharacter,
+        kind: Food['kind'],
+        id: string,
+        now: number
+    ): Food | undefined {
+        if (kind === 'corpse') {
+            const corpse = this.life.slimeCorpse(actor, id)
+            return corpse === undefined ? undefined : { ...corpse, kind }
+        }
+        const herb = this.herbs().get(actor.locationId, id, now)
+        return herb === undefined ? undefined : { ...herb, kind }
+    }
+
+    private canReach(actor: GameCharacter, food: Food): boolean {
+        return (
+            distance(actor.position, food.position) <= SLIME_FEEDING_RANGE &&
+            this.navigationFor(actor).hasLineOfSight(
+                actor.position,
+                food.position
+            )
+        )
     }
 
     private begin(actor: GameCharacter, target: Food, now: number): void {

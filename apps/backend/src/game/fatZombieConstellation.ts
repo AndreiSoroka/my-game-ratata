@@ -16,13 +16,18 @@ const progress = new WeakMap<GameCharacter, FatZombieProgress>()
 export function initializeFatZombieConstellation(
     actor: GameCharacter,
     worldSeed: string,
-    floor: number
+    floor?: number
 ): void {
-    if (actor.archetype !== 'fat_zombie' || floor < 2 || progress.has(actor)) {
+    if (
+        actor.archetype !== 'fat_zombie' ||
+        (floor !== undefined && floor < 2) ||
+        progress.has(actor)
+    ) {
         return
     }
     const random = constellationRandom(`${worldSeed}:${actor.id}:heavy-flesh`)
-    const startingStars = 5 + Math.floor(random() * 3) + 2 * (floor - 2)
+    const startingStars =
+        floor === undefined ? 1 : 5 + Math.floor(random() * 3) + 2 * (floor - 2)
     const { opened } = actor.progression.constellations
     opened.add(rootId)
     for (let count = 1; count < startingStars; count += 1) {
@@ -59,11 +64,15 @@ export function creditFatZombieKill(
 
 export function openFatZombieBonusStar(
     actor: GameCharacter,
-    random: () => number
+    random?: () => number
 ): boolean {
+    const state = progress.get(actor)
     return (
-        progress.has(actor) &&
-        openNextStar(actor.progression.constellations.opened, random)
+        state !== undefined &&
+        openNextStar(
+            actor.progression.constellations.opened,
+            random ?? state.random
+        )
     )
 }
 

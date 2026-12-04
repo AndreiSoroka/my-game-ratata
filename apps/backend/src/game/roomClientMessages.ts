@@ -13,6 +13,7 @@ import { handleRoomAction } from './roomActions'
 import { handleRoomControl } from './roomControl'
 import type { RoomSocket } from './roomMessaging'
 import { charactersInLocation, connectionsInLocation } from './roomQueries'
+import { choosePlayerSlimeMeal } from './roomSlimeFeeding'
 import { isAutomationCommand } from './scenarioCommands'
 import type { TheftService } from './theft'
 import type { WorldLocations } from './worldLocations'
@@ -147,6 +148,9 @@ function roomCharacterAction(
     now: number
 ) {
     const { room, adventure, theft, characters, parties, world } = context
+    if (message.type === 'slime_eat') {
+        return choosePlayerSlimeMeal(room, player, message, now)
+    }
     const abilityContext = room.abilityContextFor(player, now)
     return handleRoomAction({
         ...abilityContext,

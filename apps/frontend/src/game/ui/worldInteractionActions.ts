@@ -89,14 +89,19 @@ export function worldInteractionActions(
                 command: { type: 'world_interact', objectId: target.id, doorAction },
             }
         }
+        const label =
+            target.masteryStone?.constellationId === 'fat_zombie' &&
+            player.archetype === 'fat_zombie'
+                ? tGame('game.world.openMasteryStar')
+                : labels[target.kind]
         return {
             id: `world:${target.id}`,
             label:
                 target.kind === 'quest_board' ||
                 target.kind === 'wall_torch' ||
                 target.kind === 'mastery_stone'
-                    ? labels[target.kind]
-                    : `${labels[target.kind]}: ${tLocalized(target.nameMessage, target.name)}`,
+                    ? label
+                    : `${label}: ${tLocalized(target.nameMessage, target.name)}`,
             command: { type: 'world_interact', objectId: target.id },
         }
     })

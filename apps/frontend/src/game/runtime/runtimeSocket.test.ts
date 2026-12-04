@@ -1,4 +1,8 @@
-import { CONTRACT_PROTOCOL_VERSION, type GameEventPayload } from '@my-game-ratata/contracts'
+import {
+    CONTRACT_PROTOCOL_VERSION,
+    type GameEventPayload,
+    type JoinClientMessage,
+} from '@my-game-ratata/contracts'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { worldFixture } from '../testing/characterFixture'
@@ -9,9 +13,15 @@ afterEach(() => {
     vi.unstubAllEnvs()
     vi.useRealTimers()
 })
-it.each([undefined, false, true])(
-    'sends createOnly only for an explicitly generated proposal (%s)',
-    (createOnly) => {
+const joinSelections: Pick<JoinClientMessage, 'heroClass' | 'archetype' | 'createOnly'>[] = [
+    { heroClass: 'ranger' },
+    { heroClass: 'ranger', createOnly: false },
+    { heroClass: 'ranger', createOnly: true },
+    { archetype: 'slime', createOnly: true },
+]
+it.each(joinSelections)(
+    'sends the selected options and only sets createOnly for a generated proposal (%j)',
+    ({ createOnly, ...selection }) => {
         const sockets: EventTarget[] = []
         const send = vi.fn<(data: string) => void>()
         class TestSocket extends EventTarget {
@@ -33,13 +43,13 @@ it.each([undefined, false, true])(
             onStatus: vi.fn<() => void>(),
             onWorldInit: vi.fn<() => void>(),
         })
-        runtime.connect('Hero', 'ranger', createOnly)
+        runtime.connect('Hero', { ...selection, createOnly })
         sockets[0]!.dispatchEvent(new Event('open'))
         expect(send).toHaveBeenCalledOnce()
         expect(JSON.parse(send.mock.calls[0]![0])).toEqual({
             type: 'join',
             nickname: 'Hero',
-            heroClass: 'ranger',
+            ...selection,
             requestResumeToken: true,
             ...(createOnly === true ? { createOnly: true } : {}),
         })
@@ -70,7 +80,7 @@ it('bounds retries with the same authenticated join when the previous socket is 
         onStatus: vi.fn<() => void>(),
         onWorldInit: vi.fn<() => void>(),
     })
-    runtime.connect('Hero', 'ranger', false, 'A'.repeat(43))
+    runtime.connect('Hero', { heroClass: 'ranger', resumeToken: 'A'.repeat(43) })
     const socket = sockets[0]!
     socket.dispatchEvent(new Event('open'))
     const busy = () =>
@@ -161,7 +171,7 @@ it('ignores late messages from a retired client runtime after starting another l
         onWorldInit,
         onError,
     })
-    runtime.connect('Hero', 'cleric')
+    runtime.connect('Hero', { heroClass: 'cleric' })
     const receive = (data: unknown) =>
         sockets[0]?.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(data) }))
     receive({

@@ -1,4 +1,9 @@
-import type { HeroClass, WorldSnapshot } from '@my-game-ratata/contracts'
+import type {
+    CharacterArchetype,
+    CharacterSnapshot,
+    HeroClass,
+    WorldSnapshot,
+} from '@my-game-ratata/contracts'
 import { nextTick, type Ref, toRaw } from 'vue'
 
 import { tGame } from '@/shared/lib/i18n'
@@ -19,8 +24,9 @@ interface AppRuntimeOptions {
     resumeToken?: string | undefined
     onResumeToken?: (nickname: string, token: string) => void
     onJoinRejected?: (code: string | undefined) => void
-    onJoinAccepted?: () => void
-    heroClass: HeroClass
+    onJoinAccepted?: (character: CharacterSnapshot) => void
+    heroClass: HeroClass | undefined
+    archetype: CharacterArchetype | undefined
     gameplay: () => InstanceType<typeof GameplayOverlay> | undefined
     chatInput: Ref<ChatInputState>
     errorMessage: Ref<string>
@@ -62,6 +68,12 @@ export async function startAppRuntime(options: AppRuntimeOptions): Promise<void>
     })
 }
 
+const masteryStoneNoticeKeys = [
+    'authored.world.debugMasteryAdvanced',
+    'authored.world.debugFatZombieStarOpened',
+    'authored.world.debugFatZombieComplete',
+]
+
 function createNoticeObserver(options: Pick<AppRuntimeOptions, 'game' | 'notices'>) {
     const outcomes = createOutcomeSounds()
     let noticeSession = ''
@@ -73,8 +85,9 @@ function createNoticeObserver(options: Pick<AppRuntimeOptions, 'game' | 'notices
             options.notices.reset()
         }
         const adventure = snapshot.adventure
-        const masteryStoneUsed =
-            adventure?.noticeMessage?.key === 'authored.world.debugMasteryAdvanced'
+        const masteryStoneUsed = masteryStoneNoticeKeys.some(
+            (key) => key === adventure?.noticeMessage?.key
+        )
         if (!masteryStoneUsed) options.notices.observe('adventure', adventure)
         options.notices.observe('party', snapshot.party)
         observeCompletedExchange(snapshot, options.notices)
@@ -83,7 +96,7 @@ function createNoticeObserver(options: Pick<AppRuntimeOptions, 'game' | 'notices
             const { noticeId, render } = outcome.constellationNotice
             options.notices.observeReceipt('constellations', noticeId, render)
         }
-        // A stone can also discover a star in the same snapshot. Show the XP from the click.
+        // Show the stone result when the same snapshot also contains a star discovery.
         if (masteryStoneUsed) options.notices.observe('adventure', adventure)
         if (outcome?.sound) options.game.value?.playUiSound(outcome.sound)
     }
@@ -113,6 +126,7 @@ function createAppRuntime(options: AppRuntimeOptions, container: HTMLElement): R
         ...(options.resumeToken === undefined ? {} : { resumeToken: options.resumeToken }),
         ...(options.onResumeToken === undefined ? {} : { onResumeToken: options.onResumeToken }),
         heroClass: options.heroClass,
+        archetype: options.archetype,
         onGraphicsRecovery: (state) => {
             options.graphicsRecovery.value = state
         },
@@ -153,9 +167,12 @@ function createAppRuntime(options: AppRuntimeOptions, container: HTMLElement): R
         onInventoryToggle: options.toggleInventory,
         onCharacterToggle: options.toggleCharacter,
         onSnapshot: (snapshot, playerId) => {
-            if (!accepted && snapshot.characters.some((character) => character.id === playerId)) {
-                accepted = true
-                options.onJoinAccepted?.()
+            if (!accepted) {
+                const player = snapshot.characters.find((character) => character.id === playerId)
+                if (player) {
+                    accepted = true
+                    options.onJoinAccepted?.(player)
+                }
             }
             options.chatHistory?.observe(snapshot, playerId)
             observeNotices(snapshot, playerId)

@@ -49,6 +49,14 @@ const lines = {
         'Игровая команда недействительна.',
         'The game command is invalid.',
     ],
+    'error.debugCharacterUnavailable': [
+        'Этого персонажа можно создать только на полигоне.',
+        'You can create this character only at the Proving Grounds.',
+    ],
+    'error.archetypeMismatch': [
+        'У персонажа с этим именем другой вид. Для нового персонажа выберите другое имя.',
+        'The character with this name is a different species. Choose another name for a new character.',
+    ],
     'error.notJoined': [
         'Сначала войди в игру.',
         'Join the game before sending commands.',

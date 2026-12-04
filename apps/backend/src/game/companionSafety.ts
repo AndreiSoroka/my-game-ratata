@@ -7,7 +7,7 @@ import { advanceCompanionTravel } from './companionNavigation'
 import { availableLeader, release } from './companionState'
 import { distance } from './math'
 import type { GameRoom } from './room'
-import { slimeFeedingFor } from './slimeFeeding'
+import { slimeFeedingFor } from './roomSlimeFeeding'
 
 interface KaplyaSafety {
     returning: boolean

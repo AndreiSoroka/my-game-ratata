@@ -8,6 +8,7 @@ it('offers four named native radio cards and updates the background description'
         props: { nickname: 'Hero', heroClass: 'vanguard', canJoin: true, errorMessage: '' },
     })
     try {
+        expect(wrapper.find('#character-archetype').exists()).toBe(false)
         expect(wrapper.findAll('input[type="radio"]')).toHaveLength(4)
         expect(wrapper.findAll('.class-card__content > svg')).toHaveLength(4)
         expect(wrapper.find('.class-choices select').exists()).toBe(false)
@@ -24,6 +25,37 @@ it('offers four named native radio cards and updates the background description'
         expect(wrapper.findAll('.class-card__content--selected')).toHaveLength(1)
         expect(wrapper.get('.class-card__content--selected').text()).toBe('Следопыт')
         expect(wrapper.get('#class-description').text()).toContain('Опыт странствий')
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it('offers the proving-ground species and shows a background only for humans', async () => {
+    const wrapper = mount(JoinGamePanel, {
+        props: {
+            nickname: 'Hero',
+            heroClass: 'ranger',
+            canJoin: true,
+            errorMessage: '',
+            debugCharacterSelection: true,
+            archetype: 'human',
+        },
+    })
+    try {
+        const select = wrapper.get<HTMLSelectElement>('#character-archetype')
+        expect([...select.element.options].map(({ value }) => value)).toEqual([
+            'human',
+            'slime',
+            'skeleton',
+            'fat_zombie',
+        ])
+        await select.setValue('slime')
+        expect(wrapper.emitted('update:archetype')?.at(-1)).toEqual(['slime'])
+        await wrapper.setProps({ archetype: 'slime' })
+        expect(wrapper.find('.class-choices').exists()).toBe(false)
+        expect(wrapper.find('#class-hint').exists()).toBe(false)
+        await wrapper.setProps({ archetype: 'human' })
+        expect(wrapper.get('#hero-class').attributes('value')).toBe('ranger')
     } finally {
         wrapper.unmount()
     }

@@ -11,6 +11,8 @@ test('reloads into the same character and keeps explicit leave as a manual exit'
     const name = 'reload-hero'
     await page.goto('/?test=1')
     await page.getByRole('radio', { name: 'Следопыт', exact: true }).check()
+    await expect(page.getByRole('button', { name: 'Войти', exact: true })).toBeEnabled()
+    await expect(page.locator('#character-archetype')).toHaveCount(0)
     await enterByName(page, name)
     await waitForWorld(page)
     const original = await playerState(page)
@@ -47,9 +49,13 @@ test('an overlapping tab keeps the active character connected and retries only w
     })
     const other = await duplicate
     try {
-        await expect(other.getByRole('alert')).toHaveText(/Персонаж уже подключён/u, {
-            timeout: 15_000,
-        })
+        await other.bringToFront()
+        await expect(other.getByRole('alert')).toHaveText(
+            'Персонаж ещё подключён в другой вкладке.',
+            {
+                timeout: 15_000,
+            }
+        )
         expect(await page.evaluate(() => window.__ratataTest!.getState().connected)).toBe(true)
         expect(await playerState(page)).toEqual(original)
         await page.close()
@@ -81,9 +87,12 @@ test('rejects a stale credential without creating or taking over another charact
         { prefix: resumeStoragePrefix, name }
     )
     await page.reload()
-    await expect(page.getByRole('alert')).toHaveText(/Не удалось восстановить персонажа/u, {
-        timeout: 15_000,
-    })
+    await expect(page.getByRole('alert')).toHaveText(
+        'Сохранённый вход в эту жизнь больше недоступен.',
+        {
+            timeout: 15_000,
+        }
+    )
     await expect(page.locator('canvas[data-game-canvas]')).toHaveCount(0)
 
     const stranger = await browser.newContext({ baseURL })

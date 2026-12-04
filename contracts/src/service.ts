@@ -13,6 +13,7 @@ export interface ServiceHealth {
 
 export interface GameReadiness {
     state: 'checking' | 'ai_unavailable' | 'ready'
+    debugCharacterSelection?: true
 }
 
 export const worldEmptyModes = [

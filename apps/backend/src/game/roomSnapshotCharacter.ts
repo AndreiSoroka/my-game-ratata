@@ -21,6 +21,7 @@ import { recruitableNpc } from './npcRoster'
 import { hasDeclaredHostility } from './personalHostility'
 import { prayerAuraEffects } from './prayerAuras'
 import { hasRoadPrayerRecovery } from './roadPrayerRecovery'
+import { playerSlimeMealCapability } from './roomSlimeFeeding'
 import type { SnapshotContext } from './roomSnapshot'
 import { canConverseWithNpc, canHearSpeech } from './socialSpeech'
 
@@ -44,6 +45,11 @@ export function projectRoomCharacter(
     delete observed.ashTameable
     return {
         ...observed,
+        ...playerSlimeMealCapability(
+            context.debugWorld,
+            view.observer,
+            character.id
+        ),
         ...(interactions === undefined ? {} : { interactions }),
         ...observedAshEffects(actor, playerId, view),
         ...(activity === undefined ? {} : { workerActivity: activity }),
@@ -134,7 +140,7 @@ function exposeScriptedStoryWhisper(
     interactions: CharacterInteractions
 ): void {
     if (
-        context.scriptedStory === true &&
+        context.debugWorld === true &&
         actor.soul.canSpeak &&
         context.adventure.cities.definition(actor.locationId)?.issuerId ===
             actor.id

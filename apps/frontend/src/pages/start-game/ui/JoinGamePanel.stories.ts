@@ -1,6 +1,12 @@
 import '../../../assets/app.css'
 
-import { HERO_BACKGROUND_DEFINITIONS, type HeroClass, heroClasses } from '@my-game-ratata/contracts'
+import {
+    type CharacterArchetype,
+    characterArchetypes,
+    HERO_BACKGROUND_DEFINITIONS,
+    type HeroClass,
+    heroClasses,
+} from '@my-game-ratata/contracts'
 import type { Meta, StoryObj } from '@storybook/web-components-vite'
 import { h, ref } from 'vue'
 
@@ -12,6 +18,8 @@ import StartGameReadiness from './StartGameReadiness.vue'
 import StartGameSettings from './StartGameSettings.vue'
 
 interface StoryArgs {
+    archetype: CharacterArchetype
+    debugCharacterSelection: boolean
     heroClass: HeroClass
     nickname: string
     canJoin: boolean
@@ -23,6 +31,8 @@ interface StoryArgs {
 const meta = {
     title: 'Game/JoinGamePanel',
     args: {
+        archetype: 'human',
+        debugCharacterSelection: false,
         heroClass: 'vanguard',
         nickname: 'Андрей Сорока',
         canJoin: true,
@@ -31,6 +41,8 @@ const meta = {
         readiness: 'none',
     },
     argTypes: {
+        archetype: { options: characterArchetypes, control: 'select' },
+        debugCharacterSelection: { control: 'boolean' },
         nickname: { control: 'text' },
         canJoin: { control: 'boolean' },
         errorMessage: { control: 'text' },
@@ -51,6 +63,7 @@ const meta = {
         renderVueStory(
             {
                 setup() {
+                    const archetype = ref(args.archetype)
                     const heroClass = ref(parseStoryHeroClass(globals.heroClass) ?? args.heroClass)
                     const nickname = ref(args.nickname)
                     return () =>
@@ -58,9 +71,11 @@ const meta = {
                             JoinGamePanel,
                             {
                                 ...args,
+                                archetype: archetype.value,
                                 heroClass: heroClass.value,
                                 nickname: nickname.value,
                                 'onUpdate:heroClass': (value) => (heroClass.value = value),
+                                'onUpdate:archetype': (value) => (archetype.value = value),
                                 'onUpdate:nickname': (value) => (nickname.value = value),
                             },
                             {
@@ -88,3 +103,4 @@ type Story = StoryObj<StoryArgs>
 
 export const Default: Story = {}
 export const Ready: Story = {}
+export const ProvingGrounds: Story = { args: { debugCharacterSelection: true, archetype: 'slime' } }

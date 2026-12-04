@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { type GameLocale, type HeroClass, heroClasses } from '@my-game-ratata/contracts'
+import {
+    type CharacterArchetype,
+    characterArchetypes,
+    type GameLocale,
+    type HeroClass,
+    heroClasses,
+} from '@my-game-ratata/contracts'
 import { computed, nextTick, onBeforeUnmount, useTemplateRef, watch } from 'vue'
 
 import { JoinAssetCredits } from '@/entities/asset-credits'
@@ -21,9 +27,18 @@ import { darkPanelThemeStyle, provideDarkPanelTheme } from '@/shared/ui/theme'
 
 const nickname = defineModel<string>('nickname', { required: true })
 const heroClass = defineModel<HeroClass>('heroClass', { required: true })
+const archetype = defineModel<CharacterArchetype>('archetype', { default: 'human' })
+const props = defineProps<{
+    canJoin: boolean
+    errorMessage: string
+    debugCharacterSelection?: boolean
+}>()
 const transitionDuration = 260
 const form = useTemplateRef<HTMLFormElement>('form')
-const theme = computed(() => heroClassTheme(heroClass.value, 'form'))
+const showBackground = computed(() => !props.debugCharacterSelection || archetype.value === 'human')
+const theme = computed(() =>
+    showBackground.value ? heroClassTheme(heroClass.value, 'form') : undefined
+)
 provideDarkPanelTheme(() => {
     const currentTheme = theme.value
     return (
@@ -34,7 +49,6 @@ provideDarkPanelTheme(() => {
         }
     )
 })
-defineProps<{ canJoin: boolean; errorMessage: string }>()
 defineEmits<{ join: []; 'nickname-edited': []; 'regenerate-name': [] }>()
 const selectedLocale = computed<GameLocale>({ get: () => gameLocale.value, set: setGameLocale })
 const classes = heroClasses.map((id) => ({
@@ -46,7 +60,7 @@ function selectNickname({ currentTarget }: MouseEvent): void {
 }
 
 let heightAnimation: Animation | undefined
-watch(heroClass, async (_, __, invalidate) => {
+watch([heroClass, showBackground], async (_, __, invalidate) => {
     const panel = form.value
     if (!panel?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         heightAnimation?.cancel()
@@ -106,6 +120,14 @@ onBeforeUnmount(() => heightAnimation?.cancel())
                     </option>
                 </UiSelect>
             </div>
+            <div v-if="debugCharacterSelection" class="join-archetype">
+                <label for="character-archetype">{{ tGame('game.join.characterArchetype') }}</label>
+                <UiSelect id="character-archetype" v-model="archetype" :border-width="4">
+                    <option v-for="option in characterArchetypes" :key="option" :value="option">
+                        {{ tGame(`game.join.${option}`) }}
+                    </option>
+                </UiSelect>
+            </div>
             <label for="nickname">{{ tGame('game.join.heroName') }}</label>
             <div class="join-row">
                 <ChatComposerFrame>
@@ -142,45 +164,51 @@ onBeforeUnmount(() => heightAnimation?.cancel())
                 </UiButton>
             </div>
             <slot name="readiness" />
-            <fieldset class="class-choices" aria-describedby="class-description class-hint">
-                <legend>{{ tGame('game.join.background') }}</legend>
-                <div class="class-grid">
-                    <label v-for="option in classes" :key="option.id" class="class-card">
-                        <UiInput
-                            :id="heroClass === option.id ? 'hero-class' : `hero-class-${option.id}`"
-                            v-model="heroClass"
-                            type="radio"
-                            name="hero-class"
-                            :value="option.id"
-                        />
-                        <span
-                            class="class-card__content"
-                            :class="{
-                                'class-card__content--selected': heroClass === option.id,
-                                'class-card__content--stone': option.id === 'vanguard',
-                            }"
-                            :style="darkPanelThemeStyle(option.theme)"
-                        >
-                            <FantasyBorder
-                                as="span"
-                                class="class-card__frame"
-                                :border="option.theme?.border"
-                                color="var(--ui-themed-panel-accent)"
-                                aria-hidden="true"
+            <template v-if="showBackground">
+                <fieldset class="class-choices" aria-describedby="class-description class-hint">
+                    <legend>{{ tGame('game.join.background') }}</legend>
+                    <div class="class-grid">
+                        <label v-for="option in classes" :key="option.id" class="class-card">
+                            <UiInput
+                                :id="
+                                    heroClass === option.id
+                                        ? 'hero-class'
+                                        : `hero-class-${option.id}`
+                                "
+                                v-model="heroClass"
+                                type="radio"
+                                name="hero-class"
+                                :value="option.id"
                             />
-                            <HeroClassIcon :hero-class="option.id" />
-                            <span>{{ backgroundName(option.id) }}</span>
-                        </span>
-                    </label>
-                </div>
-            </fieldset>
-            <p id="class-description" class="class-description" aria-live="polite">
-                {{ backgroundDescription(heroClass) }}
-            </p>
-            <HeroBackgroundSummary :hero-class="heroClass" :show-title="false" />
-            <p id="class-hint" class="class-hint">
-                {{ tGame('game.join.backgroundHint') }}
-            </p>
+                            <span
+                                class="class-card__content"
+                                :class="{
+                                    'class-card__content--selected': heroClass === option.id,
+                                    'class-card__content--stone': option.id === 'vanguard',
+                                }"
+                                :style="darkPanelThemeStyle(option.theme)"
+                            >
+                                <FantasyBorder
+                                    as="span"
+                                    class="class-card__frame"
+                                    :border="option.theme?.border"
+                                    color="var(--ui-themed-panel-accent)"
+                                    aria-hidden="true"
+                                />
+                                <HeroClassIcon :hero-class="option.id" />
+                                <span>{{ backgroundName(option.id) }}</span>
+                            </span>
+                        </label>
+                    </div>
+                </fieldset>
+                <p id="class-description" class="class-description" aria-live="polite">
+                    {{ backgroundDescription(heroClass) }}
+                </p>
+                <HeroBackgroundSummary :hero-class="heroClass" :show-title="false" />
+                <p id="class-hint" class="class-hint">
+                    {{ tGame('game.join.backgroundHint') }}
+                </p>
+            </template>
             <p v-if="errorMessage" class="join-error" role="alert">{{ errorMessage }}</p>
         </form>
         <JoinAssetCredits class="join-screen__credits" />

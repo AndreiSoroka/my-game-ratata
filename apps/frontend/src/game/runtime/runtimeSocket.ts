@@ -2,7 +2,6 @@ import type {
     ClientMessage,
     GameEventPayload,
     GameLocale,
-    HeroClass,
     JoinClientMessage,
     MapSummary,
     PlantTreePreview,
@@ -68,10 +67,13 @@ export class RuntimeSocket {
 
     public connect(
         nickname: string,
-        heroClass?: HeroClass,
-        createOnly = false,
-        resumeToken?: string,
-        requestResumeToken = true
+        {
+            heroClass,
+            archetype,
+            createOnly,
+            resumeToken,
+            requestResumeToken = true,
+        }: Omit<JoinClientMessage, 'type' | 'nickname' | 'locale'> = {}
     ): void {
         if (this.handlers.isStopped()) return
         this.close()
@@ -94,6 +96,7 @@ export class RuntimeSocket {
                 ...(requestResumeToken ? { requestResumeToken: true } : {}),
                 ...(locale === undefined ? {} : { locale }),
                 ...(heroClass === undefined ? {} : { heroClass }),
+                ...(archetype === undefined ? {} : { archetype }),
                 ...(createOnly ? { createOnly: true } : {}),
                 ...(resumeToken === undefined ? {} : { resumeToken }),
             }

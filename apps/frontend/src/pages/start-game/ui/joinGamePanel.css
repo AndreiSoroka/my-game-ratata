@@ -37,6 +37,10 @@
     justify-content: space-between;
     gap: 8px;
 }
+.join-archetype {
+    display: grid;
+    margin-bottom: 12px;
+}
 .join-row {
     grid-template-columns: minmax(0, 1fr) 44px auto;
 }

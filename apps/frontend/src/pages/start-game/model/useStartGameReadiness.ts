@@ -8,6 +8,7 @@ const refreshIntervalMs = 2_000
 
 export function useStartGameReadiness(enabled: () => boolean) {
     const status = ref<StartGameStatus>('checking')
+    const debugCharacterSelection = ref(false)
     let pending: Promise<void> | undefined
     watch(
         enabled,
@@ -19,11 +20,15 @@ export function useStartGameReadiness(enabled: () => boolean) {
             status.value = 'checking'
             function poll(): void {
                 pending = getGameReadiness(signal)
-                    .then((state) => {
-                        if (!signal.aborted) status.value = state
+                    .then((readiness) => {
+                        if (signal.aborted) return
+                        debugCharacterSelection.value = readiness.debugCharacterSelection === true
+                        status.value = readiness.state
                     })
                     .catch(() => {
-                        if (!signal.aborted) status.value = 'connection_error'
+                        if (signal.aborted) return
+                        debugCharacterSelection.value = false
+                        status.value = 'connection_error'
                     })
                     .finally(() => {
                         if (signal.aborted) return
@@ -44,5 +49,5 @@ export function useStartGameReadiness(enabled: () => boolean) {
         if (status.value === 'checking') await pending
         return status.value === 'ready'
     }
-    return { status, canEnter }
+    return { status, canEnter, debugCharacterSelection }
 }

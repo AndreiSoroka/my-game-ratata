@@ -140,13 +140,15 @@ export class RatataGame {
 
     public start(): Promise<void> {
         this.stopped = false
-        this.socket.connect(
-            this.options.nickname,
-            this.options.heroClass,
-            this.options.createOnly,
-            this.options.resumeToken,
-            this.options.requestResumeToken
-        )
+        const { nickname, heroClass, archetype, createOnly, resumeToken, requestResumeToken } =
+            this.options
+        this.socket.connect(nickname, {
+            heroClass,
+            archetype,
+            createOnly,
+            resumeToken,
+            requestResumeToken,
+        })
         return Promise.resolve()
     }
 

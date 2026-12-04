@@ -1,10 +1,11 @@
-import type {
-    AdventureResourceNode,
-    ClientMessage,
-    Vector2,
-    WorldObjectBounds,
-    WorldObjectSnapshot,
-    WorldSnapshot,
+import {
+    type AdventureResourceNode,
+    type ClientMessage,
+    SLIME_FEEDING_RANGE,
+    type Vector2,
+    type WorldObjectBounds,
+    type WorldObjectSnapshot,
+    type WorldSnapshot,
 } from '@my-game-ratata/contracts'
 import {
     type Engine,
@@ -15,6 +16,7 @@ import {
 } from 'excalibur'
 
 import { focusWorldInput, worldPointerBlocked } from '../ui/keyboardOwnership'
+import { slimeEatHerbCommand } from '../ui/nearbyMaterialActions'
 import { characterAt } from './runtimeCharacterTargets'
 import type { RuntimeChatInput } from './runtimeChatInput'
 import type { RatataGameOptions } from './runtimeOptions'
@@ -135,6 +137,20 @@ export function handleRuntimePointer(event: PointerEvent, context: PointerContex
         context.send({ type: 'world_interact', objectId: stone.id })
         return
     }
+    const resource = clickedResourceCommand(event, target, context)
+    if (resource) {
+        context.send(resource)
+        return
+    }
+    const append = event.nativeEvent instanceof MouseEvent && event.nativeEvent.shiftKey
+    context.send({ type: 'move_to', target, ...(append ? { append: true } : {}) })
+}
+
+function clickedResourceCommand(
+    event: PointerEvent,
+    target: Vector2,
+    context: PointerContext
+): ClientMessage | undefined {
     const resource = context.snapshot?.adventure?.resourceNodes.find((node) => {
         if (!harvestable(node)) return false
         if (!(context.resourceVisible?.(node) ?? false)) return false
@@ -146,19 +162,30 @@ export function handleRuntimePointer(event: PointerEvent, context: PointerContex
         }
         return containsPosition(bounds, target)
     })
-    if (resource) {
-        context.send({
-            type: 'auto_action',
-            action: {
-                kind: 'gather',
-                nodeId: resource.id,
-                operation: resource.phase === 'stump' ? 'clear_stump' : 'harvest',
-            },
-        })
-        return
+    if (!resource) return undefined
+    const player = context.snapshot?.characters.find(({ id }) => id === context.playerId)
+    if (resource.kind === 'herbs' && player?.canStartSlimeMeal) {
+        const distance = Math.hypot(
+            player.position.x - resource.position.x,
+            player.position.y - resource.position.y
+        )
+        if (
+            distance <= SLIME_FEEDING_RANGE &&
+            (!(event.nativeEvent instanceof MouseEvent) ||
+                isUnmodifiedPrimaryClick(event.nativeEvent))
+        ) {
+            return slimeEatHerbCommand(resource.id)
+        }
+        return undefined
     }
-    const append = event.nativeEvent instanceof MouseEvent && event.nativeEvent.shiftKey
-    context.send({ type: 'move_to', target, ...(append ? { append: true } : {}) })
+    return {
+        type: 'auto_action',
+        action: {
+            kind: 'gather',
+            nodeId: resource.id,
+            operation: resource.phase === 'stump' ? 'clear_stump' : 'harvest',
+        },
+    }
 }
 
 function clickedMasteryStone(event: PointerEvent, target: Vector2, context: PointerContext) {

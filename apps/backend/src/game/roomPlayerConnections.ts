@@ -4,7 +4,7 @@ import type { GameCharacter } from './character'
 import { EchoController } from './echoController'
 import type { GameRoom } from './room'
 import { type JoinContext, joinRoom, leaveRoom } from './roomIdentity'
-import type { RoomSocket } from './roomMessaging'
+import { type RoomSocket, sendError } from './roomMessaging'
 import { createRoomPlayerFactory } from './roomPlayer'
 import type { WorldLocations } from './worldLocations'
 
@@ -55,6 +55,14 @@ export function createRoomPlayerConnections(context: PlayerConnections) {
     }
     return {
         join(ws: RoomSocket, message: JoinClientMessage): void {
+            if (
+                room.profile !== 'debug' &&
+                message.archetype !== undefined &&
+                message.archetype !== 'human'
+            ) {
+                sendError(ws, 'debug_character_unavailable')
+                return
+            }
             joinRoom(identity, ws, message)
         },
         leave(ws: RoomSocket): void {

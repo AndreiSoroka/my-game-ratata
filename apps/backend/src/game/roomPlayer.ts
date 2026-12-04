@@ -1,6 +1,10 @@
+import { randomUUID } from 'node:crypto'
+
 import type { HeroClass } from '@my-game-ratata/contracts'
 
 import { GameCharacter } from './character'
+import { initializeFatZombieConstellation } from './fatZombieConstellation'
+import { createItemInstance, equipDirect } from './inventory'
 import type { NavigationService } from './navigation'
 import { playerSpawn } from './spawns'
 
@@ -50,14 +54,20 @@ export function createRoomPlayer(
         spawnPosition: playerSpawn(navigation, index),
         archetype: options.archetype,
         controllerKind: 'network_player',
-        ...(options.heroClass === undefined
-            ? {}
-            : { heroClass: options.heroClass }),
+        ...(options.archetype === 'human' && options.heroClass !== undefined
+            ? { heroClass: options.heroClass }
+            : {}),
         nickname: options.nickname,
         ...(options.spawnedAt === undefined
             ? {}
             : { spawnedAt: options.spawnedAt }),
     })
+    if (character.archetype === 'skeleton') {
+        equipDirect(character.equipment, createItemInstance('old_sword'))
+    }
+    if (character.archetype === 'fat_zombie') {
+        initializeFatZombieConstellation(character, randomUUID())
+    }
     characters.set(character.id, character)
     nicknames.set(options.nicknameKey, character.id)
     return character

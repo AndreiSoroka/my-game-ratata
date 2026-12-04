@@ -28,7 +28,7 @@ import { requestNpcAttack } from './npcAbilities'
 import { advancePursuit, refreshPursuitObservation } from './pursuit'
 import { clearPursuit, insideTerritory } from './pursuitState'
 import type { GameRoom } from './room'
-import { slimeFeedingFor } from './slimeFeeding'
+import { slimeFeedingFor } from './roomSlimeFeeding'
 
 export interface Mob1ControllerOptions {
     fleeWhenThreatened: boolean

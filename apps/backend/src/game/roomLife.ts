@@ -1,11 +1,11 @@
 import {
     type GameEventPayload,
+    SLIME_FEEDING_RANGE,
     type Vector2,
     WILDERNESS_AGGRO_POLICY,
 } from '@my-game-ratata/contracts'
 
 import type { AbilityContext } from './abilityContext'
-import { resourceInteractionRange } from './adventureResources'
 import { AshRites } from './ashRites'
 import type { GameCharacter } from './character'
 import { PolicyController } from './companionControllers'
@@ -137,8 +137,7 @@ export class RoomLife {
         const target = this.slimeCorpse(actor, id)
         if (
             target === undefined ||
-            distance(actor.position, target.position) >
-                resourceInteractionRange ||
+            distance(actor.position, target.position) > SLIME_FEEDING_RANGE ||
             actor.stunUntil > now
         ) {
             return undefined

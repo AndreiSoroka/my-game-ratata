@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { HeroClass } from '@my-game-ratata/contracts'
+import type { CharacterArchetype, HeroClass } from '@my-game-ratata/contracts'
 
 import type { StartGameStatus } from '../model/useStartGameReadiness'
 import { useWorldAdministration } from '../model/useWorldAdministration'
@@ -9,7 +9,13 @@ import StartGameSettings from './StartGameSettings.vue'
 
 const nickname = defineModel<string>('nickname', { required: true })
 const heroClass = defineModel<HeroClass>('heroClass', { required: true })
-const props = defineProps<{ joining: boolean; readiness: StartGameStatus; errorMessage: string }>()
+const archetype = defineModel<CharacterArchetype>('archetype', { default: 'human' })
+const props = defineProps<{
+    joining: boolean
+    readiness: StartGameStatus
+    errorMessage: string
+    debugCharacterSelection?: boolean
+}>()
 const emit = defineEmits<{ join: []; 'nickname-edited': []; 'regenerate-name': [] }>()
 const { access, busy, error, mode, open, enterCode, openPanel, saveMode } = useWorldAdministration(
     () => props.readiness !== 'connection_error'
@@ -20,6 +26,8 @@ const { access, busy, error, mode, open, enterCode, openPanel, saveMode } = useW
     <JoinGamePanel
         v-model:nickname="nickname"
         v-model:hero-class="heroClass"
+        v-model:archetype="archetype"
+        :debug-character-selection="debugCharacterSelection"
         :can-join="readiness === 'ready' && !joining"
         :error-message="errorMessage"
         @join="emit('join')"

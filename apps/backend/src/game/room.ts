@@ -36,6 +36,7 @@ import { type WorldLocations } from './worldLocations'
 
 export class GameRoom {
     private readonly clock: WorldClock
+    public readonly profile: import('./worldMaps').WorldMaps['profile']
     private emptyWorldMode: WorldEmptyMode
     public readonly gameplayNow = (): number => this.clock.now()
     public readonly realNow = (): number => this.clock.realNow()
@@ -73,6 +74,7 @@ export class GameRoom {
         public readonly navigation = loadNavigationService(),
         options: roomAi.GameRoomOptions = {}
     ) {
+        this.profile = options.worldMaps?.profile ?? 'standard'
         this.speechTranslations = new RoomSpeechTranslations(
             this.connections,
             this.getCharacter,
@@ -166,9 +168,7 @@ export class GameRoom {
         this.refreshPresence()
     }
 
-    public allowsAutonomousNpcAi(): boolean {
-        return this.clock.allowsAutonomy
-    }
+    public readonly allowsAutonomousNpcAi = () => this.clock.allowsAutonomy
 
     private readonly refreshPresence = (): boolean => {
         const occupied = [...this.connections.values()].some(

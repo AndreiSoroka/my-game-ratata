@@ -6,7 +6,7 @@ import { EconomyWorkerController } from './economyWorkers'
 import { canYieldWhileIdle } from './idleNpcSpacing'
 import type { GameRoom } from './room'
 import type { SimulationContext } from './roomSimulation'
-import { slimeFeedingFor } from './slimeFeeding'
+import { slimeFeedingFor } from './roomSlimeFeeding'
 import { pauseWorkerActivity } from './workerActivityState'
 
 export function advanceControllers(

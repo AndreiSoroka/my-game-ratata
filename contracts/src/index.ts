@@ -28,7 +28,11 @@ import type {
     CharacterControlSnapshot,
     CharacterRelationship,
 } from './control'
-import type { CharacterArchetype, CreatureType } from './creatures'
+import type {
+    CharacterArchetype,
+    CreatureType,
+    SlimeEatClientMessage,
+} from './creatures'
 export * from './control'
 import type { AutomationCommand } from './scenarios'
 export * from './creatures'
@@ -203,6 +207,8 @@ export interface CharacterSnapshot extends CharacterInventorySnapshot {
     }
     herbPoison?: { expiresAt?: number; burden?: true }
     pondPoisonUntil?: number
+    /** The owner can choose a meal on the proving grounds. */
+    canStartSlimeMeal?: true
     feeding?: { kind: 'herb' | 'corpse'; msLeft: number }
     soul?: SoulSnapshot
     progression?: ProgressionSnapshot
@@ -301,6 +307,7 @@ export type ClientMessage =
     | ChatClientMessage
     | EquipmentActionClientMessage
     | InventoryActionClientMessage
+    | SlimeEatClientMessage
     | JoinClientMessage
     | MoveInputClientMessage
     | MoveToClientMessage

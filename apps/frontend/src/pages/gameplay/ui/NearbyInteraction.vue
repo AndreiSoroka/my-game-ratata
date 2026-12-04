@@ -108,9 +108,8 @@ const directAction = computed(() => {
     const options = target.value?.actions
     if (grave.value || options?.length !== 1 || hasNeighbor.value) return undefined
     const action = options[0]
-    return action && !action.disabled && action.command.type !== 'set_personal_hostility'
-        ? action
-        : undefined
+    if (!action || action.disabled || action.danger) return undefined
+    return action.command.type === 'set_personal_hostility' ? undefined : action
 })
 function closeMenu(): void {
     opened.value = undefined

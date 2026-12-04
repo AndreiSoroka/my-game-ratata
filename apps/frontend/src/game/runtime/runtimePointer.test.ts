@@ -72,6 +72,41 @@ describe('click route modifiers', () => {
     })
 })
 
+it('lets a debug slime eat a visible unidentified herb within reach', () => {
+    const herb: AdventureResourceNode = {
+        id: 'herb',
+        kind: 'herbs',
+        locationId: 'map-2-2',
+        position: { x: 100, y: 150 },
+        remaining: 1,
+    }
+    const player = characterFixture('hero', {
+        archetype: 'slime',
+        canStartSlimeMeal: true,
+        position: { x: 100, y: 160 },
+    })
+    const context = {
+        ...setup(),
+        resourceVisible: () => true,
+        snapshot: {
+            ...worldFixture([player]),
+            adventure: { ...adventureFixture(), resourceNodes: [herb] },
+        },
+    }
+    handleRuntimePointer(pointer(), context)
+    expect(context.send).toHaveBeenCalledExactlyOnceWith({
+        type: 'slime_eat',
+        targetKind: 'herb',
+        targetId: herb.id,
+    })
+    player.position.y += 48
+    handleRuntimePointer(pointer(), context)
+    expect(context.send).toHaveBeenLastCalledWith({
+        type: 'move_to',
+        target: herb.position,
+    })
+})
+
 it('uses the clicked mastery stone only when within reach and preserves modified movement', () => {
     const stone: WorldObjectSnapshot = {
         id: 'debug:mastery:blade',

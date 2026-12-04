@@ -66,7 +66,8 @@ export function createFetchHandler(
         if (url.pathname === '/ready') {
             return readinessResponse(
                 request.method,
-                readReadiness(room, options.readiness)
+                readReadiness(room, options.readiness),
+                room?.profile === 'debug'
             )
         }
 
@@ -133,7 +134,8 @@ export function createWebSocketHandlers(
 
 function readinessResponse(
     method: string,
-    state: GameReadiness['state']
+    state: GameReadiness['state'],
+    debugCharacterSelection = false
 ): Response {
     const headers = {
         'Access-Control-Allow-Origin': '*',
@@ -145,10 +147,15 @@ function readinessResponse(
             headers: { ...headers, Allow: 'GET' },
         })
     }
-    return Response.json({ state } satisfies GameReadiness, {
-        headers,
-        status: state === 'ready' ? 200 : 503,
-    })
+    return Response.json(
+        {
+            state,
+            ...(state === 'ready' && debugCharacterSelection
+                ? { debugCharacterSelection: true }
+                : {}),
+        } satisfies GameReadiness,
+        { headers, status: state === 'ready' ? 200 : 503 }
+    )
 }
 
 function upgradeWebSocket(

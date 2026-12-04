@@ -504,14 +504,28 @@ device on the same network. The browser uses port 4173 and the game server uses
 port 3000. The debug server runs with scripted NPCs and resets the shared world
 on restart. The standard build and startup commands select the regular world.
 
+On the debug entry screen, choose a human, slime, skeleton or fat zombie.
+Humans can pick a background. Skeletons start with an old sword. Slimes and
+fat zombies start with their natural attacks. To compare characters, exit to
+the entry screen and use a new name for each one. To continue a character,
+use its existing name and type in the same browser. Reloading a game in
+progress resumes that character while the server session lasts.
+
 The 50×50 surface has open edges and movement stops at the map boundary.
 Signs point to an open training yard with a practice dummy, Savva's refuge,
 Zlata's herb garden, the Bell, the merchants and five cave entrances. The eastern
 side has four ponds and a small grove with both trunk widths, apple trees and pines.
 The southwest storage area has a chest and all five furniture containers for testing transfers.
-South of the herb garden, the experience stones grant exactly enough XP for the next
-level in their respective constellations. Approach a stone and click it, or select it
-with Tab and press F. Each stone can be used repeatedly.
+South of the herb garden, approach a stone and click it, or select it with Tab
+and press F. The experience stones can be used repeatedly, granting exactly
+enough XP for the next level in their respective constellations.
+Use the Slime and Undead stones to advance those paths. The Heavy Flesh stone
+opens one available star per use for a fat zombie. Compare attack reach and
+timing at the dummy, then use the Combat Cave to test against moving enemies.
+A slime can select a nearby wild herb and press F to eat it. Press F at a body
+to open its actions, then choose Devour body. Stay still for five seconds to
+finish the meal and gain Slime experience. Eating another character's body can
+end that character's chance to be revived.
 The debug-only Mega Merchant sells every inventory item for zero gold, including
 bones and the three slime hearts for Mira's Bell delivery. Whisper to Mira to
 accept and turn in «Сердца для колокола памяти». The regular shop opens after

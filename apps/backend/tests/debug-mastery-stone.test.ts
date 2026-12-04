@@ -12,7 +12,12 @@ import { GameCharacter } from '../src/game/character'
 import { setCharacterControlSource } from '../src/game/characterSoul'
 import { hasStar } from '../src/game/constellations'
 import { useDebugMasteryStone } from '../src/game/debugMasteryStone'
+import {
+    fatZombieConstellationSize,
+    initializeFatZombieConstellation,
+} from '../src/game/fatZombieConstellation'
 import { fatZombieBonuses } from '../src/game/fatZombieModifiers'
+import { fatZombieStars } from '../src/game/fatZombieStars'
 import {
     publicProgression,
     snapshotProgression,
@@ -132,6 +137,40 @@ it('uses the ordinary Slime star rules for a joined slime', () => {
     expect(actor.progression.masteries.slime.level).toBe(1)
     expect(hasStar(actor, 'slime.dense_push')).toBe(true)
     expect(actor.progression.debugAwardedMasteries).toBeUndefined()
+})
+
+it('opens one connected Heavy Flesh star per use with no ordinary XP for the zombie', () => {
+    const actor = player('fat_zombie')
+    const state = createAdventureState()
+    initializeFatZombieConstellation(actor, 'test-zombie-stone')
+    const { opened } = actor.progression.constellations
+    expect(opened).toEqual(new Set(['fat_zombie.root']))
+
+    useDebugMasteryStone(actor, state, 'undead', 1000)
+    expect(state.noticeId).toBe(0)
+    expect(actor.progression.masteries.undead.level).toBe(0)
+
+    for (let count = 2; count <= fatZombieConstellationSize; count++) {
+        useDebugMasteryStone(actor, state, 'fat_zombie', 1000)
+        expect(opened.size).toBe(count)
+        for (const star of fatZombieStars.filter(({ id }) => opened.has(id))) {
+            expect(star.parents.every((parent) => opened.has(parent))).toBe(
+                true
+            )
+        }
+        expect(state.noticeMessage?.key).toBe(
+            'authored.world.debugFatZombieStarOpened'
+        )
+        expect(state.noticeId).toBe(count - 1)
+    }
+
+    useDebugMasteryStone(actor, state, 'fat_zombie', 1000)
+    expect(opened.size).toBe(fatZombieConstellationSize)
+    expect(state.noticeMessage?.key).toBe(
+        'authored.world.debugFatZombieComplete'
+    )
+    expect(actor.progression.masteries.fat_zombie.level).toBe(0)
+    expect(actor.progression.masteries.fat_zombie.experience).toBe(0n)
 })
 
 it.each(['disconnected', 'model-controlled', 'dead', 'retired'])(
