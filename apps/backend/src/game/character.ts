@@ -37,7 +37,7 @@ import {
 } from './characterState'
 import { CharacterTemperament } from './characterTemperament'
 import { recordProjectileInterruption } from './combatInterruption'
-import { movementInputLocked } from './combatMovement'
+import { isActionLocked, movementInputLocked } from './combatMovement'
 import { createCombatState } from './combatState'
 import { initializeConstellations } from './constellations'
 import { effectiveMaxHp } from './effectiveResources'
@@ -262,7 +262,7 @@ export class GameCharacter {
     }
 
     public isActionLocked(now: number): boolean {
-        return this.actionLockUntil > now
+        return isActionLocked(this, now)
     }
 
     public queueAttackHit(

@@ -15,6 +15,10 @@ export const characterMessages = {
     emptySlot: ['Пустая ячейка {number}', 'Empty slot {number}'],
     eatItem: ['Съесть', 'Eat'],
     equipItem: ['Надеть', 'Equip'],
+    equipmentEquipping: ['Надевание · {item}', 'Equipping · {item}'],
+    equipmentUnequipping: ['Снятие · {item}', 'Removing · {item}'],
+    equipmentSwapping: ['Смена снаряжения · {item}', 'Changing equipment · {item}'],
+    cancelEquipmentChange: ['Отменить переодевание', 'Cancel equipment change'],
     dropItem: ['Выбросить', 'Drop'],
     stashItem: ['Положить в сундук', 'Put in chest'],
     knifeDescription: [

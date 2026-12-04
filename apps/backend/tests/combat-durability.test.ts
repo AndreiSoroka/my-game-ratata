@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { resolveCharacterDamage } from '../src/game/abilityDamage'
 import { resolveCharacterStats } from '../src/game/characterStats'
 import { attemptAttack, resolvePendingAttackHit } from '../src/game/combat'
+import { advanceEquipmentChange } from '../src/game/equipmentChange'
 import { createItemInstance, equipInventoryItem } from '../src/game/inventory'
 import { hasEquippedSword } from '../src/game/skillProgression'
 import { WorldInventory } from '../src/game/worldInventory'
@@ -39,7 +40,11 @@ describe('shared combat equipment wear', () => {
                     2000
                 )
             ).toHaveLength(1)
-            expect(attemptAttack({ ...attack, now: 2000 })).toHaveLength(1)
+            expect(attemptAttack({ ...attack, now: 2999 })).toEqual([])
+            expect(advanceEquipmentChange(actor, 3000)).toMatchObject([
+                { kind: 'item_equip', phase: 'completed' },
+            ])
+            expect(attemptAttack({ ...attack, now: 3000 })).toHaveLength(1)
         }
     )
 

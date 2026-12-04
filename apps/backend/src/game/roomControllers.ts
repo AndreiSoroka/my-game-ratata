@@ -3,7 +3,9 @@ import { advanceCharacterControl } from './characterControl'
 import type { CharacterController } from './controllers'
 import { EchoController } from './echoController'
 import { EconomyWorkerController } from './economyWorkers'
-import { canYieldWhileIdle } from './idleNpcSpacing'
+import { equipmentChangeFor } from './equipmentChange'
+import { canYieldWhileIdle, isNpcIdle } from './idleNpcSpacing'
+import { tryUseNpcLoot } from './npcLootPolicy'
 import type { GameRoom } from './room'
 import type { SimulationContext } from './roomSimulation'
 import { slimeFeedingFor } from './roomSlimeFeeding'
@@ -94,9 +96,19 @@ function advanceIdleController(
         pauseWorkerActivity(actor, 'conversation', now)
         return true
     }
-    return (
+    if (
         actor.id === 'npc_magic_slime_1' &&
         slimeFeedingFor(room)?.seek(actor, now) === true
+    ) {
+        return true
+    }
+    return (
+        actor.controllerKind === 'scripted' &&
+        (equipmentChangeFor(actor) !== undefined ||
+            (isNpcIdle(actor, now) &&
+                (actor.soul.companion?.order === undefined ||
+                    actor.soul.companion.order === 'idle') &&
+                tryUseNpcLoot(actor, room, now)))
     )
 }
 

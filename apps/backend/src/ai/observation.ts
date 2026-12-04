@@ -275,6 +275,9 @@ function observeSelf(
         resources: own.resources,
         inventory: own.inventory,
         equipment: own.equipment,
+        ...(own.equipmentChange === undefined
+            ? {}
+            : { equipmentChange: own.equipmentChange }),
         ...(own.control === undefined ? {} : { control: own.control }),
         ...(own.abilities === undefined ? {} : { abilities: own.abilities }),
         ...(own.resourceChecks === undefined

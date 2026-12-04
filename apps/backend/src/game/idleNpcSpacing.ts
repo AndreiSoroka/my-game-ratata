@@ -24,11 +24,11 @@ export function canYieldWhileIdle(actor: GameCharacter, now: number): boolean {
         (!stationaryNpc(actor.id) ||
             companionProfiles[actor.id]?.yieldWhileIdle === true) &&
         (order === undefined || order === 'idle') &&
-        isIdle(actor, now)
+        isNpcIdle(actor, now)
     )
 }
 
-function isIdle(actor: GameCharacter, now: number): boolean {
+export function isNpcIdle(actor: GameCharacter, now: number): boolean {
     const input = actor.getMoveInput()
     return (
         !actor.hasPath() &&

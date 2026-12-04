@@ -12,6 +12,7 @@ import { hasTaskContext } from './dialogueResult'
 import { npcCityStoryContext } from './npcCityStoryContext'
 import { npcIdentityContext } from './npcIdentityInstructions'
 import { greetingOpportunity } from './npcInitiative'
+import { observeNpcLootCommands } from './npcRoleValidation'
 import { npcSpeechContext } from './npcSpeechInstructions'
 import { npcSpeechLanguageContext } from './npcSpeechLanguage'
 import { buildNpcAiObservation, type NpcAiObservation } from './observation'
@@ -49,6 +50,7 @@ export function npcDialogueContext(
             personalContext(actor, state)
         )
     }
+    observeNpcLootCommands(room, state, actor, observation, now)
     return conversationalContext(
         room,
         dialogueService,

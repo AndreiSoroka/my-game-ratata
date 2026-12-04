@@ -27,6 +27,10 @@ export const gameplayNoticeLines = {
         '{item}: предмет сломан. Нужен ремонт у кузнеца.',
         '{item} broke. A smith can repair it.',
     ],
+    'equipment.changeUnavailable': [
+        'Сейчас нельзя изменить экипировку.',
+        'You cannot change equipment right now.',
+    ],
     'learning.disciplineConflict': [
         'Магию и молитвы нельзя изучать вместе.',
         'You cannot study both magic and prayers.',

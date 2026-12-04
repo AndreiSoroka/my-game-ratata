@@ -1,4 +1,5 @@
 import { CLOTHING_ITEMS, clothingItemIds } from './clothing'
+import type { CharacterArchetype } from './creatures'
 import { HERB_ITEM_DEFINITIONS } from './herbs'
 import type { ItemInstanceSnapshot } from './index'
 import { PORTABLE_LIGHT_ITEMS } from './portableLights'
@@ -49,6 +50,16 @@ export function isConcreteItemId(
 
 export const equipmentSlotIds = ['weapon', 'boots', 'light', 'body'] as const
 export type EquipmentSlotId = (typeof equipmentSlotIds)[number]
+
+export const characterEquipmentSlots: Record<
+    CharacterArchetype,
+    readonly EquipmentSlotId[]
+> = {
+    human: equipmentSlotIds,
+    skeleton: equipmentSlotIds,
+    fat_zombie: equipmentSlotIds,
+    slime: [],
+}
 
 export type InventoryActionKind = 'drop' | 'eat' | 'equip' | 'stash'
 

@@ -14,6 +14,7 @@ import { GameAudio } from '../../src/game/runtime/gameAudio'
 import { WorldAmbienceSounds } from '../../src/game/runtime/worldAmbienceSounds'
 import { characterFixture, worldFixture } from '../../src/game/testing/characterFixture'
 import { mountEngine, startEngine, waitForEngine } from './engineSupport'
+import { checkEquipmentSounds } from './equipmentAudioProbe'
 
 const step = { actorId: 'walker', surface: 'grass', volume: 0.8, variant: 0, slime: false } as const
 const map = { footsteps: { width: 32, height: 32, tileWidth: 16, tileHeight: 16, surfaces: [] } }
@@ -33,14 +34,15 @@ export async function verifyAudio(context: AudioContext) {
     const menuOpen = resources.sounds.get('uiOpen')
     const bookClose = resources.sounds.get('uiBookClose')
     const slotSelect = resources.sounds.get('uiSlotSelect')
-    const equipment = resources.sounds.get('equip')
+    const equipmentCloth = resources.sounds.get('equip_cloth')
+    const equipmentMetal = resources.sounds.get('equip_metal')
     const chest = resources.sounds.get('chestOpen')
     const bell = resources.sounds.get('bell')
     const knock = resources.sounds.get('doorKnock')
     const fall = resources.sounds.get('dungeonFall')
-    if (!menuOpen || !bookClose || !slotSelect || !equipment)
-        throw new Error('Interface sample is missing')
-    if (!chest || !bell || !knock || !fall) throw new Error('World sample is missing')
+    if (!menuOpen || !bookClose || !slotSelect) throw new Error('Interface sample is missing')
+    if (!equipmentCloth || !equipmentMetal || !chest || !bell || !knock || !fall)
+        throw new Error('World sample is missing')
     const music = new Sound(musicCatalog.adventureBegins.src)
     const loader = new DefaultLoader({
         loadables: [
@@ -48,7 +50,8 @@ export async function verifyAudio(context: AudioContext) {
             menuOpen,
             bookClose,
             slotSelect,
-            equipment,
+            equipmentCloth,
+            equipmentMetal,
             chest,
             bell,
             knock,
@@ -86,11 +89,11 @@ export async function verifyAudio(context: AudioContext) {
             menuOpen: checkPlayback(menuOpen, () => gameAudio.playSound('uiOpen')),
             bookClose: checkPlayback(bookClose, () => gameAudio.playSound('uiBookClose')),
             slotSelect: checkPlayback(slotSelect, () => gameAudio.playSound('uiSlotSelect')),
-            equipment: checkPlayback(equipment, () =>
-                gameAudio.playEventSound(
-                    { kind: 'item_equip', actorId: listener.id },
-                    world.serverTime
-                )
+            equipment: checkEquipmentSounds(
+                gameAudio,
+                { cloth: equipmentCloth, metal: equipmentMetal },
+                listener,
+                world.serverTime
             ),
             worldSounds,
             fallSound,

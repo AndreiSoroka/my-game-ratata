@@ -10,6 +10,7 @@ import { resolveCharacterDamage } from './abilityDamage'
 import type { GameCharacter } from './character'
 import { resolveRespawnDelayMs } from './characterDamage'
 import { clearCombatTransient } from './combatState'
+import { interruptEquipmentChange } from './equipmentChange'
 import { markPositionDiscontinuity } from './positionDiscontinuity'
 import { parkCart } from './worldCart'
 import type { TravelNotice } from './worldLocations'
@@ -50,6 +51,7 @@ export function transferCharacter(
     position: Vector2,
     now: number
 ): TravelNotice {
+    interruptEquipmentChange(character, now)
     markPositionDiscontinuity(character)
     character.clearPendingAttackHit()
     character.position = { ...position }

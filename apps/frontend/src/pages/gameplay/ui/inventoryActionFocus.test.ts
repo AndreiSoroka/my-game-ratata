@@ -46,12 +46,40 @@ describe('inventory action focus', () => {
 
                 await wrapper.setProps({
                     character: characterFixture('self', {
+                        inventory: [wood, boots, apple],
+                        equipment: swap ? { boots: oldBoots } : {},
+                        equipmentChange: {
+                            id: 'change',
+                            action: swap ? 'swap' : 'equip',
+                            slot: 'boots',
+                            itemId: 'boots',
+                            startedAt: 1_000,
+                            completesAt: swap ? 5_000 : 3_000,
+                        },
+                    }),
+                    serverTime: 2_000,
+                })
+                const progress = wrapper.get('[role="progressbar"]')
+                expect(progress.attributes('aria-label')).toBe(
+                    swap ? 'Смена снаряжения · Старые сапоги' : 'Надевание · Старые сапоги'
+                )
+                expect(progress.attributes('aria-valuenow')).toBe(swap ? '25' : '50')
+                expect(equip.attributes('aria-disabled')).toBe('true')
+                expect(document.activeElement).toBe(equip.element)
+                await equip.trigger('keydown', { code: 'Enter' })
+                await wrapper.get('[data-equipment-slot="boots"]').trigger('click')
+                expect(wrapper.emitted('inventoryAction')).toHaveLength(1)
+                expect(wrapper.emitted('equipmentAction')).toBeUndefined()
+
+                await wrapper.setProps({
+                    character: characterFixture('self', {
                         inventory: swap ? [wood, apple, oldBoots] : [wood, apple],
                         equipment: { boots },
                     }),
                 })
                 await flushPromises()
                 const cells = wrapper.findAll<HTMLButtonElement>('.inventory-slot')
+                expect(wrapper.find('[role="progressbar"]').exists()).toBe(false)
                 expect(document.activeElement).toBe(cells[1]!.element)
                 expect(cells[1]!.attributes('data-item-instance-id')).toBe('apple')
                 expect(wrapper.find('.inventory-actions').exists()).toBe(false)
@@ -69,7 +97,48 @@ describe('inventory action focus', () => {
             }
         })
     }
+})
 
+describe('changing equipment in the bag', () => {
+    it('can cancel the operation with the button and preserves Escape ownership of the window', async () => {
+        const wrapper = inventory([boots])
+        const pending = characterFixture('self', {
+            inventory: [boots],
+            equipmentChange: {
+                id: 'change',
+                action: 'equip',
+                slot: 'boots',
+                itemId: 'boots',
+                startedAt: 1_000,
+                completesAt: 3_000,
+            },
+        })
+        try {
+            await flushPromises()
+            await wrapper.get('.inventory-slot[data-filled="true"]').trigger('click')
+            await flushPromises()
+            await wrapper.setProps({ character: pending })
+            const cancel = wrapper.get<HTMLButtonElement>('[aria-label="Отменить переодевание"]')
+            cancel.element.focus()
+            await cancel.trigger('keydown', { code: 'Enter' })
+            expect(wrapper.emitted('cancelEquipment')).toHaveLength(1)
+            await wrapper.setProps({ character: characterFixture('self', { inventory: [boots] }) })
+            await flushPromises()
+            const equip = wrapper.get('.inventory-actions button')
+            expect(document.activeElement).toBe(equip.element)
+            expect(equip.attributes('aria-disabled')).toBeUndefined()
+
+            await wrapper.setProps({ character: pending })
+            await equip.trigger('keydown', { code: 'Escape' })
+            expect(wrapper.emitted('close')).toHaveLength(1)
+            expect(wrapper.emitted('cancelEquipment')).toHaveLength(1)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+})
+
+describe('inventory grid focus', () => {
     it('keeps the original cell focused when the last bag item is dropped', async () => {
         const wrapper = inventory([wood, apple])
         try {

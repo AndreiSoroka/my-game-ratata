@@ -5,7 +5,7 @@ import type { GameCharacter } from '../game/character'
 import { snapshotCharacterRoute } from '../game/characterRoute'
 import type { CompanionService } from '../game/companions'
 import type { GameRoom } from '../game/room'
-import { npcAiDecisionError } from './actions'
+import { npcAiDecisionError, pendingNpcEquipment } from './actions'
 import { trackNpcAiAttack } from './attackResolution'
 import { npcDecisionAudienceError } from './decisionAudience'
 import { npcDecisionExchangeError } from './decisionExchange'
@@ -129,7 +129,11 @@ export class NpcAiExecution {
                 at: now,
             })
         } else {
-            return false
+            const equipment = pendingNpcEquipment(actor, decision, reply, id)
+            if (equipment === undefined) {
+                return false
+            }
+            state.pending = equipment
         }
         reportNpcRequestStatus(
             this.room,

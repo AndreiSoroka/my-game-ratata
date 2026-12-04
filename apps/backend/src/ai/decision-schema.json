@@ -33,6 +33,53 @@
                 {
                     "type": "object",
                     "additionalProperties": false,
+                    "required": ["type", "action", "itemInstanceId"],
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "enum": ["inventory_action"]
+                        },
+                        "action": {
+                            "type": "string",
+                            "enum": ["equip", "eat"]
+                        },
+                        "itemInstanceId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                        }
+                    }
+                },
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["type", "action", "slot"],
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "enum": ["equipment_action"]
+                        },
+                        "action": { "type": "string", "enum": ["unequip"] },
+                        "slot": {
+                            "type": "string",
+                            "enum": ["weapon", "boots", "light", "body"]
+                        }
+                    }
+                },
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["type"],
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "enum": ["cancel_equipment"]
+                        }
+                    }
+                },
+                {
+                    "type": "object",
+                    "additionalProperties": false,
                     "required": ["type", "templateId", "parameters", "start"],
                     "properties": {
                         "type": {

@@ -1,4 +1,5 @@
 import {
+    type EquipmentChangeSnapshot,
     type GameEventPayload,
     interactionApproachPoints,
     type Vector2,
@@ -50,6 +51,27 @@ export function withWorldSound<Event extends GameEventPayload>(
         },
     })
     return event
+}
+
+export function equipmentChangeSound(
+    actor: GameCharacter,
+    change: EquipmentChangeSnapshot,
+    durationMs: number
+): GameEventPayload {
+    const cloth = change.slot === 'body' || change.slot === 'boots'
+    return withWorldSound(
+        {
+            kind: 'equipment_change',
+            phase: 'started',
+            actionId: change.id,
+            actorId: actor.id,
+            durationMs,
+        },
+        cloth ? 'equip_cloth' : 'equip_metal',
+        actor.locationId,
+        actor.position,
+        { sourceActorId: actor.id }
+    )
 }
 
 export function projectWorldSound(

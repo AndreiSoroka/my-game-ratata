@@ -9,6 +9,7 @@ import { AdventureService } from '../src/game/adventure'
 import { GameCharacter } from '../src/game/character'
 import { restoreCharacter } from '../src/game/characterRecovery'
 import type { CityEconomyService } from '../src/game/cityEconomy'
+import { advanceEquipmentChange } from '../src/game/equipmentChange'
 import { createItemInstance, equipDirect } from '../src/game/inventory'
 import { parseClientMessage } from '../src/game/messages'
 import { NavigationService } from '../src/game/navigation'
@@ -97,28 +98,28 @@ it('sells and equips portable lights through normal commands, with public light 
     ])
     expect(actor.snapshot(now).lightSource).toBeUndefined()
     const [torch, lantern] = actor.inventory
-    expect(
-        inventory.applyInventoryAction(
-            actor,
-            'equip',
-            required(torch).instanceId,
-            now
-        )
-    ).toMatchObject([{ itemId: 'torch', kind: 'item_equip' }])
+    const equip = (instanceId: string) =>
+        inventory.applyInventoryAction(actor, 'equip', instanceId, now)
+    expect(equip(required(torch).instanceId)).toMatchObject([
+        { kind: 'equipment_change', phase: 'started' },
+    ])
+    expect(actor.snapshot(now).lightSource).toBeUndefined()
+    now += 1000
+    expect(advanceEquipmentChange(actor, now)).toMatchObject([
+        { itemId: 'torch', kind: 'item_equip' },
+    ])
     expect(actor.snapshot(now)).toMatchObject({
         lightSource: 'torch',
         equipment: { light: torch },
     })
     expect(actor.snapshot(now, false).lightSource).toBe('torch')
     expect(actor.snapshot(now, false).equipment.light).toBeUndefined()
-    expect(
-        inventory.applyInventoryAction(
-            actor,
-            'equip',
-            required(lantern).instanceId,
-            now
-        )
-    ).toHaveLength(1)
+    expect(equip(required(lantern).instanceId)).toHaveLength(1)
+    now += 1000
+    advanceEquipmentChange(actor, now)
+    expect(actor.snapshot(now).lightSource).toBe('torch')
+    now += 1000
+    advanceEquipmentChange(actor, now)
     expect(actor.inventory).toEqual([torch])
     expect(actor.equipment.weapon).toBe(sword)
     expect(actor.snapshot(now).lightSource).toBe('lantern')
@@ -135,6 +136,8 @@ it('sells and equips portable lights through normal commands, with public light 
     }
     expect(parseClientMessage(JSON.stringify(unequip)).message).toEqual(unequip)
     expect(inventory.unequip(actor, 'light', now)).toHaveLength(1)
+    now += 1000
+    advanceEquipmentChange(actor, now)
     expect(actor.inventory).toEqual([torch, lantern])
     expect(actor.snapshot(now).lightSource).toBeUndefined()
     expect(actor.equipment.weapon).toBe(sword)

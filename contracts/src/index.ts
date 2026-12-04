@@ -1,5 +1,8 @@
 export * from './backgrounds'
-import type { CharacterInventorySnapshot } from './inventoryTypes'
+import type {
+    CharacterInventorySnapshot,
+    EquipmentChangeSnapshot,
+} from './inventoryTypes'
 export type * from './inventoryTypes'
 import type {
     AbilityClientMessage,
@@ -183,6 +186,8 @@ export interface CharacterStatsSnapshot {
 }
 
 export interface CharacterSnapshot extends CharacterInventorySnapshot {
+    /** The owner's authoritative equipment progress. */
+    equipmentChange?: EquipmentChangeSnapshot
     workerActivity?: import('./workerRequests').WorkerActivitySnapshot
     interactions?: CharacterInteractions
     /** The observer knows the rite and may attempt to bind this skeleton. */
@@ -276,6 +281,10 @@ export interface EquipmentActionClientMessage {
     type: 'equipment_action'
 }
 
+export interface CancelEquipmentClientMessage {
+    type: 'cancel_equipment'
+}
+
 export type ChatClientMessage = import('./social').ChatClientMessage
 
 export type ClientMessage =
@@ -306,6 +315,7 @@ export type ClientMessage =
     | AttackClientMessage
     | ChatClientMessage
     | EquipmentActionClientMessage
+    | CancelEquipmentClientMessage
     | InventoryActionClientMessage
     | SlimeEatClientMessage
     | JoinClientMessage

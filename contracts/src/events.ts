@@ -10,6 +10,8 @@ export const WORLD_SOUND_RADII = {
     chestOpen: 160,
     pickup: 120,
     drop: 160,
+    equip_cloth: 80,
+    equip_metal: 120,
     attack: 240,
     hit: 240,
     drink: 120,
@@ -71,6 +73,7 @@ export type GameEventKind =
     | 'item_drop'
     | 'item_eat'
     | 'item_equip'
+    | 'equipment_change'
     | 'item_pickup'
     | 'item_stash'
     | 'join'

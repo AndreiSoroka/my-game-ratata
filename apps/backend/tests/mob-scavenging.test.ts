@@ -1,9 +1,13 @@
-import { INVENTORY_CAPACITY } from '@my-game-ratata/contracts'
+import {
+    type GameEventPayload,
+    INVENTORY_CAPACITY,
+} from '@my-game-ratata/contracts'
 import { describe, expect, it, vi } from 'vitest'
 
 import { AdventureService } from '../src/game/adventure'
 import { GameCharacter } from '../src/game/character'
 import { Mob1Controller } from '../src/game/controllers'
+import { advanceEquipmentChange } from '../src/game/equipmentChange'
 import { createItemInstance } from '../src/game/inventory'
 import { scavenge } from '../src/game/mobScavenging'
 import { advanceCharacter } from '../src/game/movement'
@@ -141,6 +145,52 @@ describe('ordinary mob scavenging', () => {
     })
 })
 
+it('lets the mob controller wear the same sword and armor it picked up', () => {
+    const f = fixture()
+    const sword = createItemInstance('old_sword')
+    const armor = createItemInstance('chainmail')
+    sword.durability = 23
+    f.giver.inventory.push(sword, armor)
+    f.world.applyInventoryAction(f.giver, 'drop', sword.instanceId, now)
+    f.world.applyInventoryAction(f.giver, 'drop', armor.instanceId, now)
+    const events: GameEventPayload[] = []
+    const publish = (batch: GameEventPayload[]) => events.push(...batch)
+    const room = {
+        charactersFor: () => [f.actor],
+        getCharacter: () => f.actor,
+        findVisibleTarget: () => undefined,
+        navigationFor: () => f.navigation,
+        publishEvents: publish,
+        requestInventoryAction: f.world.handleInventoryAction.bind(f.world),
+        requestScavenge: (actor: GameCharacter, at: number) =>
+            scavenge(actor, f.world, f.navigation, at, publish),
+    } as unknown as GameRoom
+    const controller = new Mob1Controller(1)
+    for (let at = now; at < now + 15_000; at += 50) {
+        controller.update(f.actor, room, at)
+        advanceCharacter({
+            character: f.actor,
+            navigation: f.navigation,
+            now: at,
+            deltaMs: 50,
+        })
+        publish(advanceEquipmentChange(f.actor, at))
+        if (
+            f.actor.equipment.body === armor &&
+            f.actor.equipment.weapon === sword
+        ) {
+            break
+        }
+    }
+    expect(f.actor.equipment.weapon).toBe(sword)
+    expect(f.actor.equipment.body).toBe(armor)
+    expect(f.actor.equipment.weapon?.durability).toBe(23)
+    expect(events.filter(({ kind }) => kind === 'item_equip')).toHaveLength(2)
+    expect(
+        f.world.snapshotItems().every(({ itemId }) => itemId === 'food')
+    ).toBe(true)
+})
+
 describe('mob scavenging respects combat priorities', () => {
     it('prioritizes visible combat threats over scavenging', () => {
         const f = fixture()
@@ -164,40 +214,40 @@ describe('mob scavenging respects combat priorities', () => {
 
 describe('shared food validation', () => {
     it('does not consume food at full HP, while stunned, offline or action locked', () => {
-        const f = fixture()
+        const { giver: actor, world } = fixture()
         const food = createItemInstance('food')
-        f.actor.inventory.push(food)
+        actor.inventory.push(food)
         expect(
-            f.world.applyInventoryAction(f.actor, 'eat', food.instanceId, now)
+            world.applyInventoryAction(actor, 'eat', food.instanceId, now)
         ).toEqual([])
-        f.actor.hp -= 5
-        f.actor.stunUntil = now + 1_000
+        actor.hp -= 5
+        actor.stunUntil = now + 1_000
         expect(
-            f.world.applyInventoryAction(f.actor, 'eat', food.instanceId, now)
+            world.applyInventoryAction(actor, 'eat', food.instanceId, now)
         ).toEqual([])
-        f.actor.stunUntil = 0
-        f.actor.tags.add('offline')
+        actor.stunUntil = 0
+        actor.tags.add('offline')
         expect(
-            f.world.applyInventoryAction(f.actor, 'eat', food.instanceId, now)
+            world.applyInventoryAction(actor, 'eat', food.instanceId, now)
         ).toEqual([])
-        f.actor.tags.delete('offline')
-        f.actor.lockAction(now, 1_000)
+        actor.tags.delete('offline')
+        actor.lockAction(now, 1_000)
         expect(
-            f.world.applyInventoryAction(f.actor, 'eat', food.instanceId, now)
+            world.applyInventoryAction(actor, 'eat', food.instanceId, now)
         ).toEqual([])
-        expect(f.actor.inventory).toEqual([food])
+        expect(actor.inventory).toEqual([food])
         expect(
-            f.world.applyInventoryAction(
-                f.actor,
+            world.applyInventoryAction(
+                actor,
                 'eat',
                 food.instanceId,
                 now + 1_000
             )
         ).toMatchObject([{ kind: 'item_eat', amount: 5 }])
-        expect(f.actor.inventory).toEqual([])
+        expect(actor.inventory).toEqual([])
         expect(
-            f.world.applyInventoryAction(
-                f.actor,
+            world.applyInventoryAction(
+                actor,
                 'eat',
                 food.instanceId,
                 now + 1_000

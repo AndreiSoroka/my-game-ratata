@@ -219,6 +219,7 @@ test('holds the still shoreline when reduced motion is requested', async ({ page
 test('plays isolated real tracks and restores one music track when visible', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 750 })
     const result = await page.evaluate(() => window.engineHarness.audio())
+    const rpgAudio = '/game/assets/audio/kenney-rpg-audio'
     expect(result).toMatchObject({
         audioBeforeLoad: 'running',
         forcedMute: false,
@@ -226,7 +227,12 @@ test('plays isolated real tracks and restores one music track when visible', asy
         menuOpen: { path: '/game/assets/audio/kenney-rpg-audio/bookPlace1.ogg', tracks: 1 },
         bookClose: { path: '/game/assets/audio/kenney-rpg-audio/bookClose.ogg', tracks: 1 },
         slotSelect: { path: '/game/assets/audio/kenney-ui-audio/rollover2.ogg', tracks: 1 },
-        equipment: { path: '/game/assets/audio/kenney-ui-audio/switch11.ogg', tracks: 1 },
+        equipment: {
+            cloth: { path: `${rpgAudio}/clothBelt.ogg`, tracks: 1, volumes: [1] },
+            secondCloth: { tracks: 1 },
+            metal: { path: `${rpgAudio}/metalLatch.ogg`, tracks: 1, volumes: [0.25] },
+            afterCompletion: 0,
+        },
         worldSounds: {
             volumes: [1, 0.25, 0.125],
             afterIgnored: 3,

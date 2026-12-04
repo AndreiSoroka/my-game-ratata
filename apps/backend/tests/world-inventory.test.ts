@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { GameCharacter } from '../src/game/character'
 import { createCharacterSnapshot } from '../src/game/characterSnapshot'
+import { advanceEquipmentChange } from '../src/game/equipmentChange'
 import { createItemInstance } from '../src/game/inventory'
 import { NavigationService } from '../src/game/navigation'
 import { WorldInventory } from '../src/game/worldInventory'
@@ -125,16 +126,17 @@ describe('world inventory chests', () => {
 
         expect(world.snapshotItems()).toEqual([])
         expect(
-            world.applyInventoryAction(player, 'equip', sword.instanceId)
-        ).toEqual([
-            {
+            world.applyInventoryAction(player, 'equip', sword.instanceId, 1000)
+        ).toMatchObject([{ kind: 'equipment_change', phase: 'started' }])
+        expect(advanceEquipmentChange(player, 2000)).toEqual([
+            expect.objectContaining({
                 actorId: player.id,
                 itemId: 'simple_sword',
                 kind: 'item_equip',
-            },
+            }),
         ])
         expect(player.equipment.weapon?.itemId).toBe('simple_sword')
-        expect(createCharacterSnapshot(player, 0).stats).toMatchObject({
+        expect(createCharacterSnapshot(player, 2000).stats).toMatchObject({
             maxDamage: 12,
             minDamage: 8,
         })

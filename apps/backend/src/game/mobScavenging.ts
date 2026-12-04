@@ -17,7 +17,7 @@ import type { WorldLocations } from './worldLocations'
 interface ScavengeState {
     nextPlan: number
     pursuing: boolean
-    bag: string
+    loadout: string
     ignored: Set<string>
 }
 const states = new WeakMap<GameCharacter, ScavengeState>()
@@ -69,15 +69,19 @@ function stateFor(actor: GameCharacter): ScavengeState {
     const state = states.get(actor) ?? {
         nextPlan: 0,
         pursuing: false,
-        bag: '',
+        loadout: '',
         ignored: new Set<string>(),
     }
     const bag = actor.inventory
         .map((item) => `${item.instanceId}:${String(item.quantity ?? 1)}`)
         .join('|')
-    if (state.bag !== bag) {
+    const equipment = Object.values(actor.equipment)
+        .map((item) => item.instanceId)
+        .join('|')
+    const loadout = `${bag}/${equipment}`
+    if (state.loadout !== loadout) {
         state.ignored.clear()
-        state.bag = bag
+        state.loadout = loadout
     }
     states.set(actor, state)
     return state

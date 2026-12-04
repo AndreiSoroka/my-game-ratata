@@ -5,6 +5,7 @@ import type { GameCharacter } from './character'
 import { enqueueCharacterRoute } from './characterRoute'
 import { cancelSniperAim } from './combatArchery'
 import { canWalkDuringPrayer } from './combatMovement'
+import { cancelEquipmentChange } from './equipmentChange'
 import { cancelMagicChannel } from './magicState'
 import { cancelPrayerCast } from './prayerCancellation'
 import {
@@ -44,6 +45,7 @@ export function applyAgentRoute(
         }
     )
     if (result.accepted) {
+        events.push(...cancelEquipmentChange(character, now).events)
         if (!canWalkDuringPrayer(character)) {
             events.push(...cancelPrayerCast(character, now))
         }
@@ -56,6 +58,22 @@ export function applyAgentRoute(
     return {
         accepted: result.accepted,
         error: result.accepted ? null : routeRejectionText(result.reason),
+        events,
+    }
+}
+
+export function applyAgentPortal(
+    actor: GameCharacter,
+    world: CompanionWorld,
+    endpointId: string,
+    now: number
+): AgentDecisionResult {
+    const locationId = actor.locationId
+    const events = world.requestPortalUse?.(actor, endpointId, now) ?? []
+    const accepted = actor.locationId !== locationId
+    return {
+        accepted,
+        error: accepted ? null : 'Portal is unavailable',
         events,
     }
 }

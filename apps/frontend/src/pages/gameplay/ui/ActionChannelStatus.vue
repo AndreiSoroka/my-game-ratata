@@ -6,8 +6,20 @@ import { abilityName, tGame } from '@/shared/lib/i18n'
 import { UiButton } from '@/shared/ui/common'
 import { darkPanelThemeStyle, useDarkPanelTheme } from '@/shared/ui/theme'
 
-const props = defineProps<{ player: CharacterSnapshot; serverTime?: number }>()
-const emit = defineEmits<{ cancelPrayer: []; cancelMagic: []; cancelRoute: [] }>()
+import { focusWorldInput } from '../../../game/ui/keyboardOwnership'
+import EquipmentChangeProgress from './EquipmentChangeProgress.vue'
+
+const props = defineProps<{
+    player: CharacterSnapshot
+    serverTime?: number
+    inventoryOpen?: boolean
+}>()
+const emit = defineEmits<{
+    cancelPrayer: []
+    cancelMagic: []
+    cancelRoute: []
+    cancelEquipment: []
+}>()
 const theme = useDarkPanelTheme()
 const stunned = computed(() => props.player.cooldowns.stunMsLeft > 0)
 const casting = computed(() => props.player.abilities?.casting)
@@ -26,6 +38,10 @@ function cancelTimedCast(): void {
     if (ashCasting.value) emit('cancelPrayer')
     else emit('cancelMagic')
 }
+function cancelEquipment(): void {
+    emit('cancelEquipment')
+    focusWorldInput()
+}
 const blockedRoute = computed(() => {
     const control = props.player.control
     return props.player.alive && control?.mode === 'route' && control.route?.waiting === 'blocked'
@@ -38,8 +54,15 @@ const remainingSeconds = computed(() => {
 })
 </script>
 <template>
+    <EquipmentChangeProgress
+        v-if="player.equipmentChange && !inventoryOpen"
+        class="equipment-change-hud"
+        :change="player.equipmentChange"
+        :server-time="serverTime"
+        @cancel="cancelEquipment"
+    />
     <div
-        v-if="!stunned && timedCast"
+        v-else-if="!stunned && timedCast"
         class="control-status control-status--magic"
         :style="darkPanelThemeStyle(theme)"
     >
@@ -87,12 +110,18 @@ const remainingSeconds = computed(() => {
 </template>
 <style scoped>
 .control-status,
+.equipment-change-hud,
 .prayer-cancel {
     position: absolute;
     left: 50%;
     top: 42%;
     transform: translateX(-50%);
     z-index: 9;
+}
+.equipment-change-hud {
+    box-sizing: border-box;
+    width: min(335px, calc(100% - 32px));
+    border: 1px solid var(--ui-dark-panel-border);
 }
 .control-status {
     padding: 10px;

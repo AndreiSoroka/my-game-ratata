@@ -18,6 +18,14 @@
     padding: 10px;
 }
 
+.inventory-overlay__change {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    grid-column: 1 / -1;
+    border: 1px solid var(--ui-dark-panel-border);
+}
+
 .inventory-overlay__header {
     display: flex;
     align-items: center;

@@ -2,7 +2,11 @@ import type { ItemId } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import { cityResidents } from './cityResidents'
-import { addInventoryItem, createItemInstance } from './inventory'
+import {
+    addInventoryItem,
+    createItemInstance,
+    preferredEquipmentSlot,
+} from './inventory'
 
 const contents: Record<string, readonly ItemId[]> = {
     ...Object.fromEntries(
@@ -17,20 +21,34 @@ const contents: Record<string, readonly ItemId[]> = {
     npc_guard_1: ['food'],
     npc_magic_slime_1: ['food'],
 }
-const seeded = new WeakSet<GameCharacter>()
+const pocketGear = new WeakMap<GameCharacter, ReadonlySet<string>>()
+
+export function isAuthoredPocketGear(
+    actor: GameCharacter,
+    instanceId: string
+): boolean {
+    return pocketGear.get(actor)?.has(instanceId) === true
+}
 
 /** Initial world content, never replenished by snapshots, respawning or another steal request. */
 export function seedNpcPockets(characters: Iterable<GameCharacter>): void {
     for (const character of characters) {
         if (
             character.controllerKind === 'network_player' ||
-            seeded.has(character)
+            pocketGear.has(character)
         ) {
             continue
         }
-        seeded.add(character)
-        for (const item of contents[character.id] ?? []) {
-            addInventoryItem(character.inventory, createItemInstance(item))
+        const gear = new Set<string>()
+        pocketGear.set(character, gear)
+        for (const itemId of contents[character.id] ?? []) {
+            const item = createItemInstance(itemId)
+            if (
+                addInventoryItem(character.inventory, item) &&
+                preferredEquipmentSlot(item) !== undefined
+            ) {
+                gear.add(item.instanceId)
+            }
         }
     }
 }

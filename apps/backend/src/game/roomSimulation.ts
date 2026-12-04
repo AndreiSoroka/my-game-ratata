@@ -9,6 +9,7 @@ import { takeProjectileInterruptions } from './combatInterruption'
 import type { CompanionService } from './companions'
 import type { CharacterController } from './controllers'
 import { resolveDungeonFloorMovement } from './dungeonFloorMovement'
+import { advanceEquipmentChange } from './equipmentChange'
 import { recordProjectileNoise } from './hearing'
 import { advanceMagicChannel } from './magicAbilities'
 import { magicChannelFor } from './magicState'
@@ -173,6 +174,12 @@ function resolveWorldCombatAndLife(context: SimulationContext): void {
     }
     life.advance(now, (actor, at) => room.abilityContextFor(actor, at))
     slimeFeedingFor(room)?.advanceAll(characters.values(), now, onEvents)
+    for (const character of characters.values()) {
+        const events = advanceEquipmentChange(character, now)
+        if (events.length > 0) {
+            onEvents(events)
+        }
+    }
 }
 
 function resolveWorldAttack(

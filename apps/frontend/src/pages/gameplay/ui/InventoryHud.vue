@@ -21,6 +21,7 @@ defineSlots<{ surface?: () => unknown }>()
 const emit = defineEmits<{
     openMenu: []
     closeInventory: []
+    cancelEquipment: []
     plant: []
     assignHotbar: [payload: { slot: number; itemId: 'food' | 'sapling' }]
     equipmentAction: [payload: { action: EquipmentActionKind; slot: EquipmentSlotId }]
@@ -41,7 +42,9 @@ const emit = defineEmits<{
             :character="player"
             :chests="snapshot?.chests ?? []"
             :gold="snapshot?.adventure?.gold"
+            :server-time="snapshot?.serverTime"
             @close="emit('closeInventory')"
+            @cancel-equipment="emit('cancelEquipment')"
             @plant="emit('plant')"
             @assign-hotbar="emit('assignHotbar', $event)"
             @equipment-action="emit('equipmentAction', $event)"

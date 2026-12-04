@@ -37,6 +37,10 @@ export const adventureNoticeLines = {
         'Факел уже сняли.',
         'The torch has already been taken.',
     ],
+    'world.wallTorchBusy': [
+        'Сейчас нельзя снять настенный факел.',
+        'You cannot take the wall torch right now.',
+    ],
     'world.water': ['Чистая вода', 'Fresh water'],
     'world.trough': ['Поилка с водой', 'Water trough'],
     'world.pond': ['Вода у берега', 'Water at the shore'],

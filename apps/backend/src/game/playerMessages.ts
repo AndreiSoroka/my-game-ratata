@@ -3,6 +3,7 @@ import type {
     GameEventPayload,
     WorldCombatTarget,
 } from '@my-game-ratata/contracts'
+import { authoredPhrase } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import { cancelCharacterControl } from './characterControl'
@@ -11,6 +12,7 @@ import { isChestCommand } from './chestCommands'
 import { cancelSniperAim, cancelSniperAimForMovement } from './combatArchery'
 import { cancelBasicMeleeWindup } from './combatInterruption'
 import { canWalkDuringPrayer } from './combatMovement'
+import { cancelEquipmentChange } from './equipmentChange'
 import { cancelMagicChannel, cancelMagicForMovement } from './magicState'
 import type { NavigationService } from './navigation'
 import { cancelPrayerCast, cancelPrayerForMovement } from './prayerCancellation'
@@ -66,36 +68,7 @@ export function applyPlayerMessage(context: PlayerMessageContext): void {
         return
     }
 
-    if (isChestCommand(message)) {
-        context.sendEvents(
-            context.worldInventory.containers.handle(player, message, now)
-        )
-        return
-    }
-
-    if (message.type === 'pickup_item') {
-        context.sendEvents(
-            context.worldInventory.pickupItem(player, message.worldItemId, now)
-        )
-        return
-    }
-
-    if (message.type === 'inventory_action') {
-        context.sendEvents(
-            context.worldInventory.applyInventoryAction(
-                player,
-                message.action,
-                message.itemInstanceId,
-                now
-            )
-        )
-        return
-    }
-
-    if (message.type === 'equipment_action') {
-        context.sendEvents(
-            context.worldInventory.unequip(player, message.slot, now)
-        )
+    if (applyPlayerInventory(context, now)) {
         return
     }
 
@@ -109,6 +82,54 @@ export function applyPlayerMessage(context: PlayerMessageContext): void {
             now
         )
     }
+}
+
+function applyPlayerInventory(
+    context: PlayerMessageContext,
+    now: number
+): boolean {
+    const { message, player, sendEvents, worldInventory } = context
+    if (isChestCommand(message)) {
+        sendEvents(worldInventory.containers.handle(player, message, now))
+        return true
+    }
+    if (message.type === 'pickup_item') {
+        sendEvents(worldInventory.pickupItem(player, message.worldItemId, now))
+        return true
+    }
+
+    if (
+        message.type === 'inventory_action' ||
+        message.type === 'equipment_action' ||
+        message.type === 'cancel_equipment'
+    ) {
+        const result = worldInventory.handleInventoryAction(
+            player,
+            message,
+            now
+        )
+        if (
+            !result.accepted &&
+            (message.type === 'equipment_action' ||
+                (message.type === 'inventory_action' &&
+                    message.action === 'equip'))
+        ) {
+            sendEvents([
+                ...result.events,
+                {
+                    kind: 'notice',
+                    actorId: player.id,
+                    audienceIds: [player.id],
+                    ...authoredPhrase('equipment.changeUnavailable'),
+                },
+            ])
+        } else {
+            sendEvents(result.events)
+        }
+        return true
+    }
+
+    return false
 }
 
 function applyRouteMessage(
@@ -130,6 +151,7 @@ function applyRouteMessage(
         }
     )
     if (result.accepted) {
+        events.push(...cancelEquipmentChange(player, now).events)
         cancelBasicMeleeWindup(player, now)
         if (!canWalkDuringPrayer(player)) {
             events.push(...cancelPrayerCast(player, now))
@@ -151,12 +173,14 @@ function applyMovementInput(
     now: number
 ): void {
     const { player } = context
+    const moving = hasMovementAxis(message.axis)
     context.sendEvents([
+        ...(moving ? cancelEquipmentChange(player, now).events : []),
         ...cancelPrayerForMovement(player, message.axis, now),
         ...cancelMagicForMovement(player, message.axis, now),
         ...cancelSniperAimForMovement(player, message.axis, now),
     ])
-    if (hasMovementAxis(message.axis)) {
+    if (moving) {
         cancelBasicMeleeWindup(player, now)
         cancelCharacterControl(player)
     }

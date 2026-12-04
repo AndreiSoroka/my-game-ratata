@@ -70,3 +70,37 @@ for (const width of [1280, 390]) {
         })
     }
 }
+
+for (const width of [1280, 390]) {
+    for (const { surface, story, item, screenshot } of [
+        {
+            surface: 'inventory',
+            story: 'pages-gameplay-inventoryoverlay--changing-equipment',
+            item: 'Простой меч',
+            screenshot: '.inventory-overlay',
+        },
+        {
+            surface: 'hud',
+            story: 'game-actionchannelstatus--equipment-swap',
+            item: 'Кольчуга',
+            screenshot: '.equipment-change-progress',
+        },
+    ]) {
+        test(`equipment change progress in the ${surface} at ${width}px`, async ({ page }) => {
+            await page.setViewportSize({ width, height: 844 })
+            await page.goto(`/iframe.html?id=${story}&viewMode=story`)
+            const panel = page.locator('.equipment-change-progress')
+            const progress = panel.getByRole('progressbar', { name: `Смена снаряжения · ${item}` })
+            await expect(progress).toBeVisible()
+            await expect(progress).toHaveAttribute('aria-valuenow', '60')
+            await expect(panel.getByRole('button', { name: 'Отменить переодевание' })).toBeVisible()
+            await page.evaluate(async () => {
+                await document.fonts.ready
+                await Promise.all(Array.from(document.images, (image) => image.decode()))
+            })
+            await expect(page.locator(screenshot)).toHaveScreenshot(
+                `equipment-progress-${surface}-${width}.png`
+            )
+        })
+    }
+}

@@ -11,7 +11,16 @@ import { UiButton } from '@/shared/ui/common'
 
 import { itemStackLabel } from '../model/itemLabels'
 import ItemCondition from './ItemCondition.vue'
-const props = defineProps<{ item: ItemInstanceSnapshot; hasNearbyChest: boolean }>()
+const props = withDefaults(
+    defineProps<{
+        item: ItemInstanceSnapshot
+        hasNearbyChest: boolean
+        changingEquipment?: boolean
+        canEat?: boolean
+        canEquip?: boolean
+    }>(),
+    { canEat: true, canEquip: true }
+)
 const emit = defineEmits<{
     inventoryAction: [payload: { action: InventoryActionKind; itemInstanceId: string }]
     assignHotbar: [slot: number]
@@ -19,7 +28,8 @@ const emit = defineEmits<{
 }>()
 const definition = computed(() => ITEM_DEFINITIONS[props.item.itemId])
 function act(action: InventoryActionKind): void {
-    emit('inventoryAction', { action, itemInstanceId: props.item.instanceId })
+    if (!props.changingEquipment)
+        emit('inventoryAction', { action, itemInstanceId: props.item.instanceId })
 }
 </script>
 <template>
@@ -30,7 +40,8 @@ function act(action: InventoryActionKind): void {
             size="small"
             v-if="item.itemId === 'sapling'"
             type="button"
-            @click="emit('plant')"
+            :aria-disabled="changingEquipment || undefined"
+            @click="!changingEquipment && emit('plant')"
         >
             {{ tGame('game.character.plantTree') }}
         </UiButton>
@@ -44,8 +55,9 @@ function act(action: InventoryActionKind): void {
         <UiButton
             size="small"
             variant="success"
-            v-if="definition.healHp !== undefined"
+            v-if="canEat && definition.healHp !== undefined"
             type="button"
+            :aria-disabled="changingEquipment || undefined"
             @click="act('eat')"
         >
             {{ tGame('game.character.eatItem') }}
@@ -53,19 +65,30 @@ function act(action: InventoryActionKind): void {
         <UiButton
             size="small"
             variant="primary"
-            v-if="definition.equipmentSlots !== undefined"
+            v-if="canEquip && definition.equipmentSlots !== undefined"
             type="button"
+            :aria-disabled="changingEquipment || undefined"
             @click="act('equip')"
         >
             {{ tGame('game.character.equipItem') }}
         </UiButton>
-        <UiButton size="small" variant="danger" type="button" @click="act('drop')">{{
-            tGame('game.character.dropItem')
-        }}</UiButton>
-        <UiButton size="small" v-if="hasNearbyChest" type="button" @click="act('stash')">{{
-            tGame('game.character.stashItem')
-        }}</UiButton>
-        <template v-if="item.itemId === 'food' || item.itemId === 'sapling'">
+        <UiButton
+            size="small"
+            variant="danger"
+            type="button"
+            :aria-disabled="changingEquipment || undefined"
+            @click="act('drop')"
+            >{{ tGame('game.character.dropItem') }}</UiButton
+        >
+        <UiButton
+            size="small"
+            v-if="hasNearbyChest"
+            type="button"
+            :aria-disabled="changingEquipment || undefined"
+            @click="act('stash')"
+            >{{ tGame('game.character.stashItem') }}</UiButton
+        >
+        <template v-if="(item.itemId === 'food' && canEat) || item.itemId === 'sapling'">
             <p class="inventory-hotbar-help">{{ tGame('game.character.quickAccessShift') }}</p>
             <div
                 class="inventory-hotbar-slots"

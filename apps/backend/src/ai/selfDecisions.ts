@@ -26,6 +26,7 @@ export type NpcSelfDecision = Extract<
             | 'propose_follow'
             | 'start_following'
             | 'configure_scenario'
+            | 'cancel_equipment'
     }
 >
 
@@ -37,7 +38,8 @@ export function isNpcSelfDecision(
         decision?.type === 'leave_companion' ||
         decision?.type === 'propose_follow' ||
         decision?.type === 'start_following' ||
-        decision?.type === 'configure_scenario'
+        decision?.type === 'configure_scenario' ||
+        decision?.type === 'cancel_equipment'
     )
 }
 
@@ -51,7 +53,7 @@ export function npcSelfDecisionProblem(
     now: number
 ): NpcReplyProblem | undefined {
     const issue = selfDecisionConsentProblem(state, reply)
-    if (issue !== undefined) {
+    if (issue !== undefined || decision.type === 'cancel_equipment') {
         return issue
     }
     const heard = state.dialogue
@@ -120,7 +122,8 @@ function selfDecisionConsentProblem(
     ) {
         return problem('Собственное решение не требует принятия поручения.')
     }
-    const heard = state.dialogue
+    const heard =
+        reply.decision?.type === 'cancel_equipment' ? undefined : state.dialogue
     if (heard?.system === true || heard?.ambiguous === true) {
         return problem('Сначала уточни, кто с тобой говорит.')
     }
@@ -193,6 +196,8 @@ export function applyNpcSelfDecision(
         return rejected('Сейчас я не могу изменить свой маршрут.')
     }
     switch (decision.type) {
+        case 'cancel_equipment':
+            return companions.decide(actor, decision, room, now, state.token)
         case 'travel_to':
             return beginNpcSelfTravel(
                 room,

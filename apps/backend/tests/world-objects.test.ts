@@ -8,6 +8,7 @@ import { AdventureService } from '../src/game/adventure'
 import { GameCharacter } from '../src/game/character'
 import { retireCharacter } from '../src/game/characterLife'
 import { executeContainerCommand } from '../src/game/containerCommands'
+import { advanceEquipmentChange } from '../src/game/equipmentChange'
 import { createItemInstance } from '../src/game/inventory'
 import { parseClientMessage } from '../src/game/messages'
 import { NavigationService } from '../src/game/navigation'
@@ -209,8 +210,8 @@ describe('authored world objects', () => {
     })
 })
 
-it('takes a wall torch from the front once for the whole floor', () => {
-    const { actor, act, service } = fixture('wall_torch')
+it('takes a wall torch from the front once for the whole floor after equipping', () => {
+    const { actor, act, service, clock } = fixture('wall_torch')
     actor.position = { x: 72, y: 58 }
     expect(act()).toEqual([])
     expect(actor.equipment.light).toBeUndefined()
@@ -220,9 +221,13 @@ it('takes a wall torch from the front once for the whole floor', () => {
             createItemInstance('bone')
         )
     )
-    expect(act()).toMatchObject([{ kind: 'item_pickup', itemId: 'torch' }])
-    expect(actor.equipment.light?.itemId).toBe('torch')
-    expect(actor.inventory).toHaveLength(INVENTORY_CAPACITY)
+    expect(act()).toMatchObject([
+        { kind: 'equipment_change', phase: 'started' },
+    ])
+    expect(actor.equipment.light).toBeUndefined()
+    expect(
+        service.snapshot(actor.id, actor.locationId, actor).worldObjects
+    ).toMatchObject([{ depleted: false }])
     const other = new GameCharacter({
         id: 'other-visitor',
         nickname: 'Visitor',
@@ -230,7 +235,16 @@ it('takes a wall torch from the front once for the whole floor', () => {
         controllerKind: 'network_player',
         spawnPosition: { x: 72, y: 90 },
     })
-    expect(act(other)).toEqual([])
+    act(other)
+    clock.now += 999
+    expect(advanceEquipmentChange(actor, clock.now)).toEqual([])
+    clock.now++
+    expect(advanceEquipmentChange(actor, clock.now)).toContainEqual(
+        expect.objectContaining({ kind: 'item_pickup', itemId: 'torch' })
+    )
+    expect(actor.equipment.light?.itemId).toBe('torch')
+    expect(actor.inventory).toHaveLength(INVENTORY_CAPACITY)
+    advanceEquipmentChange(other, clock.now)
     expect(other.equipment.light).toBeUndefined()
     expect(
         service.snapshot(other.id, other.locationId, other).worldObjects

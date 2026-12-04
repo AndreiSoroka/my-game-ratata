@@ -12,7 +12,6 @@ import { SoundVoices } from './soundVoices'
 
 const personalSounds = new Map<GameEventPayload['kind'], GameSoundId>([
     ['item_eat', 'drink'],
-    ['item_equip', 'equip'],
     ['item_pickup', 'pickup'],
     ['item_stash', 'stash'],
 ])

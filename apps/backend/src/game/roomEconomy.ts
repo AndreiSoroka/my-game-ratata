@@ -1,5 +1,6 @@
 import type {
     AdventureClientMessage,
+    CancelEquipmentClientMessage,
     EquipmentActionClientMessage,
     InventoryActionClientMessage,
 } from '@my-game-ratata/contracts'
@@ -31,33 +32,15 @@ export function createAdventureRequester(
 export function createInventoryRequester(world: () => WorldLocations) {
     return (
         actor: GameCharacter,
-        message: InventoryActionClientMessage | EquipmentActionClientMessage,
+        message:
+            | InventoryActionClientMessage
+            | EquipmentActionClientMessage
+            | CancelEquipmentClientMessage,
         now: number
-    ) => {
-        const inventory = world().get(actor.locationId).inventory
-        const before = JSON.stringify([
-            actor.inventory,
-            actor.equipment,
-            actor.hp,
-        ])
-        const events =
-            message.type === 'inventory_action'
-                ? inventory.applyInventoryAction(
-                      actor,
-                      message.action,
-                      message.itemInstanceId,
-                      now
-                  )
-                : inventory.unequip(actor, message.slot, now)
-        const accepted =
-            before !==
-            JSON.stringify([actor.inventory, actor.equipment, actor.hp])
-        return {
-            accepted,
-            error: accepted ? null : 'Действие с предметом не выполнено.',
-            events,
-        }
-    }
+    ) =>
+        world()
+            .get(actor.locationId)
+            .inventory.handleInventoryAction(actor, message, now)
 }
 export function resourceOccupants(world: WorldLocations, locationId: string) {
     const inventory = world.get(locationId).inventory

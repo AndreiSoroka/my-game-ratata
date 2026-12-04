@@ -1,10 +1,13 @@
-import type { WorldSnapshot } from '@my-game-ratata/contracts'
+import type { Vector2, WorldSnapshot } from '@my-game-ratata/contracts'
 import { expect, type Page, test } from '@playwright/test'
 
+import { recordEvents } from './debug-world-dungeon-fixtures'
+import { joinSocial } from './social-helpers'
+import { gatherStarterMaterial } from './starter-market'
 import { captureInitialSnapshot } from './world-navigation'
 
 test.describe('inventory equipment keyboard focus', () => {
-    test.setTimeout(60_000)
+    test.setTimeout(90_000)
 
     for (const mobile of [false, true]) {
         test(`returns to the original slot after equipping (${mobile ? 'mobile' : 'desktop'})`, async ({
@@ -14,22 +17,78 @@ test.describe('inventory equipment keyboard focus', () => {
             await page.setViewportSize(
                 mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 }
             )
-            await page.goto('/?test=1')
-            await page.waitForFunction(() => Boolean(window.__ratataTest))
-            await page.evaluate(
-                async (name) => window.__ratataTest!.join(name, 'vanguard'),
-                `equip-${info.project.name}-${mobile}`
-            )
-            await expect(page.locator('canvas[data-game-canvas=true]')).toBeVisible()
+            await joinSocial(page, `equip-${info.project.name}-${mobile}`)
+            const spawn = await playerPosition(page)
+            await page.addStyleTag({ content: '.test-panel { display: none !important }' })
             await acquireBoots(page, initialSnapshot())
             try {
-                await checkKeyboardEquip(page)
+                const frame = await checkKeyboardEquip(page)
+                await expect(page.locator('canvas[data-game-canvas=true]')).toBeFocused()
+                await info.attach('equipment-progress', { body: frame, contentType: 'image/png' })
             } finally {
-                // Keep the same real item available for the next viewport/browser case.
-                await returnBoots(page)
+                await returnBoots(page, spawn)
             }
         })
     }
+
+    test('keeps progress after the bag closes and lets nearby players hear changing clothes', async ({
+        page,
+        browser,
+        baseURL,
+    }) => {
+        const initialSnapshot = captureInitialSnapshot(page)
+        const actorId = await joinSocial(page, 'equipment-wearer')
+        const spawn = await playerPosition(page)
+        await acquireBoots(page, initialSnapshot())
+        const peer = await browser.newPage({ baseURL })
+        try {
+            const events = recordEvents(peer)
+            await joinSocial(peer, 'equipment-listener')
+            const position = await playerPosition(peer)
+            await page.bringToFront()
+            const approach = await page.evaluate(
+                (target) =>
+                    window.__ratataTest!.navigate(target, { tolerance: 32, timeoutMs: 25_000 }),
+                position
+            )
+            expect(approach.status, approach.reason).toBe('arrived')
+            await page.locator('canvas[data-game-canvas=true]').focus()
+            await page.keyboard.press('KeyI')
+            const inventory = page.getByRole('dialog', { name: 'Инвентарь и снаряжение' })
+            const instanceId = await page.evaluate(
+                () =>
+                    window
+                        .__ratataTest!.getState()
+                        .player!.inventory.find(({ itemId }) => itemId === 'boots')!.instanceId
+            )
+            await inventory
+                .locator(`.inventory-slot[data-item-instance-id="${instanceId}"]`)
+                .click()
+            await inventory.getByRole('button', { name: 'Надеть', exact: true }).click()
+            const progress = page.getByRole('progressbar', { name: /Надевание/u })
+            await expect(inventory.getByRole('progressbar', { name: /Надевание/u })).toBeVisible()
+            await page.keyboard.press('Escape')
+            await expect(inventory).toHaveCount(0)
+            await expect(progress).toBeVisible()
+            await page.getByRole('button', { name: 'Отменить переодевание' }).click()
+            await expect(progress).toHaveCount(0)
+            const state = await page.evaluate(() => window.__ratataTest!.getState().player!)
+            expect(state.equipment.boots).toBeUndefined()
+            expect(state.inventory.some(({ itemId }) => itemId === 'boots')).toBe(true)
+            await expect
+                .poll(() =>
+                    events.find(
+                        ({ actorId: id, audioCue }) =>
+                            id === actorId && audioCue?.effect === 'equip_cloth'
+                    )
+                )
+                .toMatchObject({ kind: 'equipment_change', phase: 'started' })
+            await expect(peer.getByRole('progressbar', { name: /Надевание/u })).toHaveCount(0)
+            await returnBoots(page, spawn)
+        } finally {
+            await peer.close()
+        }
+    })
 })
 
 async function checkKeyboardEquip(page: Page) {
@@ -44,6 +103,11 @@ async function checkKeyboardEquip(page: Page) {
     await page.keyboard.press('Enter')
     await expect(inventory.getByRole('button', { name: 'Надеть', exact: true })).toBeFocused()
     await page.keyboard.down('Enter')
+    await expect(inventory.getByRole('progressbar', { name: /Надевание/u })).toBeVisible()
+    expect(
+        await page.evaluate(() => window.__ratataTest!.getState().player?.equipment.boots)
+    ).toBeUndefined()
+    const frame = await page.screenshot()
     await expect
         .poll(() =>
             page.evaluate(() => window.__ratataTest!.getState().player?.equipment.boots?.instanceId)
@@ -89,52 +153,30 @@ async function checkKeyboardEquip(page: Page) {
     await expect(slots.nth(index)).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(inventory).toHaveCount(0)
-    await expect(page.locator('canvas[data-game-canvas=true]')).toBeFocused()
+    return frame
 }
 
 async function acquireBoots(page: Page, initial: WorldSnapshot | undefined) {
-    const ground =
-        (await page.evaluate(() =>
-            window.__ratataTest!.getState().snapshot?.items.find((item) => item.itemId === 'boots')
-        )) ?? initial?.items.find((item) => item.itemId === 'boots')
-    if (ground) {
-        await moveTo(page, ground.position)
-        await page.evaluate(
-            (worldItemId) => window.__ratataTest!.send({ type: 'pickup_item', worldItemId }),
-            ground.id
-        )
-    } else {
-        const fiber =
-            (await page.evaluate(() =>
-                window
-                    .__ratataTest!.getState()
-                    .snapshot!.adventure!.resourceNodes.find((node) => node.kind === 'fiber')
-            )) ?? initial?.adventure?.resourceNodes.find((node) => node.kind === 'fiber')
-        expect(fiber).toBeDefined()
-        await moveTo(page, fiber!.position)
-        await expect
-            .poll(async () => {
-                return page.evaluate((nodeId) => {
-                    const count = window
-                        .__ratataTest!.getState()
-                        .player!.inventory.filter((item) => item.itemId === 'fiber').length
-                    if (count < 3) window.__ratataTest!.send({ type: 'gather', nodeId })
-                    return count
-                }, fiber!.id)
-            })
-            .toBe(3)
-        await page.locator('canvas[data-game-canvas=true]').focus()
-        await page.keyboard.press('KeyP')
-        const character = page.getByRole('dialog', { name: 'Персонаж', exact: true })
-        await character.getByRole('tab', { name: 'Ремесло', exact: true }).click()
-        await character
-            .getByRole('article')
-            .filter({ hasText: 'Сплести сапоги' })
-            .getByRole('button', { name: 'Создать', exact: true })
-            .click()
-        await page.keyboard.press('Escape')
-        await expect(character).toHaveCount(0)
-    }
+    if (await pickUpBoots(page, initial)) return
+
+    const sources =
+        (await page.evaluate(
+            () => window.__ratataTest!.getState().snapshot?.adventure?.resourceNodes
+        )) ??
+        initial?.adventure?.resourceNodes ??
+        []
+    await gatherStarterMaterial(page, sources, 'fiber', 3)
+    await page.locator('canvas[data-game-canvas=true]').focus()
+    await page.keyboard.press('KeyP')
+    const character = page.getByRole('dialog', { name: 'Персонаж', exact: true })
+    await character.getByRole('tab', { name: 'Ремесло', exact: true }).click()
+    await character
+        .getByRole('article')
+        .filter({ hasText: 'Сплести сапоги' })
+        .getByRole('button', { name: 'Создать', exact: true })
+        .click()
+    await page.keyboard.press('Escape')
+    await expect(character).toHaveCount(0)
     await expect
         .poll(() =>
             page.evaluate(() =>
@@ -146,47 +188,60 @@ async function acquireBoots(page: Page, initial: WorldSnapshot | undefined) {
         .toBe(true)
 }
 
-async function moveTo(page: Page, target: { x: number; y: number }) {
-    const issuedTick = await page.evaluate((target) => {
-        const tick = window.__ratataTest!.getState().snapshot!.tick
-        window.__ratataTest!.send({ type: 'move_to', target })
-        return tick
-    }, target)
-    await expect
-        .poll(
-            () =>
-                page.evaluate(
-                    ({ target, issuedTick }) => {
-                        const state = window.__ratataTest!.getState()
-                        const player = state.player
-                        return Boolean(
-                            player &&
-                            state.snapshot!.tick >= issuedTick + 2 &&
-                            player.path.length === 0 &&
-                            Math.hypot(player.position.x - target.x, player.position.y - target.y) <
-                                24
-                        )
-                    },
-                    { target, issuedTick }
-                ),
-            { timeout: 20_000 }
+async function pickUpBoots(page: Page, initial: WorldSnapshot | undefined): Promise<boolean> {
+    return page.evaluate(async (initialItems) => {
+        const api = window.__ratataTest!
+        const state = api.getState()
+        const position = state.player!.position
+        const distance = (item: { position: Vector2 }) =>
+            Math.hypot(item.position.x - position.x, item.position.y - position.y)
+        const ground = [...(state.snapshot?.items ?? []), ...initialItems]
+            .filter(({ itemId }) => itemId === 'boots')
+            .sort((a, b) => distance(a) - distance(b))[0]
+        if (!ground) return false
+        const route = await api.navigate(ground.position, { tolerance: 20, timeoutMs: 12_000 })
+        if (route.status !== 'arrived') return false
+        const result = await api.act(
+            { type: 'pickup_item', worldItemId: ground.id },
+            { until: { type: 'inventory', itemId: 'boots', atLeast: 1 }, timeoutMs: 3_000 }
         )
-        .toBe(true)
+        return result.status === 'condition_met'
+    }, initial?.items ?? [])
 }
 
-async function returnBoots(page: Page) {
-    await page.evaluate(() =>
-        window.__ratataTest!.send({ type: 'equipment_action', action: 'unequip', slot: 'boots' })
+function playerPosition(page: Page): Promise<Vector2> {
+    return page.evaluate(() => window.__ratataTest!.getState().player!.position)
+}
+
+async function returnBoots(page: Page, spawn: Vector2) {
+    await expect
+        .poll(() => page.evaluate(() => window.__ratataTest!.getState().player?.equipmentChange))
+        .toBeUndefined()
+    await page.evaluate(() => {
+        const api = window.__ratataTest!
+        if (api.getState().player!.equipment.boots)
+            api.send({ type: 'equipment_action', action: 'unequip', slot: 'boots' })
+    })
+    await expect
+        .poll(() =>
+            page.evaluate(() =>
+                window
+                    .__ratataTest!.getState()
+                    .player!.inventory.some((item) => item.itemId === 'boots')
+            )
+        )
+        .toBe(true)
+
+    // Drop from the clear spawn area so later cases can reuse the same pair.
+    const route = await page.evaluate(
+        (target) => window.__ratataTest!.navigate(target, { tolerance: 20, timeoutMs: 15_000 }),
+        spawn
     )
-    await expect
-        .poll(() =>
-            page.evaluate(() =>
-                window
-                    .__ratataTest!.getState()
-                    .player?.inventory.some((item) => item.itemId === 'boots')
-            )
-        )
-        .toBe(true)
+    expect(route.status, route.reason).toBe('arrived')
+    await dropBoots(page)
+}
+
+async function dropBoots(page: Page) {
     await page.evaluate(() => {
         const boots = window
             .__ratataTest!.getState()

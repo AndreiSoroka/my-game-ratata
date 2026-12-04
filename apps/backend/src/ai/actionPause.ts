@@ -11,7 +11,7 @@ export function npcActionPaused(
         return true
     }
     if (state.tradePausedAt !== undefined) {
-        if (state.pending !== undefined) {
+        if (state.pending !== undefined && 'destination' in state.pending) {
             state.pending.deadline += now - state.tradePausedAt
         }
         if (state.guide !== undefined) {

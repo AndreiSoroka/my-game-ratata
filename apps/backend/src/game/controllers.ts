@@ -24,11 +24,14 @@ import {
 import { tryPursuitDash } from './mobPursuit'
 import { canHoldAttackPosition, MobSpacing } from './mobSpacing'
 import type { NavigationService, TileCoordinate } from './navigation'
-import { requestNpcAttack } from './npcAbilities'
+import {
+    recoveringFromBrokenWeaponStow,
+    requestNpcAttack,
+} from './npcAbilities'
+import { tryUseMobLoot } from './npcLootPolicy'
 import { advancePursuit, refreshPursuitObservation } from './pursuit'
 import { clearPursuit, insideTerritory } from './pursuitState'
 import type { GameRoom } from './room'
-import { slimeFeedingFor } from './roomSlimeFeeding'
 
 export interface Mob1ControllerOptions {
     fleeWhenThreatened: boolean
@@ -126,7 +129,8 @@ export class Mob1Controller implements CharacterController {
         now: number
     ): void {
         const shouldFleeTarget =
-            this.options.fleeWhenThreatened && shouldFlee(character, target)
+            recoveringFromBrokenWeaponStow(character, now) ||
+            (this.options.fleeWhenThreatened && shouldFlee(character, target))
 
         character.updateFacing({
             x: target.position.x - character.position.x,
@@ -196,10 +200,7 @@ export class Mob1Controller implements CharacterController {
             )
         ) {
             this.investigate(character, point, navigation, now)
-        } else if (
-            slimeFeedingFor(room)?.seek(character, now) !== true &&
-            !room.requestScavenge(character, now)
-        ) {
+        } else if (!tryUseMobLoot(character, room, now)) {
             this.wander(character, navigation, now)
         }
     }

@@ -102,6 +102,7 @@ export const economyDecisionSchemas = [
     }),
     command('equipment_action', {
         action: { const: 'unequip' },
-        slot: { enum: ['weapon', 'boots', 'light'] },
+        slot: { enum: ['weapon', 'boots', 'light', 'body'] },
     }),
+    command('cancel_equipment', {}),
 ]

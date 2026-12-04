@@ -33,6 +33,12 @@ export function handleCharacterMessage(
     now = context.room.gameplayNow()
 ): void {
     const { room, characters, world, connections } = context
+    if (message.type === 'cancel_equipment') {
+        room.publishEvents(
+            room.requestInventoryAction(player, message, now).events
+        )
+        return
+    }
     if (requiresQuestChat(message)) {
         room.publishEvents([
             {

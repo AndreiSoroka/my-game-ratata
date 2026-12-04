@@ -19,6 +19,15 @@ export type EquipmentSnapshot = Partial<
     Record<EquipmentSlotId, ItemInstanceSnapshot>
 >
 
+export interface EquipmentChangeSnapshot {
+    id: string
+    action: 'equip' | 'unequip' | 'swap'
+    slot: EquipmentSlotId
+    itemId: ItemId
+    startedAt: number
+    completesAt: number
+}
+
 export interface CharacterInventorySnapshot {
     equipment: EquipmentSnapshot
     inventory: ItemInstanceSnapshot[]

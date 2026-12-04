@@ -8,6 +8,7 @@ import { rememberDeathVisual } from './characterAppearance'
 import { notifyCharacterDeath } from './characterDeathObservers'
 import { clearCombatTransient } from './combatState'
 import { rememberCorpseAllegiance } from './corpseReturnTrophy'
+import { interruptEquipmentChange } from './equipmentChange'
 import { resetMartyrStreak } from './martyr'
 import { zeroVector } from './math'
 import { clearResourcePractice } from './resourcePractice'
@@ -34,6 +35,7 @@ export function applyCharacterDamage(
     const previousHp = character.hp
     character.hp = Math.max(0, previousHp - amount)
     if (character.hp < previousHp) {
+        interruptEquipmentChange(character, now)
         character.combat.hpDamageSequence += 1
         recordSlimeCombatDamage(character, now)
     }

@@ -53,6 +53,22 @@ export const PurifyingGrave: Story = {
 
 export const MaintainingChains: Story = {}
 
+export const EquipmentSwap: Story = {
+    args: {
+        player: characterFixture('armored-hero', {
+            equipmentChange: {
+                id: 'swap-body',
+                action: 'swap',
+                slot: 'body',
+                itemId: 'chainmail',
+                startedAt: 0,
+                completesAt: 6000,
+            },
+        }),
+        serverTime: 3600,
+    },
+}
+
 export const WitheringBolt: Story = {
     render: () =>
         renderVueStory(ActionChannelStatus, {

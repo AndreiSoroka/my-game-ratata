@@ -2,6 +2,7 @@
 import './inventoryOverlay.css'
 
 import {
+    characterEquipmentSlots,
     type CharacterSnapshot,
     CHEST_INTERACTION_RANGE,
     chestInteractionDistance,
@@ -9,6 +10,7 @@ import {
     type EquipmentSlotId,
     INVENTORY_CAPACITY,
     type InventoryActionKind,
+    ITEM_DEFINITIONS,
     type ItemInstanceSnapshot,
     type WorldChestSnapshot,
 } from '@my-game-ratata/contracts'
@@ -27,15 +29,18 @@ import { UiFrame } from '@/shared/ui/common'
 
 import { inventoryKey } from '../model/inventoryKeyboard'
 import { useInventoryFocus } from '../model/useInventoryFocus'
+import EquipmentChangeProgress from './EquipmentChangeProgress.vue'
 
 const props = defineProps<{
     character: CharacterSnapshot
     chests: WorldChestSnapshot[]
     gold?: number
+    serverTime?: number
 }>()
 
 const emit = defineEmits<{
     close: []
+    cancelEquipment: []
     plant: []
     assignHotbar: [payload: { slot: number; itemId: 'food' | 'sapling' }]
     equipmentAction: [
@@ -64,11 +69,17 @@ const inventorySlots = computed(() =>
 const selectedItem = computed(() =>
     props.character.inventory.find((item) => item.instanceId === selectedItemId.value)
 )
+const canEquipSelected = computed(() => {
+    const item = selectedItem.value
+    const slot = item && ITEM_DEFINITIONS[item.itemId].equipmentSlots?.[0]
+    return slot !== undefined && characterEquipmentSlots[props.character.archetype].includes(slot)
+})
 const inspectedItem = computed(
     () =>
         selectedItem.value ??
         props.character.inventory.find((item) => item.instanceId === focusedItemId.value)
 )
+const canEat = computed(() => props.character.creatureType !== 'undead')
 const hasNearbyChest = computed(() =>
     props.chests.some(
         (chest) =>
@@ -83,6 +94,7 @@ watch(selectedItemId, () => {
 })
 
 function assignHotbar(slot: number, item: ItemInstanceSnapshot | undefined): void {
+    if (item?.itemId === 'food' && !canEat.value) return
     if (item?.itemId !== 'food' && item?.itemId !== 'sapling') return
     emit('assignHotbar', { slot, itemId: item.itemId })
     assignedSlot.value = slot
@@ -117,31 +129,49 @@ function onKey(event: KeyboardEvent): void {
 }
 
 watch(
-    () => props.character.inventory.map((item) => item.instanceId),
-    (ids, previousIds) => {
+    [
+        () => props.character.inventory.map((item) => item.instanceId),
+        () => props.character.equipmentChange?.id,
+    ],
+    ([ids, change], [previousIds, previousChange]) => {
         const selected = selectedItemId.value
-        if (selected === undefined || ids.includes(selected)) return
-
-        const slotIndex = previousIds.indexOf(selected)
+        const selectedRemoved = selected !== undefined && !ids.includes(selected)
+        if (selectedRemoved) selectedItemId.value = undefined
         const focused = document.activeElement
-        const restoreSlot = panel.value?.querySelector('.inventory-actions')?.contains(focused)
-        selectedItemId.value = undefined
-        if (!restoreSlot || slotIndex < 0) return
+        if (!focused || !panel.value?.contains(focused)) return
 
-        // The server removed the item and Vue is about to remove its focused action button.
-        // Keep the keyboard cursor at the same cell, even when the bag compacts or is empty.
-        void nextTick(() => {
-            if (
-                panel.value?.isConnected &&
-                (document.activeElement === focused || document.activeElement === document.body)
-            ) {
-                panel.value
-                    .querySelectorAll<HTMLButtonElement>('.inventory-slot')
-                    [slotIndex]?.focus()
-            }
-        })
+        const actionHadFocus = selectedRemoved && focused.closest('.inventory-actions')
+        const progressHadFocus =
+            previousChange && !change && focused.closest('.equipment-change-progress')
+        if (!actionHadFocus && !progressHadFocus) return
+
+        // Keep the keyboard cursor at the same cell when the server removes an item.
+        const slotIndex = selected === undefined ? 0 : previousIds.indexOf(selected)
+        restoreFocus(focused, slotIndex, !selectedRemoved)
     }
 )
+
+function restoreFocus(
+    previousFocus: Element | null,
+    slotIndex: number,
+    preferAction: boolean
+): void {
+    void nextTick(() => {
+        const surface = panel.value
+        if (
+            !surface?.isConnected ||
+            ![previousFocus, document.body].includes(document.activeElement)
+        )
+            return
+        const action = preferAction
+            ? surface.querySelector<HTMLButtonElement>('.inventory-actions button')
+            : null
+        const slot =
+            surface.querySelectorAll<HTMLButtonElement>('.inventory-slot')[Math.max(0, slotIndex)]
+        const nextFocus = action ?? slot
+        nextFocus?.focus()
+    })
+}
 
 function selectItem(item: ItemInstanceSnapshot | undefined): void {
     if (item === undefined) {
@@ -180,8 +210,16 @@ function itemName(item: ItemInstanceSnapshot): string {
         @keydown.stop="onKey"
         @keyup.stop
     >
+        <EquipmentChangeProgress
+            v-if="character.equipmentChange"
+            class="inventory-overlay__change"
+            :change="character.equipmentChange"
+            :server-time="serverTime"
+            @cancel="emit('cancelEquipment')"
+        />
         <InventoryEquipment
             :character="character"
+            :changing-equipment="character.equipmentChange !== undefined"
             @unequip="emit('equipmentAction', { action: 'unequip', slot: $event })"
         />
 
@@ -249,6 +287,9 @@ function itemName(item: ItemInstanceSnapshot): string {
                 v-if="selectedItem"
                 :item="selectedItem"
                 :has-nearby-chest="hasNearbyChest"
+                :changing-equipment="character.equipmentChange !== undefined"
+                :can-eat="canEat"
+                :can-equip="canEquipSelected"
                 @inventory-action="emit('inventoryAction', $event)"
                 @assign-hotbar="assignHotbar($event, selectedItem)"
                 @plant="emit('plant')"

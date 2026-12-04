@@ -19,6 +19,7 @@ export async function exerciseDungeonWallFixtures(page: Page, map: DungeonMap): 
     await walkTo(page, { x: torch.x + 8, y: torch.y + 29 }, 1)
     await page.locator('canvas[data-game-canvas=true]').focus()
     await page.keyboard.press('f')
+    await expect(page.getByRole('progressbar', { name: /Надевание.*Факел/u })).toBeVisible()
     await expect
         .poll(() => page.evaluate(() => window.__ratataTest!.getState().player?.lightSource))
         .toBe('torch')

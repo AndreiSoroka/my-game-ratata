@@ -3,6 +3,7 @@ import type {
     AdventureClientMessage,
     AgentDecision,
     AutomationCommand,
+    CancelEquipmentClientMessage,
     CharacterControlCommand,
     ChestClientMessage,
     ChestContainerSnapshot,
@@ -22,13 +23,18 @@ import {
 } from './agentCapabilities'
 import { applyAgentAttack } from './agentCombat'
 import { parseAgentDecision } from './agentDecisionParsing'
-import { applyAgentInventory, isInventoryDecision } from './agentInventory'
-import { applyAgentRoute } from './agentRoute'
+import {
+    applyAgentInventory,
+    applyAgentItemUse,
+    isInventoryDecision,
+} from './agentInventory'
+import { applyAgentPortal, applyAgentRoute } from './agentRoute'
 import { agentSpeech } from './agentSpeech'
 export { parseAgentDecision } from './agentDecisionParsing'
 import type { GameCharacter } from './character'
 import type { PortalTravelActions } from './cityPortals'
 import { cancelSniperAimForMovement } from './combatArchery'
+import { cancelEquipmentChange } from './equipmentChange'
 import { isAdventureCommand } from './extraCommands'
 import { cancelMagicChannel, cancelMagicForMovement } from './magicState'
 import {
@@ -55,7 +61,10 @@ export interface CompanionWorld extends PortalTravelActions {
     ): AgentDecisionResult
     requestInventoryAction?(
         actor: GameCharacter,
-        message: InventoryActionClientMessage | EquipmentActionClientMessage,
+        message:
+            | InventoryActionClientMessage
+            | EquipmentActionClientMessage
+            | CancelEquipmentClientMessage,
         now: number
     ): AgentDecisionResult
     charactersFor?(actor: GameCharacter): readonly GameCharacter[]
@@ -150,6 +159,9 @@ function applyLocalDecision(
             cancelAgentControl(character, world, now)
             character.setMoveInput(decision.axis)
             return accepted([
+                ...(decision.axis.x !== 0 || decision.axis.y !== 0
+                    ? cancelEquipmentChange(character, now).events
+                    : []),
                 ...cancelPrayerForMovement(character, decision.axis, now),
                 ...cancelMagicForMovement(character, decision.axis, now),
                 ...cancelSniperAimForMovement(character, decision.axis, now),
@@ -272,12 +284,10 @@ function applyServiceDecision(
     }
     if (
         decision.type === 'inventory_action' ||
-        decision.type === 'equipment_action'
+        decision.type === 'equipment_action' ||
+        decision.type === 'cancel_equipment'
     ) {
-        return (
-            world.requestInventoryAction?.(actor, decision, now) ??
-            rejected('Inventory service unavailable')
-        )
+        return applyAgentItemUse(actor, decision, world, now)
     }
     if (isAdventureCommand(decision)) {
         return (
@@ -286,19 +296,6 @@ function applyServiceDecision(
         )
     }
     return undefined
-}
-
-function applyAgentPortal(
-    actor: GameCharacter,
-    world: CompanionWorld,
-    endpointId: string,
-    now: number
-): AgentDecisionResult {
-    const locationId = actor.locationId
-    const events = world.requestPortalUse?.(actor, endpointId, now) ?? []
-    return actor.locationId !== locationId
-        ? accepted(events)
-        : { accepted: false, error: 'Portal is unavailable', events }
 }
 
 function cancelAgentControl(

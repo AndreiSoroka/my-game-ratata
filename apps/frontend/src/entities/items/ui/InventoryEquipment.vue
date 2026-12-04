@@ -15,7 +15,10 @@ import { ItemSlot, UiButton, UiFrame } from '@/shared/ui/common'
 import { itemStackLabel } from '../model/itemLabels'
 import ItemCondition from './ItemCondition.vue'
 
-const props = defineProps<{ character: Pick<CharacterSnapshot, 'archetype' | 'equipment'> }>()
+const props = defineProps<{
+    character: Pick<CharacterSnapshot, 'archetype' | 'equipment'>
+    changingEquipment?: boolean
+}>()
 const emit = defineEmits<{ unequip: [slot: EquipmentSlotId] }>()
 const fallbackWeapon = computed(() =>
     resolveCombatWeapon(props.character.archetype, props.character.equipment.weapon)
@@ -38,7 +41,8 @@ const equipment = computed(() =>
 )
 
 function unequip(slot: EquipmentSlotId): void {
-    if (props.character.equipment[slot] !== undefined) emit('unequip', slot)
+    if (!props.changingEquipment && props.character.equipment[slot] !== undefined)
+        emit('unequip', slot)
 }
 </script>
 
@@ -66,6 +70,7 @@ function unequip(slot: EquipmentSlotId): void {
                         : undefined
                 "
                 :aria-description="slot === 'weapon' ? fallbackDescription : undefined"
+                :aria-disabled="Boolean(item) && changingEquipment ? true : undefined"
                 @click="unequip(slot)"
             >
                 <span class="equipment-slot__label">{{ tGame(equipmentSlotLabels[slot]) }}</span>

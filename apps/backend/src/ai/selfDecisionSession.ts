@@ -75,7 +75,7 @@ export function applyNpcBackgroundSelfDecision(
     finish: (accepted: boolean) => void
 ): boolean {
     const decision = reply.decision
-    if (!isNpcSelfDecision(decision)) {
+    if (!isNpcSelfDecision(decision) || decision.type === 'cancel_equipment') {
         return false
     }
     const result = commitNpcSelfDecision(

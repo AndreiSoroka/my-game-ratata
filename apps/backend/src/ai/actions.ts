@@ -1,23 +1,56 @@
-import type { AgentDecision, Vector2 } from '@my-game-ratata/contracts'
+import type {
+    AgentDecision,
+    EquipmentSlotId,
+    Vector2,
+} from '@my-game-ratata/contracts'
 import { CENTER_LOCATION_ID, isBladeAbility } from '@my-game-ratata/contracts'
 
 import { knowsAbility } from '../game/abilityState'
 import type { GameCharacter } from '../game/character'
 import { snapshotCharacterRoute } from '../game/characterRoute'
 import { canUseCombat } from '../game/combatPermission'
+import { equipmentChangeFor } from '../game/equipmentChange'
 import { distance } from '../game/math'
 import type { NavigationService } from '../game/navigation'
 import { npcAiNavigationError } from './navigationPolicy'
-import type { NpcAiEvent, NpcAiRole } from './types'
+import type { NpcAiEvent, NpcAiReply, NpcAiRole } from './types'
 
-export interface PendingNpcAiAction {
+interface PendingAction {
     id: string
     decision: AgentDecision
     locationId: string
-    destination: Vector2
     deadline: number
     done: boolean
     waitMs: number
+}
+
+type PendingEquipment = PendingAction & {
+    equipment: {
+        actionId: string
+        slot: EquipmentSlotId
+        instanceId: string
+        equip: boolean
+    }
+}
+
+export type PendingNpcAiAction =
+    (PendingAction & { destination: Vector2 }) | PendingEquipment
+
+export function isNpcLootDecision(decision: AgentDecision): boolean {
+    return (
+        decision.type === 'inventory_action' ||
+        decision.type === 'equipment_action' ||
+        decision.type === 'cancel_equipment'
+    )
+}
+
+export function isNpcFreeTimeDecision(decision: AgentDecision): boolean {
+    return (
+        isNpcLootDecision(decision) ||
+        ['move_to', 'interact', 'speak', 'wait', 'cancel_control'].includes(
+            decision.type
+        )
+    )
 }
 
 /** These roles have no treasury, reward-authoring or controller-assignment powers. */
@@ -67,6 +100,9 @@ function otherDecisionError(
     role: NpcAiRole,
     decision: AgentDecision
 ): string | undefined {
+    if (ordinaryDecisions.has(decision.type)) {
+        return undefined
+    }
     switch (decision.type) {
         case 'travel_to':
         case 'leave_companion':
@@ -75,16 +111,24 @@ function otherDecisionError(
             return role === 'companion'
                 ? undefined
                 : 'Only a companion can choose its own travel or company'
-        case 'interact':
-        case 'guide':
-        case 'speak':
-        case 'wait':
-        case 'cancel_control':
-            return undefined
+        case 'inventory_action':
+            return ['equip', 'eat'].includes(decision.action)
+                ? undefined
+                : 'This role can use personal items but cannot discard or store them'
         default:
             return 'This role may navigate, inspect services, talk and wait; it cannot change possessions, rewards or other controllers'
     }
 }
+
+const ordinaryDecisions = new Set([
+    'interact',
+    'guide',
+    'speak',
+    'wait',
+    'cancel_control',
+    'equipment_action',
+    'cancel_equipment',
+])
 
 function outsideCoordinatorCity(
     actor: GameCharacter,
@@ -122,6 +166,9 @@ export function npcAiActionReceipt(
     if (actor.locationId !== pending.locationId) {
         return receipt(pending, now, 'cancelled', 'location_changed')
     }
+    if ('equipment' in pending) {
+        return equipmentReceipt(pending, actor, now)
+    }
     const route = snapshotCharacterRoute(actor)?.route
     if (route !== undefined) {
         const destination = route.points.at(-1)?.position
@@ -135,6 +182,62 @@ export function npcAiActionReceipt(
     return distance(actor.position, pending.destination) <= 1
         ? receipt(pending, now, 'completed', 'arrived')
         : receipt(pending, now, 'failed', 'blocked_or_cancelled')
+}
+
+function equipmentReceipt(
+    pending: PendingEquipment,
+    actor: GameCharacter,
+    now: number
+): NpcAiEvent | undefined {
+    const { actionId, slot, instanceId, equip } = pending.equipment
+    if (equipmentChangeFor(actor)?.id === actionId) {
+        return undefined
+    }
+    const completed =
+        now >= pending.deadline &&
+        (equip
+            ? actor.equipment[slot]?.instanceId === instanceId
+            : actor.equipment[slot] === undefined &&
+              actor.inventory.some((item) => item.instanceId === instanceId))
+    return completed
+        ? receipt(pending, now, 'completed', 'equipment_changed')
+        : receipt(pending, now, 'cancelled', 'equipment_interrupted')
+}
+
+export function pendingNpcEquipment(
+    actor: GameCharacter,
+    decision: AgentDecision,
+    reply: NpcAiReply,
+    id: string
+): PendingNpcAiAction | undefined {
+    const equip =
+        decision.type === 'inventory_action' && decision.action === 'equip'
+    if (!equip && decision.type !== 'equipment_action') {
+        return undefined
+    }
+    const action = equipmentChangeFor(actor)
+    if (action === undefined) {
+        return undefined
+    }
+    const instanceId = equip
+        ? decision.itemInstanceId
+        : actor.equipment[action.slot]?.instanceId
+    return instanceId === undefined
+        ? undefined
+        : {
+              id,
+              decision,
+              locationId: actor.locationId,
+              deadline: action.completesAt,
+              done: reply.done,
+              waitMs: reply.waitMs,
+              equipment: {
+                  actionId: action.id,
+                  slot: action.slot,
+                  instanceId,
+                  equip,
+              },
+          }
 }
 
 function receipt(

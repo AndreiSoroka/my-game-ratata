@@ -6,6 +6,7 @@ import type { ChestClientMessage } from './chests'
 import type { ExchangeClientMessage } from './exchange'
 import type { PickupItemClientMessage } from './index'
 import type {
+    CancelEquipmentClientMessage,
     EquipmentActionClientMessage,
     InventoryActionClientMessage,
 } from './index'
@@ -54,6 +55,7 @@ export type AgentDecision =
     | AdventureClientMessage
     | InventoryActionClientMessage
     | EquipmentActionClientMessage
+    | CancelEquipmentClientMessage
     | AbilityClientMessage
     | import('./magic').UsePortalCommand
     | CharacterControlCommand

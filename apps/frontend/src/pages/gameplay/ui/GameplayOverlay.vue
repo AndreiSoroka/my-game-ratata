@@ -31,6 +31,7 @@ const props = defineProps<{
     player: CharacterSnapshot
     characters: CharacterSnapshot[]
     blocked: boolean
+    inventoryOpen?: boolean
     interactionPrompt?: string
     nearbyTargetKey?: string
 }>()
@@ -110,6 +111,7 @@ useEscapeOwner({
     active: () =>
         !props.blocked &&
         Boolean(
+            props.player.equipmentChange ||
             prayerCast.value ||
             props.player.abilities?.magicChannel ||
             props.snapshot.automation?.run?.status === 'running' ||
@@ -118,6 +120,7 @@ useEscapeOwner({
             (props.player.control && props.player.control.mode !== 'none')
         ),
     escape: () => {
+        if (props.player.equipmentChange) return send({ type: 'cancel_equipment' })
         if (props.player.abilities?.magicChannel) send({ type: 'cancel_magic' })
         if (prayerCast.value) send({ type: 'cancel_prayer' })
         cancel(true)
@@ -232,9 +235,11 @@ defineExpose({
     <ActionChannelStatus
         :player="player"
         :server-time="snapshot.serverTime"
+        :inventory-open="inventoryOpen"
         @cancel-prayer="send({ type: 'cancel_prayer' })"
         @cancel-magic="send({ type: 'cancel_magic' })"
         @cancel-route="cancel(true)"
+        @cancel-equipment="send({ type: 'cancel_equipment' })"
     />
     <ActionHotbar
         ref="hotbar"

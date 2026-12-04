@@ -5,8 +5,15 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
+import { equipmentChangeFor } from './equipmentChange'
 import { magicBlocksMovement } from './magicState'
 import { hasMovementAxis } from './stopCorrection'
+
+export function isActionLocked(actor: GameCharacter, now: number): boolean {
+    return (
+        actor.actionLockUntil > now || equipmentChangeFor(actor) !== undefined
+    )
+}
 
 export function canWalkDuringPrayer(actor: GameCharacter): boolean {
     const cast = actor.abilities.casting

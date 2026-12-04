@@ -155,7 +155,8 @@ function parseSharedDecision(
     }
     if (
         record['type'] === 'inventory_action' ||
-        record['type'] === 'equipment_action'
+        record['type'] === 'equipment_action' ||
+        record['type'] === 'cancel_equipment'
     ) {
         return parseInventoryEquipment(record)
     }
@@ -205,7 +206,8 @@ function parseInventoryEquipment(
 ): AgentDecision | undefined {
     const parsed = parseClientMessage(JSON.stringify(record)).message
     return parsed?.type === 'inventory_action' ||
-        parsed?.type === 'equipment_action'
+        parsed?.type === 'equipment_action' ||
+        parsed?.type === 'cancel_equipment'
         ? parsed
         : undefined
 }

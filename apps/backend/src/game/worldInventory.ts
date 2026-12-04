@@ -1,5 +1,8 @@
 import {
+    type CancelEquipmentClientMessage,
+    type EquipmentActionClientMessage,
     type GameEventPayload,
+    type InventoryActionClientMessage,
     type InventoryActionKind,
     ITEM_DEFINITIONS,
     type Vector2,
@@ -16,14 +19,13 @@ import {
     fixedLootContainersHitBy,
     revealChestContents,
 } from './chestInteraction'
-import { invalidateWeaponAction } from './combatState'
 import type { CorpseWallet } from './corpseWallet'
 import {
-    equipInventoryItem,
-    type InventoryItemInstance,
-    removeInventoryItem,
-    unequipItem,
-} from './inventory'
+    beginInventoryEquip,
+    beginInventoryUnequip,
+    cancelEquipmentChange,
+} from './equipmentChange'
+import { type InventoryItemInstance, removeInventoryItem } from './inventory'
 import { LocationCarts } from './locationCarts'
 import { resetMartyrStreak } from './martyr'
 import type { NavigationService } from './navigation'
@@ -87,7 +89,7 @@ export class WorldInventory {
             case 'eat':
                 return this.eatInventoryItem(player, itemInstanceId, now)
             case 'equip':
-                return this.equipInventoryItem(player, itemInstanceId, now)
+                return beginInventoryEquip(player, itemInstanceId, now).events
             case 'drop':
                 return dropInventoryItem(
                     player,
@@ -121,29 +123,42 @@ export class WorldInventory {
 
     public unequip(
         player: GameCharacter,
-        slot: Parameters<typeof unequipItem>[2],
+        slot: EquipmentActionClientMessage['slot'],
         now = Date.now()
     ): GameEventPayload[] {
-        if (!canPerformSkillAction(player, now)) {
-            return []
-        }
-        const item = unequipItem(player.inventory, player.equipment, slot)
-        if (item !== undefined && slot === 'weapon') {
-            invalidateWeaponAction(player, now)
-        }
+        return beginInventoryUnequip(player, slot, now).events
+    }
 
-        if (item === undefined) {
-            return []
+    public handleInventoryAction(
+        actor: GameCharacter,
+        message:
+            | InventoryActionClientMessage
+            | EquipmentActionClientMessage
+            | CancelEquipmentClientMessage,
+        now: number
+    ): { accepted: boolean; error: string | null; events: GameEventPayload[] } {
+        if (message.type === 'cancel_equipment') {
+            return cancelEquipmentChange(actor, now)
         }
-        parkCart(player)
-        resetMartyrStreak(player)
-        return [
-            {
-                actorId: player.id,
-                itemId: item.itemId,
-                kind: 'item_equip',
-            },
-        ]
+        if (message.type === 'equipment_action') {
+            return beginInventoryUnequip(actor, message.slot, now)
+        }
+        const { action, itemInstanceId } = message
+        if (action === 'equip') {
+            return beginInventoryEquip(actor, itemInstanceId, now)
+        }
+        const events = this.applyInventoryAction(
+            actor,
+            action,
+            itemInstanceId,
+            now
+        )
+        const accepted = events.some((event) => event.kind !== 'notice')
+        return {
+            accepted,
+            error: accepted ? null : 'Действие с предметом не выполнено.',
+            events,
+        }
     }
 
     public dropLootForDeaths(
@@ -225,6 +240,7 @@ export class WorldInventory {
         if (
             item === undefined ||
             healHp === undefined ||
+            player.creatureType === 'undead' ||
             player.hp >= player.maxHp
         ) {
             return []
@@ -247,28 +263,6 @@ export class WorldInventory {
             },
             ...recordVitalityRecovery(player, useful, now),
         ]
-    }
-
-    private equipInventoryItem(
-        player: GameCharacter,
-        itemInstanceId: string,
-        now: number
-    ): GameEventPayload[] {
-        const item = equipInventoryItem(
-            player.inventory,
-            player.equipment,
-            itemInstanceId
-        )
-
-        if (item === undefined) {
-            return []
-        }
-        parkCart(player)
-        if (player.equipment.weapon?.instanceId === item.instanceId) {
-            invalidateWeaponAction(player, now)
-        }
-        resetMartyrStreak(player)
-        return [{ actorId: player.id, itemId: item.itemId, kind: 'item_equip' }]
     }
 
     private stashInventoryItem(

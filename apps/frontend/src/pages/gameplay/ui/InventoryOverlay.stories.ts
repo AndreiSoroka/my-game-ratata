@@ -47,6 +47,24 @@ export const Default: Story = {
 export const UserInventory: Story = { ...Default }
 export const Equipment: Story = { ...Default, args: { character: character(true) } }
 
+export const ChangingEquipment: Story = {
+    ...Default,
+    args: {
+        character: {
+            ...character(true),
+            equipmentChange: {
+                id: 'swap-weapon',
+                action: 'swap',
+                slot: 'weapon',
+                itemId: 'simple_sword',
+                startedAt: 0,
+                completesAt: 2000,
+            },
+        },
+        serverTime: 1200,
+    },
+}
+
 export const UnidentifiedHerbs: Story = {
     ...Default,
     args: {

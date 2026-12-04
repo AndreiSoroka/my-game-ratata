@@ -5,10 +5,32 @@ import { actorRefusesCombat } from './agentCapabilities'
 import type { CompanionWorld } from './agentDecisions'
 import type { GameCharacter } from './character'
 import { effectiveAbility } from './effectiveParameters'
+import { equipmentChangeFor } from './equipmentChange'
 import { canPerformSkillAction } from './skillProgression'
 interface NpcAbilityWorld extends CompanionWorld {
     publishEvents(events: GameEventPayload[]): void
 }
+
+const brokenWeaponStows = new WeakMap<
+    GameCharacter,
+    { instanceId: string; deathSequence: number; retryAt: number }
+>()
+const interruptedStowRecoveryMs = 1000
+
+export function recoveringFromBrokenWeaponStow(
+    actor: GameCharacter,
+    now: number
+): boolean {
+    const attempt = brokenWeaponStows.get(actor)
+    return (
+        actor.deathSequence === attempt?.deathSequence &&
+        now < attempt.retryAt &&
+        actor.equipment.weapon?.instanceId === attempt.instanceId &&
+        isItemBroken(actor.equipment.weapon) &&
+        equipmentChangeFor(actor) === undefined
+    )
+}
+
 /** A policy chooses an intention; the ordinary ability service owns all combat mutation. */
 export function trySkeletonStrike(
     actor: GameCharacter,
@@ -58,24 +80,12 @@ export function requestNpcAttack(
     now: number,
     explicitTarget = actor.archetype === 'skeleton'
 ): void {
-    if (actorRefusesCombat(actor)) {
-        return
-    }
-    const weapon = actor.equipment.weapon
     if (
-        actor.archetype === 'skeleton' &&
-        weapon !== undefined &&
-        isItemBroken(weapon)
+        actorRefusesCombat(actor) ||
+        equipmentChangeFor(actor) !== undefined ||
+        stowBrokenWeapon(actor, world, now)
     ) {
-        const stowed = world.requestInventoryAction?.(
-            actor,
-            { type: 'equipment_action', action: 'unequip', slot: 'weapon' },
-            now
-        )
-        if (stowed?.accepted !== true) {
-            return
-        }
-        world.publishEvents(stowed.events)
+        return
     }
     if (trySkeletonStrike(actor, target, world, now)) {
         return
@@ -85,4 +95,40 @@ export function requestNpcAttack(
     } else {
         world.requestAttack(actor, now)
     }
+}
+
+/** A broken weapon must be stowed through the timed inventory command before melee. */
+function stowBrokenWeapon(
+    actor: GameCharacter,
+    world: NpcAbilityWorld,
+    now: number
+): boolean {
+    const weapon = actor.equipment.weapon
+    if (
+        actor.archetype !== 'skeleton' ||
+        weapon === undefined ||
+        !isItemBroken(weapon)
+    ) {
+        return false
+    }
+    if (recoveringFromBrokenWeaponStow(actor, now)) {
+        return true
+    }
+    const stowed = world.requestInventoryAction?.(
+        actor,
+        { type: 'equipment_action', action: 'unequip', slot: 'weapon' },
+        now
+    )
+    if (stowed?.accepted === true) {
+        const change = equipmentChangeFor(actor)
+        if (change !== undefined) {
+            brokenWeaponStows.set(actor, {
+                instanceId: weapon.instanceId,
+                deathSequence: actor.deathSequence,
+                retryAt: change.completesAt + interruptedStowRecoveryMs,
+            })
+        }
+        world.publishEvents(stowed.events)
+    }
+    return true
 }

@@ -14,6 +14,7 @@ import {
     isTargetInAttackRange,
     resolvePendingAttackHit,
 } from '../src/game/combat'
+import { advanceEquipmentChange } from '../src/game/equipmentChange'
 import { createItemInstance, inventoryCapacity } from '../src/game/inventory'
 import { requestNpcAttack, trySkeletonStrike } from '../src/game/npcAbilities'
 import type { GameRoom } from '../src/game/room'
@@ -288,8 +289,8 @@ it('stows a broken sword when the skeleton has bag space and resumes ordinary me
         random: () => 0.5,
     }
     world.requestInventoryAction = createInventoryRequester(() => locations)
-    world.requestAttack = () => {
-        published.push(...attemptAttack(attack))
+    world.requestAttack = (_actor, at) => {
+        published.push(...attemptAttack({ ...attack, now: at ?? now }))
     }
 
     requestNpcAttack(actor, target, world, now)
@@ -299,19 +300,28 @@ it('stows a broken sword when the skeleton has bag space and resumes ordinary me
 
     actor.inventory.pop()
     requestNpcAttack(actor, target, world, now)
+    expect(actor.equipment.weapon).toBe(sword)
+    expect(published.map(({ kind }) => kind)).toEqual(['equipment_change'])
+    const completesAt = now + 1000
+    published.push(...advanceEquipmentChange(actor, completesAt))
     expect(actor.equipment.weapon).toBeUndefined()
     expect(actor.inventory.at(-1)).toBe(sword)
-    expect(actor.snapshot(now).visualId).toBe('skeleton_swordless')
+    expect(actor.snapshot(completesAt).visualId).toBe('skeleton_swordless')
+    requestNpcAttack(actor, target, world, completesAt)
     expect(isTargetInAttackRange(actor, target, attack.tileSize)).toBe(true)
     expect(requestAbility).not.toHaveBeenCalled()
-    expect(published.map(({ kind }) => kind)).toEqual(['item_equip', 'attack'])
-    expect(published[1]).toMatchObject({
+    expect(published.map(({ kind }) => kind)).toEqual([
+        'equipment_change',
+        'item_equip',
+        'attack',
+    ])
+    expect(published[2]).toMatchObject({
         actorId: actor.id,
         attackOrigin: 'basic',
         delivery: 'melee_physical',
     })
     expect(
-        resolvePendingAttackHit({ ...attack, now: now + 500 })
+        resolvePendingAttackHit({ ...attack, now: completesAt + 500 })
     ).toContainEqual(
         expect.objectContaining({
             kind: 'damage',

@@ -48,7 +48,7 @@ export function observeCombatEvent(
     if (projected !== undefined) {
         const cue = projectWorldSound(event, view)
         if (cue === undefined) {
-            if (dungeonSoundEvents.has(event.kind)) {
+            if (requiresAudibleCue(event, observerId)) {
                 return undefined
             }
             delete projected.audioCue
@@ -57,6 +57,18 @@ export function observeCombatEvent(
         }
     }
     return projected
+}
+
+function requiresAudibleCue(
+    event: GameEventPayload,
+    observerId: string | undefined
+): boolean {
+    return (
+        dungeonSoundEvents.has(event.kind) ||
+        (event.kind === 'equipment_change' &&
+            event.phase === 'started' &&
+            event.actorId !== observerId)
+    )
 }
 
 function projectObservedDetails(
@@ -71,11 +83,7 @@ function projectObservedDetails(
         )
     }
     if (!eventActorVisible(source, view)) {
-        const speaker =
-            source.kind === 'chat'
-                ? view.getCharacter(source.actorId ?? '')
-                : undefined
-        if (speaker !== undefined && usesStealthSight(speaker, view.now)) {
+        if (requiresVisibleActor(source, view)) {
             return undefined
         }
         redactActor(visible, source.audienceIds !== undefined)
@@ -88,6 +96,20 @@ function projectObservedDetails(
         visible.textMessage = authoredMessage('world.drinkObserved')
     }
     return visible
+}
+
+function requiresVisibleActor(
+    event: GameEventPayload,
+    view: CombatObserver
+): boolean {
+    if (event.kind === 'item_equip' && event.phase === 'completed') {
+        return true
+    }
+    const speaker =
+        event.kind === 'chat'
+            ? view.getCharacter(event.actorId ?? '')
+            : undefined
+    return speaker !== undefined && usesStealthSight(speaker, view.now)
 }
 
 function redactActor(event: GameEventPayload, privateText: boolean): void {

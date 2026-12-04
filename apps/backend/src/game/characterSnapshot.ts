@@ -11,6 +11,7 @@ import { shouldRetireCharacter } from './characterLife'
 import { constellationModifiers } from './constellationModifiers'
 import { effectiveCharacterStats } from './effectiveParameters'
 import { effectiveMaxEnergy, effectiveMaxMana } from './effectiveResources'
+import { equipmentChangeFor } from './equipmentChange'
 import { snapshotHerbPoison } from './herbPoison'
 import {
     equippedLightSource,
@@ -27,7 +28,6 @@ export function createCharacterSnapshot(
     now: number,
     includePrivate = true
 ): CharacterSnapshot & { stats: CharacterStatsSnapshot } {
-    const lightSource = equippedLightSource(character)
     const herbPoison = includePrivate
         ? snapshotHerbPoison(character, now)
         : undefined
@@ -35,10 +35,6 @@ export function createCharacterSnapshot(
         ? pondPoisonUntil(character, now)
         : undefined
     const feeding = snapshotSlimeFeeding(character, now)
-    const equipment = snapshotEquipment(character.equipment)
-    if (!includePrivate) {
-        delete equipment.light
-    }
     return {
         ...(character.trainingTarget === undefined
             ? {}
@@ -56,8 +52,7 @@ export function createCharacterSnapshot(
         controllerKind: character.controllerKind,
         connected: character.connected,
         cooldowns: snapshotCooldowns(character, now),
-        equipment,
-        ...(lightSource === undefined ? {} : { lightSource }),
+        ...snapshotCarriedItems(character, includePrivate),
         facing: character.facing,
         faction: character.faction,
         health: { kind: 'exact', current: character.hp, max: character.maxHp },
@@ -76,7 +71,6 @@ export function createCharacterSnapshot(
         },
         life: snapshotLife(character, now, includePrivate),
         id: character.id,
-        inventory: character.inventory.map(snapshotItem),
         nickname: character.nickname,
         path: character.remainingPath(),
         position: character.position,
@@ -97,6 +91,28 @@ export function createCharacterSnapshot(
         tags: snapshotTags(character, now),
         velocity: character.velocity,
         visualId: displayVisualId(character),
+    }
+}
+
+function snapshotCarriedItems(
+    character: GameCharacter,
+    includePrivate: boolean
+) {
+    const equipment = snapshotEquipment(character.equipment)
+    if (!includePrivate) {
+        delete equipment.light
+    }
+    const lightSource = equippedLightSource(character)
+    const equipmentChange = includePrivate
+        ? equipmentChangeFor(character)
+        : undefined
+    return {
+        equipment,
+        inventory: character.inventory.map(snapshotItem),
+        ...(lightSource === undefined ? {} : { lightSource }),
+        ...(equipmentChange === undefined
+            ? {}
+            : { equipmentChange: { ...equipmentChange } }),
     }
 }
 

@@ -3,7 +3,7 @@ import type { AgentDecision } from '@my-game-ratata/contracts'
 import type { GameCharacter } from '../game/character'
 import type { CompanionService } from '../game/companions'
 import type { GameRoom } from '../game/room'
-import { npcAiDecisionError } from './actions'
+import { isNpcFreeTimeDecision, npcAiDecisionError } from './actions'
 import { npcCartDecisionProblem } from './cartTaskConsent'
 import { npcCombatReactionProblem } from './combatReactions'
 import { npcDecisionAudienceError } from './decisionAudience'
@@ -118,9 +118,7 @@ function backgroundProblem(
     const ownDecision =
         reply.decision === null ||
         isNpcSelfDecision(reply.decision) ||
-        ['move_to', 'interact', 'speak', 'wait', 'cancel_control'].includes(
-            reply.decision.type
-        )
+        isNpcFreeTimeDecision(reply.decision)
     if (
         state.task?.background === 'self_activity' &&
         (claimsTask || !ownDecision)

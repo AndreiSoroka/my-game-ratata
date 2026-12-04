@@ -90,10 +90,14 @@ export interface NpcAiObservation {
         | 'resources'
         | 'inventory'
         | 'equipment'
+        | 'equipmentChange'
         | 'control'
         | 'abilities'
         | 'resourceChecks'
-    > & { gold: number }
+    > & {
+        gold: number
+        lootAction?: import('@my-game-ratata/contracts').InventoryActionClientMessage
+    }
     targets: NpcAiTarget[]
     dialogue: AdventureDialogue | null
     dialogueCommands: AgentDecision[]

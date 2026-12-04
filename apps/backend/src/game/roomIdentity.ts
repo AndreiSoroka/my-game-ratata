@@ -14,6 +14,7 @@ import {
     type CharacterController,
     NetworkPlayerController,
 } from './controllers'
+import { interruptEquipmentChange } from './equipmentChange'
 import { cancelMagicChannel } from './magicState'
 import { cancelMovementMode } from './movementActions'
 import { prepareConstellationLayout } from './personalConstellationSky'
@@ -134,6 +135,7 @@ export function stopCharacterMovement(
     if (character === undefined) {
         return []
     }
+    interruptEquipmentChange(character, now)
     cancelCharacterControl(character)
     cancelMovementMode(character)
     character.setMoveInput({ x: 0, y: 0 })

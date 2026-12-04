@@ -108,16 +108,18 @@ function reconcileRouteAction(
         return
     }
     state.pending = undefined
-    if (result.status === 'completed') {
-        rememberNpcScouting(room, state, actor, result.id, now)
-    } else {
-        companions.decide(
-            actor,
-            { type: 'cancel_control' },
-            room,
-            now,
-            state.token
-        )
+    if ('destination' in pending) {
+        if (result.status === 'completed') {
+            rememberNpcScouting(room, state, actor, result.id, now)
+        } else {
+            companions.decide(
+                actor,
+                { type: 'cancel_control' },
+                room,
+                now,
+                state.token
+            )
+        }
     }
     recordActionReceipt(diagnostics, state, actor, result, now)
     enqueueNpcAiEvent(state, result)

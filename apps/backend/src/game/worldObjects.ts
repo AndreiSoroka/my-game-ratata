@@ -179,8 +179,10 @@ export class WorldObjects {
                 return []
             case 'bell':
                 return this.ringBell(actor, state, object)
-            case 'wall_torch':
-                return takeWallTorch(actor, state, object.id, this.takenTorches)
+            case 'wall_torch': {
+                const source = { object, navigation, now }
+                return takeWallTorch(actor, state, this.takenTorches, source)
+            }
             case 'mastery_stone':
                 return object.masteryStone === undefined
                     ? []

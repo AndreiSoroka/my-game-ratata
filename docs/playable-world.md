@@ -215,6 +215,12 @@ points and a bar for equipped, selected or keyboard-focused equipment. Broken
 items are marked as needing repair. Item action and focus shortcuts are described
 below with the hotbar.
 
+Putting on or taking off body armor takes 3 seconds, boots take 2, and weapons and
+portable lights take 1. Replacing a piece takes twice as long. The previous piece
+stays equipped until the change completes. Follow the timer in the inventory or
+on the game screen. Movement, damage or **Отменить переодевание** interrupts the
+change. Nearby players can hear clothing and gear being handled.
+
 Nearby signs show their name while faced, or while standing on their footprint.
 Press F to read the authored details. Turning or moving away hides the hint.
 Wells, troughs, cave springs and eligible small pond shorelines offer a drinking

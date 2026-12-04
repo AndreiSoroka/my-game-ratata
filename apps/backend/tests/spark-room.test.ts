@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { createItemInstance } from '../src/game/inventory'
 import { NavigationService } from '../src/game/navigation'
+import { setDeclaredHostility } from '../src/game/personalHostility'
 import { GameRoom } from '../src/game/room'
 import { roomTickMs } from '../src/game/roomLoop'
 import { joinScenarioRoom } from './scenarioRoomHelpers'
@@ -12,6 +13,7 @@ let room: GameRoom | undefined
 afterEach(() => {
     room?.stop()
     room = undefined
+    vi.restoreAllMocks()
     vi.useRealTimers()
     vi.unstubAllGlobals()
 })
@@ -121,19 +123,62 @@ it('resolves both auto-repeated Spark casts once when cooldown equals windup', (
     )
 }, 15_000)
 
-it('publishes an interrupted Spark once if equipment invalidates the pending attack', () => {
+it('preserves a paid Spark while waiting to start removing equipment', () => {
     const f = setup()
-    f.actor.equipment.weapon = createItemInstance('simple_sword')
+    const sword = createItemInstance('simple_sword')
+    f.actor.equipment.weapon = sword
     const offset = 3
     vi.advanceTimersByTime(offset)
     f.send({ type: 'use_ability', abilityId: 'spark' })
     const id = f.actor.pendingAttack?.actionId
     vi.advanceTimersByTime(ABILITY_DEFINITIONS.spark.windupMs)
 
-    f.send({ type: 'equipment_action', slot: 'weapon', action: 'unequip' })
-    expect(f.actor.equipment.weapon).toBeUndefined()
-    expect(f.actor.pendingAttack).toBeUndefined()
+    const unequip = {
+        type: 'equipment_action',
+        slot: 'weapon',
+        action: 'unequip',
+    } as const
+    f.send(unequip)
+    expect(f.actor.equipment.weapon).toBe(sword)
+    expect(f.actor.pendingAttack?.actionId).toBe(id)
     vi.advanceTimersByTime(roomTickMs * 2 - offset)
+    expect(receipts(f, id)).toEqual(['started', 'completed', 'miss'])
 
-    expect(receipts(f, id)).toEqual(['started', 'interrupted'])
+    f.send(unequip)
+    expect(f.actor.equipment.weapon).toBe(sword)
+    vi.advanceTimersByTime(1000 + roomTickMs)
+    expect(f.actor.equipment.weapon).toBeUndefined()
+    expect(f.actor.inventory).toContain(sword)
+}, 15_000)
+
+it('resolves a due hit before armor completing in the same room tick', () => {
+    const f = setup()
+    const wearer = joinScenarioRoom(f.room, 'Armor tester', 'vanguard')
+    f.actor.position = { x: 88, y: 60 }
+    wearer.actor.position = { x: 88, y: 72 }
+    setDeclaredHostility(f.actor, wearer.actor, true)
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+
+    const armor = createItemInstance('chainmail')
+    wearer.actor.inventory.push(armor)
+    wearer.send({
+        type: 'inventory_action',
+        action: 'equip',
+        itemInstanceId: armor.instanceId,
+    })
+    const deadline = wearer.actor.snapshot(f.room.gameplayNow()).equipmentChange
+        ?.completesAt
+    expect(deadline).toBe(f.room.gameplayNow() + 3000)
+    vi.advanceTimersByTime(2950)
+    f.send({ type: 'attack', targetId: wearer.actor.id })
+    expect(f.actor.pendingAttack?.hitAt).toBe(deadline)
+
+    const before = wearer.actor.hp
+    vi.advanceTimersByTime(roomTickMs)
+    expect(wearer.actor.hp).toBeLessThan(before)
+    expect(wearer.actor.equipment.body).toBeUndefined()
+    expect(wearer.actor.inventory).toContain(armor)
+    expect(
+        wearer.actor.snapshot(f.room.gameplayNow()).equipmentChange
+    ).toBeUndefined()
 }, 15_000)

@@ -1,7 +1,5 @@
 import {
     type ClientMessage,
-    type EquipmentActionKind,
-    type EquipmentSlotId,
     equipmentSlotIds,
     type InventoryActionKind,
     type Vector2,
@@ -80,9 +78,9 @@ export function parseClientMessage(
         return parseAutomationBoundary(record)
     }
 
-    const container = parseContainerBoundary(record)
-    if (container !== undefined) {
-        return container
+    const inventory = parseInventoryBoundary(record)
+    if (inventory !== undefined) {
+        return inventory
     }
     if (
         [
@@ -138,16 +136,29 @@ function parseRecord(record: Record<string, unknown>): ParseResult {
                 ? { error: 'Invalid pickup target' }
                 : { message }
         }
-        case 'inventory_action':
-            return parseInventoryAction(record)
-        case 'equipment_action':
-            return parseEquipmentAction(record)
         case 'chat':
             return parseChat(record)
         case 'abandon_life':
             return parseAbandonLife(record)
         default:
             return parseExtraCommand(record)
+    }
+}
+
+function parseInventoryBoundary(
+    record: Record<string, unknown>
+): ParseResult | undefined {
+    switch (record['type']) {
+        case 'inventory_action':
+            return parseInventoryAction(record)
+        case 'equipment_action':
+            return parseEquipmentAction(record)
+        case 'cancel_equipment':
+            return Object.keys(record).length === 1
+                ? { message: { type: 'cancel_equipment' } }
+                : { error: 'Invalid equipment cancellation' }
+        default:
+            return parseContainerBoundary(record)
     }
 }
 
@@ -264,24 +275,17 @@ function parseInventoryAction(record: Record<string, unknown>): ParseResult {
 }
 
 function parseEquipmentAction(record: Record<string, unknown>): ParseResult {
-    const action = parseEquipmentActionKind(record['action'])
-    const slot = parseEquipmentSlot(record['slot'])
-
-    if (action === undefined) {
+    if (record['action'] !== 'unequip') {
         return { error: 'equipment_action.action is invalid' }
     }
-
+    const slot = equipmentSlotIds.find(
+        (candidate) => candidate === record['slot']
+    )
     if (slot === undefined) {
         return { error: 'equipment_action.slot is invalid' }
     }
 
-    return {
-        message: {
-            action,
-            slot,
-            type: 'equipment_action',
-        },
-    }
+    return { message: { action: 'unequip', slot, type: 'equipment_action' } }
 }
 
 function parseVector(input: unknown): Vector2 | undefined {
@@ -318,16 +322,6 @@ function parseInventoryActionKind(
     }
 
     return undefined
-}
-
-function parseEquipmentActionKind(
-    input: unknown
-): EquipmentActionKind | undefined {
-    return input === 'unequip' ? input : undefined
-}
-
-function parseEquipmentSlot(input: unknown): EquipmentSlotId | undefined {
-    return equipmentSlotIds.find((slot) => slot === input)
 }
 
 function asRecord(input: unknown): Record<string, unknown> | undefined {

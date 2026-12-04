@@ -74,13 +74,7 @@ export class NpcAiTicks {
         if (!this.finalize(state, actor, now)) {
             return
         }
-        if (state.pending !== undefined) {
-            const point =
-                snapshotCharacterRoute(actor)?.route?.points.at(-1)?.position
-            if (point !== undefined) {
-                state.pending.destination = { ...point }
-            }
-        }
+        updateMovementDestination(state, actor)
         const ready = state.ready
         state.ready = undefined
         if (ready !== undefined) {
@@ -198,5 +192,18 @@ export class NpcAiTicks {
         } else {
             this.sessions.applyReply(state, actor, ready.reply, now)
         }
+    }
+}
+
+function updateMovementDestination(
+    state: NpcAiActorState,
+    actor: GameCharacter
+): void {
+    if (state.pending === undefined || !('destination' in state.pending)) {
+        return
+    }
+    const point = snapshotCharacterRoute(actor)?.route?.points.at(-1)?.position
+    if (point !== undefined) {
+        state.pending.destination = { ...point }
     }
 }
