@@ -51,7 +51,7 @@ export const resourceInteractionRange = 48
 export class AdventureResources {
     public readonly slimeHerbs: SlimeHerbs
     private readonly nodes: AdventureResourceNode[]
-    private readonly farms: AdventureFarming
+    public readonly farms: AdventureFarming
     private readonly harvesting: HarvestResources
     private readonly random: () => number
 

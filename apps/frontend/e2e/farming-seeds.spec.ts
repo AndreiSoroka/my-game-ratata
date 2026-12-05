@@ -1,4 +1,10 @@
-import { FARM_PLOTS, FARM_SUPPLY_CHESTS, quoteMarketTrade } from '@my-game-ratata/contracts'
+import {
+    type ConstellationId,
+    FARM_PLOTS,
+    FARM_SOW_MS,
+    FARM_SUPPLY_CHESTS,
+    quoteMarketTrade,
+} from '@my-game-ratata/contracts'
 import { expect, type Page, test } from '@playwright/test'
 
 import { waitForBrushwood } from './world-navigation'
@@ -64,9 +70,15 @@ for (const mobile of [false, true]) {
             droppedId!
         )
         expect(pickup.status).toBe('condition_met')
-        expect(await lifeUnlocked(page)).toBe(false)
+        expect(await constellationUnlocked(page, 'life')).toBe(false)
+        await page.waitForFunction(
+            () => window.__ratataTest!.getState().player?.resourceChecks?.sow === 'ready',
+            undefined,
+            { timeout: 20_000 }
+        )
         const sow = await page.evaluate(async (plotId) => {
             const api = window.__ratataTest!
+            const before = api.getState().snapshot!.serverTime
             const notice = api.getState().snapshot!.adventure!.noticeId ?? -1
             const action = api.observe().targets.find((target) => target.key === `farm:${plotId}`)
                 ?.actions[0]
@@ -77,14 +89,33 @@ for (const mobile of [false, true]) {
             const state = api.getState()
             return {
                 action,
+                before,
                 plot: state.snapshot!.adventure!.farmPlots.find((plot) => plot.id === plotId),
                 notice: state.notice,
+                pendingAction: api
+                    .observe()
+                    .targets.find((target) => target.key === `farm:${plotId}`)?.actions[0],
             }
         }, bare.id)
-        expect(sow.action?.label).toContain('1 семя · 5 EN · в рюкзаке: 1')
-        expect(sow.plot?.phase, sow.notice ?? 'No sowing result').toBe('growing')
+        expect(sow.action?.label).toContain('1 семя · 35 EN · 15 сек. · в рюкзаке: 1')
+        expect(sow.plot?.phase, sow.notice ?? 'No sowing result').toBe('bare')
+        expect(sow.plot?.sowingUntil).toBeGreaterThanOrEqual(sow.before + FARM_SOW_MS)
+        expect(sow.pendingAction).toMatchObject({ disabled: true })
+        expect(sow.pendingAction?.label).toContain('Посев пшеницы')
+        expect(await seedCount(page)).toBe(1)
+        await page.waitForFunction(
+            (plotId) => {
+                const plot = window
+                    .__ratataTest!.getState()
+                    .snapshot!.adventure!.farmPlots.find((candidate) => candidate.id === plotId)
+                return plot?.phase === 'growing' && plot.sowingUntil === undefined
+            },
+            bare.id,
+            { timeout: FARM_SOW_MS + 5_000 }
+        )
         expect(await seedCount(page)).toBe(0)
-        await expect.poll(() => lifeUnlocked(page)).toBe(true)
+        expect(await constellationUnlocked(page, 'artisan')).toBe(false)
+        await expect.poll(() => constellationUnlocked(page, 'life')).toBe(true)
         await inspectFarmChest(page)
         await page.screenshot({
             path: info.outputPath(`farming-seeds-${mobile ? 'mobile' : 'desktop'}.png`),
@@ -108,12 +139,16 @@ async function approachBarePlot(page: Page, projectName: string) {
     await page.waitForFunction(() =>
         window
             .__ratataTest!.getState()
-            .snapshot!.adventure!.farmPlots.some((plot) => plot.phase === 'bare')
+            .snapshot!.adventure!.farmPlots.some(
+                (plot) => plot.phase === 'bare' && plot.sowingUntil === undefined
+            )
     )
     const bare = await page.evaluate(() =>
         window
             .__ratataTest!.getState()
-            .snapshot!.adventure!.farmPlots.find((plot) => plot.phase === 'bare')
+            .snapshot!.adventure!.farmPlots.find(
+                (plot) => plot.phase === 'bare' && plot.sowingUntil === undefined
+            )
     )
     expect(bare).toBeDefined()
     const approach = await page.evaluate(
@@ -124,13 +159,17 @@ async function approachBarePlot(page: Page, projectName: string) {
     return bare!
 }
 
-async function lifeUnlocked(page: Page): Promise<boolean | undefined> {
+async function constellationUnlocked(
+    page: Page,
+    id: ConstellationId
+): Promise<boolean | undefined> {
     return page.evaluate(
-        () =>
+        (id) =>
             window
                 .__ratataTest!.getState()
-                .player?.progression?.constellations?.paths.find((path) => path.id === 'life')
-                ?.unlocked
+                .player?.progression?.constellations?.paths.find((path) => path.id === id)
+                ?.unlocked,
+        id
     )
 }
 

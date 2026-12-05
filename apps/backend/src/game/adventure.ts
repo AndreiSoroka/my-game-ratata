@@ -58,17 +58,15 @@ export class AdventureService {
     public readonly farmSupply: CityFarmSupply
     private readonly commandServices: AdventureCommandServices
     private workPermission: WorkerProductionCheck = () => true
-    public readonly workIsAllowed: WorkerProductionCheck = (actor, message) =>
-        this.workPermission(actor, message)
+    public readonly workIsAllowed: WorkerProductionCheck = (...args) =>
+        this.workPermission(...args)
     private questRewardMembers = (id: string): readonly string[] => [id]
 
     public setWorkPermission(check: WorkerProductionCheck): void {
         this.workPermission = check
     }
 
-    public setQuestRewardMembers(
-        resolve: (actorId: string) => readonly string[]
-    ): void {
+    public setQuestRewardMembers(resolve: typeof this.questRewardMembers) {
         this.questRewardMembers = resolve
     }
 
@@ -103,9 +101,7 @@ export class AdventureService {
         now: number,
         navigationForLocation: (id: string) => NavigationService,
         characters: Iterable<GameCharacter>,
-        occupants: (
-            locationId: string
-        ) => readonly WorldObjectBounds[] = () => []
+        occupants: (id: string) => readonly WorldObjectBounds[] = () => []
     ): void {
         this.resources.update(now, navigationForLocation, characters, occupants)
         this.economy.update(now)
@@ -114,7 +110,9 @@ export class AdventureService {
 
     private readonly forest = createAdventureForest(
         () => this.resources,
-        (actor) => this.stateFor(actor.id)
+        (actor) => this.stateFor(actor.id),
+        this.workIsAllowed,
+        (events) => this.farmSupply.observe(events)
     )
     public readonly resourceSnapshot = this.forest.resourceSnapshot
     public get slimeHerbs() {
@@ -146,6 +144,8 @@ export class AdventureService {
     public readonly hasCompletedQuest = this.sessions.hasCompletedQuest
 
     public readonly farmSnapshot = this.forest.farmSnapshot
+    public readonly pendingFarmSow = this.forest.pendingFarmSow
+    public readonly advanceFarmSowing = this.forest.advanceFarmSowing
 
     public canReadQuestBoard(
         actor: GameCharacter,

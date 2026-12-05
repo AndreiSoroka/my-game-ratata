@@ -10,6 +10,7 @@ import { approachScenarioCart, executeScenarioCartStep } from './scenarioCart'
 import { attackScenario, castScenario } from './scenarioCombat'
 import { tryScenarioDash } from './scenarioDash'
 import { depositScenario } from './scenarioDeposit'
+import { farmScenario } from './scenarioFarming'
 import { scenarioReason } from './scenarioFeedback'
 import { navigateScenario, type ScenarioOutcome } from './scenarioNavigation'
 import { type ScenarioRuntime, stopScenarioPath } from './scenarioState'
@@ -19,7 +20,7 @@ import {
     visibleScenarioCharacter,
     visibleScenarioTargets,
 } from './scenarioTargets'
-import { farmScenario, gatherScenario, pickupScenario } from './scenarioWork'
+import { gatherScenario, pickupScenario } from './scenarioWork'
 
 export function executeScenarioStep(
     actor: GameCharacter,

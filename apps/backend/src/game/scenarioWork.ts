@@ -1,6 +1,5 @@
 import {
     type AdventureClientMessage,
-    FARM_INTERACTION_RANGE,
     HERB_ITEM_IDS,
     type ScenarioStep,
 } from '@my-game-ratata/contracts'
@@ -15,87 +14,18 @@ import { countInventoryItem } from './inventory'
 import { resourceReachable } from './resourcePlacement'
 import type { GameRoom } from './room'
 import { workingApproach } from './scenarioApproach'
+import { scenarioFarmCommand } from './scenarioFarming'
 import { scenarioEventReason, scenarioReason } from './scenarioFeedback'
 import { gatherTarget } from './scenarioGatherTargets'
 import { navigateScenario, type ScenarioOutcome } from './scenarioNavigation'
 import { retryOutcome } from './scenarioRetries'
 import type { ScenarioRuntime } from './scenarioState'
-import {
-    type ScenarioTarget,
-    visibleScenarioPlot,
-    visibleScenarioTargets,
-} from './scenarioTargets'
-
-export function scenarioFarmCommand(
-    step: Pick<Extract<ScenarioStep, { kind: 'farm' }>, 'action' | 'plotId'>
-): Extract<AdventureClientMessage, { type: 'farm_action' }> {
-    return { type: 'farm_action', plotId: step.plotId, action: step.action }
-}
+import { type ScenarioTarget, visibleScenarioTargets } from './scenarioTargets'
 
 export function scenarioGatherCommand(
     nodeId: string
 ): Extract<AdventureClientMessage, { type: 'gather' }> {
     return { type: 'gather', nodeId }
-}
-
-export function farmScenario(
-    actor: GameCharacter,
-    run: ScenarioRuntime,
-    room: GameRoom,
-    step: Extract<ScenarioStep, { kind: 'farm' }>,
-    now: number
-): ScenarioOutcome {
-    const plot = visibleScenarioPlot(actor, room, step, now)
-    if (plot === undefined) {
-        return {
-            state: 'blocked',
-            reason: scenarioReason('scenario.plotNotVisible'),
-        }
-    }
-    if (step.action === 'sow' && plot.phase === 'growing') {
-        return {
-            state: 'skipped',
-            reason: scenarioReason('scenario.plotAlreadySown'),
-        }
-    }
-    if (step.action === 'harvest' && plot.phase === 'growing') {
-        return {
-            state: 'waiting',
-            reason: scenarioReason('scenario.cropsUnripe'),
-        }
-    }
-    const move = navigateScenario(
-        actor,
-        run,
-        room,
-        plot.locationId,
-        plot.position,
-        FARM_INTERACTION_RANGE,
-        now
-    )
-    if (move.state !== 'done') {
-        return move
-    }
-    if (now < room.adventureForWorkers().workAvailableAt(actor)) {
-        return { state: 'waiting' }
-    }
-    if (now - run.step.lastActionAt < 500) {
-        return retryOutcome(run)
-    }
-    const before = structuredClone(actor.inventory)
-    const result = room.requestAdventure(actor, scenarioFarmCommand(step), now)
-    run.step.lastActionAt = now
-    room.publishEvents(result.events)
-    if (!result.accepted) {
-        run.step.lastFailure = scenarioEventReason(
-            'scenario.farmUnavailable',
-            result.events,
-            result.error
-        )
-        return retryOutcome(run)
-    }
-    run.ledger.acquired(before, actor.inventory)
-    return { state: 'done' }
 }
 
 export function gatherScenario(

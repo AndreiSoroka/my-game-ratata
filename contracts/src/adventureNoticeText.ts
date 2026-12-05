@@ -246,9 +246,18 @@ export const adventureNoticeLines = {
         'Для посева нужно 1 семя пшеницы в рюкзаке. Поищи в сундуках, купи у торговца или собери урожай.',
         'You need one wheat seed in your bag. Look in chests, buy one from a merchant, or harvest wheat.',
     ],
+    'farm.sowing': [
+        'Начинаю посев. До окончания работы {seconds} с.',
+        'Sowing wheat. Work takes {seconds} seconds.',
+    ],
+    'farm.sowingBusy': [
+        'На этой грядке уже идёт посев.',
+        'Sowing is already in progress on this plot.',
+    ],
+    'farm.sowingInterrupted': ['Посев прерван.', 'Sowing interrupted.'],
     'farm.sown': [
-        'Пшеница посеяна. Потрачено 1 семя и {energy} сил; урожай созреет через 45 секунд.',
-        'Wheat sown. One seed and {energy} energy spent. The crop ripens in 45 seconds.',
+        'Пшеница посеяна. Потрачено 1 семя и {energy} сил. Урожай созреет через {seconds} с.',
+        'Wheat sown. One seed and {energy} energy spent. The crop ripens in {seconds} seconds.',
     ],
     'farm.sowFirst': [
         'Сначала засевай пустую грядку.',
@@ -260,11 +269,11 @@ export const adventureNoticeLines = {
         'There is not enough room in your bag. The wheat remains on the plot.',
     ],
     'farm.harvest': [
-        'Собрано зерно +3. Семян не нашлось. Из зерна можно испечь хлеб.',
-        'Harvested 3 grain. No seeds were found. You can bake bread with the grain.',
+        'Собрано зерно +{grain}. Семян не нашлось. Из зерна можно испечь хлеб.',
+        'Harvested {grain} grain. No seeds were found. You can bake bread with the grain.',
     ],
     'farm.harvestWithSeeds': [
-        'Собрано зерно +3 и семена пшеницы +{seeds}. Семена пригодятся для нового посева.',
-        'Harvested 3 grain and {seeds} wheat seeds for the next crop.',
+        'Собрано зерно +{grain} и семена пшеницы +{seeds}. Семена пригодятся для нового посева.',
+        'Harvested {grain} grain and {seeds} wheat seeds for the next crop.',
     ],
 } as const

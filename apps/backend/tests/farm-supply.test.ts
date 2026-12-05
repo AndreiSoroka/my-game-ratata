@@ -1,7 +1,10 @@
 import {
     CENTER_LOCATION_ID,
+    FARM_ACTION_COOLDOWN_MS,
     FARM_PLOTS,
+    FARM_SOW_MS,
     FARM_WORK_CYCLE_MS,
+    FARMING_RULES,
     INVENTORY_CAPACITY,
     quoteMarketTrade,
 } from '@my-game-ratata/contracts'
@@ -10,6 +13,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { AdventureService } from '../src/game/adventure'
 import { GameCharacter } from '../src/game/character'
 import { retireCharacter } from '../src/game/characterLife'
+import { FARMING_STARS } from '../src/game/constellationFarming'
 import { isAdventureCommand } from '../src/game/extraCommands'
 import { countInventoryItem, createItemInstance } from '../src/game/inventory'
 import { parseClientMessage } from '../src/game/messages'
@@ -82,6 +86,12 @@ function fixture(controllerKind: GameCharacter['controllerKind'] = 'scripted') {
             navigation,
             now
         )
+        if (result.accepted) {
+            now += FARM_SOW_MS
+            expect(
+                service.advanceFarmSowing(now, () => navigation)
+            ).toHaveLength(1)
+        }
         actor.locationId = CENTER_LOCATION_ID
         actor.position = { ...merchant.position }
         return result
@@ -283,7 +293,7 @@ describe('municipal farm work quota and identity', () => {
         expect(f.sow().accepted).toBe(false)
         expect(countInventoryItem(f.actor.inventory, 'wheat_seed')).toBe(1)
         expect(f.supply('not-spent').accepted).toBe(false)
-        f.actor.energy = 50
+        f.actor.energy = 100
         // A different bare bed can use the same physical seed and release the advance.
         const alternate = required(FARM_PLOTS[2])
         f.actor.locationId = alternate.locationId
@@ -297,6 +307,11 @@ describe('municipal farm work quota and identity', () => {
                 f.now()
             ).accepted
         ).toBe(true)
+        expect(f.service.farmSupply.canSupply(f.actor.id)).toBe(false)
+        f.advance(FARM_SOW_MS)
+        expect(
+            f.service.advanceFarmSowing(f.now(), () => f.navigation)
+        ).toHaveLength(1)
         f.actor.locationId = CENTER_LOCATION_ID
         f.actor.position = { ...f.merchant.position }
         expect(f.service.farmSupply.canSupply(f.actor.id)).toBe(true)
@@ -308,6 +323,35 @@ describe('municipal farm work quota and identity', () => {
             false
         )
         expect(countInventoryItem(f.actor.inventory, 'wheat_seed')).toBe(0)
+    })
+
+    it('counts the real four-grain yield toward the municipal quota', () => {
+        const f = fixture()
+        f.actor.progression.constellations.opened.add(FARMING_STARS.fullSheaf)
+        for (const [index, remaining] of [
+            [0, 2],
+            [3, 0],
+        ] as const) {
+            const plot = required(FARM_PLOTS[index])
+            f.actor.locationId = plot.locationId
+            f.actor.position = { ...plot.position }
+            const result = f.service.handleResult(
+                f.actor,
+                { type: 'farm_action', plotId: plot.id, action: 'harvest' },
+                [],
+                f.navigation,
+                f.now()
+            )
+            expect(result.events).toContainEqual(
+                expect.objectContaining({
+                    kind: 'farm_harvest',
+                    amount: FARMING_RULES.harvestGrain,
+                })
+            )
+            expect(f.service.farmSupply.remaining(f.actor.id)).toBe(remaining)
+            f.advance(FARM_ACTION_COOLDOWN_MS)
+        }
+        expect(countInventoryItem(f.actor.inventory, 'grain')).toBe(8)
     })
 
     it('retires work and receipts with the old living identity', () => {

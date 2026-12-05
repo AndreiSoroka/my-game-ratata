@@ -28,6 +28,9 @@ export function handleRoomControl(
         setPersonalHostility(actor, message, room, now)
         return true
     }
+    if (message.type === 'farm_action' && sowing(actor, room)) {
+        return false
+    }
     if (isRoomControlCommand(message)) {
         const accepted = setCharacterControl(actor, message, room, now)
         if (!accepted && message.type !== 'weak_auto_attack') {
@@ -40,7 +43,7 @@ export function handleRoomControl(
         }
         return true
     }
-    if (interruptsForestWork(message)) {
+    if (interruptsWork(message, actor, room)) {
         actor.interruptWork?.()
     }
     if (
@@ -125,13 +128,22 @@ function setPersonalHostility(
     }
 }
 
-function interruptsForestWork(message: ClientMessage): boolean {
+function sowing(actor: GameCharacter, room: GameRoom): boolean {
+    return room.adventureForWorkers().pendingFarmSow(actor) !== undefined
+}
+
+function interruptsWork(
+    message: ClientMessage,
+    actor: GameCharacter,
+    room: GameRoom
+): boolean {
     if (message.type === 'move_input') {
         return message.axis.x !== 0 || message.axis.y !== 0
     }
-    return !['chat', 'plant_tree_preview', 'join', 'move_to'].includes(
-        message.type
-    )
+    if (message.type === 'move_to') {
+        return sowing(actor, room)
+    }
+    return !['chat', 'plant_tree_preview', 'join'].includes(message.type)
 }
 export function controlIntent(
     actor: GameCharacter,

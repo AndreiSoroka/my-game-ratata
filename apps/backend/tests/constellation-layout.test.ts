@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
 import { skyComponents } from '../src/game/constellationComponents'
+import { FARMING_STARS } from '../src/game/constellationFarming'
 import { generateConstellationLayout } from '../src/game/constellationLayout'
 import type { RealizedConstellationLayout } from '../src/game/constellationLayoutTypes'
-import { fullConstellationCatalog as expandedConstellationCatalog } from '../src/game/constellationNodes'
+import {
+    constellationWireId,
+    fullConstellationCatalog as expandedConstellationCatalog,
+} from '../src/game/constellationNodes'
 import { constellationTemplatePositions } from '../src/game/constellationTemplates'
 import { catalogueWithoutUndeadExpansion as historicalCatalogue } from './constellationCatalogueFixture'
 import { auditPersonalSky } from './personalSkyAudit'
@@ -18,6 +22,18 @@ const layoutCases = centers.flatMap((center) =>
     }))
 )
 
+it('extends the Artisan component without renumbering existing wire IDs', () => {
+    expect(constellationWireId('slime.root')).toBe('node-324')
+    expect(constellationWireId('slime.magical4')).toBe('node-344')
+    expect(constellationWireId(FARMING_STARS.thriftySowing)).toBe('node-345')
+    const artisan = skyComponents(expandedConstellationCatalog).find(
+        ({ ids }) => ids.includes('artisan.root')
+    )
+    expect(artisan?.ids).toEqual(
+        expect.arrayContaining(Object.values(FARMING_STARS))
+    )
+})
+
 describe('personal planar skies', () => {
     it('keeps the historical catalogue and certifies the expanded components', () => {
         expect(historicalCatalogue).toHaveLength(245)
@@ -26,10 +42,10 @@ describe('personal planar skies', () => {
         ).toHaveLength(261)
         expect(skyComponents(historicalCatalogue)).toHaveLength(11)
 
-        expect(expandedConstellationCatalog).toHaveLength(345)
+        expect(expandedConstellationCatalog).toHaveLength(349)
         expect(
             expandedConstellationCatalog.flatMap((node) => node.parents)
-        ).toHaveLength(362)
+        ).toHaveLength(366)
         const components = skyComponents(expandedConstellationCatalog)
         expect(components).toHaveLength(14)
         const zombieIds = expandedConstellationCatalog

@@ -180,6 +180,11 @@ function resolveWorldCombatAndLife(context: SimulationContext): void {
             onEvents(events)
         }
     }
+    onEvents(
+        room
+            .adventureForWorkers()
+            .advanceFarmSowing(now, (id) => context.world.get(id).navigation)
+    )
 }
 
 function resolveWorldAttack(

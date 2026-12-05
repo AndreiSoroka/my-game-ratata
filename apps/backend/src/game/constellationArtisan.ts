@@ -8,6 +8,10 @@ import {
 
 import type { ConstellationStar } from './constellationDefinition'
 import type { StarText } from './constellationEnglishText'
+import {
+    farmingEnglishText,
+    farmingTemplatePositions,
+} from './constellationFarming'
 import type { SkyPoint } from './constellationGeometry'
 import {
     herbalismEnglishText,
@@ -153,6 +157,7 @@ export const artisanEnglishText: Readonly<Record<string, StarText>> = {
         'You can use a suitable tool in working condition straight from your backpack.',
     ],
     ...herbalismEnglishText,
+    ...farmingEnglishText,
     ...Object.fromEntries(
         [...lumberjack, ...miner].map(({ id, english }) => [id, english])
     ),
@@ -161,6 +166,7 @@ export const artisanEnglishText: Readonly<Record<string, StarText>> = {
 export const artisanTemplatePositions: Readonly<Record<string, SkyPoint>> = {
     [root]: { x: 0, y: 0 },
     ...herbalismTemplatePositions,
+    ...farmingTemplatePositions,
     [hand]: { x: 200, y: -190 },
     [economy]: { x: 275, y: -450 },
     [oneStrike]: { x: 185, y: -720 },

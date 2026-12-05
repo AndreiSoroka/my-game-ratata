@@ -201,10 +201,15 @@ export function resolvedAdventureAction(
     const accepted =
         before !== fingerprint() ||
         events.some((event) => event.kind !== 'notice')
+    const farmSowing =
+        accepted && message.type === 'farm_action' && message.action === 'sow'
+            ? service.pendingFarmSow(actor)
+            : undefined
     return {
         accepted,
         error: accepted ? null : (state.notice ?? 'Действие не выполнено.'),
         events,
+        ...(farmSowing === undefined ? {} : { farmSowing }),
     }
 }
 

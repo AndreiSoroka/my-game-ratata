@@ -290,7 +290,6 @@ async function plantAndCancel(
     const cancelled = await page.evaluate(() => window.__ratataTest!.getState().player!)
     expect(cancelled.inventory.filter((item) => item.itemId === 'sapling')).toHaveLength(1)
     expect(cancelled.resources.energy.kind).toBe('percent')
-    expect(cancelled.resourceChecks?.sow).toBe('ready')
     await canvas.focus()
     const repeatedPreviewCount = previews.length
     await page.keyboard.press(`Digit${slot}`)

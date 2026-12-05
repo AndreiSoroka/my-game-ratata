@@ -9,6 +9,7 @@ import {
     type WorkRequestSnapshot,
 } from '@my-game-ratata/contracts'
 
+import type { FarmSowReceipt } from './adventureFarming'
 import type { GameCharacter } from './character'
 import { distance } from './math'
 import type { WorkerFieldRoute } from './workerNavigation'
@@ -43,7 +44,9 @@ export function nearbyWorkTargets<
 export type WorkerProductionCommand = AdventureClientMessage | 'worker_delivery'
 export type WorkerProductionCheck = (
     actor: GameCharacter,
-    message: WorkerProductionCommand
+    message: WorkerProductionCommand,
+    continuation?: FarmSowReceipt,
+    now?: number
 ) => boolean
 
 export interface WorkerRequestClaim {
@@ -68,6 +71,10 @@ export interface WorkerIncident {
     claim: WorkerRequestClaim | null
     published: boolean
     returnReady: boolean
+    farmSowing?: {
+        receipt: FarmSowReceipt
+        point: NonNullable<WorkerIncident['trialPoint']>
+    }
     seedAdvanceUsed?: true
     seedVisit?: {
         plotId: string
@@ -120,6 +127,22 @@ export function isWorkerProduction(message: WorkerProductionCommand): boolean {
             'furnace_start',
         ].includes(message.type)
     )
+}
+
+export function workTarget(
+    kind: WorkerWorkTarget['kind'],
+    source: {
+        id: string
+        locationId: string
+        position: { x: number; y: number }
+    }
+): WorkerWorkTarget {
+    return {
+        kind,
+        sourceId: source.id,
+        locationId: source.locationId,
+        position: { ...source.position },
+    }
 }
 
 export function resourceWorkTarget(

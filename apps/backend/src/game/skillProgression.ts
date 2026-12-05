@@ -4,6 +4,7 @@ import {
     type ConstellationId,
     constellationIds,
     type DeityId,
+    type FarmAction,
     type GameEventPayload,
     type HerbKind,
     isMotherPrayer,
@@ -48,6 +49,7 @@ export interface CharacterProgression {
     artisanPractice?: Record<ArtisanBranch, bigint>
     gatheredHerbs: Set<HerbKind>
     herbPractice: Partial<Record<HerbKind, number>>
+    farmPractice?: Record<FarmAction, number>
     /** Species-specific practice, earned by eating rather than gathering. */
     slime?: {
         starterStars: number

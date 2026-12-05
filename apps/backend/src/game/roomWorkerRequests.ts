@@ -82,8 +82,8 @@ export function configureRoomQuests(
     parties: PartyService,
     characters: ReadonlyMap<string, GameCharacter>
 ): void {
-    adventure.setWorkPermission((actor, message) =>
-        room.workerRequests.allowsWork(actor.id, message)
+    adventure.setWorkPermission((actor, message, continuation, now) =>
+        room.workerRequests.allowsWork(actor.id, message, continuation, now)
     )
     adventure.setQuestRewardMembers((actorId) => {
         parties.update(characters.values(), room.gameplayNow())

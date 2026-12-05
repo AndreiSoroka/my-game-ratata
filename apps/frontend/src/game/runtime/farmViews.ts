@@ -1,4 +1,4 @@
-import type { FarmPlotSnapshot } from '@my-game-ratata/contracts'
+import { FARM_GROW_MS, type FarmPlotSnapshot } from '@my-game-ratata/contracts'
 import { Actor, Color, Engine, Font, ImageSource, Label, SpriteSheet, vec } from 'excalibur'
 
 import { tGame } from '@/shared/lib/i18n'
@@ -32,15 +32,10 @@ export class FarmViews {
         for (const plot of plots) {
             const view = this.views.get(plot.id) ?? this.createView(plot)
             const remaining = Math.max(0, plot.readyAt - serverTime)
-            const tile = plot.phase === 'ripe' ? 68 : remaining <= 22_500 ? 66 : 65
+            const tile = plot.phase === 'ripe' ? 68 : remaining <= FARM_GROW_MS / 2 ? 66 : 65
             view.actor.graphics.use(this.sheet.getSprite(tile % 12, Math.floor(tile / 12)))
             view.actor.graphics.isVisible = plot.phase !== 'bare'
-            view.label.text =
-                plot.phase === 'bare'
-                    ? tGame('game.canvas.barePlot')
-                    : plot.phase === 'ripe'
-                      ? tGame('game.canvas.ripeWheat')
-                      : tGame('game.canvas.growingWheat', { seconds: Math.ceil(remaining / 1000) })
+            view.label.text = farmLabel(plot, serverTime, remaining)
             view.label.color = Color.fromHex(plot.phase === 'ripe' ? '#ffe19a' : '#d2dec4')
         }
     }
@@ -62,4 +57,14 @@ export class FarmViews {
         this.views.set(plot.id, view)
         return view
     }
+}
+
+function farmLabel(plot: FarmPlotSnapshot, serverTime: number, growthRemaining: number): string {
+    if (plot.sowingUntil !== undefined)
+        return tGame('game.world.wheatSowing', {
+            seconds: Math.max(0, Math.ceil((plot.sowingUntil - serverTime) / 1000)),
+        })
+    if (plot.phase === 'bare') return tGame('game.canvas.barePlot')
+    if (plot.phase === 'ripe') return tGame('game.canvas.ripeWheat')
+    return tGame('game.canvas.growingWheat', { seconds: Math.ceil(growthRemaining / 1000) })
 }

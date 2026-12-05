@@ -120,7 +120,7 @@ export const worldMessages = {
     graveCleansing: ['Очищение могилы', 'Grave cleansing'],
     graveCondition: ['Состояние могилы', 'Grave condition'],
     graveDestroyed: ['Могила разрушена', 'Grave destroyed'],
-    harvestWheat: ['Собрать пшеницу · +3 зерна', 'Harvest wheat · +3 grain'],
+    harvestWheat: ['Собрать пшеницу', 'Harvest wheat'],
     heroDied: ['Ваш герой погиб', 'Your hero is dead'],
     inBody: ['в теле', 'with the body'],
     includingAllies: ['включая союзников', 'including allies'],
@@ -228,8 +228,8 @@ export const worldMessages = {
     selectAndUseF: ['Выберите цель и используйте F', 'Select a target and use F'],
     selectedGrave: ['В выбранную могилу', 'Into the selected grave'],
     sowCost: [
-        'Посеять · {required} семя · {energy} EN · в рюкзаке: {seeds}{unavailable}',
-        'Sow · {required} seed · {energy} EN · in backpack: {seeds}{unavailable}',
+        'Посеять · {required} семя · {energy} EN · {seconds} сек. · в рюкзаке: {seeds}{unavailable}',
+        'Sow · {required} seed · {energy} EN · {seconds} sec. · in backpack: {seeds}{unavailable}',
     ],
     startingOverMakesThisHero: [
         'Если начать сначала, этого героя уже нельзя будет воскресить. Вещи и золото останутся в его теле. Вы выберете нового героя без прежнего опыта и заданий.',
@@ -276,6 +276,7 @@ export const worldMessages = {
     ],
     wheatGrowing: ['Пшеница растёт · {seconds} сек.', 'Wheat growing · {seconds} sec.'],
     wheatPlot: ['Пшеничная грядка', 'Wheat plot'],
+    wheatSowing: ['Посев пшеницы · {seconds} сек.', 'Sowing wheat · {seconds} sec.'],
     whisper: ['Шёпот:', 'Whisper:'],
     whisperTo: ['Шёпот: {name}', 'Whisper to {name}'],
     workerRequests: ['Обращения работников', 'Worker requests'],

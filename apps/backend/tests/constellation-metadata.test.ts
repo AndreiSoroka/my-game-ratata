@@ -1,11 +1,14 @@
+import { ARTISAN_STARS } from '@my-game-ratata/contracts'
 import { describe, expect, it } from 'vitest'
 
+import { FARMING_STARS } from '../src/game/constellationFarming'
 import {
     constellationWireId,
     fullConstellationCatalog,
 } from '../src/game/constellationNodes'
 import { syncAbilityConstellations } from '../src/game/constellations'
 import { snapshotConstellations } from '../src/game/constellationSnapshot'
+import { recordFarmPractice } from '../src/game/farmingPractice'
 import { prepareConstellationLayout } from '../src/game/personalConstellationSky'
 import { abilityHero as unpreparedHero } from './abilityTestHelpers'
 
@@ -59,6 +62,38 @@ describe('effect-only known card copy', () => {
 })
 
 describe('earned constellation metadata', () => {
+    it('keeps farming practice private and reveals only the earned farm cards', () => {
+        const actor = abilityHero('vanguard')
+        actor.progression.constellations.opened.add(ARTISAN_STARS.root)
+        recordFarmPractice(actor, 'sow')
+        const closed = requiredCard(actor, FARMING_STARS.thriftySowing)
+        expect(closed).toMatchObject({ unlocked: false, levelLocked: true })
+        expect(closed).not.toHaveProperty('name')
+        expect(closed).not.toHaveProperty('descriptionMessage')
+
+        recordFarmPractice(actor, 'harvest')
+        expect(requiredCard(actor, FARMING_STARS.thriftySowing)).toMatchObject({
+            unlocked: true,
+            name: 'Бережный сев',
+            nameMessage: { params: { text: 'Thrifty Sowing' } },
+        })
+        expect(requiredCard(actor, FARMING_STARS.measuredSowing)).toMatchObject(
+            {
+                unlocked: false,
+                levelLocked: true,
+            }
+        )
+        expect(
+            snapshotConstellations(actor).nodes.map(({ id }) => id)
+        ).not.toContain(constellationWireId(FARMING_STARS.quickSprout))
+        expect(actor.snapshot(1_000).progression).not.toHaveProperty(
+            'farmPractice'
+        )
+        expect(actor.snapshot(1_000, false).progression).not.toHaveProperty(
+            'constellations'
+        )
+    })
+
     it('indicates unmet mastery on a closed neighbor without publishing its level or name', () => {
         const actor = abilityHero('cleric')
         actor.progression.constellations.opened.add('prayer.harm')

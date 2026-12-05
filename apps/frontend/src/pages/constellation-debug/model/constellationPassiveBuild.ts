@@ -3,12 +3,14 @@ import {
     ARTISAN_MINING_RULES,
     ARTISAN_MINING_STARS,
     ARTISAN_STARS,
+    FARMING_RULES,
     ITEM_DEFINITIONS,
     MOVEMENT_RULES,
 } from '@my-game-ratata/contracts'
 
 import { resolveConstellationBonuses } from '../../../../../backend/src/game/constellationBonuses'
 import type { ConstellationStar } from '../../../../../backend/src/game/constellationCatalog'
+import { FARMING_STARS } from '../../../../../backend/src/game/constellationFarming'
 import { herbalismStars } from '../../../../../backend/src/game/constellationHerbalism'
 import type { ConstellationBuildSummary } from './constellationBuildSummary'
 
@@ -46,6 +48,18 @@ const contributions: Record<string, Builder> = {
         row('Максимальный запас энергии', `+${ARTISAN_MINING_RULES.energyBonus} EN`),
     ],
     [ARTISAN_MINING_STARS.oreSight]: () => [row('Шанс найти железную руду', '+10 п. п.')],
+    [FARMING_STARS.thriftySowing]: () => [
+        row('Базовый расход энергии посева', `${FARMING_RULES.sowEnergy} EN`),
+    ],
+    [FARMING_STARS.measuredSowing]: () => [
+        row('Длительность посева', `${FARMING_RULES.sowMs / 1000} с`),
+    ],
+    [FARMING_STARS.quickSprout]: () => [
+        row('Время созревания', `${FARMING_RULES.growMs / 1000} с`),
+    ],
+    [FARMING_STARS.fullSheaf]: () => [
+        row('Зерна за жатву при наличии места', String(FARMING_RULES.harvestGrain)),
+    ],
     'blade.damage1': (b) => additive('Усиление урона мечом', b.swordDamageMultiplier - 1),
     'blade.damage2': (b) => additive('Усиление урона мечом', b.swordDamageMultiplier - 1),
     'blade.economy': (b) => reduction('Расход энергии удара мечом', 1 - b.swordEnergyMultiplier),

@@ -406,6 +406,8 @@ The server checks Codex CLI or Claude Code before the world starts. Mira, the ne
 
 Routine gathering and farming use the same scenario movement and work actions as assigned jobs. Danila finishes felling a tree before returning to the merchant with the logs and any collected brushwood. At 20 logs in the warehouse he takes a break at the plaza, by the shop or near the guild. When stock drops below 20, he delivers any logs still in his bag before heading back to the grove.
 
+Agafya uses the same town rest stops when the grain warehouse is at its target. When the warehouse needs grain, she can deliver the whole available batch up to warehouse capacity, even if it exceeds the amount requested. If she has less than the warehouse needs, she may finish collecting her current batch before selling. She keeps one grain for municipal seed exchange when she has no seeds.
+
 When danger blocks work, Danila, Gordey or Agafya reports to Mira. After the quest holder requests turn-in, the worker returns to the original worksite, checks safety with a real profession action and reports back before the reward is available. Guard, artisan, companion and hostile strategies retain their server-owned policies.
 
 Прохор and Дарья wander through city street routes using the shared scenario runner. Players can ask Kaplya, Leia and Bran for companionship. The server checks explicit consent, existing promises, reach, line of sight and availability before assigning work.

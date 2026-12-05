@@ -94,14 +94,6 @@ export class FarmWorkBudgets {
                 intent: 'wait',
             }
         }
-        const cycle = this.get(actor.id)
-        const blocked = this.cycleStatus(cycle, now)
-        if (blocked !== undefined) {
-            return blocked
-        }
-        if (cycle !== undefined && cycle.remaining > 0) {
-            return undefined
-        }
         const grain = this.economy
             .snapshot(cityId, now)
             ?.rows.find((row) => row.itemId === 'grain')
@@ -118,7 +110,7 @@ export class FarmWorkBudgets {
                   text: 'Зерна на городском складе достаточно для текущей нормы; новый выход пока не нужен.',
                   intent: 'wait',
               }
-            : undefined
+            : this.cycleStatus(this.get(actor.id), now)
     }
     private cycleStatus(
         cycle: FarmWorkCycle | undefined,

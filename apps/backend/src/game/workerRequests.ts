@@ -5,7 +5,7 @@ import {
     type WorkRequestSnapshot,
 } from '@my-game-ratata/contracts'
 
-import type { AdventureActionResult } from './adventureTrading'
+import type { FarmSowReceipt } from './adventureFarming'
 import type { GameCharacter } from './character'
 import { consumeInventoryItems } from './inventory'
 import { resetMartyrStreak } from './martyr'
@@ -20,14 +20,15 @@ import {
 } from './workerRequestClaims'
 import { createWorkerIncident } from './workerRequestCreation'
 import {
-    isWorkerProduction,
     openIncident,
     publishedWorkerViews,
     viewWorkerIncident,
     WORKER_SETTLEMENT_PROFILES,
     type WorkerIncident,
+    type WorkerProductionCommand,
 } from './workerRequestData'
 import { advanceWorkerIncident } from './workerRequestPolicy'
+import { WorkerRequestProduction } from './workerRequestProduction'
 import { atClerk, unsafeWorkPoint } from './workerRequestSafety'
 import {
     WORKER_WORK_ADAPTERS,
@@ -38,7 +39,7 @@ import {
 export class WorkerRequestService {
     private readonly requests = new Map<string, WorkerIncident>()
     private readonly byWorker = new Map<string, WorkerIncident>()
-    private readonly permits = new Map<string, AdventureClientMessage>()
+    private readonly production = new WorkerRequestProduction()
     private characters: ReadonlyMap<string, GameCharacter> = new Map()
     private nextId = 1
 
@@ -240,14 +241,16 @@ export class WorkerRequestService {
 
     public allowsWork(
         actorId: string,
-        message: AdventureClientMessage | 'worker_delivery'
+        message: WorkerProductionCommand,
+        continuation?: FarmSowReceipt,
+        now?: number
     ): boolean {
-        const request = this.byWorker.get(actorId)
-        return (
-            request === undefined ||
-            !openIncident(request) ||
-            !isWorkerProduction(message) ||
-            this.permits.get(actorId) === message
+        return this.production.allows(
+            this.byWorker.get(actorId),
+            actorId,
+            message,
+            continuation,
+            now
         )
     }
 
@@ -281,13 +284,20 @@ export class WorkerRequestService {
         if (request === undefined || !openIncident(request)) {
             return false
         }
+        const incident = request
         advanceWorkerIncident(
-            request,
+            incident,
             actor,
             room,
             now,
             (worker, message, context, at) => {
-                const result = this.perform(worker, message, context, at)
+                const result = this.production.perform(
+                    incident,
+                    worker,
+                    message,
+                    context,
+                    at
+                )
                 if (result.accepted && message.type !== 'repair_items') {
                     onWork?.(message)
                 }
@@ -302,21 +312,5 @@ export class WorkerRequestService {
         return request?.claim?.key === key && openIncident(request)
             ? request
             : undefined
-    }
-
-    private perform(
-        actor: GameCharacter,
-        message: AdventureClientMessage,
-        room: GameRoom,
-        now: number
-    ): AdventureActionResult {
-        this.permits.set(actor.id, message)
-        try {
-            const result = room.requestAdventure(actor, message, now)
-            room.publishEvents(result.events)
-            return result
-        } finally {
-            this.permits.delete(actor.id)
-        }
     }
 }

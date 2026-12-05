@@ -2,7 +2,9 @@ import {
     type AdventureClientMessage,
     type AdventureResourceNode,
     CENTER_LOCATION_ID,
+    FARM_ACTION_COOLDOWN_MS,
     FARM_PLOTS,
+    FARM_SOW_MS,
     type GameEventPayload,
     type WorkerWorkTarget,
     type WorkRequestSnapshot,
@@ -99,8 +101,8 @@ export class WorkerSimulation {
                     : [this.node, ...(options.additionalSources ?? [])],
             worldObjects: [],
         })
-        this.adventure.setWorkPermission((actor, message) =>
-            this.requests.allowsWork(actor.id, message)
+        this.adventure.setWorkPermission((actor, message, continuation, now) =>
+            this.requests.allowsWork(actor.id, message, continuation, now)
         )
         this.worker = actor(
             options.workerIdentity?.id ?? 'worker',
@@ -234,6 +236,7 @@ export class WorkerSimulation {
     }
 
     public prepareFarm(phase: 'bare' | 'growing'): void {
+        const sowAt = this.now + FARM_ACTION_COOLDOWN_MS
         for (const plot of this.adventure.farmSnapshot(
             this.worksite.locationId,
             this.now
@@ -262,10 +265,17 @@ export class WorkerSimulation {
                         { type: 'farm_action', plotId: plot.id, action: 'sow' },
                         [farmer],
                         this.world.get(plot.locationId).navigation,
-                        this.now + 800
+                        sowAt
                     ).accepted
                 ).toBe(true)
             }
+        }
+        if (phase === 'growing') {
+            this.now = sowAt + FARM_SOW_MS
+            this.adventure.advanceFarmSowing(
+                this.now,
+                (id) => this.world.get(id).navigation
+            )
         }
     }
 
@@ -289,6 +299,12 @@ export class WorkerSimulation {
             controller.update(worker, this.room, this.now)
             this.moveWorker(worker)
         }
+        this.room.publishEvents(
+            this.adventure.advanceFarmSowing(
+                this.now,
+                (id) => this.world.get(id).navigation
+            )
+        )
     }
 
     private moveWorker(worker: GameCharacter): void {

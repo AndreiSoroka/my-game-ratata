@@ -27,7 +27,7 @@ interface EnvironmentTarget extends Omit<
     NpcAiTarget,
     'key' | 'distance' | 'commands'
 > {
-    command: AgentDecision
+    command?: AgentDecision
 }
 type Approach = (areas: readonly WorldObjectBounds[]) => Vector2 | undefined
 
@@ -65,7 +65,8 @@ export function environmentTargets(
                         type: 'move_to' as const,
                         target: { ...target.position },
                     },
-                    ...(target.kind !== 'cart' &&
+                    ...(command !== undefined &&
+                    target.kind !== 'cart' &&
                     range <= target.interactionRange
                         ? [command]
                         : []),
@@ -230,11 +231,21 @@ function farmTargets(
             name: plot.name,
             position: plot.position,
             interactionRange: FARM_INTERACTION_RANGE,
-            command: {
-                type: 'farm_action',
-                plotId: plot.id,
-                action: plot.phase === 'ripe' ? 'harvest' : 'sow',
+            ...(plot.phase === 'growing' || plot.sowingUntil !== undefined
+                ? {}
+                : {
+                      command: {
+                          type: 'farm_action' as const,
+                          plotId: plot.id,
+                          action: plot.phase === 'ripe' ? 'harvest' : 'sow',
+                      },
+                  }),
+            details: {
+                phase: plot.phase,
+                crop: plot.crop,
+                ...(plot.sowingUntil === undefined
+                    ? {}
+                    : { sowingUntil: plot.sowingUntil }),
             },
-            details: { phase: plot.phase, crop: plot.crop },
         }))
 }

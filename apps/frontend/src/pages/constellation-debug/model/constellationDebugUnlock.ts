@@ -12,6 +12,7 @@ import {
     masteryTotalExperience,
 } from '@my-game-ratata/contracts'
 
+import { farmPracticeThresholds } from '../../../../../backend/src/game/constellationFarming'
 import { magicLevelAbilities } from '../../../../../backend/src/game/constellationMagicStars'
 import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
 import {
@@ -30,8 +31,14 @@ export interface ConstellationUnlockDescription {
 }
 const eventConditions: Record<string, string[]> = {
     [ARTISAN_STARS.root]: [
-        'Открывается после добычи последнего бревна из стоящего дерева или последнего камня из залежи.',
+        'Открывается после добычи последнего бревна из стоящего дерева, последнего камня из залежи, изучения травничества или первых успешных посева и жатвы.',
     ],
+    ...Object.fromEntries(
+        Object.entries(farmPracticeThresholds).map(([id, count]) => [
+            id,
+            [`Число успешных посевов и число успешных жатв должны достичь ${count}.`],
+        ])
+    ),
     'arrow.moving_shot': ['Открывается автоматически на 4-м уровне Стрелы без расхода открытия.'],
     'prayer.martyr': [
         'Уровень Чудес от 0 до 2: до третьего уровня.',

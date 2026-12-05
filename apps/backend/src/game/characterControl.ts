@@ -67,6 +67,7 @@ export function cancelCharacterControl(
     actor: GameCharacter,
     options: { preserveFurnace?: boolean } = {}
 ): void {
+    actor.interruptWork?.()
     const automatic = clearAutoAction(actor)
     const route = clearCharacterRoute(actor)
     const furnace =

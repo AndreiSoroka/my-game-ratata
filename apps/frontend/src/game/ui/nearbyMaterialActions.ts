@@ -4,7 +4,12 @@ import type {
     FarmPlotSnapshot,
     WorldSnapshot,
 } from '@my-game-ratata/contracts'
-import { FARM_SOW_ENERGY, FARM_SOW_SEEDS, SLIME_FEEDING_RANGE } from '@my-game-ratata/contracts'
+import {
+    FARM_SOW_ENERGY,
+    FARM_SOW_MS,
+    FARM_SOW_SEEDS,
+    SLIME_FEEDING_RANGE,
+} from '@my-game-ratata/contracts'
 
 import { itemStackLabel } from '@/entities/items'
 import { tGame } from '@/shared/lib/i18n'
@@ -131,32 +136,41 @@ export function farmAction(
     player: CharacterSnapshot,
     now: number
 ): InteractionAction {
-    const seconds = Math.max(0, Math.ceil((plot.readyAt - now) / 1000))
+    const action = plot.phase === 'ripe' ? 'harvest' : 'sow'
+    const base: Pick<InteractionAction, 'id' | 'command'> = {
+        id: `farm:${plot.id}:${action}`,
+        command: { type: 'farm_action', plotId: plot.id, action },
+    }
+    if (action === 'harvest')
+        return { ...base, label: tGame('game.world.harvestWheat'), disabled: false }
+    if (plot.phase === 'growing' || plot.sowingUntil !== undefined) {
+        const deadline = plot.sowingUntil ?? plot.readyAt
+        return {
+            ...base,
+            label: tGame(
+                plot.sowingUntil === undefined
+                    ? 'game.world.wheatGrowing'
+                    : 'game.world.wheatSowing',
+                { seconds: Math.max(0, Math.ceil((deadline - now) / 1000)) }
+            ),
+            disabled: true,
+        }
+    }
     const seeds = player.inventory.reduce(
         (total, item) => total + (item.itemId === 'wheat_seed' ? (item.quantity ?? 1) : 0),
         0
     )
     const unavailable = sowUnavailable(player, seeds)
-    const sowEnergyCost = player.resourceChecks?.sowEnergyCost ?? FARM_SOW_ENERGY
     return {
-        id: `farm:${plot.id}:${plot.phase === 'ripe' ? 'harvest' : 'sow'}`,
-        label:
-            plot.phase === 'ripe'
-                ? tGame('game.world.harvestWheat')
-                : plot.phase === 'bare'
-                  ? tGame('game.world.sowCost', {
-                        required: String(FARM_SOW_SEEDS),
-                        energy: String(sowEnergyCost),
-                        seeds: String(seeds),
-                        unavailable: unavailable === undefined ? '' : ` · ${unavailable}`,
-                    })
-                  : tGame('game.world.wheatGrowing', { seconds: String(seconds) }),
-        disabled: plot.phase === 'growing' || (plot.phase === 'bare' && unavailable !== undefined),
-        command: {
-            type: 'farm_action',
-            plotId: plot.id,
-            action: plot.phase === 'ripe' ? 'harvest' : 'sow',
-        },
+        ...base,
+        label: tGame('game.world.sowCost', {
+            required: FARM_SOW_SEEDS,
+            energy: player.resourceChecks?.sowEnergyCost ?? FARM_SOW_ENERGY,
+            seconds: (player.resourceChecks?.sowDurationMs ?? FARM_SOW_MS) / 1000,
+            seeds,
+            unavailable: unavailable === undefined ? '' : ` · ${unavailable}`,
+        }),
+        disabled: unavailable !== undefined,
     }
 }
 

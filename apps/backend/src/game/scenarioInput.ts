@@ -34,6 +34,9 @@ export function stopScenarioControl(
     actor: GameCharacter,
     run: ScenarioRuntime
 ): void {
+    if (run.step.farmSowing?.state === 'pending') {
+        actor.interruptWork?.()
+    }
     stopFieldWorkEnergyWait(actor, 'scenario')
     cancelScenarioFollow(actor, run)
     actor.clearPath()

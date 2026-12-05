@@ -2,6 +2,7 @@ import {
     type CharacterSnapshot,
     DOOR_INTERACTION_RANGE,
     FARM_INTERACTION_RANGE,
+    type FarmPlotSnapshot,
     GRAVE_INTERACTION_RANGE,
     isStorageKind,
     PORTAL_INTERACTION_TILES,
@@ -135,13 +136,22 @@ export function environmentTargets(snapshot: WorldSnapshot): TargetDescription[]
                     readyAt: node.readyAt,
                 },
             })),
-        ...(snapshot.adventure?.farmPlots ?? []).map((plot): TargetDescription => ({
-            id: plot.id,
-            kind: 'farm',
-            name: farmPlotName(plot),
-            position: plot.position,
-            interactionRange: FARM_INTERACTION_RANGE,
-            details: { crop: plot.crop, phase: plot.phase, readyAt: plot.readyAt },
-        })),
+        ...(snapshot.adventure?.farmPlots ?? []).map(farmTarget),
     ]
+}
+
+function farmTarget(plot: FarmPlotSnapshot): TargetDescription {
+    return {
+        id: plot.id,
+        kind: 'farm',
+        name: farmPlotName(plot),
+        position: plot.position,
+        interactionRange: FARM_INTERACTION_RANGE,
+        details: {
+            crop: plot.crop,
+            phase: plot.phase,
+            readyAt: plot.readyAt,
+            sowingUntil: plot.sowingUntil,
+        },
+    }
 }

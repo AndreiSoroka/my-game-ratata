@@ -1,4 +1,8 @@
-import { FARM_GROW_MS, FARM_PLOTS } from '@my-game-ratata/contracts'
+import {
+    FARM_GROW_MS,
+    FARM_PLOTS,
+    FARM_SOW_MS,
+} from '@my-game-ratata/contracts'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { parseNpcAiConfig } from '../src/ai/config'
@@ -88,6 +92,7 @@ it('keeps the remaining growth time of an actual shared farm plot', () => {
             .adventureForWorkers()
             .farmSnapshot(plot.locationId, room.gameplayNow())
             .find(({ id }) => id === plot.id)
+    vi.advanceTimersByTime(FARM_SOW_MS)
     const readyAt = room.gameplayNow() + FARM_GROW_MS
     expect(view()).toMatchObject({ phase: 'growing', readyAt })
 

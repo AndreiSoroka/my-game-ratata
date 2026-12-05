@@ -2,6 +2,7 @@ import {
     CENTER_LOCATION_ID,
     FARM_GROW_MS,
     FARM_PLOTS,
+    FARM_SOW_MS,
 } from '@my-game-ratata/contracts'
 import { expect, it } from 'vitest'
 
@@ -150,6 +151,8 @@ it('sows once, skips planted wheat and harvests through the shared plot service'
         ],
     })
     f.tick()
+    expect(countInventoryItem(f.actor.inventory, 'wheat_seed')).toBe(2)
+    f.tick(FARM_SOW_MS / 50 + 1)
     expect(f.snapshot().run?.results[0]?.status).toBe('succeeded')
     expect(countInventoryItem(f.actor.inventory, 'wheat_seed')).toBe(1)
     f.tick(100)

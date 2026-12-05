@@ -9,6 +9,8 @@ export interface FarmPlotSnapshot extends Omit<
 > {
     phase: FarmPlotPhase
     readyAt: number
+    /** A bare plot reserved by a sowing action in progress. */
+    sowingUntil?: number
 }
 
 export interface FarmClientMessage {
@@ -18,9 +20,16 @@ export interface FarmClientMessage {
 }
 
 export const FARM_GROW_MS = 45_000
-export const FARM_SOW_ENERGY = 5
+export const FARM_SOW_MS = 15_000
+export const FARM_SOW_ENERGY = 35
 export const FARM_SOW_SEEDS = 1
 export const FARM_HARVEST_GRAIN = 3
+export const FARMING_RULES = {
+    sowMs: 5_000,
+    sowEnergy: 20,
+    growMs: 30_000,
+    harvestGrain: 4,
+} as const
 export const FARM_HARVEST_SEED_DROPS = [
     { quantity: 0, weight: 50 },
     { quantity: 1, weight: 30 },

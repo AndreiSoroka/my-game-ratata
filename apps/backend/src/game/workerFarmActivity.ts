@@ -1,9 +1,91 @@
+import type {
+    FarmPlotSnapshot,
+    WorkerActivitySnapshot,
+} from '@my-game-ratata/contracts'
+
 import type { GameCharacter } from './character'
+import { assignedFarmCity } from './cityFarmSupplyData'
+import type { GameRoom } from './room'
 import { recordWorkerActivity } from './workerActivityState'
+import type { WorkerFieldRest } from './workerFieldRest'
+
+export function restFarmWorker(
+    actor: GameCharacter,
+    room: GameRoom,
+    rest: WorkerFieldRest,
+    status: WorkerActivitySnapshot,
+    now: number
+): boolean {
+    const cityId = assignedFarmCity(actor)
+    if (
+        cityId === undefined ||
+        (status.reason !== 'stock_sufficient' && status.reason !== 'break')
+    ) {
+        return false
+    }
+    const place = rest.advance(actor, room, cityId, now)
+    recordWorkerActivity(
+        actor,
+        {
+            ...status,
+            text:
+                place === '' ? status.text : `${status.text} Отдыхаю ${place}.`,
+        },
+        now
+    )
+    return true
+}
+
+export function waitForFarmPlot(
+    actor: GameCharacter,
+    plot: FarmPlotSnapshot,
+    now: number
+): boolean {
+    if (plot.phase !== 'growing' && plot.sowingUntil === undefined) {
+        return false
+    }
+    recordFarmPlotWait(
+        actor,
+        plot,
+        'plots',
+        plot.sowingUntil === undefined
+            ? `Жду роста посевов на грядке «${plot.name}».`
+            : `Жду окончания посева на грядке «${plot.name}».`,
+        now,
+        plot.sowingUntil ?? plot.readyAt
+    )
+    return true
+}
+
+export function recordFarmPlotWait(
+    actor: GameCharacter,
+    plot: FarmPlotSnapshot,
+    reason: WorkerActivitySnapshot['reason'],
+    text: string,
+    now: number,
+    until?: number
+): void {
+    recordWorkerActivity(
+        actor,
+        {
+            reason,
+            text,
+            intent: 'wait',
+            worksite: {
+                kind: 'farm',
+                sourceId: plot.id,
+                locationId: plot.locationId,
+                position: plot.position,
+            },
+            ...(until === undefined ? {} : { until }),
+        },
+        now
+    )
+}
 
 export function recordFarmPlotIntent(
     actor: GameCharacter,
-    plot: import('@my-game-ratata/contracts').FarmPlotSnapshot,
+    plot: FarmPlotSnapshot,
     now: number
 ): void {
     recordWorkerActivity(

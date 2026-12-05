@@ -2,6 +2,7 @@ import {
     ARTISAN_MINING_RULES,
     CENTER_LOCATION_ID,
     FARM_GROW_MS,
+    FARM_SOW_ENERGY,
     INVENTORY_CAPACITY,
 } from '@my-game-ratata/contracts'
 import { describe, expect, it } from 'vitest'
@@ -120,9 +121,57 @@ describe('real work steps verify a saved worksite', () => {
         expect(countInventoryItem(test.worker.inventory, 'wheat_seed')).toBe(0)
         expect(countInventoryItem(test.worker.inventory, 'grain')).toBe(0)
     })
+
+    it('waits for sowing energy before requesting work on the plot', () => {
+        const test = new WorkerSimulation('farmer')
+        test.prepareFarm('bare')
+        test.worker.inventory.push(createItemInstance('wheat_seed'))
+        startTrial(test)
+        test.until(() => {
+            test.worker.energy = 0
+            return (
+                test.current().reason?.includes('восстанавливает силы') === true
+            )
+        })
+        expect(test.commands).toHaveLength(0)
+        test.worker.energy = FARM_SOW_ENERGY
+        test.until(() => test.current().stage === 'ready')
+        expect(test.commands).toHaveLength(1)
+        expect(test.commands[0]?.result.farmSowing?.state).toBe('completed')
+    })
 })
 
 describe('seed supply during a verification trip', () => {
+    it('releases an in-progress sow if the claimed work request is abandoned', () => {
+        const test = new WorkerSimulation('farmer')
+        test.prepareFarm('bare')
+        test.worker.inventory.push(createItemInstance('wheat_seed'))
+        startTrial(test)
+        test.until(() =>
+            test.commands.some(({ result }) => result.farmSowing !== undefined)
+        )
+        const receipt = required(test.commands.at(-1)?.result.farmSowing)
+        expect(receipt.state).toBe('pending')
+        expect(test.current().stage).toBe('working')
+        const energy = test.worker.energy
+        expect(
+            test.requests.abandon(test.current().id, 'solo:hero', test.now)
+        ).toBeNull()
+        test.tick()
+        expect(receipt.state).toBe('interrupted')
+        expect(test.current().stage).not.toBe('ready')
+        expect(test.current().proofAccepted).toBe(true)
+        expect(test.worker.energy).toBe(energy)
+        expect(countInventoryItem(test.worker.inventory, 'wheat_seed')).toBe(1)
+        const plot = required(
+            test.adventure
+                .farmSnapshot(test.worksite.locationId, test.now)
+                .find(({ id }) => id === receipt.plotId)
+        )
+        expect(plot.phase).toBe('bare')
+        expect(plot.sowingUntil).toBeUndefined()
+    })
+
     it('visits the city supplier and returns to the original plot for a real test planting', () => {
         const test = new WorkerSimulation('farmer')
         test.prepareFarm('bare')
@@ -203,14 +252,15 @@ describe('farming and gathering availability during verification', () => {
     it('waits for actual crop growth before asking for a seed advance', () => {
         const growing = new WorkerSimulation('farmer')
         growing.prepareFarm('growing')
+        const readyAt = growing.now + FARM_GROW_MS
         startTrial(growing)
         growing.until(
             () => growing.current().reason?.includes('созревания') === true
         )
-        expect(growing.now).toBeLessThan(FARM_GROW_MS)
+        expect(growing.now).toBeLessThan(readyAt)
         expect(growing.commands).toHaveLength(0)
         growing.until(() => growing.current().stage === 'ready')
-        expect(growing.now).toBeGreaterThanOrEqual(FARM_GROW_MS)
+        expect(growing.now).toBeGreaterThanOrEqual(readyAt)
         expect(growing.commands[0]?.message).toMatchObject({
             type: 'farm_action',
             action: 'harvest',

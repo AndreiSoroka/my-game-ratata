@@ -1,11 +1,13 @@
 import { ARTISAN_MINING_STARS, ARTISAN_STARS, type HeroClass } from '@my-game-ratata/contracts'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
+import { FARMING_STARS } from '../../backend/src/game/constellationFarming'
 import { fullConstellationCatalog } from '../../backend/src/game/constellationNodes'
 import { describeConstellationEffectChance } from '../src/pages/constellation-debug/model/constellationEffectChance'
 import {
     assertBuildWorkflow,
     buildResultPanel,
+    expectBuildCount,
     selectBuildStar,
     setBuildPanelsOpen,
 } from './atlas-build-workflow'
@@ -59,10 +61,12 @@ async function enableInspectedStar(page: Page, id: string): Promise<void> {
     await page.getByTestId('selected-star-toggle').click()
 }
 
-test('Artisan shows logging, mining and herbalism with their own practice', async ({ page }) => {
+test('Artisan shows logging, mining, herbalism and farming with their own practice', async ({
+    page,
+}) => {
     await openAtlas(page, 'artisan', 'vanguard')
     const graph = page.getByRole('group', { name: 'Созвездия развития' })
-    await expect(graph.locator('[data-node-id^="artisan."]')).toHaveCount(21)
+    await expect(graph.locator('[data-node-id^="artisan."]')).toHaveCount(25)
     await enableInspectedStar(page, ARTISAN_STARS.root)
     const card = page.getByTestId('selected-star-card')
     await expect(card.getByRole('heading')).toHaveText('Ремесленник')
@@ -113,6 +117,22 @@ test('Artisan shows logging, mining and herbalism with their own practice', asyn
     await enableInspectedStar(page, 'artisan.herbalist_grass_handful')
     await expect(card.getByRole('heading')).toHaveText('Горсть травы')
     await expect(card).toContainText('пять простых трав')
+    await expect(mastery.getByTestId('debug-mastery-level')).toHaveText('5')
+
+    for (const [id, name, count, effect] of [
+        [FARMING_STARS.thriftySowing, 'Бережный сев', 1, 'до 20 энергии'],
+        [FARMING_STARS.measuredSowing, 'Мерный сев', 3, '5 секунд вместо 15'],
+        [FARMING_STARS.quickSprout, 'Скорый всход', 6, '30 секунд вместо 45'],
+        [FARMING_STARS.fullSheaf, 'Полный сноп', 16, '4 зерна вместо 3'],
+    ] as const) {
+        await enableInspectedStar(page, id)
+        await expect(card.getByRole('heading')).toHaveText(name)
+        await expect(card).toContainText(effect)
+        const conditions = page.getByTestId('debug-unlock-conditions')
+        await expect(conditions).toContainText(
+            `успешных посевов и число успешных жатв должны достичь ${count}.`
+        )
+    }
     await expect(mastery.getByTestId('debug-mastery-level')).toHaveText('5')
 })
 
@@ -199,7 +219,7 @@ for (const width of [320, 390, 1280]) {
         await openAtlas(page, 'kara-result')
         await setBuildPanelsOpen(page, true)
         await selectBuildStar(page, 'prayer.harm')
-        await expect(page.getByTestId('debug-build-count').locator('strong')).toHaveText('2')
+        await expectBuildCount(page, 2)
         await page.getByTestId('selected-star-toggle').click()
         await expectKaraResult(page, 6)
         await selectBuildStar(page, 'prayer.root')

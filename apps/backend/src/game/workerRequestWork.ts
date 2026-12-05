@@ -1,7 +1,6 @@
 import type {
     AdventureClientMessage,
     AdventureResourceNode,
-    FarmPlotSnapshot,
     WorkerActivitySnapshot,
     WorkerWorkTarget,
 } from '@my-game-ratata/contracts'
@@ -13,13 +12,13 @@ import {
     waitForFieldWorkEnergy,
 } from './fieldWorkRecovery'
 import type { GatherInspection } from './harvestWork'
-import { countInventoryItem } from './inventory'
 import { distance } from './math'
 import { resourceApproach, resourceReachable } from './resourcePlacement'
 import type { GameRoom } from './room'
 import { completedResourceWork, workerDecisionMs } from './workerCommands'
 import { approach } from './workerNavigation'
-import { nearbyWorkTargets } from './workerRequestData'
+import { nearbyWorkTargets, workTarget } from './workerRequestData'
+import { farmWorkAdapter } from './workerRequestFarm'
 
 export interface WorkerStepResult {
     done: boolean
@@ -45,22 +44,6 @@ export interface WorkerWorkAdapter {
         now: number,
         perform: WorkerCommand
     ): WorkerStepResult
-}
-
-function workTarget(
-    kind: WorkerWorkTarget['kind'],
-    source: {
-        id: string
-        locationId: string
-        position: { x: number; y: number }
-    }
-): WorkerWorkTarget {
-    return {
-        kind,
-        sourceId: source.id,
-        locationId: source.locationId,
-        position: { ...source.position },
-    }
 }
 
 function gatherAdapter(
@@ -203,96 +186,10 @@ function genericGatherStep(
     return { done: result.accepted, reason: result.error }
 }
 
-function farmCandidates(
-    room: GameRoom,
-    locationId: string,
-    now: number
-): FarmPlotSnapshot[] {
-    return room.adventureForWorkers().farmSnapshot(locationId, now)
-}
-
-const farmer: WorkerWorkAdapter = {
-    kind: 'farm',
-    findTarget(actor, room, now) {
-        const plot = farmCandidates(room, actor.locationId, now).sort(
-            (a, b) =>
-                distance(actor.position, a.position) -
-                distance(actor.position, b.position)
-        )[0]
-        return plot === undefined ? undefined : workTarget('farm', plot)
-    },
-    advance(actor, room, target, now, perform) {
-        const plots = nearbyWorkTargets(
-            farmCandidates(room, target.locationId, now),
-            target
-        )
-        const seeds = countInventoryItem(actor.inventory, 'wheat_seed') > 0
-        const plot =
-            plots.find((entry) => entry.phase === 'ripe') ??
-            plots.find((entry) => entry.phase === 'bare' && seeds) ??
-            plots.find((entry) => entry.phase === 'growing') ??
-            plots[0]
-        return plot === undefined
-            ? { done: false, reason: 'Рабочая грядка больше не существует.' }
-            : farmStep(actor, room, plot, now, perform)
-    },
-}
-
-function farmStep(
-    actor: GameCharacter,
-    room: GameRoom,
-    plot: FarmPlotSnapshot,
-    now: number,
-    perform: WorkerCommand
-): WorkerStepResult {
-    if (!approach(actor, room, plot.locationId, plot.position)) {
-        return {
-            done: false,
-            reason: actor.hasPath()
-                ? null
-                : 'К рабочей грядке нет доступного пути.',
-            ...(actor.hasPath() ? {} : { block: 'route' }),
-        }
-    }
-    if (plot.phase === 'growing') {
-        return {
-            done: false,
-            reason: 'Работник ждёт созревания настоящего урожая.',
-            block: 'plots',
-            until: plot.readyAt,
-        }
-    }
-    if (now < room.adventureForWorkers().workAvailableAt(actor)) {
-        return {
-            done: false,
-            reason: 'Работник ждёт окончания обычной рабочей паузы.',
-            block: 'break',
-            until: room.adventureForWorkers().workAvailableAt(actor),
-        }
-    }
-    if (
-        plot.phase === 'bare' &&
-        countInventoryItem(actor.inventory, 'wheat_seed') === 0
-    ) {
-        return {
-            done: false,
-            block: 'seeds',
-            reason: 'Для настоящего посева на проверке нужно семя пшеницы.',
-            seedPlotId: plot.id,
-        }
-    }
-    const result = perform({
-        type: 'farm_action',
-        plotId: plot.id,
-        action: plot.phase === 'bare' ? 'sow' : 'harvest',
-    })
-    return { done: result.accepted, reason: result.error }
-}
-
 /** Future outdoor professions supply an adapter, never another character simulation. */
 export const WORKER_WORK_ADAPTERS: ReadonlyMap<string, WorkerWorkAdapter> =
     new Map([
-        ['farmer', farmer],
+        ['farmer', farmWorkAdapter],
         ['lumberjack', gatherAdapter(['wood'])],
         ['miner', gatherAdapter(['stone', 'iron_ore'])],
     ])

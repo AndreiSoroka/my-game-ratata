@@ -33,6 +33,7 @@ export interface AdventureActionResult {
     error: string | null
     errorMessage?: LocalizedMessage
     events: GameEventPayload[]
+    farmSowing?: import('./adventureFarming').FarmSowReceipt
 }
 
 const marketRestriction: Readonly<Partial<Record<string, AuthoredTextKey>>> = {

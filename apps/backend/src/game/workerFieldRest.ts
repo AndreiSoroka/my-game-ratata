@@ -27,6 +27,10 @@ export class WorkerFieldRest {
     private restingAt: { stop: RestStop; position: Vector2 } | undefined
     private readonly route = new WorkerFieldRoute()
 
+    public get waiting(): boolean {
+        return this.start !== undefined
+    }
+
     public resume(): void {
         this.start = undefined
         this.restingAt = undefined

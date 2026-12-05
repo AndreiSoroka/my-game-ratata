@@ -10,6 +10,7 @@ export function releaseWorkerClaim(incident: WorkerIncident): void {
     incident.returnReady = false
     incident.trialPoint = null
     delete incident.seedVisit
+    delete incident.farmSowing
     if (['outbound', 'working', 'returning'].includes(incident.view.stage)) {
         incident.view.stage = 'returning'
     } else if (openIncident(incident)) {
@@ -45,6 +46,7 @@ export function reconcileWorkerIncident(
         incident.view.reason =
             'Работник окончательно погиб; обращение отменено.'
         incident.claim = null
+        delete incident.farmSowing
         return
     }
     if (!worker.alive) {

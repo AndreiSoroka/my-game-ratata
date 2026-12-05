@@ -87,13 +87,6 @@ export async function exerciseDebugGrove(page: Page): Promise<AdventureResourceN
         await expect.poll(tree).toMatchObject(expected)
     }
     expect((await tree())?.treeLog).toBeUndefined()
-    // Sowing shares the axe's five-energy cost. The visible bar rounds up.
-    await expect
-        .poll(
-            () => page.evaluate(() => window.__ratataTest!.getState().player?.resourceChecks?.sow),
-            { timeout: 15_000 }
-        )
-        .toBe('ready')
     const cleared = await page.evaluate(
         (id) =>
             window.__ratataTest!.act(

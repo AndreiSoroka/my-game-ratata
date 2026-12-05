@@ -21,6 +21,7 @@ import {
 import { minimumConstellationLevel } from './constellationRequirements'
 import { observedConstellationCardEffectRows } from './constellationResultDisclosure'
 import { hasStar } from './constellations'
+import { hasFarmPracticeForStar } from './farmingPractice'
 import { hasHerbPracticeForStar } from './herbalism'
 import {
     type CachedConstellationLayout,
@@ -153,7 +154,8 @@ function isLevelLocked(
         actor.progression.masteries[node.constellationId].level < minimum ||
         (node.constellationId === 'artisan' &&
             (!hasArtisanPractice(actor, node.id, minimum) ||
-                !hasHerbPracticeForStar(actor, node.id)))
+                !hasHerbPracticeForStar(actor, node.id) ||
+                !hasFarmPracticeForStar(actor, node.id)))
     )
 }
 

@@ -4,6 +4,7 @@ import {
     herbPracticeThresholds,
 } from './constellationHerbalism'
 import { syncAbilityConstellations } from './constellations'
+import { grantStartingFarmPractice } from './farmingPractice'
 import { grantHerbalism } from './herbalism'
 
 /** Authored starting capabilities, applied once by the character spawns. */
@@ -26,6 +27,9 @@ export function initializeNpcProgression(actor: GameCharacter): void {
         grantHerbalism(actor)
         actor.progression.herbPractice.healing = herbPracticeThresholds[0]
         constellations.opened.add(HEALING_PAIR_STAR)
+    }
+    if (actor.id === 'npc_farmer_1') {
+        grantStartingFarmPractice(actor)
     }
     syncAbilityConstellations(actor)
 }

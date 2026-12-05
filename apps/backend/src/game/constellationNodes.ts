@@ -14,6 +14,7 @@ import {
     type ConstellationStar,
     constellationStars,
 } from './constellationCatalog'
+import { farmingStars } from './constellationFarming'
 import { lifeStars } from './constellationLifeStars'
 import { withPrayerLore } from './constellationPrayerLore'
 import { revivalStars } from './constellationRevivalStars'
@@ -197,6 +198,8 @@ const authoredNodes = [
     ...artisanStars,
     ...roots.filter(({ constellationId }) => constellationId === 'slime'),
     ...slimeStars,
+    // Wire IDs are catalog indices. Append new stars after existing entries.
+    ...farmingStars,
 ]
 export const fullConstellationCatalog: readonly ConstellationStar[] =
     Object.freeze(

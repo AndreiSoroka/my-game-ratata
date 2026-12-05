@@ -67,7 +67,12 @@ function validSeedVisit(
         room
             .adventureForWorkers()
             .farmSnapshot(incident.target.locationId, now)
-            .some((plot) => plot.id === plotId && plot.phase === 'bare')
+            .some(
+                (plot) =>
+                    plot.id === plotId &&
+                    plot.phase === 'bare' &&
+                    plot.sowingUntil === undefined
+            )
     )
 }
 

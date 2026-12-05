@@ -1,4 +1,8 @@
-import { CENTER_LOCATION_ID, quoteMarketTrade } from '@my-game-ratata/contracts'
+import {
+    CENTER_LOCATION_ID,
+    type MarketRow,
+    quoteMarketTrade,
+} from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import type { CharacterController } from './controllers'
@@ -78,9 +82,17 @@ export class EconomyWorkerController implements CharacterController {
             row === undefined ||
             available === 0 ||
             row.stock >= row.capacity ||
-            this.waitForBatch(actor, room)
+            this.delayGrainDelivery(
+                actor,
+                room,
+                row.target - row.stock,
+                available
+            )
         ) {
             return false
+        }
+        if (row.stock < row.target) {
+            this.farming.resume()
         }
         if (merchant?.alive !== true) {
             recordWorkerActivity(
@@ -106,11 +118,23 @@ export class EconomyWorkerController implements CharacterController {
         if (!approachCharacter(actor, room, merchant)) {
             return true
         }
+        this.sellGrain(actor, room, merchant, row, available, now)
+        return true
+    }
+
+    private sellGrain(
+        actor: GameCharacter,
+        room: GameRoom,
+        merchant: GameCharacter,
+        row: MarketRow,
+        available: number,
+        now: number
+    ): void {
         const quantity = Math.min(available, row.capacity - row.stock)
         const total = quoteMarketTrade(row, 'sell', quantity)
         if (total === null) {
             this.nextDecisionAt = now + 5000
-            return true
+            return
         }
         executeWorkerAdventure(
             actor,
@@ -126,14 +150,24 @@ export class EconomyWorkerController implements CharacterController {
             },
             now
         )
-        return true
     }
 
-    private waitForBatch(actor: GameCharacter, room: GameRoom): boolean {
+    private delayGrainDelivery(
+        actor: GameCharacter,
+        room: GameRoom,
+        shortage: number,
+        available: number
+    ): boolean {
+        if (shortage <= 0) {
+            return this.farming.resting
+        }
+        const work = room
+            .adventureForWorkers()
+            .farmSupply.workSchedule(actor.id)
         return (
-            this.farming.remaining > 0 &&
-            room.adventureForWorkers().farmSupply.workSchedule(actor.id)
-                .stop === undefined
+            available < shortage &&
+            work.remaining > 0 &&
+            work.stop === undefined
         )
     }
 
@@ -179,7 +213,7 @@ export class EconomyWorkerController implements CharacterController {
         }
         this.nextIncidentAt = now + workerDecisionMs
         if (this.job === 'farmer') {
-            this.farming.reconcile(actor, room)
+            room.adventureForWorkers().farmSupply.reconcile(actor)
         }
         const target =
             this.supplier === undefined
@@ -201,6 +235,21 @@ export class EconomyWorkerController implements CharacterController {
         now: number
     ): boolean {
         if (this.advanceIncident(actor, room, now)) {
+            this.farming.resume()
+            return true
+        }
+        const sowing = room.adventureForWorkers().pendingFarmSow(actor)
+        if (sowing !== undefined) {
+            recordWorkerActivity(
+                actor,
+                {
+                    reason: 'working',
+                    text: 'Сею пшеницу.',
+                    intent: 'sow',
+                    until: sowing.completesAt,
+                },
+                now
+            )
             return true
         }
         if (!canPerformSkillAction(actor, now)) {

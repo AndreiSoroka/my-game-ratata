@@ -1,13 +1,10 @@
 import {
     authoredMessage,
     FARM_ACTION_COOLDOWN_MS,
-    FARM_GROW_MS,
     FARM_HARVEST_GRAIN,
     FARM_HARVEST_SEED_DROPS,
     FARM_INTERACTION_RANGE,
     FARM_PLOTS,
-    FARM_SOW_ENERGY,
-    FARM_SOW_SEEDS,
     type FarmClientMessage,
     type FarmPlotDefinition,
     type FarmPlotSnapshot,
@@ -16,25 +13,30 @@ import {
 
 import type { PlayerAdventure } from './adventureState'
 import type { GameCharacter } from './character'
-import { effectiveWorkEnergy } from './effectiveParameters'
-import { interactionRangeText } from './interactionRangeText'
+import { recordFarmPractice } from './farmingPractice'
+import { farmHarvestGrain } from './farmParameters'
 import {
-    addInventoryItems,
-    consumeInventoryItems,
-    createItemInstance,
-} from './inventory'
+    canReachPlot,
+    type FarmContinuation,
+    FarmSowing,
+    type FarmSowReceipt,
+} from './farmSowing'
+import { interactionRangeText } from './interactionRangeText'
+import { addInventoryItems, createItemInstance } from './inventory'
 import { resetMartyrStreak } from './martyr'
-import { distance } from './math'
 import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
-import { recordLifeWorkSpend } from './resourcePractice'
 import { canPerformSkillAction } from './skillProgression'
-import { parkCart } from './worldCart'
 import { withWorldSound } from './worldSound'
+
+export type { FarmSowReceipt } from './farmSowing'
 
 export class AdventureFarming {
     private readonly plots: FarmPlotSnapshot[]
     private readonly seedYields = new Map<string, number>()
+    private readonly sowing = new FarmSowing((plotId) =>
+        this.seedYields.set(plotId, rollHarvestSeeds(this.random))
+    )
 
     public constructor(
         definitions: readonly FarmPlotDefinition[] = FARM_PLOTS,
@@ -55,10 +57,18 @@ export class AdventureFarming {
     public snapshot(locationId: string, now: number): FarmPlotSnapshot[] {
         return this.plots
             .filter((plot) => plot.locationId === locationId)
-            .map((plot) => ({
-                ...structuredClone(plot),
-                phase: phaseAt(plot, now),
-            }))
+            .map((plot) => {
+                const sowingUntil = this.sowing.until(plot.id)
+                return {
+                    ...structuredClone(plot),
+                    phase: phaseAt(plot, now),
+                    ...(sowingUntil === undefined ? {} : { sowingUntil }),
+                }
+            })
+    }
+
+    public pendingSow(actor: GameCharacter): FarmSowReceipt | undefined {
+        return this.sowing.forActor(actor)
     }
 
     public act(
@@ -71,6 +81,10 @@ export class AdventureFarming {
         const plot = this.plots.find(
             (candidate) => candidate.id === message.plotId
         )
+        if (this.pendingSow(actor) !== undefined) {
+            setAuthoredNotice(state, 'notice.waitToWork')
+            return []
+        }
         if (!canWork(actor, plot, now, navigation)) {
             setNotice(
                 state,
@@ -83,28 +97,30 @@ export class AdventureFarming {
             setAuthoredNotice(state, 'notice.waitToWork')
             return []
         }
-        switch (message.action) {
-            case 'sow': {
-                const events = sow(actor, state, plot, now)
-                if (events.length > 0) {
-                    this.seedYields.set(plot.id, rollHarvestSeeds(this.random))
-                }
-                return events
-            }
-            case 'harvest': {
-                const events = harvest(
-                    actor,
-                    state,
-                    plot,
-                    now,
-                    this.seedYields.get(plot.id) ?? 0
-                )
-                if (events.length > 0) {
-                    this.seedYields.delete(plot.id)
-                }
-                return events
-            }
+        if (message.action === 'sow') {
+            this.sowing.start(actor, state, plot, message, now)
+            return []
         }
+        const events = harvest(
+            actor,
+            state,
+            plot,
+            now,
+            this.seedYields.get(plot.id) ?? 0
+        )
+        if (events.length > 0) {
+            this.seedYields.delete(plot.id)
+            recordFarmPractice(actor, 'harvest')
+        }
+        return events
+    }
+
+    public advanceSowing(
+        now: number,
+        allowed: FarmContinuation,
+        navigationFor?: (locationId: string) => NavigationService
+    ): GameEventPayload[] {
+        return this.sowing.advance(now, allowed, navigationFor)
     }
 }
 
@@ -116,11 +132,7 @@ function canWork(
 ): plot is FarmPlotSnapshot {
     return (
         canPerformSkillAction(actor, now) &&
-        !actor.tags.has('state.retired') &&
-        actor.locationId === plot?.locationId &&
-        distance(actor.position, plot.position) <= FARM_INTERACTION_RANGE &&
-        (navigation === undefined ||
-            navigation.hasLineOfSight(actor.position, plot.position))
+        canReachPlot(actor, plot, navigation)
     )
 }
 
@@ -129,37 +141,6 @@ function phaseAt(
     now: number
 ): FarmPlotSnapshot['phase'] {
     return plot.phase === 'growing' && now >= plot.readyAt ? 'ripe' : plot.phase
-}
-
-function sow(
-    actor: GameCharacter,
-    state: PlayerAdventure,
-    plot: FarmPlotSnapshot,
-    now: number
-): GameEventPayload[] {
-    if (phaseAt(plot, now) !== 'bare') {
-        setAuthoredNotice(state, 'notice.plotAlreadySown')
-        return []
-    }
-    const energy = effectiveWorkEnergy(actor, FARM_SOW_ENERGY)
-    if (actor.energy < energy) {
-        setAuthoredNotice(state, 'notice.farmEnergy', { energy })
-        return []
-    }
-    if (
-        !consumeInventoryItems(actor.inventory, { wheat_seed: FARM_SOW_SEEDS })
-    ) {
-        setAuthoredNotice(state, 'farm.seedRequired')
-        return []
-    }
-    parkCart(actor)
-    recordLifeWorkSpend(actor, actor.drainEnergy(energy), now)
-    resetMartyrStreak(actor)
-    plot.phase = 'growing'
-    plot.readyAt = now + FARM_GROW_MS
-    state.gatherAllowedAt = now + FARM_ACTION_COOLDOWN_MS
-    setAuthoredNotice(state, 'farm.sown', { energy })
-    return [{ actorId: actor.id, plotId: plot.id, kind: 'farm_sow' }]
 }
 
 function harvest(
@@ -176,11 +157,22 @@ function harvest(
         )
         return []
     }
-    const items = [createItemInstance('grain', FARM_HARVEST_GRAIN)]
-    if (seedQuantity > 0) {
-        items.push(createItemInstance('wheat_seed', seedQuantity))
+    const seeds =
+        seedQuantity > 0 ? [createItemInstance('wheat_seed', seedQuantity)] : []
+    const preferred = farmHarvestGrain(actor)
+    const addHarvest = (grain: number) =>
+        addInventoryItems(actor.inventory, [
+            createItemInstance('grain', grain),
+            ...seeds,
+        ])
+    let grain = preferred
+    if (!addHarvest(preferred)) {
+        grain =
+            preferred > FARM_HARVEST_GRAIN && addHarvest(FARM_HARVEST_GRAIN)
+                ? FARM_HARVEST_GRAIN
+                : 0
     }
-    if (!addInventoryItems(actor.inventory, items)) {
+    if (grain === 0) {
         setAuthoredNotice(state, 'farm.noSpace')
         return []
     }
@@ -189,10 +181,11 @@ function harvest(
     plot.readyAt = 0
     state.gatherAllowedAt = now + FARM_ACTION_COOLDOWN_MS
     if (seedQuantity === 0) {
-        setAuthoredNotice(state, 'farm.harvest')
+        setAuthoredNotice(state, 'farm.harvest', { grain })
     } else {
         setAuthoredNotice(state, 'farm.harvestWithSeeds', {
             seeds: seedQuantity,
+            grain,
         })
     }
     return [
@@ -201,7 +194,7 @@ function harvest(
                 actorId: actor.id,
                 plotId: plot.id,
                 kind: 'farm_harvest',
-                amount: FARM_HARVEST_GRAIN,
+                amount: grain,
             },
             'harvest',
             plot.locationId,

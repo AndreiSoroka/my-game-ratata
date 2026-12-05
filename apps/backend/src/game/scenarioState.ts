@@ -9,6 +9,7 @@ import {
     type Vector2,
 } from '@my-game-ratata/contracts'
 
+import type { FarmSowReceipt } from './adventureFarming'
 import type { GameCharacter } from './character'
 import { cancelCharacterControl, snapshotControl } from './characterControl'
 import { projectScenarioReason } from './scenarioFeedback'
@@ -17,6 +18,7 @@ import { ScenarioLedger } from './scenarioLedger'
 const stepFailureMs = 10_000
 
 export interface ScenarioStepState {
+    farmSowing?: FarmSowReceipt
     cartExit?: { locationId: string; point?: Vector2 }
     targetId?: string
     targetLocationId?: string
@@ -249,6 +251,9 @@ export function stopScenarioPath(
     actor: GameCharacter,
     run: ScenarioRuntime
 ): void {
+    if (run.step.farmSowing?.state === 'pending') {
+        actor.interruptWork?.()
+    }
     if (!scenarioFollowActive(actor, run)) {
         actor.clearPath()
         actor.setMoveInput({ x: 0, y: 0 })

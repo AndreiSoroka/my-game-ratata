@@ -1,4 +1,5 @@
 import type {
+    GameEventPayload,
     GatherOperation,
     LocalizedMessage,
     Vector2,
@@ -13,10 +14,13 @@ import type { PlayerAdventure } from './adventureState'
 import type { GameCharacter } from './character'
 import type { NavigationService } from './navigation'
 import { setNotice } from './notices'
+import type { WorkerProductionCheck } from './workerRequestData'
 
 export function createAdventureForest(
     resources: () => AdventureResources,
-    stateFor: (actor: GameCharacter) => PlayerAdventure
+    stateFor: (actor: GameCharacter) => PlayerAdventure,
+    workIsAllowed: WorkerProductionCheck,
+    observeFarmWork: (events: GameEventPayload[]) => void
 ) {
     return {
         resourceSnapshot: (locationId: string, nodeId?: string) =>
@@ -27,6 +31,20 @@ export function createAdventureForest(
         ) => resources().selectSnapshot(priority, tieBreak),
         farmSnapshot: (locationId: string, now: number) =>
             resources().snapshotFarms(locationId, now),
+        pendingFarmSow: (actor: GameCharacter) =>
+            resources().farms.pendingSow(actor),
+        advanceFarmSowing: (
+            now: number,
+            navigationForLocation?: (id: string) => NavigationService
+        ) => {
+            const events = resources().farms.advanceSowing(
+                now,
+                workIsAllowed,
+                navigationForLocation
+            )
+            observeFarmWork(events)
+            return events
+        },
         inspectGather: (
             actor: GameCharacter,
             nodeId: string,

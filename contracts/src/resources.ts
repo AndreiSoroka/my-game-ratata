@@ -22,6 +22,7 @@ export interface CharacterResourceChecks {
     dash: ResourceCheck
     sow: ResourceCheck
     sowEnergyCost?: number
+    sowDurationMs?: number
     plantEnergyCost?: number
     steal: ResourceCheck
 }

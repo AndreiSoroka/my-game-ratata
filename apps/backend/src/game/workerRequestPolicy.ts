@@ -15,6 +15,8 @@ import { approach, stop, WorkerFieldRoute } from './workerNavigation'
 import { repairWorker } from './workerRepair'
 import { recordWorkerIncidentActivity } from './workerRequestActivity'
 import { WORKER_REQUEST_RADIUS, type WorkerIncident } from './workerRequestData'
+import { advanceTrialSow, finishWorkerTrial } from './workerRequestProduction'
+import type { WorkerStepResult } from './workerRequestWork'
 import { advanceTrialSeedVisit } from './workerTrialSeedSupply'
 
 export type AuthorizedWorkerCommand = (
@@ -31,7 +33,15 @@ export function advanceWorkerIncident(
     now: number,
     perform: AuthorizedWorkerCommand
 ): void {
-    if (!canPerformSkillAction(actor, now)) {
+    const sow = incident.farmSowing
+    const checkingSow =
+        incident.view.stage === 'working' &&
+        sow !== undefined &&
+        sow.receipt.state !== 'interrupted'
+    if (!checkingSow) {
+        delete incident.farmSowing
+    }
+    if (!checkingSow && !canPerformSkillAction(actor, now)) {
         recordWorkerActivity(
             actor,
             {
@@ -109,7 +119,11 @@ function advanceTrial(
         incident.returnReady = false
         incident.trialPoint = null
         delete incident.seedVisit
+        delete incident.farmSowing
         returnToClerk(incident, actor, room, now)
+        return
+    }
+    if (advanceTrialSow(incident)) {
         return
     }
     const target = incident.target
@@ -142,6 +156,14 @@ function advanceTrial(
             return result
         }
     )
+    applyTrialStep(incident, actor, result)
+}
+
+function applyTrialStep(
+    incident: WorkerIncident,
+    actor: GameCharacter,
+    result: WorkerStepResult
+): void {
     incident.view.reason = result.reason
     if (result.block !== undefined) {
         incident.activityReason = result.block
@@ -153,12 +175,10 @@ function advanceTrial(
         incident.seedVisit = { plotId: result.seedPlotId }
     }
     if (result.done) {
-        incident.trialPoint = {
+        finishWorkerTrial(incident, {
             locationId: actor.locationId,
             position: { ...actor.position },
-        }
-        incident.returnReady = true
-        incident.view.stage = 'returning'
+        })
     }
 }
 

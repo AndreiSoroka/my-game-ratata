@@ -232,7 +232,9 @@ export class CityFarmSupply {
         const plot = WORLD_LOCATION_DEFINITIONS.flatMap((location) =>
             isCityFarm(cityId, location.id) ? this.farms(location.id, now) : []
         ).find((candidate) => candidate.id === message.plotId)
-        return plot?.phase === 'bare' ? undefined : 'farmSupply.choosePlot'
+        return plot?.phase === 'bare' && plot.sowingUntil === undefined
+            ? undefined
+            : 'farmSupply.choosePlot'
     }
 }
 

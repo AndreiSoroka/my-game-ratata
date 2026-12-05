@@ -106,6 +106,9 @@ export function scenarioFixture(
                     now,
                     deltaMs: 50,
                 })
+                events.push(
+                    ...adventure.advanceFarmSowing(now, () => navigation)
+                )
             }
         },
     }

@@ -162,6 +162,9 @@ function suspend(
     run: ScenarioRuntime,
     reason: 'death' | 'conversation'
 ): true {
+    if (run.step.farmSowing?.state === 'pending') {
+        actor.interruptWork?.()
+    }
     stopFieldWorkEnergyWait(actor, 'scenario', run.lastAt)
     run.snapshot.interruption = reason
     actor.clearPath()

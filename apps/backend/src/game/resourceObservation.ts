@@ -3,7 +3,6 @@ import {
     ASH_RULES,
     type CharacterResourceChecks,
     type ExactHealthSnapshot,
-    FARM_SOW_ENERGY,
     healthNeedsRestoration,
     isMotherPrayer,
     isPrayerAction,
@@ -26,6 +25,7 @@ import {
     effectiveWorkEnergy,
 } from './effectiveParameters'
 import { effectiveMaxMana } from './effectiveResources'
+import { farmSowDuration, farmSowEnergy } from './farmParameters'
 import { hasMotherPrayerAura } from './motherPrayerPlan'
 
 const coarseSegments = Object.freeze([40, 20, 20, 20])
@@ -119,7 +119,7 @@ export function resourceChecks(
             : character.energy < energy
               ? 'energy'
               : 'ready'
-    const sowEnergyCost = effectiveWorkEnergy(character, FARM_SOW_ENERGY)
+    const sowEnergyCost = farmSowEnergy(character)
     return {
         abilities: Object.fromEntries(
             abilityIds
@@ -176,6 +176,7 @@ export function resourceChecks(
         dash: check(0, effectiveDashCost(character, now)),
         sow: check(0, sowEnergyCost),
         sowEnergyCost,
+        sowDurationMs: farmSowDuration(character),
         plantEnergyCost: effectiveWorkEnergy(character, TREE_PLANT_ENERGY),
         steal: check(0, effectiveTheftCost(character)),
     }

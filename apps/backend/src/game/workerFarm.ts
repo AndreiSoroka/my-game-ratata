@@ -5,12 +5,20 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
+import { farmSowEnergy } from './farmParameters'
 import { countInventoryItem } from './inventory'
+import { availableItemQuantity } from './rewardReservations'
 import type { GameRoom } from './room'
-import { scenarioFarmCommand } from './scenarioWork'
+import { scenarioFarmCommand } from './scenarioFarming'
 import { recordWorkerActivity } from './workerActivityState'
 import { executeWorkerAdventure } from './workerCommands'
-import { recordFarmPlotIntent } from './workerFarmActivity'
+import {
+    recordFarmPlotIntent,
+    recordFarmPlotWait,
+    restFarmWorker,
+    waitForFarmPlot,
+} from './workerFarmActivity'
+import { WorkerFieldRest } from './workerFieldRest'
 import {
     approachCharacter,
     sourceCost,
@@ -19,22 +27,23 @@ import {
 } from './workerNavigation'
 export class WorkerFarm {
     private readonly fieldRoute = new WorkerFieldRoute()
-    public remaining = 0
+    private readonly rest = new WorkerFieldRest()
     public target: WorkerWorkTarget | undefined
 
-    public reconcile(actor: GameCharacter, room: GameRoom): void {
-        const supply = room.adventureForWorkers().farmSupply
-        supply.reconcile(actor)
-        this.remaining = supply.remaining(actor.id)
+    public get resting(): boolean {
+        return this.rest.waiting
+    }
+
+    public resume(): void {
+        this.rest.resume()
     }
 
     public update(actor: GameCharacter, room: GameRoom, now: number): void {
         const service = room.adventureForWorkers()
         if (!service.farmSupply.beginWork(actor, now)) {
-            this.remaining = 0
-            stop(actor)
-            recordWorkerActivity(
+            this.waitForWork(
                 actor,
+                room,
                 service.farmSupply.workStatus(actor, now) ?? {
                     reason: 'unavailable',
                     text: 'Фермерский выход пока недоступен.',
@@ -44,7 +53,7 @@ export class WorkerFarm {
             )
             return
         }
-        this.remaining = service.farmSupply.remaining(actor.id)
+        this.resume()
         const plot = this.selectPlot(actor, room, now)
         if (plot === undefined) {
             const exists = FARM_PLOTS.some((entry) =>
@@ -69,6 +78,7 @@ export class WorkerFarm {
         }
         if (
             plot.phase === 'bare' &&
+            plot.sowingUntil === undefined &&
             countInventoryItem(actor.inventory, 'wheat_seed') === 0
         ) {
             this.supply(actor, room, plot.id, now)
@@ -97,56 +107,55 @@ export class WorkerFarm {
             }
             return
         }
-        if (plot.phase === 'growing') {
-            recordWorkerActivity(
-                actor,
-                {
-                    reason: 'plots',
-                    text: `Жду роста посевов на грядке «${plot.name}».`,
-                    intent: 'wait',
-                    worksite: {
-                        kind: 'farm',
-                        sourceId: plot.id,
-                        locationId: plot.locationId,
-                        position: plot.position,
-                    },
-                    until: plot.readyAt,
-                },
-                now
-            )
+        if (waitForFarmPlot(actor, plot, now)) {
             return
         }
         if (now < service.workAvailableAt(actor)) {
-            recordWorkerActivity(
+            recordFarmPlotWait(
                 actor,
-                {
-                    reason: 'break',
-                    text: 'Жду короткую паузу между рабочими действиями.',
-                    intent: 'wait',
-                    worksite: {
-                        kind: 'farm',
-                        sourceId: plot.id,
-                        locationId: plot.locationId,
-                        position: plot.position,
-                    },
-                    until: service.workAvailableAt(actor),
-                },
-                now
+                plot,
+                'break',
+                'Жду короткую паузу между рабочими действиями.',
+                now,
+                service.workAvailableAt(actor)
             )
             return
         }
         recordFarmPlotIntent(actor, plot, now)
         const action = plot.phase === 'bare' ? 'sow' : 'harvest'
+        if (action === 'sow' && actor.energy < farmSowEnergy(actor)) {
+            recordFarmPlotWait(
+                actor,
+                plot,
+                'break',
+                'Восстанавливаю силы для посева.',
+                now
+            )
+            return
+        }
         const result = executeWorkerAdventure(
             actor,
             room,
             scenarioFarmCommand({ plotId: plot.id, action }),
             now
         )
-        this.remaining = service.farmSupply.remaining(actor.id)
         if (!result.accepted) {
             this.failedPlot(actor, room, action, result.error, now)
         }
+    }
+
+    private waitForWork(
+        actor: GameCharacter,
+        room: GameRoom,
+        status: WorkerActivitySnapshot,
+        now: number
+    ): void {
+        if (restFarmWorker(actor, room, this.rest, status, now)) {
+            this.target = undefined
+            return
+        }
+        stop(actor)
+        recordWorkerActivity(actor, status, now)
     }
 
     private failedPlot(
@@ -183,8 +192,16 @@ export class WorkerFarm {
             service.farmSupply.canSupply(actor.id)
         return (
             candidates.find((plot) => plot.phase === 'ripe') ??
-            candidates.find((plot) => plot.phase === 'bare' && canSow) ??
-            candidates.find((plot) => plot.phase === 'growing')
+            candidates.find(
+                (plot) =>
+                    plot.phase === 'bare' &&
+                    plot.sowingUntil === undefined &&
+                    canSow
+            ) ??
+            candidates.find(
+                (plot) =>
+                    plot.phase === 'growing' || plot.sowingUntil !== undefined
+            )
         )
     }
 
@@ -270,7 +287,6 @@ export class WorkerFarm {
         }
         stop(actor)
         recordWorkerActivity(actor, status, now)
-        this.remaining = supply.remaining(actor.id)
     }
 }
 
@@ -282,5 +298,8 @@ export function hasNoRoute(actor: GameCharacter): boolean {
 export function farmerDeliveryCount(actor: GameCharacter): number {
     const reserve =
         countInventoryItem(actor.inventory, 'wheat_seed') === 0 ? 1 : 0
-    return Math.max(0, countInventoryItem(actor.inventory, 'grain') - reserve)
+    return Math.max(
+        0,
+        availableItemQuantity(actor.inventory, 'grain') - reserve
+    )
 }
