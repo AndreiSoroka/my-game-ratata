@@ -11,6 +11,7 @@ import type { CityEconomyService } from './cityEconomy'
 import type { NavigationService } from './navigation'
 import type { GameRoom } from './room'
 import { handOverMedicinalHerbs } from './workerHerbDelivery'
+import type { WorkerProductionCheck } from './workerRequestData'
 
 export const supplyMerchantId = 'npc_merchant_1'
 export const fieldSupplyItems = {
@@ -53,24 +54,37 @@ export function fieldSupplyDemand(
 
 export function createWorkerDelivery(
     economy: () => CityEconomyService,
-    allowed: (actor: GameCharacter) => boolean
+    allowed: WorkerProductionCheck
 ) {
     return (
         actor: GameCharacter,
         merchant: GameCharacter | undefined,
         navigation: NavigationService,
-        now: number
+        now: number,
+        stoneOnly = false
     ) => {
-        if (!allowed(actor)) {
+        if (
+            !allowed(
+                actor,
+                stoneOnly ? 'worker_fallback_stone_delivery' : 'worker_delivery'
+            )
+        ) {
             return {
                 accepted: false,
                 error: 'Работа приостановлена до завершения обращения за помощью.',
                 events: [],
             }
         }
-        return merchant?.id === HERBALIST_MERCHANT_ID
+        return !stoneOnly && merchant?.id === HERBALIST_MERCHANT_ID
             ? handOverMedicinalHerbs(actor, merchant, navigation, now)
-            : deliverFieldSupplies(economy(), actor, merchant, navigation, now)
+            : deliverFieldSupplies(
+                  economy(),
+                  actor,
+                  merchant,
+                  navigation,
+                  now,
+                  stoneOnly
+              )
     }
 }
 
@@ -79,11 +93,13 @@ function deliverFieldSupplies(
     actor: GameCharacter,
     merchant: GameCharacter | undefined,
     navigation: NavigationService,
-    now: number
+    now: number,
+    stoneOnly: boolean
 ): AdventureActionResult {
     const job = supplierJob(actor)
     if (
         job === undefined ||
+        (stoneOnly && job !== 'miner') ||
         !actor.tags.has(`worker.city.${actor.locationId}`) ||
         merchant === undefined ||
         resolveAdventureNpc(
@@ -100,7 +116,9 @@ function deliverFieldSupplies(
             events: [],
         }
     }
-    const accepted = economy.depositSupplies(actor, job, now)
+    const accepted = stoneOnly
+        ? economy.depositWorkerStone(actor.locationId, actor.inventory, now)
+        : economy.depositSupplies(actor, job, now)
     return {
         accepted,
         error: accepted ? null : 'Нет припасов для городского склада.',

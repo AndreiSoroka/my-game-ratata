@@ -9,6 +9,7 @@ import {
 import type { GameCharacter } from './character'
 import { chestHasLineOfSight } from './chestInteraction'
 import { type InventoryItemInstance, itemQuantity } from './inventory'
+import { availableInventoryQuantity } from './rewardReservations'
 import type { GameRoom } from './room'
 import { workingApproach } from './scenarioApproach'
 import { scenarioReason } from './scenarioFeedback'
@@ -24,7 +25,9 @@ export function depositScenario(
     step: Extract<ScenarioStep, { kind: 'deposit' }>,
     now: number
 ): ScenarioOutcome {
-    const item = itemForDeposit(actor, run, step)
+    const item = actor.inventory.find(
+        (candidate) => scenarioDepositQuantity(actor, run, step, candidate) > 0
+    )
     if (item === undefined) {
         return { state: 'done' }
     }
@@ -66,11 +69,7 @@ export function depositScenario(
     if (!opened.accepted) {
         return retryScenarioAction(run, 'scenario.chestCannotOpen', opened)
     }
-    const quantities = {
-        all: itemQuantity(item),
-        acquired: run.ledger.quantity(item),
-    }
-    const quantity = quantities[step.mode]
+    const quantity = scenarioDepositQuantity(actor, run, step, item)
     const result = room.chestActions.handleResult(
         actor,
         {
@@ -90,16 +89,21 @@ export function depositScenario(
     return { state: 'progress' }
 }
 
-function itemForDeposit(
+export function scenarioDepositQuantity(
     actor: GameCharacter,
     run: ScenarioRuntime,
-    step: Extract<ScenarioStep, { kind: 'deposit' }>
-): InventoryItemInstance | undefined {
-    return actor.inventory.find(
-        (item) =>
-            (step.itemIds.length === 0 || step.itemIds.includes(item.itemId)) &&
-            (step.mode === 'all' || run.ledger.quantity(item) > 0)
-    )
+    step: Extract<ScenarioStep, { kind: 'deposit' }>,
+    item: InventoryItemInstance
+): number {
+    if (step.itemIds.length > 0 && !step.itemIds.includes(item.itemId)) {
+        return 0
+    }
+    return step.mode === 'all'
+        ? itemQuantity(item)
+        : Math.min(
+              run.ledger.quantity(item),
+              availableInventoryQuantity(actor.inventory, item.instanceId)
+          )
 }
 
 function chestLocationMatches(

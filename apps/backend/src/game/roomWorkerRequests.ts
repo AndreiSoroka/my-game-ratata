@@ -1,4 +1,5 @@
 import {
+    formatAuthoredText,
     type GuildQuestDefinition,
     workerQuestMessages,
     type WorkRequestSnapshot,
@@ -41,11 +42,12 @@ export function createWorkerGuildGateway(
 function workRequestDefinition(
     view: WorkRequestSnapshot
 ): GuildQuestDefinition {
+    const messages = workerQuestMessages(view, 'guild')
     return {
-        ...workerQuestMessages(view, 'guild'),
+        ...messages,
         id: view.id,
         title: `Помочь вернуться к работе: ${view.workerName}`,
-        description: `${view.workerName} не может работать в ${view.locationName}: мешает ${view.enemyName}. Принесите один трофей, сообщите о расчистке и дождитесь рабочего рейса.`,
+        description: formatAuthoredText(messages.descriptionMessage, 'ru'),
         goal: 1,
         rewardGold: 30,
         workRequest: view,

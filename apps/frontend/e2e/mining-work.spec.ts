@@ -1,11 +1,16 @@
 import {
     ARTISAN_MINING_RULES,
+    CENTER_LOCATION_ID,
     type GameEventPayload,
+    getWorldLocationDefinition,
+    ironMineLocation,
+    type ItemId,
     type ServerMessage,
-    type WorldSnapshot,
+    type WorldDirection,
 } from '@my-game-ratata/contracts'
 import { expect, type Page, test } from '@playwright/test'
 
+import { currentMap, mapObjects, property } from './dungeon-navigation'
 import { collapseTestControls } from './forest-work-helpers'
 import { buyMiningPickaxe, reachMiningDeposit } from './mining-work-helpers'
 import { joinSocial } from './social-helpers'
@@ -13,51 +18,118 @@ import { captureInitialSnapshot, walkTo } from './world-navigation'
 
 test.use({ actionTimeout: 10_000 })
 
-test('mines with a pickaxe and deposits only stone acquired by the saved miner scenario', async ({
-    page,
-}) => {
-    test.setTimeout(300_000)
-    await page.setViewportSize({ width: 1280, height: 800 })
+test('mines ore on mobile and stone on desktop with the saved miner template', async ({ page }) => {
+    test.setTimeout(500_000)
+    await page.setViewportSize({ width: 390, height: 844 })
     const initial = captureInitialSnapshot(page)
     const events = observeMiningEvents(page)
-    const minerId = await joinSocial(page, 'Stone scenario mason')
+    const minerId = await joinSocial(page, 'Scenario mason')
     await collapseTestControls(page)
     const world = initial()!
 
     await test.step('Buy and equip a pickaxe with sale proceeds', () =>
         buyMiningPickaxe(page, world))
 
-    const deposit = await reachMiningDeposit(page, world)
-    const priorStone = await extractOneStone(page, deposit.id)
-    const strikes = () => events.filter((event) => event.objectId === deposit.id)
-    await expect
-        .poll(() => strikes().map(({ amount }) => amount))
-        .toEqual([...Array<number>(ARTISAN_MINING_RULES.baseStrikes - 1).fill(0), 1])
-    await createMarker(page, 'Каменная залежь')
-    const storage = await visitStorage(page, world)
+    const storage = world.chests.find(({ id }) => id === 'chest_forest_1')!
+    await walkTo(page, storage.position, 22)
     await createMarker(page, 'Склад каменщика')
 
-    await test.step('Save and start the full-deposit template', () => startSavedMinerTemplate(page))
+    await test.step('Mine one real ore on mobile and take it to the city chest', async () => {
+        const before = await readStorage(page, storage.id, 'iron_ore')
+        const vein = await reachIronVein(page)
+        await createMarker(page, 'Железная жила')
+        const scenarioId = await startSavedMinerTemplate(page, 'iron_ore', '2 · Железная жила')
+        await expectCompletedMiningRun(page, scenarioId)
 
+        expect(events.length).toBeGreaterThanOrEqual(ARTISAN_MINING_RULES.baseStrikes)
+        expect(
+            events.every(({ actorId, objectId }) => actorId === minerId && objectId === vein)
+        ).toBe(true)
+        const after = await readStorage(page, storage.id, 'iron_ore')
+        expect(after.stored - before.stored).toBe(1)
+        expect(after.carried).toEqual(before.carried)
+    })
+
+    await test.step('Work a whole stone deposit on desktop and keep prior stone', async () => {
+        await page.setViewportSize({ width: 1280, height: 800 })
+        const deposit = await reachMiningDeposit(page, world)
+        const priorStone = await extractOneStone(page, deposit.id)
+        await createMarker(page, 'Каменная залежь')
+        await walkTo(page, storage.position, 22)
+        const before = await readStorage(page, storage.id)
+        const scenarioId = await startSavedMinerTemplate(page, 'stone', '3 · Каменная залежь')
+        await expectCompletedMiningRun(page, scenarioId)
+
+        // Other actors can work shared deposits. Compare this miner's yields with the chest.
+        const yields = events.filter(
+            ({ actorId, objectId, amount }) =>
+                actorId === minerId && objectId === deposit.id && amount === 1
+        ).length
+        expect(yields).toBeGreaterThan(1)
+        const after = await readStorage(page, storage.id)
+        expect(after.stored - before.stored).toBe(yields - 1)
+        expect(after.carried).toEqual([priorStone])
+    })
+})
+
+async function reachIronVein(page: Page): Promise<string> {
+    const seed = process.env['GAME_WORLD_SEED'] ?? 'fortifications-browser-2026'
+    const locationId = ironMineLocation(seed)
+    const city = getWorldLocationDefinition(CENTER_LOCATION_ID)!
+    const mine = getWorldLocationDefinition(locationId)!
+    const direction: WorldDirection =
+        mine.column < city.column
+            ? 'west'
+            : mine.column > city.column
+              ? 'east'
+              : mine.row < city.row
+                ? 'north'
+                : 'south'
+    for (let leg = 0; leg < 2; leg += 1) {
+        const result = await page.evaluate(
+            (direction) => window.__ratataTest!.travel(direction, { timeoutMs: 35_000 }),
+            direction
+        )
+        expect(result.status, result.reason).toBe('arrived')
+    }
+    const id = `${locationId}:mine:iron`
+    const face = mapObjects(await currentMap(page), 'Harvest sources').find(
+        (object) => property(object, 'sourceId') === id
+    )
+    expect(face).toBeDefined()
+    // Configure the template within sight of the vein, away from the worksite itself.
+    await walkTo(page, { x: face!.x - 136, y: face!.y + 40 }, 7)
+    await expect
+        .poll(() =>
+            page.evaluate(
+                (id) =>
+                    window
+                        .__ratataTest!.getState()
+                        .snapshot?.adventure?.resourceNodes.find((node) => node.id === id)?.kind,
+                id
+            )
+        )
+        .toBe('iron_ore')
+    return id
+}
+
+async function expectCompletedMiningRun(page: Page, scenarioId: string): Promise<void> {
     const run = await page.waitForFunction(
-        () => {
-            const run = window.__ratataTest!.getState().snapshot?.automation?.run
-            return run && run.status !== 'running' ? run : undefined
+        (scenarioId) => {
+            const { player, snapshot } = window.__ratataTest!.getState()
+            const run = snapshot?.automation?.run
+            return run?.scenarioId === scenarioId && (run.status !== 'running' || !player?.alive)
+                ? run
+                : undefined
         },
-        undefined,
+        scenarioId,
         { timeout: 190_000 }
     )
     expect(await run.jsonValue()).toMatchObject({
         status: 'completed',
         results: Array.from({ length: 4 }, () => expect.objectContaining({ status: 'succeeded' })),
     })
-    const mined = strikes()
-    expect(mined.every(({ actorId }) => actorId === minerId)).toBe(true)
-    expect(mined.filter(({ amount }) => amount === 1)).toHaveLength(deposit.remaining)
-    const storageResult = await readStorage(page, storage.id)
-    expect(storageResult.stored - storage.stored).toBe(deposit.remaining - 1)
-    expect(storageResult.carried).toEqual([priorStone])
-})
+}
 
 function observeMiningEvents(page: Page): GameEventPayload[] {
     const events: GameEventPayload[] = []
@@ -107,36 +179,39 @@ async function createMarker(page: Page, name: string): Promise<void> {
         .toBe(true)
 }
 
-async function visitStorage(page: Page, world: WorldSnapshot) {
-    const chest = world.chests.find(({ id }) => id === 'chest_forest_1')!
-    await walkTo(page, chest.position, 22)
-    const storage = await readStorage(page, chest.id)
-    return { id: chest.id, stored: storage.stored }
+async function readStorage(page: Page, chestId: string, material: ItemId = 'stone') {
+    return page.evaluate(
+        async ({ chestId, material }) => {
+            const api = window.__ratataTest!
+            const result = await api.act(
+                { type: 'open_chest', chestId },
+                { until: { type: 'chest', chestId } }
+            )
+            if (result.status !== 'condition_met') throw new Error(result.reason)
+            const { snapshot, player } = api.getState()
+            const stored = snapshot!
+                .chest!.items.filter(({ itemId }) => itemId === material)
+                .reduce((sum, item) => sum + (item.quantity ?? 1), 0)
+            await api.act(
+                { type: 'close_chest', chestId },
+                { until: { type: 'chest', chestId: null } }
+            )
+            return {
+                stored,
+                carried: player!.inventory
+                    .filter(({ itemId }) => itemId === material)
+                    .map(({ instanceId }) => instanceId),
+            }
+        },
+        { chestId, material }
+    )
 }
 
-async function readStorage(page: Page, chestId: string) {
-    return page.evaluate(async (chestId) => {
-        const api = window.__ratataTest!
-        const result = await api.act(
-            { type: 'open_chest', chestId },
-            { until: { type: 'chest', chestId } }
-        )
-        if (result.status !== 'condition_met') throw new Error(result.reason)
-        const { snapshot, player } = api.getState()
-        const stored = snapshot!
-            .chest!.items.filter(({ itemId }) => itemId === 'stone')
-            .reduce((sum, item) => sum + (item.quantity ?? 1), 0)
-        await api.act({ type: 'close_chest', chestId }, { until: { type: 'chest', chestId: null } })
-        return {
-            stored,
-            carried: player!.inventory
-                .filter(({ itemId }) => itemId === 'stone')
-                .map(({ instanceId }) => instanceId),
-        }
-    }, chestId)
-}
-
-async function startSavedMinerTemplate(page: Page): Promise<void> {
+async function startSavedMinerTemplate(
+    page: Page,
+    resource: 'stone' | 'iron_ore',
+    workMarker: string
+): Promise<string> {
     await page.locator('.hotbar-menu').click()
     await page
         .getByRole('dialog', { name: 'Игровое меню', exact: true })
@@ -145,24 +220,39 @@ async function startSavedMinerTemplate(page: Page): Promise<void> {
     const editor = page.getByRole('dialog', { name: 'Сценарии', exact: true })
     await editor.getByRole('button', { name: 'Готовые сценарии' }).click()
     await editor.getByRole('combobox', { name: 'Шаблон', exact: true }).selectOption('miner')
-    await expect(editor.getByRole('combobox', { name: 'Сколько добывать' })).toHaveValue('depleted')
-    await editor
-        .getByRole('combobox', { name: 'Метка работы' })
-        .selectOption({ label: '1 · Каменная залежь' })
+    const resources = editor.getByRole('combobox', { name: 'Ресурс', exact: true })
+    await expect(resources).toHaveValue('stone')
+    await resources.selectOption(resource)
+    const amount = editor.getByRole('combobox', { name: 'Сколько добывать' })
+    await expect(amount).toHaveValue('depleted')
+    if (resource === 'iron_ore') {
+        await amount.selectOption('count')
+        await editor.getByRole('spinbutton', { name: 'Количество' }).fill('1')
+    }
+    await editor.getByRole('combobox', { name: 'Метка работы' }).selectOption({ label: workMarker })
     await editor
         .getByRole('combobox', { name: 'Метка склада' })
-        .selectOption({ label: '2 · Склад каменщика' })
+        .selectOption({ label: '1 · Склад каменщика' })
     await editor.getByRole('button', { name: 'Создать копию' }).click()
+    const name = resource === 'stone' ? 'Сценарий добычи камня' : 'Сценарий добычи руды'
+    await editor.getByLabel('Название сценария', { exact: true }).fill(name)
     await editor.getByRole('combobox', { name: 'Повторение', exact: true }).selectOption('once')
     await editor.getByRole('button', { name: 'Сохранить', exact: true }).click()
-    await expect
-        .poll(() =>
-            page.evaluate(
-                () => window.__ratataTest!.getState().snapshot?.automation?.scenarios[0]?.main[1]
-            )
-        )
-        .toMatchObject({ kind: 'gather', resource: 'stone', amount: 'depleted' })
+    const saved = await page.waitForFunction(
+        (name) =>
+            window
+                .__ratataTest!.getState()
+                .snapshot?.automation?.scenarios.find((scenario) => scenario.name === name),
+        name
+    )
+    const definition = await saved.jsonValue()
+    expect(definition.main[1]).toMatchObject({
+        kind: 'gather',
+        resource,
+        amount: resource === 'stone' ? 'depleted' : 1,
+    })
     await editor.getByRole('button', { name: 'Запустить', exact: true }).click()
     await page.keyboard.press('Escape')
     await expect(editor).toBeHidden()
+    return definition.id
 }

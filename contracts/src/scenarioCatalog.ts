@@ -16,12 +16,12 @@ export const scenarioTemplates = [
         id: 'miner',
         name: { ru: 'Каменщик', en: 'Miner' },
         description: {
-            ru: 'Выработать каменную залежь целиком или собрать заданное количество и отнести добытое в сундук.',
-            en: 'Mine out a stone deposit or gather a set amount and bring it to a chest.',
+            ru: 'Добыть камень, лом или железную руду и отнести добытое в сундук.',
+            en: 'Gather stone, scrap, or iron ore and bring it to a chest.',
         },
         requirements: {
-            ru: 'Кирка для камня, метки месторождения и склада',
-            en: 'Pickaxe for stone, worksite and storage markers',
+            ru: 'Кирка для камня и руды, метки работы и склада',
+            en: 'Pickaxe for stone and ore, worksite and storage markers',
         },
     },
     {
@@ -74,6 +74,8 @@ export const scenarioTemplates = [
     },
 ] as const
 
+export const minerTemplateResources = ['stone', 'scrap', 'iron_ore'] as const
+
 export type ScenarioTemplateId = (typeof scenarioTemplates)[number]['id']
 export interface ScenarioTemplateParameters {
     workMarkerId?: string
@@ -83,7 +85,7 @@ export interface ScenarioTemplateParameters {
     plotId?: string
     plotLocationId?: string
     amount?: number
-    resource?: 'stone' | 'scrap'
+    resource?: (typeof minerTemplateResources)[number]
     distanceTiles?: number
     dash?: boolean
     abilityId?: ScenarioAbilityId

@@ -6,6 +6,7 @@ import {
     itemIds,
     type MarkerDefinition,
     type ScenarioAbilityId,
+    type ScenarioResourceKind,
     type ScenarioStep,
 } from '@my-game-ratata/contracts'
 import { computed } from 'vue'
@@ -36,12 +37,15 @@ const props = withDefaults(
 const emit = defineEmits<{ 'update:modelValue': [value: ScenarioStep] }>()
 const allKinds = Object.keys(scenarioStepLabels) as ScenarioStep['kind'][]
 const kinds = computed(() => props.kinds ?? allKinds)
-const resources = {
+const resources: Record<ScenarioResourceKind, string> = {
     get wood() {
         return tGame('game.character.timber')
     },
     get stone() {
         return tGame('game.character.stone')
+    },
+    get iron_ore() {
+        return itemName('iron_ore')
     },
     get herbs() {
         return tGame('game.character.herbs')

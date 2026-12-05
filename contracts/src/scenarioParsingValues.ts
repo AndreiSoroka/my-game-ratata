@@ -65,6 +65,7 @@ export function searchKind(value: unknown): value is ScenarioSearchKind {
     return [
         'tree',
         'stone',
+        'iron_ore',
         'herbs',
         'fiber',
         'scrap',

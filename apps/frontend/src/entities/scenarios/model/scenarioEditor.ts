@@ -7,7 +7,7 @@ import {
     type ScenarioStep,
 } from '@my-game-ratata/contracts'
 
-import { tGame } from '@/shared/lib/i18n'
+import { itemName, tGame } from '@/shared/lib/i18n'
 
 import type { ScenarioFarmPlot } from './scenarioDestination'
 
@@ -55,6 +55,9 @@ export const scenarioSearchLabels: Record<ScenarioSearchKind, string> = {
     },
     get stone() {
         return tGame('game.character.stone')
+    },
+    get iron_ore() {
+        return itemName('iron_ore')
     },
     get herbs() {
         return tGame('game.character.herbs')

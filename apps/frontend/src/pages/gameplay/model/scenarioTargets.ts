@@ -76,12 +76,7 @@ function resourceTargets(
 ): ScenarioVisibleTarget[] {
     const result: ScenarioVisibleTarget[] = []
     for (const node of snapshot.adventure?.resourceNodes ?? []) {
-        if (
-            node.kind === 'sapling' ||
-            node.kind === 'iron_ore' ||
-            node.remaining <= 0 ||
-            !visible(node.position, node.bounds)
-        )
+        if (node.kind === 'sapling' || node.remaining <= 0 || !visible(node.position, node.bounds))
             continue
         result.push({
             kind: node.kind === 'wood' ? 'tree' : node.kind,

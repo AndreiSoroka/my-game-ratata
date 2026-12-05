@@ -135,7 +135,7 @@
                                 },
                                 "resource": {
                                     "type": ["string", "null"],
-                                    "enum": ["stone", "scrap", null]
+                                    "enum": ["stone", "scrap", "iron_ore", null]
                                 },
                                 "distanceTiles": {
                                     "type": ["integer", "null"],

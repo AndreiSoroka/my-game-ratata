@@ -5,6 +5,7 @@ import {
     ARTISAN_MINING_STARS,
     ARTISAN_STARS,
     type GatherOperation,
+    ironMineProducts,
     isItemBroken,
     ITEM_DEFINITIONS,
     type Vector2,
@@ -70,7 +71,7 @@ export function harvestOutputs(
         return []
     }
     if (isIronMine(node)) {
-        return [createItemInstance('iron_ore'), createItemInstance('stone')]
+        return ironMineProducts.map((itemId) => createItemInstance(itemId))
     }
     const outputs = [
         createItemInstance(operation === 'clear_stump' ? 'wood' : node.kind),

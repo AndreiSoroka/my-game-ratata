@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
     type MarkerDefinition,
+    minerTemplateResources,
     type ScenarioAbilityId,
     scenarioAbilityTargets,
     type ScenarioTemplateId,
@@ -11,7 +12,7 @@ import { computed, ref } from 'vue'
 
 import type { ScenarioFarmPlot } from '@/entities/scenarios'
 import { ScenarioFarmPlotField } from '@/entities/scenarios'
-import { abilityName, gameLocale, tGame } from '@/shared/lib/i18n'
+import { abilityName, gameLocale, itemName, tGame } from '@/shared/lib/i18n'
 import { UiButton, UiInput, UiNumberInput, UiSelect } from '@/shared/ui/common'
 
 const props = defineProps<{
@@ -25,6 +26,15 @@ const emit = defineEmits<{
 }>()
 const selectedId = ref<ScenarioTemplateId>('lumberjack')
 const parameters = ref<ScenarioTemplateParameters>({})
+const minerResource = computed({
+    get: () => parameters.value.resource ?? 'stone',
+    set: (resource) => {
+        parameters.value.resource = resource
+    },
+})
+const fixedMiningAmount = computed(
+    () => minerResource.value === 'scrap' || parameters.value.amount !== undefined
+)
 const selected = computed(() => scenarioTemplates.find((entry) => entry.id === selectedId.value)!)
 const coverAbilities = computed(() =>
     props.abilities.filter((id) => scenarioAbilityTargets(id).includes('self'))
@@ -121,6 +131,22 @@ function copy(): void {
                 @change="setPlot"
             />
             <label v-if="selectedId === 'miner'">
+                {{ tGame('game.automation.resource') }}
+                <UiSelect :border-width="4" v-model="minerResource">
+                    <option
+                        v-for="resource in minerTemplateResources"
+                        :key="resource"
+                        :value="resource"
+                    >
+                        {{
+                            resource === 'scrap'
+                                ? tGame('game.automation.scrapMetal')
+                                : itemName(resource)
+                        }}
+                    </option>
+                </UiSelect>
+            </label>
+            <label v-if="selectedId === 'miner' && minerResource !== 'scrap'">
                 {{ tGame('game.automation.howMuchGather') }}
                 <UiSelect
                     :border-width="4"
@@ -134,10 +160,7 @@ function copy(): void {
                 </UiSelect>
             </label>
             <UiNumberInput
-                v-if="
-                    selectedId === 'lumberjack' ||
-                    (selectedId === 'miner' && parameters.amount !== undefined)
-                "
+                v-if="selectedId === 'lumberjack' || (selectedId === 'miner' && fixedMiningAmount)"
                 :model-value="parameters.amount ?? 3"
                 :label="tGame('game.trade.quantity')"
                 :min="1"

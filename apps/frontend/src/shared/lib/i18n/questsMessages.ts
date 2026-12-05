@@ -46,6 +46,7 @@ export const questsMessages = {
         'Confirmation expired. Ask the quest giver to check the contract again.',
     ],
     contributionObjective: ['· вклад в цель', '· contribution to objective'],
+    dangerLocation: ['Где замечен враг', 'Where the enemy was spotted'],
     declineContract: ['Отказаться от договора', 'Decline contract'],
     declineWorkerRequest: ['Отказаться от обращения', 'Decline request'],
     defeatObjective: [

@@ -4,19 +4,21 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { AdventureActionResult } from './adventureTrading'
-import { agentSpeech } from './agentSpeech'
 import type { GameCharacter } from './character'
 import type { GameRoom } from './room'
 import { canPerformSkillAction } from './skillProgression'
 import { recordWorkerActivity, recordWorkerResult } from './workerActivityState'
-import { parkWorkerAtClerk } from './workerClerkParking'
 import { isIssuedFieldWorkerEquipment } from './workerEquipment'
 import { approach, stop, WorkerFieldRoute } from './workerNavigation'
 import { repairWorker } from './workerRepair'
 import { recordWorkerIncidentActivity } from './workerRequestActivity'
 import { WORKER_REQUEST_RADIUS, type WorkerIncident } from './workerRequestData'
 import { advanceTrialSow, finishWorkerTrial } from './workerRequestProduction'
-import type { WorkerStepResult } from './workerRequestWork'
+import { returnToClerk } from './workerRequestReports'
+import {
+    advanceOriginalOreTrial,
+    type WorkerStepResult,
+} from './workerRequestWork'
 import { advanceTrialSeedVisit } from './workerTrialSeedSupply'
 
 export type AuthorizedWorkerCommand = (
@@ -26,12 +28,18 @@ export type AuthorizedWorkerCommand = (
     now: number
 ) => AdventureActionResult
 
+export interface FallbackWorkerCommands {
+    gather: (message: AdventureClientMessage) => AdventureActionResult
+    deliver: (merchant: GameCharacter) => AdventureActionResult
+}
+
 export function advanceWorkerIncident(
     incident: WorkerIncident,
     actor: GameCharacter,
     room: GameRoom,
     now: number,
-    perform: AuthorizedWorkerCommand
+    perform: AuthorizedWorkerCommand,
+    fallback: FallbackWorkerCommands
 ): void {
     const sow = incident.farmSowing
     const checkingSow =
@@ -59,6 +67,22 @@ export function advanceWorkerIncident(
     delete incident.activityReason
     delete incident.activityIntent
     delete incident.activityUntil
+    delete incident.activityWorksite
+    if (
+        incident.view.stage === 'waiting' &&
+        incident.published &&
+        incident.stoneFallback?.advance(
+            incident,
+            actor,
+            room,
+            now,
+            fallback.gather,
+            fallback.deliver
+        ) === true
+    ) {
+        recordWorkerIncidentActivity(actor, incident, now)
+        return
+    }
     advanceIncident(incident, actor, room, now, perform)
     recordWorkerIncidentActivity(actor, incident, now)
 }
@@ -139,23 +163,36 @@ function advanceTrial(
     }
     incident.view.reason = null
     if (!atWorksite) {
-        approach(actor, room, target.locationId, target.position)
+        if (incident.stoneFallback === undefined) {
+            approach(actor, room, target.locationId, target.position)
+        } else {
+            const route = (incident.oreTrialRoute ??= new WorkerFieldRoute())
+            route.advance(
+                actor,
+                room,
+                {
+                    id: target.sourceId ?? incident.view.id,
+                    locationId: target.locationId,
+                    position: target.position,
+                },
+                36,
+                now
+            )
+        }
         incident.view.reason = hasRoute(actor)
             ? null
             : 'К рабочему участку нет доступного пути.'
         return
     }
-    const result = incident.adapter.advance(
-        actor,
-        room,
-        target,
-        now,
-        (message) => {
-            const result = perform(actor, message, room, now)
-            recordWorkerResult(actor, message.type, result, now)
-            return result
-        }
-    )
+    const command = (message: AdventureClientMessage) => {
+        const result = perform(actor, message, room, now)
+        recordWorkerResult(actor, message.type, result, now)
+        return result
+    }
+    const result =
+        incident.stoneFallback === undefined
+            ? incident.adapter.advance(actor, room, target, now, command)
+            : advanceOriginalOreTrial(actor, room, target, now, command)
     applyTrialStep(incident, actor, result)
 }
 
@@ -224,72 +261,6 @@ function advanceTrialToolRepair(
         visit.nextAt = now + (delay ?? 0)
     }
     return true
-}
-
-function returnToClerk(
-    incident: WorkerIncident,
-    actor: GameCharacter,
-    room: GameRoom,
-    now: number
-): void {
-    const clerk = room.getCharacter(incident.clerkId)
-    if (clerk?.alive !== true || clerk.tags.has('state.retired')) {
-        stop(actor)
-        incident.activityReason = 'supplier'
-        incident.view.reason = 'Распорядитель сейчас недоступен.'
-        return
-    }
-    const outcome = parkWorkerAtClerk(actor, clerk, room, now)
-    if (outcome !== 'arrived') {
-        if (outcome === 'blocked') {
-            incident.activityReason = 'route'
-            incident.view.reason =
-                'Жду доступного отдельного места у распорядителя; путь будет перепроверен.'
-        } else {
-            incident.activityIntent =
-                incident.view.stage === 'reporting' ? 'report' : 'return'
-            incident.view.reason =
-                incident.view.stage === 'ready'
-                    ? 'Рабочая проверка сохранена. Иду к новой позиции распорядителя для сдачи.'
-                    : 'Иду к отдельному месту ожидания у живого распорядителя.'
-        }
-        return
-    }
-    if (incident.view.stage === 'waiting' || incident.view.stage === 'ready') {
-        incident.view.reason = null
-        return
-    }
-    publishWorkerReport(incident, actor, clerk, room, now)
-}
-
-function publishWorkerReport(
-    incident: WorkerIncident,
-    actor: GameCharacter,
-    clerk: GameCharacter,
-    room: GameRoom,
-    now: number
-): void {
-    const firstReport = incident.view.stage === 'reporting'
-    incident.published = true
-    incident.view.stage = incident.returnReady ? 'ready' : 'waiting'
-    if (incident.returnReady) {
-        incident.view.reason = null
-    }
-    if (firstReport || incident.returnReady) {
-        const report = agentSpeech(
-            actor,
-            {
-                type: 'speak',
-                targetId: clerk.id,
-                text: firstReport
-                    ? 'На моём рабочем участке замечена опасность. Прошу помощи.'
-                    : 'Я вернулся с участка. Рабочая проверка прошла успешно, награду можно выдать после сдачи.',
-            },
-            room,
-            now
-        )
-        room.publishEvents(report.events)
-    }
 }
 
 function hasRoute(actor: GameCharacter): boolean {

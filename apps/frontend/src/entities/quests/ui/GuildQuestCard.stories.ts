@@ -1,4 +1,8 @@
-import type { GuildQuestSnapshot, WorkRequestSnapshot } from '@my-game-ratata/contracts'
+import {
+    type GuildQuestSnapshot,
+    workerQuestMessages,
+    type WorkRequestSnapshot,
+} from '@my-game-ratata/contracts'
 import type { Meta, StoryObj } from '@storybook/web-components-vite'
 import { fn } from 'storybook/test'
 
@@ -84,6 +88,25 @@ type Story = StoryObj<StoryArgs>
 export const Default: Story = {}
 
 export const AwaitingProof: Story = { args: { job: workerContract } }
+
+const blockedOreRoute: WorkRequestSnapshot = {
+    ...workRequest,
+    workerId: 'npc_miner_1',
+    workerName: 'Каменщик Гордей',
+    locationId: 'map-2-0',
+    locationName: 'Северная застава',
+    dangerLocationId: 'map-2-1',
+}
+
+export const BlockedOreRoute: Story = {
+    args: {
+        job: {
+            ...workerContract,
+            ...workerQuestMessages(blockedOreRoute, 'guild'),
+            workRequest: blockedOreRoute,
+        },
+    },
+}
 
 export const TrialBlocked: Story = {
     args: {

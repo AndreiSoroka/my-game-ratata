@@ -56,6 +56,7 @@ export type AdventureMaterial =
     | 'sapling'
     | 'brushwood'
 export type AdventureMaterials = Record<AdventureMaterial, number>
+export const ironMineProducts = ['iron_ore', 'stone'] as const
 
 export type AdventureClientMessage =
     | WorldObjectClientMessage

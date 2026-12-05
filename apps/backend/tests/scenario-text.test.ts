@@ -2,6 +2,7 @@ import {
     buildScenarioFromTemplate,
     FARM_PLOTS,
     formatScenarioText,
+    parseConfigureScenario,
     parseScenarioText,
     scenarioTemplates,
     validateScenarioDefinition,
@@ -62,6 +63,52 @@ it('round-trips cart search and hitch actions without pinning a cart to one loca
             options
         )
     ).toMatchObject({ ok: false })
+})
+
+it('round-trips an iron ore template, including both acquired unloads', () => {
+    const make = (amount?: number) =>
+        buildScenarioFromTemplate('miner', 'ore', 'Ore', {
+            resource: 'iron_ore',
+            workMarkerId: 'grove',
+            storageMarkerId: 'store',
+            ...(amount === undefined ? {} : { amount }),
+        })
+    const template = make()
+    const text = formatScenarioText(template, markers)
+    expect(text).toContain('gather iron_ore depleted')
+    expect(text.match(/deposit acquired iron_ore, stone/g)).toHaveLength(2)
+    const parsed = parseScenarioText(text, {
+        ...options,
+        id: 'ore',
+        name: 'Ore',
+    })
+    if (!parsed.ok) {
+        throw new Error('Expected the ore template to round-trip')
+    }
+    expect(parsed.scenario.main[1]).toMatchObject({
+        kind: 'gather',
+        resource: 'iron_ore',
+        amount: 'depleted',
+    })
+    const counted = make(2)
+    expect(counted.main[1]).toMatchObject({ resource: 'iron_ore', amount: 2 })
+    expect(counted.sequences[0]?.steps[1]).toMatchObject({ mode: 'acquired' })
+    const configure = {
+        type: 'configure_scenario',
+        templateId: 'miner',
+        parameters: { resource: 'iron_ore', amount: 2 },
+        start: true,
+    }
+    expect(parseConfigureScenario(configure)).toEqual(configure)
+    expect(
+        parseConfigureScenario({ ...configure, templateId: 'farmer' })
+    ).toBeUndefined()
+    expect(
+        parseScenarioText('main {\n  search iron_ore\n}', options)
+    ).toMatchObject({
+        ok: true,
+        scenario: { main: [{ kind: 'search', target: 'iron_ore' }] },
+    })
 })
 
 describe('scenario authoring and save validation', () => {

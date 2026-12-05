@@ -1,5 +1,6 @@
 import {
     DEFAULT_QUEST_REWARD_MODE,
+    formatAuthoredText,
     getWorldLocationDefinition,
     type GuildQuestDefinition,
     ITEM_DEFINITIONS,
@@ -202,18 +203,19 @@ export function createWorkerQuestOffer(
         quantity: 1,
         recipientId: issuer.id,
     }
+    const messages = workerQuestMessages(request, 'npc')
     return {
         draft: null,
         targetId,
         issuerDeath: issuer.deathSequence,
         view: {
-            ...workerQuestMessages(request, 'npc'),
+            ...messages,
             id,
             revision: 1,
             issuerId: issuer.id,
             issuerName: issuer.nickname,
             title: `Вернуть к работе: ${request.workerName}`,
-            description: `${request.workerName}: ${request.enemyName} мешает работе в ${request.locationName}. Принесите один трофей, сообщите о расчистке, дождитесь проверочного рабочего рейса и возвращения работника.`,
+            description: formatAuthoredText(messages.descriptionMessage, 'ru'),
             objectives: [objective],
             objectiveLabels: [
                 objectiveLabel(objective, environment, issuer),

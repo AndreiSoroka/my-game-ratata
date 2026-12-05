@@ -266,6 +266,7 @@ function resourceKind(value: unknown): value is ScenarioResourceKind {
     return [
         'wood',
         'stone',
+        'iron_ore',
         'herbs',
         'fiber',
         'scrap',

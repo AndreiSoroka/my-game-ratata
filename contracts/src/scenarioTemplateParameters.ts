@@ -1,4 +1,5 @@
 import {
+    minerTemplateResources,
     type ScenarioTemplateId,
     type ScenarioTemplateParameters,
     scenarioTemplates,
@@ -104,8 +105,7 @@ function validTemplateParameters(
         ].every(optionalId) &&
         (amount === undefined || integer(amount, 1, 10_000)) &&
         (resource === undefined ||
-            resource === 'stone' ||
-            resource === 'scrap') &&
+            minerTemplateResources.some((material) => material === resource)) &&
         validMovementOptions(distanceTiles, dash) &&
         (abilityId === undefined ||
             scenarioAbilityIds.some(

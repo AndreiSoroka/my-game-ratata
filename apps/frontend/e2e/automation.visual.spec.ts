@@ -40,6 +40,21 @@ test('an active reaction is visible alongside normal run controls', async ({ pag
     await expect(status).toHaveScreenshot('scenario-active-reaction.png')
 })
 
+test('miner ore options fit the mobile scenario library', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(uiStoryUrl('pages-gameplay-scenariopanel--reaction-builder'))
+    const window = page.getByRole('dialog', { name: 'Сценарии' })
+    await window.getByRole('button', { name: 'Готовые сценарии', exact: true }).click()
+    await window.getByRole('combobox', { name: 'Шаблон', exact: true }).selectOption('miner')
+    const resource = window.getByRole('combobox', { name: 'Ресурс', exact: true })
+    await expect(resource).toHaveValue('stone')
+    await resource.selectOption({ label: 'Железная руда' })
+    await expect(window.getByRole('combobox', { name: 'Сколько добывать' })).toHaveValue('depleted')
+    await expectUiFits(window, 390)
+    await readyUiStory(page)
+    await expect(window).toHaveScreenshot('scenario-miner-ore-template.png')
+})
+
 test('cart steps offer a pinned cart before hitching and an unhitch action', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(uiStoryUrl('entities-scenarios-scenariostepfields--cart'))

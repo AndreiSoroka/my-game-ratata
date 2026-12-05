@@ -18,8 +18,9 @@ export function gatherTarget(
     now: number
 ): ScenarioTarget | 'depleted' | undefined {
     const { targetId, targetLocationId } = run.step
+    const material = step.resource
     const pinnedDeposit =
-        step.resource === 'stone' &&
+        (material === 'stone' || material === 'iron_ore') &&
         step.amount === 'depleted' &&
         targetId !== undefined
     if (pinnedDeposit && targetLocationId !== actor.locationId) {
@@ -39,34 +40,36 @@ export function gatherTarget(
     }
     if (!pinnedDeposit) {
         delete run.step.targetId
-    } else if (visibleDepletedStone(actor, room, targetId)) {
+    } else if (visibleDepletedDeposit(actor, room, targetId, material)) {
         return 'depleted'
     }
     return undefined
 }
 
-function visibleDepletedStone(
+function visibleDepletedDeposit(
     actor: GameCharacter,
     room: GameRoom,
-    nodeId: string
+    nodeId: string,
+    material: 'stone' | 'iron_ore'
 ): boolean {
-    const stone = room
+    const deposit = room
         .adventureForWorkers()
         .resourceSnapshot(actor.locationId, nodeId)[0]
     if (
-        stone?.id !== nodeId ||
-        stone.locationId !== actor.locationId ||
-        stone.source !== 'stone' ||
-        stone.phase !== 'depleted' ||
-        stone.remaining !== 0 ||
-        stone.bounds === undefined ||
-        !resourceEdgeVisible(actor, stone, room)
+        deposit?.id !== nodeId ||
+        deposit.locationId !== actor.locationId ||
+        deposit.source !== 'stone' ||
+        deposit.kind !== material ||
+        deposit.phase !== 'depleted' ||
+        deposit.remaining !== 0 ||
+        deposit.bounds === undefined ||
+        !resourceEdgeVisible(actor, deposit, room)
     ) {
         return false
     }
     const navigation = room.navigationFor(actor)
     return (
-        resourceReachable(actor, stone.bounds, navigation) ||
-        resourceApproach(actor, stone.bounds, navigation, 240) !== undefined
+        resourceReachable(actor, deposit.bounds, navigation) ||
+        resourceApproach(actor, deposit.bounds, navigation, 240) !== undefined
     )
 }

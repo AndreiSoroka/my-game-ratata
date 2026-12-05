@@ -59,6 +59,8 @@ export class CityEconomyService {
     public readonly warehouseHasMaterials = this.warehouse.hasMaterials
     public readonly consumeWarehouseMaterials = this.warehouse.consumeMaterials
     public readonly recordQuestDelivery = this.warehouse.recordDelivery
+    public readonly stoneDeliverySpace = this.warehouse.stoneSpace
+    public readonly depositWorkerStone = this.warehouse.depositStone
 
     public depositHerbs(actor: GameCharacter, now: number): void {
         this.depositSupplies(actor, 'herbalist', now)

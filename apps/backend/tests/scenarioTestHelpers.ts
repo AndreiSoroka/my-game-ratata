@@ -24,7 +24,8 @@ import { WorldInventory } from '../src/game/worldInventory'
 export function scenarioFixture(
     nodes: AdventureResourceNode[] = [],
     width = 30,
-    height = 30
+    height = 30,
+    harvestRandom?: () => number
 ) {
     let now = 1000
     let threat: GameCharacter | undefined
@@ -42,6 +43,14 @@ export function scenarioFixture(
     const adventure = new AdventureService({
         now: () => now,
         resourceNodes: nodes,
+        ...(harvestRandom === undefined
+            ? {}
+            : {
+                  harvestDrops: {
+                      random: harvestRandom,
+                      drop: () => undefined,
+                  },
+              }),
     })
     const inventory = new WorldInventory(navigation, CENTER_LOCATION_ID)
     const events: GameEventPayload[] = []

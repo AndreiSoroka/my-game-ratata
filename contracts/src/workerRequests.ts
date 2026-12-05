@@ -19,6 +19,7 @@ export interface WorkRequestSnapshot {
     workerName: string
     locationId: string
     locationName: string
+    dangerLocationId?: string
     enemyName: string
     requiredTrophyItemId: ItemId
     proofAccepted: boolean

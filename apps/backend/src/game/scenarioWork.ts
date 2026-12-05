@@ -103,11 +103,14 @@ function performGather(
     run.step.lastActionAt = now
     room.publishEvents(result.events)
     if (!result.accepted) {
-        run.step.lastFailure = scenarioEventReason(
-            'scenario.gatherUnavailable',
-            result.events,
-            result.error
-        )
+        run.step.lastFailure =
+            result.error !== null && result.errorMessage !== undefined
+                ? { text: result.error, textMessage: result.errorMessage }
+                : scenarioEventReason(
+                      'scenario.gatherUnavailable',
+                      result.events,
+                      result.error
+                  )
         return {
             state: 'blocked',
             reason: run.step.lastFailure,

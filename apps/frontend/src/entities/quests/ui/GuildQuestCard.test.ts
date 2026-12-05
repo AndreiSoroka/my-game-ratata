@@ -51,3 +51,30 @@ it.each([
         card.unmount()
     }
 })
+
+it.each([
+    ['ru', 'Где замечен враг', 'Северные предместья', 'Северная застава'],
+    ['en', 'Where the enemy was spotted', 'Northern Outskirts', 'Northern Outpost'],
+] as const)('shows both the sighting and the mine in %s', (locale, label, danger, mine) => {
+    setGameLocale(locale)
+    const card = mount(GuildQuestCard, {
+        props: {
+            job: {
+                ...job,
+                workRequest: {
+                    ...job.workRequest!,
+                    locationId: 'map-2-0',
+                    locationName: 'Северная застава',
+                    dangerLocationId: 'map-2-1',
+                },
+            },
+        },
+    })
+    try {
+        const row = card.findAll('dt').find((term) => term.text() === label)
+        expect(row?.element.nextElementSibling?.textContent?.trim()).toBe(danger)
+        expect(card.text()).toContain(mine)
+    } finally {
+        card.unmount()
+    }
+})

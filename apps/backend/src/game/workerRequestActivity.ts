@@ -69,7 +69,9 @@ export function recordWorkerIncidentActivity(
                 ? {}
                 : { intent: incident.activityIntent }),
             reason,
-            worksite: structuredClone(incident.target),
+            worksite: structuredClone(
+                incident.activityWorksite ?? incident.target
+            ),
             ...(incident.activityUntil === undefined
                 ? {}
                 : { until: incident.activityUntil }),

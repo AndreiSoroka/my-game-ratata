@@ -36,6 +36,13 @@ test('explains a blocked verification trip after the trophy is accepted', async 
     await expect(card).toHaveScreenshot('guild-quest-trial-blocked-320.png')
 })
 
+test('shows where the skeleton blocked the route to the mine', async ({ page }) => {
+    const card = await openCard(page, 'blocked-ore-route')
+    await expect(card.locator('dd').getByText('Северные предместья', { exact: true })).toBeVisible()
+    await expect(card.locator('dd').getByText('Северная застава', { exact: true })).toBeVisible()
+    await expect(card).toHaveScreenshot('guild-quest-blocked-ore-route-320.png')
+})
+
 test('shows the trophy and disables abandoning for players without permission', async ({
     page,
 }) => {

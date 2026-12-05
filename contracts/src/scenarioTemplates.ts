@@ -1,3 +1,4 @@
+import { ironMineProducts } from './adventure'
 import type { ItemId } from './inventory'
 import {
     type ScenarioTemplateId,
@@ -49,14 +50,16 @@ function addGathering(
         storageMarkerId = '',
         amount: configuredAmount,
     }: ScenarioTemplateParameters,
-    material: 'wood' | 'stone' | 'scrap'
+    material: 'wood' | NonNullable<ScenarioTemplateParameters['resource']>
 ): void {
-    const amount = configuredAmount ?? (material === 'stone' ? 'depleted' : 3)
+    const depleted = material === 'stone' || material === 'iron_ore'
+    const amount = configuredAmount ?? (depleted ? 'depleted' : 3)
+    const products = material === 'iron_ore' ? ironMineProducts : [material]
     scenario.main.push(
         go('work', workMarkerId),
         { id: 'gather', kind: 'gather', resource: material, amount },
         go('storage', storageMarkerId),
-        deposit('unload', material)
+        deposit('unload', products)
     )
     scenario.sequences.push({
         id: 'unload-bag',
@@ -65,8 +68,10 @@ function addGathering(
             go('early-storage', storageMarkerId),
             deposit(
                 'early-unload',
-                material,
-                amount === 'depleted' ? 'acquired' : 'all'
+                products,
+                material === 'iron_ore' || amount === 'depleted'
+                    ? 'acquired'
+                    : 'all'
             ),
         ],
     })
@@ -99,7 +104,7 @@ function addFarm(
         steps: [
             { id: 'harvest-plot', kind: 'farm', action: 'harvest', ...plot },
             go('grain-storage', storageMarkerId),
-            deposit('unload-grain', 'grain'),
+            deposit('unload-grain', ['grain']),
         ],
     })
     scenario.reactions.push({
@@ -191,8 +196,8 @@ function wait(id: string): ScenarioStep {
 }
 function deposit(
     id: string,
-    item: ItemId,
+    itemIds: readonly ItemId[],
     mode: 'acquired' | 'all' = 'acquired'
 ): ScenarioStep {
-    return { id, kind: 'deposit', mode, itemIds: [item] }
+    return { id, kind: 'deposit', mode, itemIds: [...itemIds] }
 }

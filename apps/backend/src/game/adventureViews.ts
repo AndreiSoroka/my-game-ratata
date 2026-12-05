@@ -197,6 +197,7 @@ export function resolvedAdventureAction(
             ward: state.wardRestored,
         })
     const before = fingerprint()
+    const noticeId = state.noticeId
     const events = service.handle(actor, message, characters, navigation, now)
     const accepted =
         before !== fingerprint() ||
@@ -208,6 +209,11 @@ export function resolvedAdventureAction(
     return {
         accepted,
         error: accepted ? null : (state.notice ?? 'Действие не выполнено.'),
+        ...(!accepted &&
+        state.noticeId !== noticeId &&
+        state.noticeMessage !== undefined
+            ? { errorMessage: state.noticeMessage }
+            : {}),
         events,
         ...(farmSowing === undefined ? {} : { farmSowing }),
     }

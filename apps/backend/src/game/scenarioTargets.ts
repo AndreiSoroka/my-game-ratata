@@ -221,6 +221,7 @@ function environmentalTargets(
         .filter(
             (node) =>
                 node.kind === material &&
+                (material !== 'iron_ore' || node.source === 'stone') &&
                 node.remaining > 0 &&
                 (node.phase === undefined || node.phase === 'ready') &&
                 (itemId === undefined || node.kind === itemId)

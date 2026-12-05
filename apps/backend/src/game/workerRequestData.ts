@@ -14,6 +14,7 @@ import type { GameCharacter } from './character'
 import { distance } from './math'
 import type { WorkerFieldRoute } from './workerNavigation'
 import type { WorkerWorkAdapter } from './workerRequestWork'
+import type { WorkerStoneFallback } from './workerStoneFallback'
 
 export const WORKER_SETTLEMENT_PROFILES: readonly WorkerSettlementProfile[] = [
     { cityId: CENTER_LOCATION_ID, clerkId: 'npc_friendly_girl_1' },
@@ -41,7 +42,10 @@ export function nearbyWorkTargets<
         })
 }
 
-export type WorkerProductionCommand = AdventureClientMessage | 'worker_delivery'
+export type WorkerProductionCommand =
+    | AdventureClientMessage
+    | 'worker_delivery'
+    | 'worker_fallback_stone_delivery'
 export type WorkerProductionCheck = (
     actor: GameCharacter,
     message: WorkerProductionCommand,
@@ -71,6 +75,8 @@ export interface WorkerIncident {
     claim: WorkerRequestClaim | null
     published: boolean
     returnReady: boolean
+    stoneFallback?: WorkerStoneFallback
+    oreTrialRoute?: WorkerFieldRoute
     farmSowing?: {
         receipt: FarmSowReceipt
         point: NonNullable<WorkerIncident['trialPoint']>
@@ -85,6 +91,7 @@ export interface WorkerIncident {
     activityReason?: WorkerActivitySnapshot['reason']
     activityIntent?: WorkerActivitySnapshot['intent']
     activityUntil?: number
+    activityWorksite?: WorkerWorkTarget
 }
 
 export function viewWorkerIncident(
@@ -115,7 +122,7 @@ export function openIncident(incident: WorkerIncident): boolean {
 /** Blocking is independent of which controller currently owns the worker. */
 export function isWorkerProduction(message: WorkerProductionCommand): boolean {
     return (
-        message === 'worker_delivery' ||
+        typeof message === 'string' ||
         [
             'gather',
             'farm_action',

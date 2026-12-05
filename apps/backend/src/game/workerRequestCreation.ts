@@ -9,6 +9,7 @@ import type { GameCharacter } from './character'
 import type { GameRoom } from './room'
 import { WORKER_REQUEST_RADIUS, type WorkerIncident } from './workerRequestData'
 import type { WorkerWorkAdapter } from './workerRequestWork'
+import { WorkerStoneFallback } from './workerStoneFallback'
 
 export function createWorkerIncident(
     id: string,
@@ -40,14 +41,9 @@ export function createWorkerIncident(
     ) {
         return undefined
     }
-    const worksite = target ??
-        adapter.findTarget(actor, room, now) ?? {
-            kind: adapter.kind,
-            sourceId: null,
-            locationId: actor.locationId,
-            position: { ...actor.position },
-        }
-    const request: WorkerIncident = {
+    const worksite = requestWorksite(actor, adapter, room, now, target)
+    const stoneFallback = minerStoneFallback(actor, job, room, threat, target)
+    return {
         view: {
             id,
             cityId: profile.cityId,
@@ -58,6 +54,7 @@ export function createWorkerIncident(
             locationName:
                 getWorldLocationDefinition(worksite.locationId)?.name ??
                 worksite.locationId,
+            ...reportedDangerLocation(stoneFallback, threat, worksite),
             enemyName: threat.nickname,
             requiredTrophyItemId: trophy,
             proofAccepted: false,
@@ -78,7 +75,62 @@ export function createWorkerIncident(
         claim: null,
         published: false,
         returnReady: false,
+        ...(stoneFallback === undefined ? {} : { stoneFallback }),
         threatObservedAt: now,
     }
-    return request
+}
+
+function reportedDangerLocation(
+    fallback: WorkerStoneFallback | undefined,
+    threat: GameCharacter,
+    worksite: WorkerWorkTarget
+): { dangerLocationId?: string } {
+    return fallback !== undefined && threat.locationId !== worksite.locationId
+        ? { dangerLocationId: threat.locationId }
+        : {}
+}
+
+function requestWorksite(
+    actor: GameCharacter,
+    adapter: WorkerWorkAdapter,
+    room: GameRoom,
+    now: number,
+    target?: WorkerWorkTarget
+): WorkerWorkTarget {
+    return (
+        target ??
+        adapter.findTarget(actor, room, now) ?? {
+            kind: adapter.kind,
+            sourceId: null,
+            locationId: actor.locationId,
+            position: { ...actor.position },
+        }
+    )
+}
+
+function minerStoneFallback(
+    actor: GameCharacter,
+    job: string,
+    room: GameRoom,
+    threat: GameCharacter,
+    target?: WorkerWorkTarget
+): WorkerStoneFallback | undefined {
+    if (
+        actor.id !== 'npc_miner_1' ||
+        job !== 'miner' ||
+        threat.archetype !== 'skeleton' ||
+        target?.kind !== 'resource' ||
+        target.sourceId === null
+    ) {
+        return undefined
+    }
+    const ore = room
+        .adventureForWorkers()
+        .resourceSnapshot(target.locationId, target.sourceId)[0]
+    return ore?.kind === 'iron_ore' &&
+        ore.source === 'stone' &&
+        ore.phase === 'ready' &&
+        ore.remaining > 0
+        ? new WorkerStoneFallback()
+        : undefined
 }

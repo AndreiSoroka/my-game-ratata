@@ -2,7 +2,10 @@ import { type LocalizedMessage, localizedTextPair } from './locales'
 import { npcNameMessage } from './npcNames'
 import { npcStatusText } from './npcStatusText'
 import type { WorkRequestSnapshot } from './workerRequests'
-import { WORLD_LOCATION_ENGLISH_NAMES } from './world'
+import {
+    getWorldLocationDefinition,
+    WORLD_LOCATION_ENGLISH_NAMES,
+} from './world'
 
 type Pair = readonly [russian: string, english: string]
 
@@ -172,6 +175,10 @@ export const npcQuestText: Readonly<Record<string, Pair>> = {
         '{worker} не может работать в {location}: мешает {enemy}. Принесите один трофей, сообщите о расчистке и дождитесь рабочего рейса.',
         '{worker} cannot work in {location} because of {enemy}. Bring one trophy, report that the area is clear, and wait for the worker to check the site.',
     ],
+    'authored.quest.workerRouteDescription': [
+        '{worker} заметил врага ({enemy}) в этой местности: {dangerLocation}. Опасность перекрыла путь к участку ({location}). Принесите один трофей, сообщите о расчистке и дождитесь, пока работник проверит участок и вернётся.',
+        '{worker} spotted an enemy ({enemy}) in {dangerLocation}, blocking the way to the worksite in {location}. Bring one trophy, report that the area is clear, and wait for the worker to check the site and return.',
+    ],
     'authored.guild.quest.slimeHuntTitle': [
         'Зачистка троп',
         'Clear the Trails',
@@ -218,6 +225,10 @@ export function workerQuestMessages(
     source: 'npc' | 'guild'
 ) {
     const worker = npcNameMessage(request.workerId, request.workerName)
+    const danger =
+        request.dangerLocationId === undefined
+            ? undefined
+            : getWorldLocationDefinition(request.dangerLocationId)
     const messageParams = {
         worker,
         enemy: localizedTextPair(
@@ -233,6 +244,14 @@ export function workerQuestMessages(
             WORLD_LOCATION_ENGLISH_NAMES[request.locationId] ??
                 request.locationName
         ),
+        ...(danger === undefined
+            ? {}
+            : {
+                  dangerLocation: localizedTextPair(
+                      danger.name,
+                      WORLD_LOCATION_ENGLISH_NAMES[danger.id] ?? danger.name
+                  ),
+              }),
     }
     return {
         titleMessage: {
@@ -240,7 +259,10 @@ export function workerQuestMessages(
             messageParams: { worker },
         },
         descriptionMessage: {
-            key: `authored.${source}.quest.workerDescription`,
+            key:
+                danger === undefined
+                    ? `authored.${source}.quest.workerDescription`
+                    : 'authored.quest.workerRouteDescription',
             messageParams,
         },
     }

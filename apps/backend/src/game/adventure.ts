@@ -126,7 +126,7 @@ export class AdventureService {
 
     public readonly deliverWorkerSupplies = createWorkerDelivery(
         () => this.economy,
-        (actor) => this.workPermission(actor, 'worker_delivery')
+        this.workIsAllowed
     )
 
     private readonly sessions = createAdventureSessions(

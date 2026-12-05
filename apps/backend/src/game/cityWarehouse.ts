@@ -4,38 +4,38 @@ import {
     CITY_COMMODITIES,
     type CityState,
     depositStockSupply,
+    recordStockDelivery,
     recordWarehouseDelivery,
+    transferQuantity,
 } from './cityEconomyStock'
 import {
     consumeInventoryItems,
+    countInventoryItem,
     type InventoryCosts,
     type InventoryItemInstance,
 } from './inventory'
 import { availableItemQuantity } from './rewardReservations'
 
+const stoneCapacity =
+    (CITY_COMMODITIES.find(({ itemId }) => itemId === 'stone')?.target ?? 0) * 2
+
 export function cityWarehouseAccess(
     cityFor: (id: string) => CityState | undefined
 ) {
-    function hasMaterials(
+    const hasMaterials = (
         cityId: string,
         costs: InventoryCosts,
         reserve: InventoryCosts = {}
-    ): boolean {
-        const city = cityFor(cityId)
-        return (
-            city !== undefined &&
-            Object.entries(costs).every(([key, cost]) => {
-                const itemId = key as ItemId
-                return (
-                    availableItemQuantity(city.inventory, itemId) >=
-                    cost + (reserve[itemId] ?? 0)
-                )
-            })
-        )
-    }
+    ) => warehouseHasMaterials(cityFor(cityId), costs, reserve)
 
     return {
         hasMaterials,
+        stoneSpace: (cityId: string) => stoneSpace(cityFor(cityId)),
+        depositStone: (
+            cityId: string,
+            source: InventoryItemInstance[],
+            now: number
+        ) => depositStone(cityFor(cityId), source, now),
         consumeMaterials: (
             cityId: string,
             costs: InventoryCosts,
@@ -88,4 +88,49 @@ export function cityWarehouseAccess(
             }
         },
     }
+}
+
+function warehouseHasMaterials(
+    city: CityState | undefined,
+    costs: InventoryCosts,
+    reserve: InventoryCosts
+): boolean {
+    return (
+        city !== undefined &&
+        Object.entries(costs).every(([key, cost]) => {
+            const itemId = key as ItemId
+            return (
+                availableItemQuantity(city.inventory, itemId) >=
+                cost + (reserve[itemId] ?? 0)
+            )
+        })
+    )
+}
+
+function stoneSpace(city: CityState | undefined): number {
+    return city === undefined
+        ? 0
+        : Math.max(
+              0,
+              stoneCapacity - countInventoryItem(city.inventory, 'stone')
+          )
+}
+
+function depositStone(
+    city: CityState | undefined,
+    source: InventoryItemInstance[],
+    now: number
+): boolean {
+    const quantity = Math.min(
+        stoneSpace(city),
+        availableItemQuantity(source, 'stone')
+    )
+    if (
+        city === undefined ||
+        !transferQuantity(source, city.inventory, 'stone', quantity, Infinity)
+    ) {
+        return false
+    }
+    recordStockDelivery(city, 'stone', quantity, now)
+    return true
 }

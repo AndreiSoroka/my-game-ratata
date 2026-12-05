@@ -48,6 +48,7 @@ export function scenarioAbilityTargets(
 export type ScenarioSearchKind =
     | 'tree'
     | 'stone'
+    | 'iron_ore'
     | 'herbs'
     | 'fiber'
     | 'scrap'
@@ -58,7 +59,14 @@ export type ScenarioSearchKind =
     | 'cart'
     | 'item'
 export type ScenarioResourceKind =
-    'wood' | 'stone' | 'herbs' | 'fiber' | 'scrap' | 'grain' | 'brushwood'
+    | 'wood'
+    | 'stone'
+    | 'iron_ore'
+    | 'herbs'
+    | 'fiber'
+    | 'scrap'
+    | 'grain'
+    | 'brushwood'
 export interface MarkerDefinition {
     id: string
     number: number

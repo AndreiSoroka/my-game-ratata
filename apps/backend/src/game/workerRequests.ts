@@ -136,6 +136,7 @@ export class WorkerRequestService {
         request.view.reason = null
         request.returnReady = false
         request.trialPoint = null
+        request.stoneFallback?.stop(worker, now)
         return null
     }
 
@@ -302,7 +303,8 @@ export class WorkerRequestService {
                     onWork?.(message)
                 }
                 return result
-            }
+            },
+            this.production.fallbackCommands(incident, actor, room, now)
         )
         return true
     }

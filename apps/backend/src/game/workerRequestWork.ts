@@ -84,12 +84,47 @@ function gatherAdapter(
                       done: false,
                       reason: 'На рабочем участке не осталось подходящего ресурса.',
                   }
-                : gatherStep(actor, room, node, now, perform)
+                : gatherWorkerResource(actor, room, node, now, perform)
         },
     }
 }
 
-function gatherStep(
+export function advanceOriginalOreTrial(
+    actor: GameCharacter,
+    room: GameRoom,
+    target: WorkerWorkTarget,
+    now: number,
+    perform: WorkerCommand
+): WorkerStepResult {
+    const node =
+        target.sourceId === null
+            ? undefined
+            : room
+                  .adventureForWorkers()
+                  .resourceSnapshot(target.locationId, target.sourceId)[0]
+    return node?.source === 'stone' &&
+        node.kind === 'iron_ore' &&
+        node.phase === 'ready' &&
+        node.remaining > 0
+        ? gatherWorkerResource(actor, room, node, now, perform)
+        : { done: false, reason: 'Исходная рудная жила пока недоступна.' }
+}
+
+export function isFallbackStone<
+    T extends Pick<
+        AdventureResourceNode,
+        'kind' | 'source' | 'phase' | 'remaining'
+    >,
+>(stone: T | undefined): stone is T {
+    return (
+        stone?.kind === 'stone' &&
+        stone.source === 'stone' &&
+        stone.phase === 'ready' &&
+        stone.remaining > 0
+    )
+}
+
+export function gatherWorkerResource(
     actor: GameCharacter,
     room: GameRoom,
     node: AdventureResourceNode,
@@ -165,6 +200,9 @@ function unavailableGatherStep(
             (check.status === 'cooldown'
                 ? 'Работник ждёт окончания обычной рабочей паузы.'
                 : 'Сейчас добыча недоступна.'),
+        ...(check.reasonCode === 'tool'
+            ? { block: 'unavailable' as const }
+            : {}),
     }
 }
 

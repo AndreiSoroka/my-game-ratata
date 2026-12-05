@@ -91,9 +91,17 @@ test.describe('routes, private markers and scenario editor', () => {
             await expectRun(page, 'stopped')
 
             await editor.getByRole('button', { name: 'Готовые сценарии', exact: true }).click()
-            await editor
-                .getByRole('combobox', { name: 'Шаблон', exact: true })
-                .selectOption('follow')
+            const template = editor.getByRole('combobox', { name: 'Шаблон', exact: true })
+            await template.selectOption('miner')
+            const resource = editor.getByRole('combobox', { name: 'Ресурс', exact: true })
+            const amount = editor.getByRole('combobox', { name: 'Сколько добывать' })
+            await expect(resource).toHaveValue('stone')
+            await resource.selectOption({ label: 'Железо (лом)' })
+            await expect(amount).toBeHidden()
+            await expect(editor.getByRole('spinbutton', { name: 'Количество' })).toHaveValue('3')
+            await resource.selectOption({ label: 'Железная руда' })
+            await expect(amount).toHaveValue('depleted')
+            await template.selectOption('follow')
             await editor.getByRole('button', { name: 'Создать копию', exact: true }).click()
             await expect(
                 editor.getByLabel('Только если ни за кем не следую', { exact: true })

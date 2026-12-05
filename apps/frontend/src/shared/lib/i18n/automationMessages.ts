@@ -104,7 +104,7 @@ export const automationMessages = {
     scenarioProgress: ['Выполнение сценария', 'Scenario progress'],
     scenarios: ['Сценарии', 'Scenarios'],
     scenarioSteps: ['Шаги сценария', 'Scenario steps'],
-    scrapMetal: ['Железо', 'Iron'],
+    scrapMetal: ['Железо (лом)', 'Iron (scrap)'],
     seconds: ['Секунд', 'Seconds'],
     selectedChestIsCurrentlyOut: [
         'Выбранный сундук сейчас не виден',

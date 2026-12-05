@@ -6,6 +6,8 @@ import {
     FARM_PLOTS,
     FARM_SOW_MS,
     type GameEventPayload,
+    type MarketItemId,
+    type Vector2,
     type WorkerWorkTarget,
     type WorkRequestSnapshot,
 } from '@my-game-ratata/contracts'
@@ -60,6 +62,8 @@ export class WorkerSimulation {
             sourceRemaining?: number
             additionalSources?: AdventureResourceNode[]
             attackPosition?: { x: number; y: number }
+            worksiteLocationId?: string
+            workerStart?: { locationId: string; position: Vector2 }
             workerIdentity?: { id: string; nickname: string }
         } = {}
     ) {
@@ -77,11 +81,15 @@ export class WorkerSimulation {
         if (plot === undefined) {
             throw new Error('Missing authored farm')
         }
-        this.node = createResource(job, plot, options)
+        const resourceSite = {
+            ...plot,
+            locationId: options.worksiteLocationId ?? plot.locationId,
+        }
+        this.node = createResource(job, resourceSite, options)
         this.worksite = {
             kind: job === 'farmer' ? 'farm' : 'resource',
             sourceId: job === 'farmer' ? plot.id : this.node.id,
-            locationId: plot.locationId,
+            locationId: resourceSite.locationId,
             position: { ...plot.position },
         }
         this.adventure = new AdventureService({
@@ -104,13 +112,17 @@ export class WorkerSimulation {
         this.adventure.setWorkPermission((actor, message, continuation, now) =>
             this.requests.allowsWork(actor.id, message, continuation, now)
         )
-        this.worker = actor(
-            options.workerIdentity?.id ?? 'worker',
-            plot.locationId,
-            options.attackPosition ?? {
+        const start = options.workerStart ?? {
+            locationId: plot.locationId,
+            position: options.attackPosition ?? {
                 x: plot.position.x + 32,
                 y: plot.position.y,
             },
+        }
+        this.worker = actor(
+            options.workerIdentity?.id ?? 'worker',
+            start.locationId,
+            start.position,
             'human',
             options.workerIdentity?.nickname
         )
@@ -125,7 +137,7 @@ export class WorkerSimulation {
         }
         this.enemy = actor(
             'enemy',
-            plot.locationId,
+            this.worker.locationId,
             { x: this.worker.position.x + 32, y: this.worker.position.y },
             'skeleton'
         )
@@ -371,7 +383,7 @@ export class WorkerSimulation {
         )
     }
 
-    public stock(itemId: 'wood'): number {
+    public stock(itemId: MarketItemId): number {
         return (
             this.adventure.economy
                 .snapshot(CENTER_LOCATION_ID, this.now)

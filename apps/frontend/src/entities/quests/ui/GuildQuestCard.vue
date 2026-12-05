@@ -121,6 +121,10 @@ const progressLabel = computed(() =>
                     <dt>{{ tGame('game.quests.worksite') }}</dt>
                     <dd>{{ locationName(request.locationId, request.locationName) }}</dd>
                 </div>
+                <div v-if="request.dangerLocationId">
+                    <dt>{{ tGame('game.quests.dangerLocation') }}</dt>
+                    <dd>{{ locationName(request.dangerLocationId) }}</dd>
+                </div>
                 <div>
                     <dt>{{ tGame('game.quests.spottedEnemy') }}</dt>
                     <dd>{{ request.enemyName }}</dd>
