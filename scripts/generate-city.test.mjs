@@ -12,6 +12,7 @@ import {
     CENTER_LOCATION_ID,
     QUEST_BOARD_OBJECT_ID,
     WORLD_LOCATION_DEFINITIONS,
+    worldLocationNeighbor,
 } from '../contracts/src/world.ts'
 import { worldSignMessages } from '../contracts/src/worldSignText.ts'
 import { planFortifications } from './city-fortifications.mjs'
@@ -594,7 +595,7 @@ test('fortification sound bounds cover exactly the painted wall cells and leave 
     }
 })
 
-test('all other 24 region maps remain byte-equivalent to their authored definitions', () => {
+test('all shipped non-city region maps match their generated definitions', () => {
     for (const definition of WORLD_LOCATION_DEFINITIONS.filter(
         (entry) => entry.id !== CENTER_LOCATION_ID
     )) {
@@ -612,6 +613,55 @@ test('all other 24 region maps remain byte-equivalent to their authored definiti
             JSON.stringify(expected),
             definition.id
         )
+    }
+})
+
+test('surface roads reach neighboring maps and leave a grass margin at the region boundary', () => {
+    for (const definition of WORLD_LOCATION_DEFINITIONS) {
+        const map = generateWorldMap(definition)
+        const { width, height } = map
+        const terrain = layer(map, 'Paths and ponds').data
+        const roads = new Set()
+        for (const run of value(map, 'roadCells').split(',')) {
+            const [start, length] = run.split(':').map(Number)
+            for (let cell = start; cell < start + length; cell++)
+                roads.add(cell)
+        }
+        const edges = [
+            ['north', width, (offset, inset) => inset * width + offset],
+            [
+                'south',
+                width,
+                (offset, inset) => (height - 1 - inset) * width + offset,
+            ],
+            ['west', height, (offset, inset) => offset * width + inset],
+            [
+                'east',
+                height,
+                (offset, inset) => offset * width + width - 1 - inset,
+            ],
+        ]
+        for (const [direction, length, cellAt] of edges) {
+            const label = `${definition.id}/${direction}`
+            const center = Math.floor(length / 2)
+            assert.ok(roads.has(cellAt(center, 4)), label)
+            if (worldLocationNeighbor(definition.id, direction) !== undefined) {
+                for (let inset = 0; inset < 4; inset++) {
+                    const cell = cellAt(center, inset)
+                    assert.ok(roads.has(cell) && terrain[cell] > 0, label)
+                }
+            } else {
+                for (let offset = 0; offset < length; offset++) {
+                    for (let inset = 0; inset < 4; inset++) {
+                        const cell = cellAt(offset, inset)
+                        assert.ok(
+                            !roads.has(cell) && terrain[cell] === 0,
+                            label
+                        )
+                    }
+                }
+            }
+        }
     }
 })
 

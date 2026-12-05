@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url'
 
 import {
     CENTER_LOCATION_ID,
-    GRID_SIZE,
     WESTERN_RUINS_LOCATION_ID,
     WORLD_LOCATION_DEFINITIONS,
 } from '../contracts/src/world.ts'
@@ -124,24 +123,18 @@ fs.writeFileSync(
 
 writeGroundTilesets(mapRoot)
 
-for (let row = 0; row < GRID_SIZE; row++)
-    for (let column = 0; column < GRID_SIZE; column++) {
-        const id = WORLD_LOCATION_DEFINITIONS.find(
-            (entry) => entry.column === column && entry.row === row
-        ).id
-        if (selectedLocation && id !== selectedLocation) continue
-        const definition = WORLD_LOCATION_DEFINITIONS.find(
-            (entry) => entry.id === id
-        )
-        const worldSeed = process.env.GAME_WORLD_SEED
-        const options = {}
-        if (worldSeed && id === CENTER_LOCATION_ID) options.seed = worldSeed
-        if (worldSeed && id === WESTERN_RUINS_LOCATION_ID)
-            options.ashRefugeSeed = worldSeed
-        const map = generateWorldMap(definition, options)
-        const data = JSON.stringify(map) + '\n'
-        fs.writeFileSync(path.join(mapRoot, `${id}.json`), data)
-        if (id === CENTER_LOCATION_ID)
-            fs.writeFileSync(path.join(mapRoot, 'map1.json'), data)
-        console.info(`${id}: ${width}×${height} tiles`)
-    }
+for (const definition of WORLD_LOCATION_DEFINITIONS) {
+    const { id } = definition
+    if (selectedLocation && id !== selectedLocation) continue
+    const worldSeed = process.env.GAME_WORLD_SEED
+    const options = {}
+    if (worldSeed && id === CENTER_LOCATION_ID) options.seed = worldSeed
+    if (worldSeed && id === WESTERN_RUINS_LOCATION_ID)
+        options.ashRefugeSeed = worldSeed
+    const map = generateWorldMap(definition, options)
+    const data = JSON.stringify(map) + '\n'
+    fs.writeFileSync(path.join(mapRoot, `${id}.json`), data)
+    if (id === CENTER_LOCATION_ID)
+        fs.writeFileSync(path.join(mapRoot, 'map1.json'), data)
+    console.info(`${id}: ${width}×${height} tiles`)
+}

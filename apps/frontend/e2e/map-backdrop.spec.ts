@@ -52,6 +52,55 @@ test('scrolls the stars along the western map edge and restores them after trave
     expect((await captureSettledStars(page, 'east')).stars.length).toBeGreaterThan(0)
 })
 
+test('reads the neighboring territory and the dragon warning at the end of the road', async ({
+    page,
+}) => {
+    test.setTimeout(120_000)
+    await page.goto('/?test=1')
+    await page.waitForFunction(() => Boolean(window.__ratataTest))
+    await page.evaluate(
+        (name) => window.__ratataTest!.join(name, 'vanguard'),
+        `roads-${Date.now().toString(36)}`
+    )
+
+    await readRoadSign(page, 'map-2-2', 'Западные поля', 'Переход — Западные поля.')
+    for (const [locationId, title, text] of [
+        ['map-1-2', 'Западные руины', 'Переход — Западные руины.'],
+        ['map-0-2', 'Конец дороги', 'Дальше живут драконы.'],
+    ] as const) {
+        const travel = await page.evaluate(() =>
+            window.__ratataTest!.travel('west', { timeoutMs: 35_000 })
+        )
+        expect(travel, travel.reason).toMatchObject({ status: 'arrived', locationId })
+        await readRoadSign(page, locationId, title, text)
+    }
+})
+
+async function readRoadSign(page: Page, locationId: string, title: string, text: string) {
+    const approach = await page.evaluate(() => {
+        const { tileWidth, tileHeight } = window.__ratataTest!.getState().location!.map
+        return { x: 5.5 * tileWidth, y: 37.5 * tileHeight }
+    })
+    await walk(page, approach, locationId)
+
+    const read = await page.evaluate((name) => {
+        const game = window.__ratataTest!
+        const sign = game
+            .observe()
+            .targets.find((target) => target.details.kind === 'sign' && target.name === name)
+        if (!sign) throw new Error(`Missing visible sign: ${name}`)
+        return game.act(
+            { type: 'world_interact', objectId: sign.id },
+            { until: { type: 'dialogue', npcId: `object:${sign.id}` } }
+        )
+    }, title)
+    expect(read, read.reason).toMatchObject({ status: 'condition_met' })
+    const sign = page.getByRole('dialog', { name: `Табличка: ${title}` })
+    await expect(sign.getByText(text, { exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(sign).toHaveCount(0)
+}
+
 async function walk(page: Page, point: Vector2, locationId: string): Promise<void> {
     const result = await page.evaluate(
         (destination) => window.__ratataTest!.navigate(destination, { tolerance: 1 }),

@@ -4,7 +4,13 @@ import { fileURLToPath } from 'node:url'
 
 import {
     CENTER_LOCATION_ID,
+    WORLD_DIRECTIONS,
     WORLD_LOCATION_DEFINITIONS,
+    type WorldDirection,
+    worldLocationEnglishName,
+    worldLocationNeighbor,
+    worldSignMessages,
+    worldSignPresentation,
 } from '@my-game-ratata/contracts'
 import { describe, expect, it } from 'vitest'
 
@@ -30,11 +36,13 @@ function signs(id: string): AuthoredSign[] {
             ?.objects?.filter((object) => object.type === 'sign') ?? []
     )
 }
-function body(sign: AuthoredSign | undefined): string {
+function value(sign: AuthoredSign | undefined, name: string): string {
     return (
-        sign?.properties.find((property) => property.name === 'text')?.value ??
-        ''
+        sign?.properties.find((property) => property.name === name)?.value ?? ''
     )
+}
+function body(sign: AuthoredSign | undefined): string {
+    return value(sign, 'text')
 }
 
 describe('authored sign readings', () => {
@@ -56,27 +64,60 @@ describe('authored sign readings', () => {
             }
         }
     })
-    it('points to the real adjacent location and marks only the outer edge with dragons', () => {
-        const directions = [
-            { name: 'Восточный путь', dx: 1, dy: 0 },
-            { name: 'Западный путь', dx: -1, dy: 0 },
-            { name: 'Северный путь', dx: 0, dy: -1 },
-            { name: 'Южный путь', dx: 0, dy: 1 },
-        ]
+    it('names the destination on each transition and marks road ends with a dragon warning', () => {
+        const directions = Object.keys(WORLD_DIRECTIONS) as WorldDirection[]
         for (const location of WORLD_LOCATION_DEFINITIONS) {
+            const readings = signs(location.id)
             for (const direction of directions) {
-                const sign = signs(location.id).find(
-                    (item) => item.name === direction.name
+                const id = `authored.sign.${location.id}-${direction}-road`
+                const sign = readings.find(
+                    (item) => value(item, 'nameMessageKey') === `${id}.name`
                 )
-                expect(sign).toBeDefined()
-                const neighbor = WORLD_LOCATION_DEFINITIONS.find(
-                    (item) =>
-                        item.column === location.column + direction.dx &&
-                        item.row === location.row + direction.dy
+                const neighbor = worldLocationNeighbor(location.id, direction)
+                const english =
+                    neighbor === undefined
+                        ? 'End of the Road'
+                        : worldLocationEnglishName(neighbor.id)
+                expect(sign?.name).toBe(neighbor?.name ?? 'Конец дороги')
+                expect(body(sign)).toBe(
+                    neighbor === undefined
+                        ? 'Дальше живут драконы.'
+                        : `Переход — ${neighbor.name}.`
                 )
-                expect(body(sign)).toContain(neighbor?.name ?? 'живут драконы')
+                expect(
+                    worldSignMessages[value(sign, 'nameMessageKey')]?.[1]
+                ).toBe(english)
+                expect(
+                    worldSignMessages[value(sign, 'textMessageKey')]?.[1]
+                ).toBe(
+                    neighbor === undefined
+                        ? 'Dragons live beyond this point.'
+                        : `Next area — ${english}.`
+                )
             }
         }
+    })
+    it('resolves previous unkeyed road sign readings to the destination or warning', () => {
+        expect(
+            worldSignPresentation(
+                'map-0-0',
+                'Восточный путь',
+                'На востоке — Мёртвый бор.'
+            )
+        ).toEqual({
+            nameMessage: { key: 'authored.sign.map-0-0-east-road.name' },
+            textMessage: { key: 'authored.sign.map-0-0-east-road.text' },
+        })
+        expect(
+            worldSignPresentation(
+                'map-0-0',
+                'Северный путь',
+                'Дальше на север живут драконы.'
+            )
+        ).toEqual({
+            nameMessage: { key: 'authored.sign.map-0-0-north-road.name' },
+            textMessage: { key: 'authored.sign.map-0-0-north-road.text' },
+        })
     })
     it('gives distinct city destinations and real chapel, library and tavern services', () => {
         const city = signs(CENTER_LOCATION_ID)

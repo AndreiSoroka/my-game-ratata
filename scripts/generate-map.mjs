@@ -2,6 +2,7 @@ import {
     CENTER_LOCATION_ID,
     GRID_SIZE,
     REGION_NAME,
+    worldLocationNeighbor,
     WESTERN_RUINS_LOCATION_ID,
     WORLD_LOCATION_DEFINITIONS,
 } from '../contracts/src/world.ts'
@@ -225,13 +226,16 @@ export function generateWorldMap(definition, options = {}) {
             }
         }
     }
+    // The road's one-tile radius leaves four tiles before an unlinked edge.
+    const roadEndInset = (direction) =>
+        worldLocationNeighbor(definition.id, direction) === undefined ? 5 : 0
     road([
-        [0, 40],
-        [95, 40],
+        [roadEndInset('west'), 40],
+        [width - 1 - roadEndInset('east'), 40],
     ])
     road([
-        [48, 0],
-        [48, 79],
+        [48, roadEndInset('north')],
+        [48, height - 1 - roadEndInset('south')],
     ])
     road([
         [48, 40],

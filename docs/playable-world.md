@@ -19,6 +19,9 @@ Current world state lives in server memory; restarting the backend begins a new
 world session. See [generated city and Bell](generated-city.md) for seed, map
 loading, fortifications and shared story rules.
 
+After adding a neighboring surface location, run `node scripts/generate-world.mjs`
+to refresh road connections and signs on both maps.
+
 The world and Excalibur Storybook previews render with WebGL2 and pixel-art
 filtering. The browser must support WebGL2. Canvas 2D is used to draw source
 textures for terrain and effects. If the browser loses its graphics context,
@@ -55,6 +58,9 @@ WASD/arrows move; clicking empty ground walks to a point. **C** toggles sneaking
 **Enter** opens chat. Movement shortcuts use physical key positions, including
 with a non-Latin keyboard layout. The minimap shows the current region and its
 location danger. Buildings have walkable doors; entering hides their roof.
+
+Road signs show the name of the neighboring location. On the outer boundary,
+roads end before the map edge beside a warning about dragons.
 
 Ordinary HUD button focus still permits gameplay shortcuts, including I; Enter,
 Space and F confirm the focused button. Actual windows and text fields own their

@@ -9,6 +9,7 @@ import {
     worldLocationNeighbor,
 } from './world.ts'
 import { worldMapLabels } from './worldMapLabels.ts'
+import { worldSignDirections as directions } from './worldSignDirections.ts'
 
 type Pair = readonly [russian: string, english: string]
 interface Content {
@@ -150,35 +151,10 @@ const legacyText = {
     ],
 } satisfies Record<string, Pair>
 
-const directions: Record<
-    WorldDirection,
-    { road: Pair; gate: Pair; where: string; toward: string }
-> = {
-    north: {
-        road: ['Северный путь', 'Northern Road'],
-        gate: ['Северные ворота', 'North Gate'],
-        where: 'севере',
-        toward: 'север',
-    },
-    east: {
-        road: ['Восточный путь', 'Eastern Road'],
-        gate: ['Восточные ворота', 'East Gate'],
-        where: 'востоке',
-        toward: 'восток',
-    },
-    south: {
-        road: ['Южный путь', 'Southern Road'],
-        gate: ['Южные ворота', 'South Gate'],
-        where: 'юге',
-        toward: 'юг',
-    },
-    west: {
-        road: ['Западный путь', 'Western Road'],
-        gate: ['Западные ворота', 'West Gate'],
-        where: 'западе',
-        toward: 'запад',
-    },
-}
+const borderWarning: Pair = [
+    'Дальше живут драконы.',
+    'Dragons live beyond this point.',
+]
 
 function routeToCity(location: WorldLocationDefinition): Pair {
     if (location.id === CENTER_LOCATION_ID) {
@@ -213,32 +189,9 @@ function routeToCity(location: WorldLocationDefinition): Pair {
     ]
 }
 
-function directionText(
-    location: WorldLocationDefinition,
-    direction: WorldDirection,
-    gate: boolean
-): Pair {
-    const neighbor = worldLocationNeighbor(location.id, direction)
-    const label = directions[direction]
-    if (neighbor === undefined) {
-        return [
-            `Дальше на ${label.toward} живут драконы.`,
-            `Dragons live farther ${direction}.`,
-        ]
-    }
-    return gate
-        ? [
-              `За воротами — ${neighbor.name}.`,
-              `Beyond the gate: ${worldLocationEnglishName(neighbor.id)}.`,
-          ]
-        : [
-              `На ${label.where} — ${neighbor.name}.`,
-              `To the ${direction}: ${worldLocationEnglishName(neighbor.id)}.`,
-          ]
-}
-
 const directionNames = Object.keys(directions) as WorldDirection[]
 const signsByLocation = new Map<string, Map<string, string>>()
+const previousRoadText = new Map<string, string>()
 const signs: Record<string, Pair> = Object.fromEntries(
     Object.entries(worldMapLabels).map(([id, pair]) => [
         `authored.map.${id}`,
@@ -246,10 +199,19 @@ const signs: Record<string, Pair> = Object.fromEntries(
     ])
 )
 
-function add(location: string, key: string, content: Content): void {
+function add(
+    location: string,
+    key: string,
+    content: Content,
+    previous?: { name: string; text: string }
+): void {
     const id = `authored.sign.${key}`
     const local = signsByLocation.get(location) ?? new Map<string, string>()
     local.set(content.name[0], id)
+    if (previous !== undefined) {
+        local.set(previous.name, id)
+        previousRoadText.set(id, previous.text)
+    }
     signsByLocation.set(location, local)
     signs[`${id}.name`] = content.name
     signs[`${id}.text`] = content.text
@@ -261,12 +223,45 @@ for (const location of WORLD_LOCATION_DEFINITIONS) {
         text: routeToCity(location),
     })
     for (const direction of directionNames) {
-        for (const kind of ['road', 'gate'] as const) {
-            add(location.id, `${location.id}-${direction}-${kind}`, {
-                name: directions[direction][kind],
-                text: directionText(location, direction, kind === 'gate'),
-            })
-        }
+        const label = directions[direction]
+        const neighbor = worldLocationNeighbor(location.id, direction)
+        const destination: Pair | undefined =
+            neighbor === undefined
+                ? undefined
+                : [neighbor.name, worldLocationEnglishName(neighbor.id)]
+        add(
+            location.id,
+            `${location.id}-${direction}-road`,
+            destination === undefined
+                ? {
+                      name: ['Конец дороги', 'End of the Road'],
+                      text: borderWarning,
+                  }
+                : {
+                      name: destination,
+                      text: [
+                          `Переход — ${destination[0]}.`,
+                          `Next area — ${destination[1]}.`,
+                      ],
+                  },
+            {
+                name: label.previousRoadName,
+                text:
+                    destination === undefined
+                        ? `Дальше на ${label.toward} живут драконы.`
+                        : `На ${label.where} — ${destination[0]}.`,
+            }
+        )
+        add(location.id, `${location.id}-${direction}-gate`, {
+            name: label.gate,
+            text:
+                destination === undefined
+                    ? borderWarning
+                    : [
+                          `За воротами — ${destination[0]}.`,
+                          `Beyond the gate: ${destination[1]}.`,
+                      ],
+        })
     }
     for (const [key, landmark] of Object.entries(landmarks)) {
         add(location.id, key, landmark)
@@ -310,7 +305,9 @@ export function worldSignPresentation(
             : `authored.sign.legacy-${legacy[0]}.text`
     return {
         nameMessage: { key: `${id}.name` },
-        ...(text === undefined || worldSignMessages[textKey]?.[0] === text
+        ...(text === undefined ||
+        worldSignMessages[textKey]?.[0] === text ||
+        previousRoadText.get(id) === text
             ? { textMessage: { key: textKey } }
             : {}),
     }
